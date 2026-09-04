@@ -7,15 +7,16 @@ let package = Package(
         .macOS(.v14),
     ],
     products: [
-        .executable(name: "TokenGrafos", targets: ["TokenGrafos"]),
+        .executable(name: "TokenGraph", targets: ["TokenGraph"]),
     ],
     targets: [
         .target(
             name: "TokenGrafosCore"
         ),
         .executableTarget(
-            name: "TokenGrafos",
+            name: "TokenGraph",
             dependencies: ["TokenGrafosCore"],
+            path: "Sources/TokenGrafos",
             resources: [
                 .process("Resources"),
             ]

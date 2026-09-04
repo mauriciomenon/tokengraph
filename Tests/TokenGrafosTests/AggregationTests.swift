@@ -45,11 +45,34 @@ struct AggregationTests {
         #expect(days > 360 && days < 370)
     }
 
-    @Test func heatmapCellsDoNotGrowWithSpareWidth() {
-        let wide = HeatmapLayout.cellSize(availableWidth: 1800, columns: 53)
-        #expect(wide == HeatmapLayout.idealCell)
-        let tight = HeatmapLayout.cellSize(availableWidth: 400, columns: 53)
-        #expect(tight < HeatmapLayout.idealCell)
-        #expect(tight >= HeatmapLayout.minCell)
+    @Test func heatmapFillsAvailableWidth() {
+        let wide = HeatmapLayout.cell(availableWidth: 1800, availableHeight: 320, columns: 53, rows: 7)
+        #expect(wide.width > 20)
+        #expect(wide.height > 20)
+        let tight = HeatmapLayout.cell(availableWidth: 400, availableHeight: 320, columns: 53, rows: 7)
+        #expect(tight.width < wide.width)
+        #expect(tight.width >= HeatmapLayout.minCell)
+    }
+
+    @Test func bestFitTrimsLeadingEmptyWhenThereAreTwoPoints() {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let events = [
+            TokenEvent(date: start.addingTimeInterval(86400 * 120), tool: .cursor, input: 10, output: 1, total: 11),
+            TokenEvent(date: start.addingTimeInterval(86400 * 150), tool: .cursor, input: 10, output: 1, total: 11),
+        ]
+        let range = start...start.addingTimeInterval(86400 * 180)
+        let trimmed = Aggregation.trimLeadingEmpty(events: events, range: range, tools: [.cursor])
+        #expect(trimmed.lowerBound > range.lowerBound)
+        #expect(trimmed.upperBound == range.upperBound)
+    }
+
+    @Test func bestFitKeepsRangeWhenThereIsASinglePoint() {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let events = [
+            TokenEvent(date: start, tool: .cursor, input: 10, output: 1, total: 11),
+        ]
+        let range = start...start.addingTimeInterval(86400 * 120)
+        let trimmed = Aggregation.trimLeadingEmpty(events: events, range: range, tools: [.cursor])
+        #expect(trimmed == range)
     }
 }

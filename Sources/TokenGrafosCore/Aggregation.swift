@@ -127,6 +127,36 @@ public enum Aggregation {
         return (input, output, total)
     }
 
+    public static func resolvedRange(
+        global: ClosedRange<Date>,
+        panel: ChartPanel,
+        events: [TokenEvent],
+        now: Date = Date()
+    ) -> ClosedRange<Date> {
+        let base: ClosedRange<Date>
+        if panel.usesCustomScale {
+            base = range(preset: panel.scalePreset, from: panel.scaleFrom, to: panel.scaleTo, now: now)
+        } else {
+            base = global
+        }
+        guard panel.bestFit else { return base }
+        return trimLeadingEmpty(events: events, range: base, tools: panel.tools)
+    }
+
+    public static func trimLeadingEmpty(
+        events: [TokenEvent],
+        range: ClosedRange<Date>,
+        tools: Set<ToolID>
+    ) -> ClosedRange<Date> {
+        let selected = filtered(events, range: range, tools: tools).sorted { $0.date < $1.date }
+        guard selected.count >= 2 else { return range }
+        let first = selected[0].date
+        if first <= range.lowerBound {
+            return range
+        }
+        return first...range.upperBound
+    }
+
     public static func floor(_ date: Date, granularity: BucketGranularity, calendar: Calendar) -> Date {
         switch granularity {
         case .hour:
@@ -138,15 +168,22 @@ public enum Aggregation {
 }
 
 public enum HeatmapLayout {
-    public static let idealCell = 11.0
-    public static let minCell = 4.0
+    public static let minCell = 8.0
     public static let gap = 3.0
     public static let labelWidth = 28.0
+    public static let minHeight = 320.0
 
-    public static func cellSize(availableWidth: Double, columns: Int) -> Double {
-        let count = Double(max(columns, 1))
-        let fitted = availableWidth / count - gap
-        return min(idealCell, max(minCell, fitted))
+    public static func cell(
+        availableWidth: Double,
+        availableHeight: Double,
+        columns: Int,
+        rows: Int
+    ) -> (width: Double, height: Double) {
+        let cols = Double(max(columns, 1))
+        let rowCount = Double(max(rows, 1))
+        let width = max(minCell, availableWidth / cols - gap)
+        let height = max(minCell, availableHeight / rowCount - gap)
+        return (width, height)
     }
 }
 

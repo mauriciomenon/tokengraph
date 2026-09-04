@@ -105,12 +105,16 @@ public final class UsageStore {
 
     public func addPanel(kind: ChartKind = .line) {
         pushUndo()
-        let tools = availableTools.isEmpty ? Set(ToolID.allCases.prefix(2)) : availableTools
+        let tools = availableTools.isEmpty ? Set(ToolID.allCases.filter(\.isPresentOnDisk)) : availableTools
+        if tools.isEmpty {
+            panels.append(ChartPanel(title: kind.title, kind: kind, tools: Set(ToolID.allCases.prefix(2)), colorMode: .brand))
+            return
+        }
         panels.append(
             ChartPanel(
                 title: kind.title,
                 kind: kind,
-                tools: Set(Array(tools).prefix(kind == .heatmap || kind == .cumulative || kind == .stackedTools ? tools.count : 2)),
+                tools: tools,
                 colorMode: .brand
             )
         )
@@ -178,7 +182,7 @@ public final class UsageStore {
             let subset = events.filter { $0.tool == tool }
             return ToolStatus(
                 tool: tool,
-                available: !subset.isEmpty,
+                available: !subset.isEmpty || tool.isPresentOnDisk,
                 eventCount: subset.count,
                 input: subset.reduce(0) { $0 + $1.input },
                 output: subset.reduce(0) { $0 + $1.output },

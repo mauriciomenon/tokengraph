@@ -6,6 +6,7 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
     case omp, agy, hermes, grok, mimo, codewhale
     case vscode, cursorAgent, qcoder, devin, minicode, kimi
     case ccswitch, openclaude
+    case cline, continueAgent, factory, kiro, openclaw, qwen, roo, copilot, aider
 
     public var id: String { rawValue }
 
@@ -31,6 +32,15 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .kimi: "Kimi"
         case .ccswitch: "CCSwitch"
         case .openclaude: "OpenClaude"
+        case .cline: "Cline"
+        case .continueAgent: "Continue"
+        case .factory: "Factory"
+        case .kiro: "Kiro"
+        case .openclaw: "OpenClaw"
+        case .qwen: "Qwen"
+        case .roo: "Roo"
+        case .copilot: "Copilot"
+        case .aider: "Aider"
         }
     }
 
@@ -56,6 +66,15 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .kimi: 0xF472B6
         case .ccswitch: 0x94A3B8
         case .openclaude: 0xEA580C
+        case .cline: 0x38BDF8
+        case .continueAgent: 0x22C55E
+        case .factory: 0x78716C
+        case .kiro: 0xC084FC
+        case .openclaw: 0xFB7185
+        case .qwen: 0x6366F1
+        case .roo: 0xFBBF24
+        case .copilot: 0xA855F7
+        case .aider: 0x2DD4BF
         }
     }
 
@@ -73,7 +92,7 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .pi:
             return [home.appendingPathComponent(".pi/agent/sessions")]
         case .gemini:
-            return [home.appendingPathComponent(".gemini/tmp")]
+            return [home.appendingPathComponent(".gemini/tmp"), home.appendingPathComponent(".gemini")]
         case .omp:
             return [home.appendingPathComponent(".omp/agent/sessions")]
         case .agy:
@@ -99,10 +118,41 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .kimi:
             return [home.appendingPathComponent(".kimi/sessions"), home.appendingPathComponent(".kimi/user-history")]
         case .ccswitch:
-            return [home.appendingPathComponent(".ccswitch"), home.appendingPathComponent(".config/ccswitch")]
+            return [
+                home.appendingPathComponent(".ccswitch"),
+                home.appendingPathComponent(".cc-switch"),
+                home.appendingPathComponent(".config/ccswitch"),
+            ]
         case .openclaude:
             return [home.appendingPathComponent(".openclaude"), home.appendingPathComponent(".config/openclaude")]
+        case .cline:
+            return [home.appendingPathComponent(".cline")]
+        case .continueAgent:
+            return [home.appendingPathComponent(".continue")]
+        case .factory:
+            return [home.appendingPathComponent(".factory")]
+        case .kiro:
+            return [home.appendingPathComponent(".kiro")]
+        case .openclaw:
+            return [home.appendingPathComponent(".openclaw")]
+        case .qwen:
+            return [home.appendingPathComponent(".qwen")]
+        case .roo:
+            return [home.appendingPathComponent(".roo")]
+        case .copilot:
+            return [home.appendingPathComponent(".copilot")]
+        case .aider:
+            return [home.appendingPathComponent(".aider-desk"), home.appendingPathComponent(".aider")]
         }
+    }
+
+    public var isPresentOnDisk: Bool {
+        if self == .cursor {
+            let db = FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent("Library/Application Support/Cursor/User/globalStorage/state.vscdb")
+            return FileManager.default.fileExists(atPath: db.path)
+        }
+        return sessionRoots.contains { FileManager.default.fileExists(atPath: $0.path) }
     }
 }
 
@@ -214,13 +264,50 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
     public var kind: ChartKind
     public var tools: Set<ToolID>
     public var colorMode: ColorMode
+    public var usesCustomScale: Bool
+    public var scalePreset: PeriodPreset
+    public var scaleFrom: Date
+    public var scaleTo: Date
+    public var bestFit: Bool
 
-    public init(id: UUID = UUID(), title: String, kind: ChartKind, tools: Set<ToolID>, colorMode: ColorMode) {
+    public init(
+        id: UUID = UUID(),
+        title: String,
+        kind: ChartKind,
+        tools: Set<ToolID>,
+        colorMode: ColorMode,
+        usesCustomScale: Bool = false,
+        scalePreset: PeriodPreset = .year,
+        scaleFrom: Date = Calendar.current.date(byAdding: .year, value: -1, to: Date()) ?? Date(),
+        scaleTo: Date = Date(),
+        bestFit: Bool = false
+    ) {
         self.id = id
         self.title = title
         self.kind = kind
         self.tools = tools
         self.colorMode = colorMode
+        self.usesCustomScale = usesCustomScale
+        self.scalePreset = scalePreset
+        self.scaleFrom = scaleFrom
+        self.scaleTo = scaleTo
+        self.bestFit = bestFit
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        title = try container.decode(String.self, forKey: .title)
+        kind = try container.decode(ChartKind.self, forKey: .kind)
+        tools = try container.decode(Set<ToolID>.self, forKey: .tools)
+        colorMode = try container.decode(ColorMode.self, forKey: .colorMode)
+        usesCustomScale = try container.decodeIfPresent(Bool.self, forKey: .usesCustomScale) ?? false
+        scalePreset = try container.decodeIfPresent(PeriodPreset.self, forKey: .scalePreset) ?? .year
+        scaleFrom = try container.decodeIfPresent(Date.self, forKey: .scaleFrom)
+            ?? Calendar.current.date(byAdding: .year, value: -1, to: Date())
+            ?? Date()
+        scaleTo = try container.decodeIfPresent(Date.self, forKey: .scaleTo) ?? Date()
+        bestFit = try container.decodeIfPresent(Bool.self, forKey: .bestFit) ?? false
     }
 }
 

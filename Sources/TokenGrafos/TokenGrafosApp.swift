@@ -6,14 +6,14 @@ struct TokenGrafosApp: App {
     @State private var store = UsageStore()
 
     var body: some Scene {
-        WindowGroup("TokenGrafos") {
+        WindowGroup("TokenGraph") {
             ContentView(store: store)
                 .frame(minWidth: 1100, minHeight: 720)
         }
         .defaultSize(width: 1280, height: 840)
         .commands {
             CommandGroup(replacing: .appInfo) {
-                Button("Sobre TokenGrafos") {
+                Button("Sobre TokenGraph") {
                     store.showingAbout = true
                 }
             }
@@ -40,7 +40,7 @@ struct TokenGrafosApp: App {
             SettingsView(store: store)
         }
 
-        Window("Sobre TokenGrafos", id: "about") {
+        Window("Sobre TokenGraph", id: "about") {
             AboutView()
         }
         .handlesExternalEvents(matching: ["about"])

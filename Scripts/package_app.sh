@@ -8,8 +8,8 @@ if [[ -d /Applications/Xcode-beta.app/Contents/Developer ]]; then
   export DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode-beta.app/Contents/Developer}
 fi
 
-APP_NAME=${APP_NAME:-TokenGrafos}
-BUNDLE_ID=${BUNDLE_ID:-br.menon.tokengrafos}
+APP_NAME=${APP_NAME:-TokenGraph}
+BUNDLE_ID=${BUNDLE_ID:-br.menon.tokengraph}
 MACOS_MIN_VERSION=${MACOS_MIN_VERSION:-14.0}
 MENU_BAR_APP=${MENU_BAR_APP:-0}
 SIGNING_MODE=${SIGNING_MODE:-}
