@@ -46,6 +46,9 @@ enum JSONValue {
         if let parsed = try? Date(text, strategy: .iso8601) {
             return parsed
         }
+        if let parsed = try? Date(text, strategy: .iso8601.year().month().day().time(includingFractionalSeconds: true)) {
+            return parsed
+        }
         if let parsed = try? Date(text, strategy: .iso8601.year().month().day().dateTimeSeparator(.space)) {
             return parsed
         }
@@ -54,6 +57,24 @@ enum JSONValue {
             let bits = text.split(separator: "-").compactMap { Int($0) }
             if bits.count == 3 {
                 return Calendar.current.date(from: DateComponents(year: bits[0], month: bits[1], day: bits[2]))
+            }
+        }
+        return nil
+    }
+
+    static func firstInt(_ object: [String: Any], keys: [String]) -> Int? {
+        for key in keys {
+            if let value = int(object[key]) {
+                return value
+            }
+        }
+        return nil
+    }
+
+    static func firstDate(_ object: [String: Any], keys: [String]) -> Date? {
+        for key in keys {
+            if let value = date(object[key]) {
+                return value
             }
         }
         return nil

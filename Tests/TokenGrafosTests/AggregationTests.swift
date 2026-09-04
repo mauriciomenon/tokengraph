@@ -66,6 +66,19 @@ struct AggregationTests {
         #expect(trimmed.upperBound == range.upperBound)
     }
 
+    @Test func extractorReadsPromptTokensAndCreatedAt() {
+        let object: [String: Any] = [
+            "created_at": "2024-01-02T03:04:05Z",
+            "usage": ["prompt_tokens": 10, "completion_tokens": 5],
+            "model": "x",
+        ]
+        let event = TokenExtractor.event(tool: .hermes, object: object)
+        #expect(event?.input == 10)
+        #expect(event?.output == 5)
+        #expect(event?.total == 15)
+        #expect(event?.model == "x")
+    }
+
     @Test func bestFitKeepsRangeWhenThereIsASinglePoint() {
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         let events = [

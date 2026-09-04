@@ -7,6 +7,7 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
     case vscode, cursorAgent, qcoder, devin, minicode, kimi
     case ccswitch, openclaude
     case cline, continueAgent, factory, kiro, openclaw, qwen, roo, copilot, aider
+    case kilocode, minimax, augment, codeium, ccMirror, windsurf, amp
 
     public var id: String { rawValue }
 
@@ -41,6 +42,13 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .roo: "Roo"
         case .copilot: "Copilot"
         case .aider: "Aider"
+        case .kilocode: "Kilo Code"
+        case .minimax: "MiniMax"
+        case .augment: "Augment"
+        case .codeium: "Codeium"
+        case .ccMirror: "CC Mirror"
+        case .windsurf: "Windsurf"
+        case .amp: "Amp"
         }
     }
 
@@ -75,6 +83,13 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .roo: 0xFBBF24
         case .copilot: 0xA855F7
         case .aider: 0x2DD4BF
+        case .kilocode: 0xF43F5E
+        case .minimax: 0xEF4444
+        case .augment: 0x8B5CF6
+        case .codeium: 0x06B6D4
+        case .ccMirror: 0x64748B
+        case .windsurf: 0x0EA5E9
+        case .amp: 0xE11D48
         }
     }
 
@@ -143,6 +158,27 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
             return [home.appendingPathComponent(".copilot")]
         case .aider:
             return [home.appendingPathComponent(".aider-desk"), home.appendingPathComponent(".aider")]
+        case .kilocode:
+            return [home.appendingPathComponent(".kilocode")]
+        case .minimax:
+            return [
+                home.appendingPathComponent(".minimax"),
+                home.appendingPathComponent(".minimax-agent"),
+                home.appendingPathComponent(".minimax-code"),
+            ]
+        case .augment:
+            return [home.appendingPathComponent(".augment")]
+        case .codeium:
+            return [home.appendingPathComponent(".codeium")]
+        case .ccMirror:
+            return [home.appendingPathComponent(".cc-mirror")]
+        case .windsurf:
+            return [
+                home.appendingPathComponent(".windsurf"),
+                home.appendingPathComponent("Library/Application Support/Windsurf"),
+            ]
+        case .amp:
+            return [home.appendingPathComponent(".amp")]
         }
     }
 

@@ -28,7 +28,7 @@ enum UsageLoaders {
                 events = try PiLoader.load()
             case .gemini:
                 events = try GeminiLoader.load()
-            case .omp, .agy, .hermes, .grok, .mimo, .codewhale, .vscode, .cursorAgent, .qcoder, .devin, .minicode, .kimi, .ccswitch, .openclaude, .cline, .continueAgent, .factory, .kiro, .openclaw, .qwen, .roo, .copilot, .aider:
+            case .omp, .agy, .hermes, .grok, .mimo, .codewhale, .vscode, .cursorAgent, .qcoder, .devin, .minicode, .kimi, .ccswitch, .openclaude, .cline, .continueAgent, .factory, .kiro, .openclaw, .qwen, .roo, .copilot, .aider, .kilocode, .minimax, .augment, .codeium, .ccMirror, .windsurf, .amp:
                 events = try ExtraJSONLLoader.load(tool)
             }
             let input = events.reduce(0) { $0 + $1.input }
