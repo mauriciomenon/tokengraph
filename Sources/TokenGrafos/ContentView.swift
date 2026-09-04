@@ -4,7 +4,6 @@ import TokenGrafosCore
 
 public struct ContentView: View {
     @Bindable var store: UsageStore
-    @Environment(\.colorScheme) private var colorScheme
 
     public init(store: UsageStore) {
         self.store = store
@@ -13,41 +12,62 @@ public struct ContentView: View {
     public var body: some View {
         NavigationSplitView {
             SidebarView(store: store)
-                .navigationSplitViewColumnWidth(min: 280, ideal: 320, max: 380)
+                .navigationSplitViewColumnWidth(min: 300, ideal: 340, max: 400)
         } detail: {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 24) {
+                LazyVStack(alignment: .leading, spacing: 20) {
                     ForEach($store.panels) { $panel in
                         PanelCard(store: store, panel: $panel)
                     }
                 }
                 .padding(24)
+                .id(store.redrawToken)
             }
-            .background(Color(nsColor: .windowBackgroundColor))
+            .background(store.settings.theme.background)
         }
-        .navigationTitle("TokenGrafos")
+        .background(store.settings.theme.background)
+        .preferredColorScheme(store.settings.theme.colorScheme)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Atualizar") {
-                    Task { await store.reload() }
+                Button {
+                    store.undo()
+                } label: {
+                    Label("Desfazer", systemImage: "arrow.uturn.backward")
                 }
-                .disabled(store.isLoading)
+                .disabled(!store.canUndo)
+                .help("Desfaz as últimas 5 alterações de painéis ou período")
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button("Redesenhar") {
+                    store.redraw()
+                }
+                .help("Redesenha os gráficos com os dados já em memória")
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    Task { await store.refreshFromDisk(force: true) }
+                } label: {
+                    if store.isRefreshingDisk {
+                        ProgressView()
+                            .controlSize(.small)
+                    } else {
+                        Text("Atualizar dados")
+                    }
+                }
+                .help("Relê disco e APIs. A interface continua usável enquanto carrega.")
             }
             ToolbarItem(placement: .primaryAction) {
                 Button("Novo painel") {
                     store.addPanel()
                 }
-            }
-        }
-        .overlay {
-            if store.isLoading {
-                ProgressView("Lendo uso local…")
-                    .padding()
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+                .buttonStyle(.borderedProminent)
             }
         }
         .task {
-            await store.reload()
+            await store.bootstrap()
+        }
+        .sheet(isPresented: $store.showingAbout) {
+            AboutView()
         }
     }
 }
@@ -58,51 +78,78 @@ struct SidebarView: View {
     var body: some View {
         Form {
             Section("Período") {
-                Picker("Preset", selection: $store.preset) {
+                Picker("Preset", selection: Binding(
+                    get: { store.preset },
+                    set: { store.applyPreset($0) }
+                )) {
                     ForEach(PeriodPreset.allCases) { preset in
                         Text(preset.title).tag(preset)
                     }
                 }
-                .onChange(of: store.preset) { _, newValue in
-                    store.applyPreset(newValue)
-                }
                 DatePicker("De", selection: $store.customFrom, displayedComponents: [.date, .hourAndMinute])
-                    .onChange(of: store.customFrom) { _, _ in
-                        store.preset = .custom
-                    }
+                    .disabled(store.preset != .custom)
+                    .opacity(store.preset == .custom ? 1 : 0.45)
                 DatePicker("Até", selection: $store.customTo, displayedComponents: [.date, .hourAndMinute])
-                    .onChange(of: store.customTo) { _, _ in
-                        store.preset = .custom
-                    }
+                    .disabled(store.preset != .custom)
+                    .opacity(store.preset == .custom ? 1 : 0.45)
                 Text(rangeCaption)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
-            Section("Ferramentas neste Mac") {
-                ForEach(store.statuses, id: \.tool) { status in
-                    HStack {
-                        Circle()
-                            .fill(Palette.brand(for: status.tool))
-                            .frame(width: 8, height: 8)
-                        Text(status.tool.title)
-                        Spacer()
-                        Text(status.eventCount.formatted(.number))
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                    }
-                    if let warning = status.warning {
-                        Text(warning)
-                            .font(.caption2)
-                            .foregroundStyle(.orange)
+            Section("Adicionar") {
+                ForEach(ChartKind.allCases) { kind in
+                    Button {
+                        store.addPanel(kind: kind)
+                    } label: {
+                        Label(kind.title, systemImage: kind.symbol)
                     }
                 }
             }
 
-            Section("Painéis") {
-                Text("Cada painel escolhe o tipo de gráfico e quantas ferramentas entram. 2 e 3 no layout inicial são só exemplo. Os painéis ficam empilhados na mesma janela.")
-                    .font(.caption)
+            Section("Ferramentas neste Mac") {
+                Text("O número grande é quantidade de eventos no disco, não tokens. Abaixo: input e output.")
+                    .font(.caption2)
                     .foregroundStyle(.secondary)
+                ForEach(store.statuses, id: \.tool) { status in
+                    if status.eventCount > 0 || status.warning != nil {
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack {
+                                Circle()
+                                    .fill(Palette.color(for: status.tool, settings: store.settings))
+                                    .frame(width: 8, height: 8)
+                                Text(status.tool.title)
+                                Spacer()
+                                Text("\(status.eventCount.formatted(.number)) eventos")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                            HStack {
+                                Text("in \(compact(status.input))")
+                                Text("out \(compact(status.output))")
+                            }
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            if let warning = status.warning {
+                                Text(warning).font(.caption2).foregroundStyle(.orange)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Section("Status") {
+                LabeledContent("Fonte") {
+                    Text(store.loadedFromCache ? "cache" : "disco")
+                }
+                LabeledContent("Última leitura") {
+                    Text(store.lastDiskRead?.formatted(date: .abbreviated, time: .shortened) ?? "—")
+                }
+                if store.isRefreshingDisk {
+                    Text("Lendo disco em segundo plano…")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .formStyle(.grouped)
@@ -121,10 +168,9 @@ struct SidebarView: View {
 struct PanelCard: View {
     @Bindable var store: UsageStore
     @Binding var panel: ChartPanel
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
                 TextField("Título", text: $panel.title)
                     .font(.headline)
@@ -136,7 +182,10 @@ struct PanelCard: View {
                     }
                 }
                 .labelsHidden()
-                .frame(width: 210)
+                .frame(width: 190)
+                .onChange(of: panel.kind) { _, _ in
+                    store.redraw()
+                }
                 Picker("Cores", selection: $panel.colorMode) {
                     ForEach(ColorMode.allCases) { mode in
                         Text(mode.title).tag(mode)
@@ -144,6 +193,13 @@ struct PanelCard: View {
                 }
                 .labelsHidden()
                 .frame(width: 190)
+                Button {
+                    ChartExport.png(from: exportBody, name: panel.title)
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                }
+                .buttonStyle(.borderless)
+                .help("Exportar este gráfico")
                 Button(role: .destructive) {
                     store.removePanel(panel.id)
                 } label: {
@@ -152,19 +208,26 @@ struct PanelCard: View {
                 .buttonStyle(.borderless)
             }
 
-            ToolPicker(selected: $panel.tools, available: store.availableTools)
+            ToolPicker(store: store, selected: $panel.tools)
 
             metricsBar
 
             chart
-                .frame(minHeight: panel.kind == .heatmap ? 240 : 280)
+                .frame(minHeight: panel.kind == .heatmap ? 200 : 260)
         }
         .padding(16)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Color(nsColor: .controlBackgroundColor)))
-        .overlay(
-            RoundedRectangle(cornerRadius: 16)
-                .stroke(Color.primary.opacity(0.06), lineWidth: 1)
-        )
+        .background(RoundedRectangle(cornerRadius: 16).fill(store.settings.theme.card))
+    }
+
+    private var exportBody: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(panel.title).font(.title2.weight(.semibold))
+            chart.frame(height: 360)
+        }
+        .padding(20)
+        .frame(width: 1200)
+        .background(store.settings.theme.background)
+        .preferredColorScheme(store.settings.theme.colorScheme)
     }
 
     private var metricsBar: some View {
@@ -173,9 +236,6 @@ struct PanelCard: View {
             metric("Input", totals.input)
             metric("Output", totals.output)
             metric("Total", totals.total)
-            Text("\(panel.tools.count) ferramenta(s)")
-                .font(.caption)
-                .foregroundStyle(.secondary)
             Spacer()
         }
     }
@@ -194,12 +254,7 @@ struct PanelCard: View {
     private var chart: some View {
         switch panel.kind {
         case .heatmap:
-            HeatmapView(
-                events: store.events,
-                range: store.range,
-                tools: panel.tools,
-                colorMode: panel.colorMode
-            )
+            HeatmapView(events: store.events, range: store.range, tools: panel.tools, colorMode: panel.colorMode, settings: store.settings)
         case .line:
             SeriesChart(store: store, panel: panel, mark: .line)
         case .bar:
@@ -213,62 +268,54 @@ struct PanelCard: View {
 }
 
 struct ToolPicker: View {
+    @Bindable var store: UsageStore
     @Binding var selected: Set<ToolID>
-    var available: Set<ToolID>
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Ferramentas neste gráfico")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Stepper(
-                    "Quantidade: \(selected.count)",
-                    onIncrement: { grow() },
-                    onDecrement: { shrink() }
-                )
-                .fixedSize()
-            }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 8)], alignment: .leading, spacing: 8) {
-                ForEach(ToolID.allCases) { tool in
-                    let on = selected.contains(tool)
-                    Button {
-                        if on {
-                            selected.remove(tool)
-                        } else {
-                            selected.insert(tool)
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], alignment: .leading, spacing: 10) {
+            ForEach(visibleTools) { tool in
+                let on = selected.contains(tool)
+                let totals = Aggregation.totals(events: store.events, range: store.range, tools: [tool])
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle(isOn: Binding(
+                        get: { on },
+                        set: { enabled in
+                            store.captureBeforeEdit()
+                            if enabled {
+                                selected.insert(tool)
+                            } else if selected.count > 1 {
+                                selected.remove(tool)
+                            }
                         }
-                    } label: {
+                    )) {
                         HStack(spacing: 6) {
-                            Circle().fill(Palette.brand(for: tool)).frame(width: 8, height: 8)
+                            Circle()
+                                .fill(Palette.color(for: tool, settings: store.settings))
+                                .frame(width: 8, height: 8)
                             Text(tool.title)
                                 .lineLimit(1)
                         }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .background(
-                            Capsule().fill(on ? Palette.brand(for: tool).opacity(0.18) : Color.primary.opacity(0.05))
-                        )
                     }
-                    .buttonStyle(.plain)
-                    .opacity(available.contains(tool) || available.isEmpty ? 1 : 0.45)
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    HStack(spacing: 8) {
+                        Text("in \(compact(totals.input))")
+                        Text("out \(compact(totals.output))")
+                    }
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .padding(.leading, 2)
                 }
             }
         }
     }
 
-    private func grow() {
-        let remaining = ToolID.allCases.filter { !selected.contains($0) }
-        if let next = remaining.first {
-            selected.insert(next)
+    private var visibleTools: [ToolID] {
+        let available = store.availableTools
+        if available.isEmpty {
+            return Array(ToolID.allCases.prefix(8))
         }
-    }
-
-    private func shrink() {
-        if let last = selected.sorted(by: { $0.rawValue < $1.rawValue }).last, selected.count > 1 {
-            selected.remove(last)
-        }
+        return ToolID.allCases.filter { available.contains($0) || selected.contains($0) }
     }
 }
 
@@ -303,12 +350,9 @@ struct SeriesChart: View {
             }
         }
         .chartForegroundStyleScale(domain: tools.map(\.title), range: tools.enumerated().map { index, tool in
-            Palette.seriesColor(for: tool, index: index, mode: panel.colorMode)
+            Palette.seriesColor(for: tool, index: index, mode: panel.colorMode, settings: store.settings)
         })
         .chartLegend(.visible)
-        .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 6))
-        }
     }
 }
 
@@ -320,17 +364,18 @@ struct CumulativeChart: View {
         let points = Aggregation.cumulative(
             from: Aggregation.buckets(events: store.events, range: store.range, tools: panel.tools)
         )
+        let color = Palette.seriesColor(for: panel.tools.sorted { $0.title < $1.title }.first ?? .cursor, index: 0, mode: panel.colorMode, settings: store.settings)
         Chart(points, id: \.date) { point in
             AreaMark(
                 x: .value("Quando", point.date),
                 y: .value("Acumulado", point.tokens)
             )
-            .foregroundStyle(Palette.discreteHigh.opacity(0.18))
+            .foregroundStyle(color.opacity(0.18))
             LineMark(
                 x: .value("Quando", point.date),
                 y: .value("Acumulado", point.tokens)
             )
-            .foregroundStyle(panel.colorMode == .brand ? Palette.brand(for: panel.tools.sorted { $0.title < $1.title }.first ?? .cursor) : Palette.discreteHigh)
+            .foregroundStyle(color)
         }
     }
 }
@@ -350,7 +395,7 @@ struct StackedToolChart: View {
             .foregroundStyle(by: .value("Ferramenta", point.tool.title))
         }
         .chartForegroundStyleScale(domain: tools.map(\.title), range: tools.enumerated().map { index, tool in
-            Palette.seriesColor(for: tool, index: index, mode: panel.colorMode)
+            Palette.seriesColor(for: tool, index: index, mode: panel.colorMode, settings: store.settings)
         })
     }
 }
@@ -360,42 +405,56 @@ struct HeatmapView: View {
     var range: ClosedRange<Date>
     var tools: Set<ToolID>
     var colorMode: ColorMode
+    var settings: AppSettings
     @Environment(\.colorScheme) private var colorScheme
+    @State private var width: CGFloat = 640
 
     var body: some View {
         let grid = Aggregation.heatmapCells(events: events, range: range, tools: tools)
-        let steps = Palette.heatmapSteps(for: tools, mode: colorMode, scheme: colorScheme)
-        let empty = colorScheme == .dark ? Palette.emptyDark : Palette.emptyLight
+        let steps = Palette.heatmapSteps(for: tools, mode: colorMode, settings: settings, scheme: colorScheme)
+        let empty = Palette.empty(scheme: colorScheme)
+        let labelWidth: CGFloat = 28
+        let gap: CGFloat = 3
+        let usable = max(120, width - labelWidth)
+        let cell = max(4, usable / CGFloat(max(grid.columns, 1)) - gap)
+        let canvasHeight = CGFloat(grid.rows) * (cell + gap)
         VStack(alignment: .leading, spacing: 8) {
-            GeometryReader { geo in
-                let cell = max(8, min(14, geo.size.width / CGFloat(max(grid.columns, 1)) - 2))
-                HStack(alignment: .top, spacing: 6) {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        ForEach(Array(grid.rowLabels.enumerated()), id: \.offset) { _, label in
-                            Text(label)
-                                .font(.system(size: 8))
-                                .foregroundStyle(.secondary)
-                                .frame(height: cell)
-                        }
+            HStack(alignment: .top, spacing: 6) {
+                VStack(alignment: .trailing, spacing: gap) {
+                    ForEach(Array(grid.rowLabels.enumerated()), id: \.offset) { _, label in
+                        Text(label)
+                            .font(.system(size: 8))
+                            .foregroundStyle(.secondary)
+                            .frame(width: labelWidth, height: cell, alignment: .trailing)
                     }
-                    Canvas { context, _ in
-                        for item in grid.cells {
-                            let x = CGFloat(item.weekIndex) * (cell + 2)
-                            let y = CGFloat(item.rowIndex) * (cell + 2)
-                            let rect = CGRect(x: x, y: y, width: cell, height: cell)
-                            let color: Color
-                            if item.tokens < 0 {
-                                color = empty.opacity(0.25)
-                            } else {
-                                color = Palette.fill(tokens: item.tokens, maxTokens: grid.max, steps: steps, empty: empty)
-                            }
-                            context.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(color))
-                        }
-                    }
-                    .frame(width: CGFloat(grid.columns) * (cell + 2), height: CGFloat(grid.rows) * (cell + 2))
                 }
+                Canvas { context, size in
+                    let liveCell = max(4, size.width / CGFloat(max(grid.columns, 1)) - gap)
+                    for item in grid.cells {
+                        let x = CGFloat(item.weekIndex) * (liveCell + gap)
+                        let y = CGFloat(item.rowIndex) * (liveCell + gap)
+                        let rect = CGRect(x: x, y: y, width: liveCell, height: liveCell)
+                        let color: Color
+                        if item.tokens < 0 {
+                            color = empty.opacity(0.25)
+                        } else {
+                            color = Palette.fill(tokens: item.tokens, maxTokens: grid.max, steps: steps, empty: empty)
+                        }
+                        context.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(color))
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: canvasHeight, maxHeight: canvasHeight)
             }
-            .frame(height: max(160, CGFloat(grid.rows) * 16))
+            .frame(height: canvasHeight)
+            .background(
+                GeometryReader { geo in
+                    Color.clear
+                        .onAppear { width = geo.size.width }
+                        .onChange(of: geo.size.width) { _, newWidth in
+                            width = newWidth
+                        }
+                }
+            )
             HStack(spacing: 4) {
                 Text("Menos").font(.caption2).foregroundStyle(.secondary)
                 ForEach(Array(steps.enumerated()), id: \.offset) { _, color in
@@ -404,6 +463,7 @@ struct HeatmapView: View {
                 Text("Mais").font(.caption2).foregroundStyle(.secondary)
             }
         }
+        .frame(maxWidth: .infinity)
     }
 }
 

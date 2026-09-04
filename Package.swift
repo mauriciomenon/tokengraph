@@ -15,7 +15,10 @@ let package = Package(
         ),
         .executableTarget(
             name: "TokenGrafos",
-            dependencies: ["TokenGrafosCore"]
+            dependencies: ["TokenGrafosCore"],
+            resources: [
+                .process("Resources"),
+            ]
         ),
         .testTarget(
             name: "TokenGrafosTests",

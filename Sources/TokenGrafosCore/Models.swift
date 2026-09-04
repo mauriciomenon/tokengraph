@@ -2,12 +2,10 @@ import Foundation
 import SwiftUI
 
 public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hashable {
-    case claude
-    case codex
-    case cursor
-    case opencode
-    case pi
-    case gemini
+    case claude, codex, cursor, opencode, pi, gemini
+    case omp, agy, hermes, grok, mimo, codewhale
+    case vscode, cursorAgent, qcoder, devin, minicode, kimi
+    case ccswitch, openclaude
 
     public var id: String { rawValue }
 
@@ -19,16 +17,97 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .opencode: "Open Code"
         case .pi: "Pi"
         case .gemini: "Gemini CLI"
+        case .omp: "Oh My Pi / OMP"
+        case .agy: "Agy"
+        case .hermes: "Hermes"
+        case .grok: "Grok"
+        case .mimo: "Mimo"
+        case .codewhale: "CodeWhale"
+        case .vscode: "VS Code"
+        case .cursorAgent: "Cursor Agent"
+        case .qcoder: "QCoder"
+        case .devin: "Devin"
+        case .minicode: "MiniCode"
+        case .kimi: "Kimi"
+        case .ccswitch: "CCSwitch"
+        case .openclaude: "OpenClaude"
+        }
+    }
+
+    public var defaultHex: UInt32 {
+        switch self {
+        case .claude: 0xD97757
+        case .codex: 0x4F46E5
+        case .cursor: 0xF97316
+        case .opencode: 0x22D3EE
+        case .pi: 0x10B981
+        case .gemini: 0x4285F4
+        case .omp: 0xF43F5E
+        case .agy: 0xA855F7
+        case .hermes: 0xEAB308
+        case .grok: 0xA3A3A3
+        case .mimo: 0x14B8A6
+        case .codewhale: 0x0EA5E9
+        case .vscode: 0x007ACC
+        case .cursorAgent: 0xFB923C
+        case .qcoder: 0x84CC16
+        case .devin: 0x6366F1
+        case .minicode: 0xF59E0B
+        case .kimi: 0xF472B6
+        case .ccswitch: 0x94A3B8
+        case .openclaude: 0xEA580C
+        }
+    }
+
+    public var sessionRoots: [URL] {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        switch self {
+        case .claude:
+            return [home.appendingPathComponent(".claude/projects"), home.appendingPathComponent(".config/claude/projects")]
+        case .codex:
+            return [home.appendingPathComponent(".codex/sessions")]
+        case .cursor:
+            return []
+        case .opencode:
+            return [home.appendingPathComponent(".local/share/opencode")]
+        case .pi:
+            return [home.appendingPathComponent(".pi/agent/sessions")]
+        case .gemini:
+            return [home.appendingPathComponent(".gemini/tmp")]
+        case .omp:
+            return [home.appendingPathComponent(".omp/agent/sessions")]
+        case .agy:
+            return [home.appendingPathComponent(".agy")]
+        case .hermes:
+            return [home.appendingPathComponent(".hermes/sessions")]
+        case .grok:
+            return [home.appendingPathComponent(".grok/memtrace"), home.appendingPathComponent(".grok/sessions")]
+        case .mimo:
+            return [home.appendingPathComponent(".mimo"), home.appendingPathComponent(".mimocode")]
+        case .codewhale:
+            return [home.appendingPathComponent(".codewhale/sessions")]
+        case .vscode:
+            return [home.appendingPathComponent("Library/Application Support/Code/User/globalStorage/github.copilot-chat")]
+        case .cursorAgent:
+            return [home.appendingPathComponent(".local/share/cursor-agent")]
+        case .qcoder:
+            return [home.appendingPathComponent(".qcoder")]
+        case .devin:
+            return [home.appendingPathComponent(".devin")]
+        case .minicode:
+            return [home.appendingPathComponent(".minicode")]
+        case .kimi:
+            return [home.appendingPathComponent(".kimi/sessions"), home.appendingPathComponent(".kimi/user-history")]
+        case .ccswitch:
+            return [home.appendingPathComponent(".ccswitch"), home.appendingPathComponent(".config/ccswitch")]
+        case .openclaude:
+            return [home.appendingPathComponent(".openclaude"), home.appendingPathComponent(".config/openclaude")]
         }
     }
 }
 
 public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
-    case heatmap
-    case line
-    case bar
-    case cumulative
-    case stackedTools
+    case heatmap, line, bar, cumulative, stackedTools
 
     public var id: String { rawValue }
 
@@ -41,31 +120,44 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         case .stackedTools: "Barras por ferramenta"
         }
     }
+
+    public var symbol: String {
+        switch self {
+        case .heatmap: "square.grid.3x3"
+        case .line: "chart.xyaxis.line"
+        case .bar: "chart.bar"
+        case .cumulative: "chart.line.uptrend.xyaxis"
+        case .stackedTools: "chart.bar.doc.horizontal"
+        }
+    }
 }
 
 public enum ColorMode: String, CaseIterable, Identifiable, Codable, Sendable {
-    case discrete
     case brand
+    case discreteBlue
+    case discreteGreen
+    case github
+    case fire
+    case ice
+    case mono
 
     public var id: String { rawValue }
 
     public var title: String {
         switch self {
-        case .discrete: "Discreto (1–2 cores)"
         case .brand: "Cores das ferramentas"
+        case .discreteBlue: "Discreto azul"
+        case .discreteGreen: "Discreto verde"
+        case .github: "GitHub"
+        case .fire: "Fogo"
+        case .ice: "Gelo"
+        case .mono: "Mono"
         }
     }
 }
 
-public enum PeriodPreset: String, CaseIterable, Identifiable, Sendable {
-    case day
-    case week
-    case fifteenDays
-    case month
-    case threeMonths
-    case sixMonths
-    case year
-    case custom
+public enum PeriodPreset: String, CaseIterable, Identifiable, Codable, Sendable {
+    case day, week, fifteenDays, month, threeMonths, sixMonths, year, custom
 
     public var id: String { rawValue }
 
@@ -96,7 +188,7 @@ public enum PeriodPreset: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-public struct TokenEvent: Sendable, Hashable {
+public struct TokenEvent: Sendable, Hashable, Codable {
     public var date: Date
     public var tool: ToolID
     public var model: String
@@ -105,15 +197,7 @@ public struct TokenEvent: Sendable, Hashable {
     public var cache: Int
     public var total: Int
 
-    public init(
-        date: Date,
-        tool: ToolID,
-        model: String = "",
-        input: Int,
-        output: Int,
-        cache: Int = 0,
-        total: Int
-    ) {
+    public init(date: Date, tool: ToolID, model: String = "", input: Int, output: Int, cache: Int = 0, total: Int) {
         self.date = date
         self.tool = tool
         self.model = model
@@ -124,20 +208,14 @@ public struct TokenEvent: Sendable, Hashable {
     }
 }
 
-public struct ChartPanel: Identifiable, Equatable, Sendable {
+public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
     public var id: UUID
     public var title: String
     public var kind: ChartKind
     public var tools: Set<ToolID>
     public var colorMode: ColorMode
 
-    public init(
-        id: UUID = UUID(),
-        title: String,
-        kind: ChartKind,
-        tools: Set<ToolID>,
-        colorMode: ColorMode
-    ) {
+    public init(id: UUID = UUID(), title: String, kind: ChartKind, tools: Set<ToolID>, colorMode: ColorMode) {
         self.id = id
         self.title = title
         self.kind = kind
@@ -150,12 +228,18 @@ public struct ToolStatus: Sendable, Equatable {
     public var tool: ToolID
     public var available: Bool
     public var eventCount: Int
+    public var input: Int
+    public var output: Int
+    public var total: Int
     public var warning: String?
 
-    public init(tool: ToolID, available: Bool, eventCount: Int, warning: String? = nil) {
+    public init(tool: ToolID, available: Bool, eventCount: Int, input: Int = 0, output: Int = 0, total: Int = 0, warning: String? = nil) {
         self.tool = tool
         self.available = available
         self.eventCount = eventCount
+        self.input = input
+        self.output = output
+        self.total = total
         self.warning = warning
     }
 }
@@ -164,9 +248,7 @@ public struct TimeBucket: Identifiable, Sendable, Hashable {
     public var date: Date
     public var tool: ToolID
     public var tokens: Int
-
     public var id: String { "\(tool.rawValue)-\(date.timeIntervalSince1970)" }
-
     public init(date: Date, tool: ToolID, tokens: Int) {
         self.date = date
         self.tool = tool
@@ -179,9 +261,7 @@ public struct HeatmapCell: Identifiable, Sendable, Hashable {
     public var tokens: Int
     public var weekIndex: Int
     public var rowIndex: Int
-
     public var id: TimeInterval { date.timeIntervalSince1970 }
-
     public init(date: Date, tokens: Int, weekIndex: Int, rowIndex: Int) {
         self.date = date
         self.tokens = tokens
@@ -195,42 +275,24 @@ public enum BucketGranularity: Sendable {
     case day
 }
 
+public struct UISnapshot: Equatable, Sendable {
+    public var panels: [ChartPanel]
+    public var preset: PeriodPreset
+    public var customFrom: Date
+    public var customTo: Date
+}
+
 public extension ChartPanel {
     static func defaultLayout(available: Set<ToolID>) -> [ChartPanel] {
         let present = available.isEmpty ? Set(ToolID.allCases) : available
         let two = Array(present.prefix(2))
         let three = Array(present.prefix(3))
         return [
-            ChartPanel(
-                title: "Mapa de calor — todas",
-                kind: .heatmap,
-                tools: present,
-                colorMode: .brand
-            ),
-            ChartPanel(
-                title: "Linha — \(two.map(\.title).joined(separator: " + "))",
-                kind: .line,
-                tools: Set(two),
-                colorMode: .brand
-            ),
-            ChartPanel(
-                title: "Barras — \(three.map(\.title).joined(separator: " + "))",
-                kind: .bar,
-                tools: Set(three),
-                colorMode: .brand
-            ),
-            ChartPanel(
-                title: "Acumulado — todas",
-                kind: .cumulative,
-                tools: present,
-                colorMode: .discrete
-            ),
-            ChartPanel(
-                title: "Tokens por ferramenta",
-                kind: .stackedTools,
-                tools: present,
-                colorMode: .brand
-            ),
+            ChartPanel(title: "Mapa de calor", kind: .heatmap, tools: present, colorMode: .brand),
+            ChartPanel(title: "Linha", kind: .line, tools: Set(two), colorMode: .brand),
+            ChartPanel(title: "Barras", kind: .bar, tools: Set(three), colorMode: .brand),
+            ChartPanel(title: "Acumulado", kind: .cumulative, tools: present, colorMode: .discreteBlue),
+            ChartPanel(title: "Tokens por ferramenta", kind: .stackedTools, tools: present, colorMode: .brand),
         ]
     }
 }

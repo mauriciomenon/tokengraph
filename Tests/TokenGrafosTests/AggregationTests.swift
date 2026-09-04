@@ -28,4 +28,20 @@ struct AggregationTests {
         let cumulative = Aggregation.cumulative(from: buckets)
         #expect(cumulative.last?.tokens == 40)
     }
+
+    @Test func defaultTitlesDoNotUseTodasOrEmdash() {
+        for panel in ChartPanel.defaultLayout(available: [.cursor, .claude, .codex]) {
+            #expect(!panel.title.lowercased().contains("todas"))
+            #expect(!panel.title.contains("—"))
+            #expect(!panel.title.contains("–"))
+        }
+    }
+
+    @Test func yearPresetUsesLastTwelveMonths() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let range = Aggregation.range(preset: .year, from: now, to: now, now: now)
+        #expect(range.upperBound == now)
+        let days = range.upperBound.timeIntervalSince(range.lowerBound) / 86400
+        #expect(days > 360 && days < 370)
+    }
 }

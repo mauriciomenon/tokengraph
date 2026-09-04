@@ -28,10 +28,22 @@ enum UsageLoaders {
                 events = try PiLoader.load()
             case .gemini:
                 events = try GeminiLoader.load()
+            case .omp, .agy, .hermes, .grok, .mimo, .codewhale, .vscode, .cursorAgent, .qcoder, .devin, .minicode, .kimi, .ccswitch, .openclaude:
+                events = try ExtraJSONLLoader.load(tool)
             }
+            let input = events.reduce(0) { $0 + $1.input }
+            let output = events.reduce(0) { $0 + $1.output }
+            let total = events.reduce(0) { $0 + $1.total }
             return (
                 events,
-                ToolStatus(tool: tool, available: !events.isEmpty, eventCount: events.count)
+                ToolStatus(
+                    tool: tool,
+                    available: !events.isEmpty,
+                    eventCount: events.count,
+                    input: input,
+                    output: output,
+                    total: total
+                )
             )
         } catch {
             return (

@@ -1,0 +1,111 @@
+import Foundation
+
+enum AppPaths {
+    static var support: URL {
+        let url = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/TokenGrafos")
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    static var portable: URL {
+        let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".tokengrafos")
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    static var settingsFile: URL { support.appendingPathComponent("settings.json") }
+    static var cacheFile: URL { support.appendingPathComponent("usage-cache.json") }
+    static var portableCache: URL { portable.appendingPathComponent("usage-cache.json") }
+}
+
+public enum SettingsStore {
+    public static func load() -> AppSettings {
+        if let data = try? Data(contentsOf: AppPaths.settingsFile),
+           let settings = try? JSONDecoder().decode(AppSettings.self, from: data) {
+            return settings
+        }
+        return AppSettings()
+    }
+
+    public static func save(_ settings: AppSettings) {
+        if let data = try? JSONEncoder().encode(settings) {
+            try? data.write(to: AppPaths.settingsFile, options: .atomic)
+        }
+    }
+}
+
+struct FileStamp: Codable, Equatable {
+    var path: String
+    var size: Int64
+    var mtime: TimeInterval
+}
+
+struct UsageSnapshot: Codable {
+    var savedAt: Date
+    var stamps: [String: FileStamp]
+    var events: [TokenEvent]
+}
+
+enum UsageCache {
+    static func load() -> UsageSnapshot? {
+        for url in [AppPaths.cacheFile, AppPaths.portableCache] {
+            if let data = try? Data(contentsOf: url),
+               let snapshot = try? JSONDecoder().decode(UsageSnapshot.self, from: data) {
+                return snapshot
+            }
+        }
+        return nil
+    }
+
+    static func save(_ snapshot: UsageSnapshot) {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        guard let data = try? encoder.encode(snapshot) else { return }
+        try? data.write(to: AppPaths.cacheFile, options: .atomic)
+        try? data.write(to: AppPaths.portableCache, options: .atomic)
+    }
+
+    static func stamp(for url: URL) -> FileStamp? {
+        guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]) else {
+            return nil
+        }
+        return FileStamp(
+            path: url.path,
+            size: Int64(values.fileSize ?? 0),
+            mtime: values.contentModificationDate?.timeIntervalSince1970 ?? 0
+        )
+    }
+
+    static func currentStamps() -> [String: FileStamp] {
+        var stamps: [String: FileStamp] = [:]
+            for tool in ToolID.allCases {
+            for root in tool.sessionRoots where FileManager.default.fileExists(atPath: root.path) {
+                var isDir: ObjCBool = false
+                FileManager.default.fileExists(atPath: root.path, isDirectory: &isDir)
+                if !isDir.boolValue {
+                    if let stamp = stamp(for: root) {
+                        stamps[root.path] = stamp
+                    }
+                    continue
+                }
+                for file in FileWalker.files(in: root, extensions: ["jsonl", "json", "db"]) {
+                    if let stamp = stamp(for: file) {
+                        stamps[file.path] = stamp
+                    }
+                }
+            }
+        }
+        let cursorDB = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/Cursor/User/globalStorage/state.vscdb")
+        if let stamp = stamp(for: cursorDB) {
+            stamps[cursorDB.path] = stamp
+        }
+        let openDB = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".local/share/opencode/opencode.db")
+        if let stamp = stamp(for: openDB) {
+            stamps[openDB.path] = stamp
+        }
+        return stamps
+    }
+}
