@@ -1,3 +1,4 @@
+import AppKit
 import Charts
 import SwiftUI
 import TokenGrafosCore
@@ -108,7 +109,7 @@ struct SidebarView: View {
             }
 
             Section("Ferramentas neste Mac") {
-                Text("O número grande é quantidade de eventos no disco, não tokens. Abaixo: input e output.")
+                Text("O número grande é quantidade de eventos no disco, não tokens. Abaixo: IN e OUT.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                 ForEach(store.statuses, id: \.tool) { status in
@@ -125,8 +126,8 @@ struct SidebarView: View {
                                     .foregroundStyle(.secondary)
                             }
                             HStack {
-                                Text("in \(compact(status.input))")
-                                Text("out \(compact(status.output))")
+                                Text("IN \(compact(status.input))")
+                                Text("OUT \(compact(status.output))")
                             }
                             .font(.caption2.monospacedDigit())
                             .foregroundStyle(.secondary)
@@ -138,12 +139,47 @@ struct SidebarView: View {
                 }
             }
 
-            Section("Status") {
+            Section("Indicadores") {
+                let totals = store.periodTotals
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Tokens no período")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    HStack(spacing: 12) {
+                        labeledMetric("IN", totals.input)
+                        labeledMetric("OUT", totals.output)
+                        labeledMetric("TOTAL", totals.total)
+                    }
+                }
                 LabeledContent("Fonte") {
                     Text(store.loadedFromCache ? "cache" : "disco")
                 }
                 LabeledContent("Última leitura") {
                     Text(store.lastDiskRead?.formatted(date: .abbreviated, time: .shortened) ?? "—")
+                }
+                LabeledContent("Duração") {
+                    Text(scanDurationCaption)
+                }
+                LabeledContent("Cache") {
+                    Text(cacheSizeCaption)
+                }
+                LabeledContent("Próxima leitura") {
+                    Text(nextReadCaption)
+                }
+                if store.warningStatuses.isEmpty {
+                    LabeledContent("Avisos") {
+                        Text("nenhum")
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Avisos")
+                            .foregroundStyle(.secondary)
+                        ForEach(store.warningStatuses, id: \.tool) { status in
+                            Text("\(status.tool.title): \(status.warning ?? "")")
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                        }
+                    }
                 }
                 if store.isRefreshingDisk {
                     Text("Lendo disco em segundo plano…")
@@ -162,6 +198,42 @@ struct SidebarView: View {
         formatter.dateStyle = .short
         formatter.timeStyle = .short
         return "\(formatter.string(from: range.lowerBound)) → \(formatter.string(from: range.upperBound))"
+    }
+
+    private var scanDurationCaption: String {
+        guard let duration = store.lastScanDuration else { return "—" }
+        let source = store.lastScanUsedCache ? "cache" : "disco"
+        if duration < 1 {
+            return "\(Int((duration * 1000).rounded())) ms (\(source))"
+        }
+        return String(format: "%.1f s (%@)", duration, source)
+    }
+
+    private var cacheSizeCaption: String {
+        if store.cacheByteCount <= 0 {
+            return "—"
+        }
+        return store.cacheByteCount.formatted(.byteCount(style: .file))
+    }
+
+    private var nextReadCaption: String {
+        if store.isRefreshingDisk {
+            return "em andamento"
+        }
+        if store.lastDiskRead == nil {
+            return "disco completo"
+        }
+        return "incremental, se o disco não mudou"
+    }
+
+    private func labeledMetric(_ title: String, _ value: Int) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            Text(compact(value))
+                .font(.headline.monospacedDigit())
+        }
     }
 }
 
@@ -213,7 +285,7 @@ struct PanelCard: View {
             metricsBar
 
             chart
-                .frame(minHeight: panel.kind == .heatmap ? 200 : 260)
+                .frame(minHeight: panel.kind == .heatmap ? 120 : 260)
         }
         .padding(16)
         .background(RoundedRectangle(cornerRadius: 16).fill(store.settings.theme.card))
@@ -270,44 +342,66 @@ struct PanelCard: View {
 struct ToolPicker: View {
     @Bindable var store: UsageStore
     @Binding var selected: Set<ToolID>
+    private static let columnGap: CGFloat = 16
+    private static let switchWidth: CGFloat = 36
+    private static let dotWidth: CGFloat = 8
+    private static let innerGap: CGFloat = 6
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], alignment: .leading, spacing: 10) {
+        let nameWidth = Self.uniformNameWidth(for: visibleTools)
+        let columnWidth = Self.dotWidth + Self.innerGap + nameWidth + Self.innerGap + Self.switchWidth
+        LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: columnWidth, maximum: columnWidth), spacing: Self.columnGap)],
+            alignment: .leading,
+            spacing: 12
+        ) {
             ForEach(visibleTools) { tool in
                 let on = selected.contains(tool)
                 let totals = Aggregation.totals(events: store.events, range: store.range, tools: [tool])
                 VStack(alignment: .leading, spacing: 4) {
-                    Toggle(isOn: Binding(
-                        get: { on },
-                        set: { enabled in
-                            store.captureBeforeEdit()
-                            if enabled {
-                                selected.insert(tool)
-                            } else if selected.count > 1 {
-                                selected.remove(tool)
+                    HStack(spacing: Self.innerGap) {
+                        Circle()
+                            .fill(Palette.color(for: tool, settings: store.settings))
+                            .frame(width: Self.dotWidth, height: Self.dotWidth)
+                        Text(tool.title)
+                            .lineLimit(1)
+                            .frame(width: nameWidth, alignment: .leading)
+                        Toggle("Selecionar \(tool.title)", isOn: Binding(
+                            get: { on },
+                            set: { enabled in
+                                store.captureBeforeEdit()
+                                if enabled {
+                                    selected.insert(tool)
+                                } else if selected.count > 1 {
+                                    selected.remove(tool)
+                                }
                             }
-                        }
-                    )) {
-                        HStack(spacing: 6) {
-                            Circle()
-                                .fill(Palette.color(for: tool, settings: store.settings))
-                                .frame(width: 8, height: 8)
-                            Text(tool.title)
-                                .lineLimit(1)
-                        }
+                        ))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        .frame(width: Self.switchWidth, alignment: .trailing)
                     }
-                    .toggleStyle(.switch)
-                    .controlSize(.small)
                     HStack(spacing: 8) {
-                        Text("in \(compact(totals.input))")
-                        Text("out \(compact(totals.output))")
+                        Text("IN \(compact(totals.input))")
+                        Text("OUT \(compact(totals.output))")
                     }
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
-                    .padding(.leading, 2)
+                    .frame(width: nameWidth, alignment: .leading)
+                    .padding(.leading, Self.dotWidth + Self.innerGap)
                 }
+                .frame(width: columnWidth, alignment: .leading)
             }
         }
+    }
+
+    private static func uniformNameWidth(for tools: [ToolID]) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        let widest = tools.map { tool in
+            (tool.title as NSString).size(withAttributes: [.font: font]).width
+        }.max() ?? 80
+        return ceil(widest)
     }
 
     private var visibleTools: [ToolID] {
@@ -413,10 +507,11 @@ struct HeatmapView: View {
         let grid = Aggregation.heatmapCells(events: events, range: range, tools: tools)
         let steps = Palette.heatmapSteps(for: tools, mode: colorMode, settings: settings, scheme: colorScheme)
         let empty = Palette.empty(scheme: colorScheme)
-        let labelWidth: CGFloat = 28
-        let gap: CGFloat = 3
-        let usable = max(120, width - labelWidth)
-        let cell = max(4, usable / CGFloat(max(grid.columns, 1)) - gap)
+        let labelWidth = CGFloat(HeatmapLayout.labelWidth)
+        let gap = CGFloat(HeatmapLayout.gap)
+        let usable = max(120, width - labelWidth - 6)
+        let cell = CGFloat(HeatmapLayout.cellSize(availableWidth: Double(usable), columns: grid.columns))
+        let canvasWidth = CGFloat(grid.columns) * (cell + gap)
         let canvasHeight = CGFloat(grid.rows) * (cell + gap)
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 6) {
@@ -428,12 +523,11 @@ struct HeatmapView: View {
                             .frame(width: labelWidth, height: cell, alignment: .trailing)
                     }
                 }
-                Canvas { context, size in
-                    let liveCell = max(4, size.width / CGFloat(max(grid.columns, 1)) - gap)
+                Canvas { context, _ in
                     for item in grid.cells {
-                        let x = CGFloat(item.weekIndex) * (liveCell + gap)
-                        let y = CGFloat(item.rowIndex) * (liveCell + gap)
-                        let rect = CGRect(x: x, y: y, width: liveCell, height: liveCell)
+                        let x = CGFloat(item.weekIndex) * (cell + gap)
+                        let y = CGFloat(item.rowIndex) * (cell + gap)
+                        let rect = CGRect(x: x, y: y, width: cell, height: cell)
                         let color: Color
                         if item.tokens < 0 {
                             color = empty.opacity(0.25)
@@ -443,9 +537,10 @@ struct HeatmapView: View {
                         context.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(color))
                     }
                 }
-                .frame(maxWidth: .infinity, minHeight: canvasHeight, maxHeight: canvasHeight)
+                .frame(width: canvasWidth, height: canvasHeight)
             }
-            .frame(height: canvasHeight)
+            .frame(height: canvasHeight, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 GeometryReader { geo in
                     Color.clear
@@ -463,7 +558,7 @@ struct HeatmapView: View {
                 Text("Mais").font(.caption2).foregroundStyle(.secondary)
             }
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

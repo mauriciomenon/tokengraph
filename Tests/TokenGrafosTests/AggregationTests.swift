@@ -44,4 +44,12 @@ struct AggregationTests {
         let days = range.upperBound.timeIntervalSince(range.lowerBound) / 86400
         #expect(days > 360 && days < 370)
     }
+
+    @Test func heatmapCellsDoNotGrowWithSpareWidth() {
+        let wide = HeatmapLayout.cellSize(availableWidth: 1800, columns: 53)
+        #expect(wide == HeatmapLayout.idealCell)
+        let tight = HeatmapLayout.cellSize(availableWidth: 400, columns: 53)
+        #expect(tight < HeatmapLayout.idealCell)
+        #expect(tight >= HeatmapLayout.minCell)
+    }
 }

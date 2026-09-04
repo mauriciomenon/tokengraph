@@ -66,6 +66,13 @@ enum UsageCache {
         try? data.write(to: AppPaths.portableCache, options: .atomic)
     }
 
+    static func sizeOnDisk() -> Int64 {
+        [AppPaths.cacheFile, AppPaths.portableCache].reduce(0) { sum, url in
+            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+            return sum + Int64(size)
+        }
+    }
+
     static func stamp(for url: URL) -> FileStamp? {
         guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]) else {
             return nil
@@ -79,7 +86,7 @@ enum UsageCache {
 
     static func currentStamps() -> [String: FileStamp] {
         var stamps: [String: FileStamp] = [:]
-            for tool in ToolID.allCases {
+        for tool in ToolID.allCases {
             for root in tool.sessionRoots where FileManager.default.fileExists(atPath: root.path) {
                 var isDir: ObjCBool = false
                 FileManager.default.fileExists(atPath: root.path, isDirectory: &isDir)

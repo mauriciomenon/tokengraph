@@ -137,6 +137,19 @@ public enum Aggregation {
     }
 }
 
+public enum HeatmapLayout {
+    public static let idealCell = 11.0
+    public static let minCell = 4.0
+    public static let gap = 3.0
+    public static let labelWidth = 28.0
+
+    public static func cellSize(availableWidth: Double, columns: Int) -> Double {
+        let count = Double(max(columns, 1))
+        let fitted = availableWidth / count - gap
+        return min(idealCell, max(minCell, fitted))
+    }
+}
+
 private struct BucketKey: Hashable {
     var date: Date
     var tool: ToolID

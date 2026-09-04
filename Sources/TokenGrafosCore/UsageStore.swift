@@ -10,6 +10,9 @@ public final class UsageStore {
     public var loadedFromCache = false
     public var lastDiskRead: Date?
     public var lastError: String?
+    public var lastScanDuration: TimeInterval?
+    public var lastScanUsedCache = false
+    public var cacheByteCount: Int64 = 0
     public var preset: PeriodPreset = .year
     public var customFrom: Date = Calendar.current.date(byAdding: .year, value: -1, to: Date()) ?? Date()
     public var customTo: Date = Date()
@@ -31,6 +34,14 @@ public final class UsageStore {
 
     public var canUndo: Bool { !undoStack.isEmpty }
 
+    public var periodTotals: (input: Int, output: Int, total: Int) {
+        Aggregation.totals(events: events, range: range, tools: Set(ToolID.allCases))
+    }
+
+    public var warningStatuses: [ToolStatus] {
+        statuses.filter { $0.warning != nil }
+    }
+
     public init() {
         panels = ChartPanel.defaultLayout(available: Set(ToolID.allCases))
         applyPreset(.year)
@@ -42,6 +53,7 @@ public final class UsageStore {
             statuses = statuses(from: cache.events)
             loadedFromCache = true
             lastDiskRead = cache.savedAt
+            cacheByteCount = UsageCache.sizeOnDisk()
             seedPanelsIfNeeded()
         }
         await refreshFromDisk(force: false)
@@ -64,6 +76,7 @@ public final class UsageStore {
     public func refreshFromDisk(force: Bool) async {
         isRefreshingDisk = true
         lastError = nil
+        let started = Date()
         let stamps = UsageCache.currentStamps()
         if !force, let cache = UsageCache.load(), cache.stamps == stamps {
             events = cache.events
@@ -71,6 +84,7 @@ public final class UsageStore {
             loadedFromCache = true
             lastDiskRead = cache.savedAt
             seedPanelsIfNeeded()
+            recordScan(started: started, usedCache: true)
             isRefreshingDisk = false
             redraw()
             return
@@ -84,6 +98,7 @@ public final class UsageStore {
         lastDiskRead = Date()
         UsageCache.save(UsageSnapshot(savedAt: lastDiskRead ?? Date(), stamps: stamps, events: loaded.events))
         seedPanelsIfNeeded()
+        recordScan(started: started, usedCache: false)
         isRefreshingDisk = false
         redraw()
     }
@@ -136,6 +151,12 @@ public final class UsageStore {
         settings.collections.append(collection)
         settings.activeCollectionID = collection.id
         saveSettings()
+    }
+
+    private func recordScan(started: Date, usedCache: Bool) {
+        lastScanDuration = Date().timeIntervalSince(started)
+        lastScanUsedCache = usedCache
+        cacheByteCount = UsageCache.sizeOnDisk()
     }
 
     private func seedPanelsIfNeeded() {
