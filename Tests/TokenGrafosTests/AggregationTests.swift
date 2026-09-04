@@ -1,0 +1,31 @@
+import Foundation
+import Testing
+@testable import TokenGrafosCore
+
+struct AggregationTests {
+    @Test func customRangeKeepsDateAndTime() {
+        let from = Date(timeIntervalSince1970: 1_700_000_000)
+        let to = Date(timeIntervalSince1970: 1_700_086_400)
+        let range = Aggregation.range(preset: .custom, from: from, to: to)
+        #expect(range.lowerBound == from)
+        #expect(range.upperBound == to)
+    }
+
+    @Test func hourGranularityForShortWindows() {
+        let now = Date()
+        let range = now.addingTimeInterval(-3600 * 12)...now
+        #expect(Aggregation.granularity(for: range) == .hour)
+    }
+
+    @Test func cumulativeSumsAllTools() {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let events = [
+            TokenEvent(date: start, tool: .cursor, input: 10, output: 5, total: 15),
+            TokenEvent(date: start.addingTimeInterval(3600), tool: .claude, input: 20, output: 5, total: 25),
+        ]
+        let range = start...start.addingTimeInterval(7200)
+        let buckets = Aggregation.buckets(events: events, range: range, tools: [.cursor, .claude])
+        let cumulative = Aggregation.cumulative(from: buckets)
+        #expect(cumulative.last?.tokens == 40)
+    }
+}
