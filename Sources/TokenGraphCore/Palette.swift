@@ -14,9 +14,7 @@ public enum Palette {
             if tools.count == 1, let tool = tools.first {
                 return ramp(from: color(for: tool, settings: settings), dark: scheme == .dark)
             }
-            return scheme == .dark
-                ? [Color(hex: 0x14532D), Color(hex: 0x16A34A), Color(hex: 0x4ADE80), Color(hex: 0xBBF7D0)]
-                : [Color(hex: 0xBBF7D0), Color(hex: 0x4ADE80), Color(hex: 0x16A34A), Color(hex: 0x14532D)]
+            return settings.theme.heatmapSteps(for: scheme)
         case .discreteBlue:
             return scheme == .dark
                 ? [Color(hex: 0x1E3A8A), Color(hex: 0x60A5FA)]

@@ -2,21 +2,46 @@ import Foundation
 
 enum AppPaths {
     static var support: URL {
-        let url = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/TokenGrafos")
-        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url
+        let neu = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/TokenGraph")
+        migrate(
+            from: FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent("Library/Application Support/TokenGrafos"),
+            to: neu
+        )
+        try? FileManager.default.createDirectory(at: neu, withIntermediateDirectories: true)
+        return neu
     }
 
     static var portable: URL {
-        let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".tokengrafos")
-        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url
+        let neu = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".tokengraph")
+        migrate(
+            from: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".tokengrafos"),
+            to: neu
+        )
+        try? FileManager.default.createDirectory(at: neu, withIntermediateDirectories: true)
+        return neu
     }
 
     static var settingsFile: URL { support.appendingPathComponent("settings.json") }
     static var cacheFile: URL { support.appendingPathComponent("usage-cache.json") }
     static var portableCache: URL { portable.appendingPathComponent("usage-cache.json") }
+
+    private static func migrate(from old: URL, to neu: URL) {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: old.path) else { return }
+        if !fm.fileExists(atPath: neu.path) {
+            try? fm.moveItem(at: old, to: neu)
+            return
+        }
+        for name in ["settings.json", "usage-cache.json"] {
+            let destination = neu.appendingPathComponent(name)
+            let source = old.appendingPathComponent(name)
+            if !fm.fileExists(atPath: destination.path), fm.fileExists(atPath: source.path) {
+                try? fm.copyItem(at: source, to: destination)
+            }
+        }
+    }
 }
 
 public enum SettingsStore {
@@ -35,13 +60,15 @@ public enum SettingsStore {
     }
 }
 
-struct FileStamp: Codable, Equatable {
+struct FileStamp: Codable, Equatable, Sendable {
     var path: String
     var size: Int64
     var mtime: TimeInterval
 }
 
-struct UsageSnapshot: Codable {
+struct UsageSnapshot: Codable, Sendable {
+    static let currentVersion = 2
+    var version: Int = UsageSnapshot.currentVersion
     var savedAt: Date
     var stamps: [String: FileStamp]
     var events: [TokenEvent]
@@ -51,7 +78,8 @@ enum UsageCache {
     static func load() -> UsageSnapshot? {
         for url in [AppPaths.cacheFile, AppPaths.portableCache] {
             if let data = try? Data(contentsOf: url),
-               let snapshot = try? JSONDecoder().decode(UsageSnapshot.self, from: data) {
+               let snapshot = try? JSONDecoder().decode(UsageSnapshot.self, from: data),
+               snapshot.version == UsageSnapshot.currentVersion {
                 return snapshot
             }
         }
@@ -59,9 +87,7 @@ enum UsageCache {
     }
 
     static func save(_ snapshot: UsageSnapshot) {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        guard let data = try? encoder.encode(snapshot) else { return }
+        guard let data = try? JSONEncoder().encode(snapshot) else { return }
         try? data.write(to: AppPaths.cacheFile, options: .atomic)
         try? data.write(to: AppPaths.portableCache, options: .atomic)
     }

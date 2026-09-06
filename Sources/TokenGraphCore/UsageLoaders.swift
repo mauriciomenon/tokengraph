@@ -28,6 +28,8 @@ enum UsageLoaders {
                 events = try PiLoader.load()
             case .gemini:
                 events = try GeminiLoader.load()
+            case .zcode:
+                events = try ZcodeLoader.load()
             case .omp, .agy, .hermes, .grok, .mimo, .codewhale, .vscode, .cursorAgent, .qcoder, .devin, .minicode, .kimi, .ccswitch, .openclaude, .cline, .continueAgent, .factory, .kiro, .openclaw, .qwen, .roo, .copilot, .aider, .kilocode, .minimax, .augment, .codeium, .ccMirror, .windsurf, .amp:
                 events = try ExtraJSONLLoader.load(tool)
             }
@@ -476,6 +478,52 @@ enum GeminiLoader {
             }
         }
         return events
+    }
+}
+
+enum ZcodeLoader {
+    static func load() throws -> [TokenEvent] {
+        let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".zcode/cli/agents")
+        guard FileManager.default.fileExists(atPath: root.path) else { return [] }
+        var events: [TokenEvent] = []
+        for file in FileWalker.files(in: root, extensions: ["jsonl"]) {
+            var currentModel = ""
+            FileWalker.forEachJSONL(in: file) { line in
+                guard let object = JSONValue.object(JSONValue.parse(Data(line.utf8))) else { return }
+                if let event = process(line: object, currentModel: &currentModel) {
+                    events.append(event)
+                }
+            }
+        }
+        return events
+    }
+
+    static func process(line object: [String: Any], currentModel: inout String) -> TokenEvent? {
+        let payload = JSONValue.object(object["payload"]) ?? [:]
+        if let model = JSONValue.string(payload["model"]) {
+            currentModel = model
+        } else if let modelObject = JSONValue.object(payload["model"]), let model = JSONValue.string(modelObject["modelId"]) {
+            currentModel = model
+        } else if let ref = JSONValue.object(payload["modelRef"]), let model = JSONValue.string(ref["modelId"]) {
+            currentModel = model
+        }
+        guard JSONValue.string(object["type"]) == "model_complete",
+              let usage = JSONValue.object(payload["usage"]),
+              let date = JSONValue.date(object["timestamp"]) else { return nil }
+        let input = JSONValue.int(usage["inputTokens"]) ?? 0
+        let output = JSONValue.int(usage["outputTokens"]) ?? 0
+        let cache = (JSONValue.int(usage["cacheReadTokens"]) ?? 0) + (JSONValue.int(usage["cacheWriteTokens"]) ?? 0)
+        let total = JSONValue.int(usage["totalTokens"]) ?? (input + output + cache)
+        guard total > 0 else { return nil }
+        return TokenEvent(
+            date: date,
+            tool: .zcode,
+            model: currentModel,
+            input: input,
+            output: output,
+            cache: cache,
+            total: total
+        )
     }
 }
 

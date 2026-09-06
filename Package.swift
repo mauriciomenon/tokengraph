@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "TokenGrafos",
+    name: "TokenGraph",
     platforms: [
         .macOS(.v14),
     ],
@@ -11,19 +11,19 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "TokenGrafosCore"
+            name: "TokenGraphCore"
         ),
         .executableTarget(
             name: "TokenGraph",
-            dependencies: ["TokenGrafosCore"],
-            path: "Sources/TokenGrafos",
+            dependencies: ["TokenGraphCore"],
+            path: "Sources/TokenGraph",
             resources: [
                 .process("Resources"),
             ]
         ),
         .testTarget(
-            name: "TokenGrafosTests",
-            dependencies: ["TokenGrafosCore"]
+            name: "TokenGraphTests",
+            dependencies: ["TokenGraphCore"]
         ),
     ]
 )

@@ -1,8 +1,8 @@
 import SwiftUI
-import TokenGrafosCore
+import TokenGraphCore
 
 @main
-struct TokenGrafosApp: App {
+struct TokenGraphApp: App {
     @State private var store = UsageStore()
 
     var body: some Scene {
@@ -28,6 +28,10 @@ struct TokenGrafosApp: App {
                 Button("Novo mapa de calor") { store.addPanel(kind: .heatmap) }
                 Button("Nova linha") { store.addPanel(kind: .line) }
                 Button("Novas barras") { store.addPanel(kind: .bar) }
+                Button("Novo acumulado") { store.addPanel(kind: .cumulative) }
+                Button("Novas barras por ferramenta") { store.addPanel(kind: .stackedTools) }
+                Button("Novas barras por modelo") { store.addPanel(kind: .models) }
+                Button("Novas linhas por modelo") { store.addPanel(kind: .modelLines) }
                 Divider()
                 Button("Redesenhar") { store.redraw() }
                 Button("Atualizar dados do disco") {

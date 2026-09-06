@@ -1,0 +1,58 @@
+## Learned User Preferences
+
+- Nunca instalar nem usar `gh` ou `glab`; git, push e tags só por SSH. OAuth só como último recurso.
+- Rótulos de tokens sempre em maiúsculas: IN, OUT e TOTAL.
+- Nunca usar travessão (em dash) na interface ou em títulos.
+- Não implementar um pedido pela metade; concluir todos os itens pendentes antes de parar.
+- Não fazer alterações não solicitadas: mexer só no que foi pedido; se tamanho, posição ou cor mudaram sem pedido, é erro.
+- Ao corrigir um problema, varrer o app inteiro atrás do mesmo padrão ("onde mais isso acontece?"); não corrigir só o ponto reclamado.
+- Versionamento permanece 0.x para sempre; cada rodada sobe o minor e é proibido ir a 1.0.
+- Células do heatmap ficam quadradas e preenchem a largura disponível com teto maxCell=24 (ano preenche; ranges curtos não viram mega quadrados); não aumentar o tamanho sem pedido; incluir banner estilo slopmeter com IN/OUT/TOTAL; heatmap é o cartão de visita e não pode encolher nem ficar menor que os cabeçalhos.
+- Granularidade adapta ao range: até 92 dias (1 dia a 3 meses) é por HORA (heatmap vira grade dia×hora e preenche), acima é por dia; testado em granularityAdaptsToRangeLength.
+- Testes nunca leem o settings.json real: UsageStore(settings: AppSettings()) em todos; caso contrário os toggles que o usuário mexe no app quebram os testes.
+- Formato de tokens: estilo `180.5M` / `85.6B` / `1.0k`, ponto decimal, uma casa, sufixo k/M/B; proibido vírgula, notação científica e palavras tipo "milhões".
+- IN/OUT/TOTAL não pode aparecer duplicado no mesmo painel: heatmap usa só o banner, sem a barra de métricas genérica.
+- Toggle "Esconder zerados" fica na linha do topo do painel (junto de Escala customizada e Exportar), não ao lado do seletor.
+- Chips de ferramenta compactos; nada de cartões gigantes.
+- Totais exibidos têm que corresponder às ferramentas selecionadas; recalcular totais em passe único (totalsByTool), nunca 36 filtros por painel (trava com 400k+ eventos).
+- Cores do gráfico de modelos são neutras (sem cor de ferramenta); modelos em colunas usando a largura, não empilhados para baixo.
+- Gráfico de modelos nunca mostra grupo "sem modelo"/nulo; normalizar nomes (minúsculas, sem prefixo de provedor tipo zai-org/, sem sufixo :free, sem sufixo de data -YYYYMMDD); corte fixo de 1% do total e limite de colunas configurável em Settings (5 a 12, padrão 12), nunca controle no gráfico.
+- Cache de 48MB+: load, save e currentStamps sempre fora da thread principal (Task.detached); snapshot tem version para invalidar cache velho.
+- Agregações passam pelos métodos memoizados do UsageStore (store.buckets/totals/totalsByTool/modelBars/modelGrandTotal/heatmapCells/insights/resolvedRange), nunca Aggregation direto com store.events; caches são @ObservationIgnored e limpos no didSet de events. Sem isso a UI fica lenta e mostra frames velhos (preset/caption/gráficos fora de sincronia).
+- Dentro de Aggregation: floor de data e startOfDay com cache por dia/hora (nunca calendar.dateComponents por evento); normalizedModel com cache por nome único; hover só atualiza @State quando o bucket snapped muda.
+- Chips com largura fixa e conteúdo truncado; medir a linha com onGeometryChange; esconder no "Mais N" só o que não couber de verdade.
+- Totais IN/OUT/TOTAL de cada painel ficam na própria linha do cabeçalho (IN 85.5B em linha, baseline alinhado), nunca numa linha só deles; heatmap mantém o banner dele que divide a linha com semanas/pico.
+- Todos os gráficos de barra e linha têm hover com cartão de dados (RuleMark tracejada + cartão posicionado via chartOverlay, NUNCA annotation no RuleMark porque muda a escala do gráfico); barras de modelos mostram `valor · %` (base = total de modelos nomeados, fecha ~100%); empilhados por dia mostram % do dia no hover; usar proxy.plotFrame (opcional), não plotAreaFrame.
+- O tema (AppTheme) dirige a rampa do heatmap no modo brand multi-ferramenta (AppTheme.heatmapSteps), o fundo da sidebar (scrollContentBackground hidden + theme.background) e a janela de Settings (background + preferredColorScheme); trocar de tema tem que ser visível em tudo.
+- Ferramenta não instalada (sem eventos e sem sessão no disco) aparece esmaecida (opacity 0.4) e com toggle desabilitado nos chips; nunca selecionável.
+- Cada linha da sidebar tem chave liga/desliga na cor da ferramenta; desligar exclui a ferramenta de TODAS as agregações via store.activeEvents (nunca usar events cru); linha desligada fica esmaecida mas o toggle continua ativo; chips de ferramenta desligada ficam esmaecidos e desabilitados.
+- Padrão de visibilidade: ligada só se tem dados no período (zerada ou não instalada nasce DESLIGADA); overrides persistem em settings.enabledTools/disabledTools; não instalada não aparece na sidebar nem nos chips (settings.showNotInstalled, padrão off) mas é listada em Settings esmaecida com "não instalada"; zerada aparece desvanecida.
+- Ordem das ferramentas é só: por uso (totais DO PERÍODO via totalsByTool(store.range), igual em chips, sidebar e Settings), alfabética ou personalizada; proibido Set.prefix ou qualquer ordem não determinística.
+- store.range é estável (datas travadas em applyPreset, deslizadas só no refreshFromDisk); NUNCA recomputar com now por chamada, senão a deriva de tempo invalida todos os caches memoizados e a UI fica lenta e inconsistente.
+- Eixo Y dos gráficos: domínio fixo 0...max*1.1 (10% de folga, nunca auto); toggle "Log" por painel no cabeçalho (chartYScale type .log, domínio começa em 1); eixo X sempre chartXScale(domain: range) para respeitar o período selecionado; rótulos de data dd/MM (HH:mm em granularidade de hora).
+- Cache de floor de data: a chave do slot é (timeInterval + secondsFromGMT) / divisor, nunca intervalo UTC puro (mistura dias locais em fuso não-UTC).
+- refreshFromDisk tem guarda de reentrância (guard !isRefreshingDisk); nunca disparar leituras concorrentes.
+- Tema .system usa cores adaptativas (windowBackgroundColor/controlBackgroundColor/.primary); heatmapSteps(for: scheme) recebe o colorScheme.
+- Painéis padrão usam TODAS as ferramentas disponíveis (mesma seleção em todos); gráficos de modelo (barras e linhas) compartilham o mesmo store.modelBars memoizado para nunca divergir; mínimo de 5 modelos visíveis, máximo = settings.modelBarLimit (5 a 12).
+- Sidebar: título com "N eventos" embaixo, IN/OUT à direita em caption semibold; gráficos com minHeight 320.
+- Revisão por CLI externa (codex exec) é bem-vinda; claude -p com haiku está deprecado.
+- Settings tem padrões de painel (tipo, cores, best fit para painéis novos), ordem, limite de modelos, zerados e cores por ferramenta; detalhe que existe no painel deve ter padrão global em Settings.
+- Gráfico de modelos no modo brand usa theme.accent (não accentColor do sistema); linhas/barras de ferramenta sempre respeitam a cor da ferramenta.
+- zcode: sessões em ~/.zcode/cli/agents/*/transcript.jsonl, eventos model_complete com payload.usage (inputTokens/outputTokens/totalTokens/cacheReadTokens/cacheWriteTokens), modelo rastreado de model_request/modelRef.modelId no mesmo arquivo.
+- Chips de ferramenta: toggle à esquerda na cor da ferramenta, `IN x - OUT y` numa linha, espaçamento constante; usar a largura disponível antes de recolher; overlay sem encolher o gráfico.
+- Visibilidade das ferramentas é opção de Settings (painel, vazias, sidebar); a lista da sidebar mostra 4 e depois expande; a sidebar é inventário do Mac (mostra instaladas mesmo sem tokens no período); a lista de cores em Settings segue a mesma ordem escolhida (uso/alfabética/minha).
+- redraw() (recria a árvore via .id(redrawToken)) só no botão Redesenhar e depois de refreshFromDisk; toggles, pickers e Settings NUNCA chamam redraw — propriedades @Observable atualizam sozinhas.
+- Conferir UI contra prints; alinhamento e espaçamento devem ser constantes e simétricos.
+- A UI não pode travar em leitura de disco; Redesenhar é separado de atualizar do disco e precisa de feedback visível.
+
+## Learned Workspace Facts
+
+- O produto se chama TokenGraph; a pasta local do repo continua `tokengrafos`.
+- App macOS SwiftUI via Swift Package Manager, alvos TokenGraph e TokenGraphCore.
+- Cache e settings em `~/Library/Application Support/TokenGraph` e `~/.tokengraph` (migrados de TokenGrafos / `.tokengrafos`).
+- Conta GitHub principal: `mauriciomenon`; remoto privado pretendido `github.com/mauriciomenon/tokengraph`.
+- Conta GitLab: `mauricio.menon`.
+- Interface em português do Brasil.
+- Ferramentas locais relevantes: omp, agy, hermes, grok, mimo, codewhale, zcode, vscode, cursor-agent, qcoder, devin, minicode, kimi, ccswitch e variantes de proxy Codex/Claude.
+- Referência visual do heatmap: slopmeter.
+- Trabalho em SwiftUI deve usar a skill `swiftui-expert-skill`.

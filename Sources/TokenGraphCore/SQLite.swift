@@ -44,7 +44,7 @@ enum SQLite {
         do {
             return try body(path)
         } catch {
-            let temp = FileManager.default.temporaryDirectory.appendingPathComponent("tokengrafos-\(UUID().uuidString)")
+            let temp = FileManager.default.temporaryDirectory.appendingPathComponent("tokengraph-\(UUID().uuidString)")
             try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: temp) }
             let copy = temp.appendingPathComponent(path.lastPathComponent)

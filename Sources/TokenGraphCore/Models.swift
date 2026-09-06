@@ -8,6 +8,7 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
     case ccswitch, openclaude
     case cline, continueAgent, factory, kiro, openclaw, qwen, roo, copilot, aider
     case kilocode, minimax, augment, codeium, ccMirror, windsurf, amp
+    case zcode
 
     public var id: String { rawValue }
 
@@ -49,6 +50,7 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .ccMirror: "CC Mirror"
         case .windsurf: "Windsurf"
         case .amp: "Amp"
+        case .zcode: "Zcode"
         }
     }
 
@@ -90,6 +92,7 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .ccMirror: 0x64748B
         case .windsurf: 0x0EA5E9
         case .amp: 0xE11D48
+        case .zcode: 0x65A30D
         }
     }
 
@@ -179,6 +182,8 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
             ]
         case .amp:
             return [home.appendingPathComponent(".amp")]
+        case .zcode:
+            return [home.appendingPathComponent(".zcode/cli/agents")]
         }
     }
 
@@ -193,7 +198,7 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
 }
 
 public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
-    case heatmap, line, bar, cumulative, stackedTools
+    case heatmap, line, bar, cumulative, stackedTools, models, modelLines
 
     public var id: String { rawValue }
 
@@ -204,6 +209,8 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         case .bar: "Barras"
         case .cumulative: "Acumulado"
         case .stackedTools: "Barras por ferramenta"
+        case .models: "Barras por modelo"
+        case .modelLines: "Linhas por modelo"
         }
     }
 
@@ -214,6 +221,8 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         case .bar: "chart.bar"
         case .cumulative: "chart.line.uptrend.xyaxis"
         case .stackedTools: "chart.bar.doc.horizontal"
+        case .models: "cpu"
+        case .modelLines: "chart.line.flattrend.xyaxis"
         }
     }
 }
@@ -305,6 +314,7 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
     public var scaleFrom: Date
     public var scaleTo: Date
     public var bestFit: Bool
+    public var logScale: Bool
 
     public init(
         id: UUID = UUID(),
@@ -316,7 +326,8 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         scalePreset: PeriodPreset = .year,
         scaleFrom: Date = Calendar.current.date(byAdding: .year, value: -1, to: Date()) ?? Date(),
         scaleTo: Date = Date(),
-        bestFit: Bool = false
+        bestFit: Bool = false,
+        logScale: Bool = false
     ) {
         self.id = id
         self.title = title
@@ -328,6 +339,7 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         self.scaleFrom = scaleFrom
         self.scaleTo = scaleTo
         self.bestFit = bestFit
+        self.logScale = logScale
     }
 
     public init(from decoder: Decoder) throws {
@@ -344,6 +356,7 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
             ?? Date()
         scaleTo = try container.decodeIfPresent(Date.self, forKey: .scaleTo) ?? Date()
         bestFit = try container.decodeIfPresent(Bool.self, forKey: .bestFit) ?? false
+        logScale = try container.decodeIfPresent(Bool.self, forKey: .logScale) ?? false
     }
 }
 
@@ -379,6 +392,42 @@ public struct TimeBucket: Identifiable, Sendable, Hashable {
     }
 }
 
+public struct ModelPoint: Identifiable, Sendable, Hashable {
+    public var date: Date
+    public var model: String
+    public var tokens: Int
+    public var id: String { "\(model)-\(date.timeIntervalSince1970)" }
+    public init(date: Date, model: String, tokens: Int) {
+        self.date = date
+        self.model = model
+        self.tokens = tokens
+    }
+}
+
+public struct ModelStat: Sendable, Equatable, Hashable {
+    public var name: String
+    public var tokens: Int
+
+    public init(name: String, tokens: Int) {
+        self.name = name
+        self.tokens = tokens
+    }
+}
+
+public struct HeatmapInsights: Sendable, Equatable {
+    public var mostUsed: ModelStat?
+    public var recentUsed: ModelStat?
+    public var longestStreak: Int
+    public var currentStreak: Int
+
+    public init(mostUsed: ModelStat? = nil, recentUsed: ModelStat? = nil, longestStreak: Int = 0, currentStreak: Int = 0) {
+        self.mostUsed = mostUsed
+        self.recentUsed = recentUsed
+        self.longestStreak = longestStreak
+        self.currentStreak = currentStreak
+    }
+}
+
 public struct HeatmapCell: Identifiable, Sendable, Hashable {
     public var date: Date
     public var tokens: Int
@@ -408,14 +457,14 @@ public struct UISnapshot: Equatable, Sendable {
 public extension ChartPanel {
     static func defaultLayout(available: Set<ToolID>) -> [ChartPanel] {
         let present = available.isEmpty ? Set(ToolID.allCases) : available
-        let two = Array(present.prefix(2))
-        let three = Array(present.prefix(3))
         return [
             ChartPanel(title: "Mapa de calor", kind: .heatmap, tools: present, colorMode: .brand),
-            ChartPanel(title: "Linha", kind: .line, tools: Set(two), colorMode: .brand),
-            ChartPanel(title: "Barras", kind: .bar, tools: Set(three), colorMode: .brand),
+            ChartPanel(title: "Linha", kind: .line, tools: present, colorMode: .brand),
+            ChartPanel(title: "Barras", kind: .bar, tools: present, colorMode: .brand),
             ChartPanel(title: "Acumulado", kind: .cumulative, tools: present, colorMode: .discreteBlue),
             ChartPanel(title: "Tokens por ferramenta", kind: .stackedTools, tools: present, colorMode: .brand),
+            ChartPanel(title: "Barras por modelo", kind: .models, tools: present, colorMode: .brand),
+            ChartPanel(title: "Linhas por modelo", kind: .modelLines, tools: present, colorMode: .brand),
         ]
     }
 }
