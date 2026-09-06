@@ -192,11 +192,11 @@ struct AboutView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("TokenGraph")
                 .font(.title.weight(.semibold))
-            Text("Versão 0.15")
+            Text("Versão 0.16")
                 .foregroundStyle(.secondary)
             Text("Gráficos de uso de tokens das ferramentas de código neste Mac. Leitura local, cache em ~/Library/Application Support/TokenGraph e cópia portátil em ~/.tokengraph.")
                 .foregroundStyle(.secondary)
-            Text("Versionamento 0.x: esta rodada é 0.15. Não vai a 1.0.")
+            Text("Versionamento 0.x: esta rodada é 0.16. Não vai a 1.0.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Spacer()

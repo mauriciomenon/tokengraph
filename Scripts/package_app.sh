@@ -178,7 +178,7 @@ fi
 # SwiftPM resource bundles are emitted next to the built binary.
 PREFERRED_BUILD_DIR="$(dirname "$(build_product_path "$APP_NAME" "${ARCH_LIST[0]}")")"
 shopt -s nullglob
-SWIFTPM_BUNDLES=("${PREFERRED_BUILD_DIR}/"*.bundle)
+SWIFTPM_BUNDLES=("${PREFERRED_BUILD_DIR}/${APP_NAME}_"*.bundle)
 shopt -u nullglob
 if [[ ${#SWIFTPM_BUNDLES[@]} -gt 0 ]]; then
   for bundle in "${SWIFTPM_BUNDLES[@]}"; do

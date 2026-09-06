@@ -3,6 +3,23 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.16.0] - 2026-09-05
+
+### Alterado
+
+- Snapshot de cache na versão 4: loader falho guarda o aviso e não congela o disco
+- Heatmap horário preenche o dia; granularidade de 92 dias tolera a hora extra do DST
+- Gráficos só com ferramentas ligadas; override não liga ferramenta ausente no Mac
+- Totais e ordem da sidebar usam o inventário do período, mesmo com a linha desligada
+
+### Corrigido
+
+- Cache write de Claude, Pi e OpenCode entra no IN, não no OUT
+- ExtraLoaders não somam o usage do pai e da mensagem duas vezes
+- Hora repetida no fim do DST não dobra tokens no heatmap
+- Painel novo não usa `Set.prefix`; ferramenta nova após o seed entra em todos os painéis
+- Testes de volume deixam de falhar por relógio; limites de dia usam datas fixas
+
 ## [0.15.0] - 2026-09-05
 
 ### Adicionado
