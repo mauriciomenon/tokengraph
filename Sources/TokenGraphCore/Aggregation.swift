@@ -12,8 +12,8 @@ public enum Aggregation {
     }
 
     public static func granularity(for range: ClosedRange<Date>) -> BucketGranularity {
-        let days = range.upperBound.timeIntervalSince(range.lowerBound) / 86400
-        return days <= 92 ? .hour : .day
+        let seconds = range.upperBound.timeIntervalSince(range.lowerBound)
+        return seconds <= (92 * 86400 + 3600) ? .hour : .day
     }
 
     public static func filtered(_ events: [TokenEvent], range: ClosedRange<Date>, tools: Set<ToolID>) -> [TokenEvent] {
@@ -84,31 +84,49 @@ public enum Aggregation {
         calendar.firstWeekday = 2
 
         if granularity == .hour {
-            var start = calendar.date(from: calendar.dateComponents([.year, .month, .day, .hour], from: range.lowerBound)) ?? range.lowerBound
-            if calendar.component(.hour, from: start) % 2 != 0 {
-                start = calendar.date(byAdding: .hour, value: -1, to: start) ?? start
-            }
-            let end = range.upperBound
-            var cells: [HeatmapCell] = []
-            var cursor = start
+            let firstDay = calendar.startOfDay(for: range.lowerBound)
+            let lastDay = calendar.startOfDay(for: range.upperBound)
+            let gridEnd = calendar.date(byAdding: .hour, value: 23, to: lastDay) ?? range.upperBound
+            var merged: [String: (date: Date, tokens: Int, column: Int, row: Int)] = [:]
+            var consumedHours: Set<Date> = []
+            var cursor = firstDay
             var maxTokens = 0
             var column = 0
-            var lastDay = calendar.component(.day, from: start)
-            while cursor <= end {
+            var lastDayNumber = calendar.component(.day, from: firstDay)
+            while cursor <= gridEnd {
                 let day = calendar.component(.day, from: cursor)
-                if day != lastDay {
+                if day != lastDayNumber {
                     column += 1
-                    lastDay = day
+                    lastDayNumber = day
                 }
                 let hour = calendar.component(.hour, from: cursor)
-                if hour % 2 == 0 {
-                    let first = floor(cursor, granularity: .hour, calendar: calendar)
-                    let secondHour = calendar.date(byAdding: .hour, value: 1, to: first) ?? first
-                    let tokens = (byDate[first] ?? 0) + (byDate[secondHour] ?? 0)
-                    maxTokens = max(maxTokens, tokens)
-                    cells.append(HeatmapCell(date: cursor, tokens: tokens, weekIndex: column, rowIndex: hour / 2))
+                let row = hour / 2
+                let floored = floor(cursor, granularity: .hour, calendar: calendar)
+                let hourEnd = calendar.date(byAdding: .hour, value: 1, to: cursor) ?? cursor.addingTimeInterval(3600)
+                let inRange = cursor <= range.upperBound && hourEnd > range.lowerBound
+                let tokens: Int
+                if !inRange {
+                    tokens = -1
+                } else if consumedHours.contains(floored) {
+                    tokens = 0
+                } else {
+                    tokens = byDate[floored] ?? 0
+                    consumedHours.insert(floored)
                 }
-                cursor = calendar.date(byAdding: .hour, value: 1, to: cursor) ?? end.addingTimeInterval(1)
+                let key = "\(column)-\(row)"
+                if var current = merged[key] {
+                    if tokens >= 0 {
+                        current.tokens = max(current.tokens, 0) + tokens
+                    }
+                    merged[key] = current
+                } else {
+                    merged[key] = (cursor, tokens, column, row)
+                }
+                cursor = calendar.date(byAdding: .hour, value: 1, to: cursor) ?? gridEnd.addingTimeInterval(1)
+            }
+            let cells = merged.values.map { item in
+                maxTokens = max(maxTokens, item.tokens)
+                return HeatmapCell(date: item.date, tokens: item.tokens, weekIndex: item.column, rowIndex: item.row)
             }
             let labels = (0..<12).map { String(format: "%02dh", $0 * 2) }
             return (cells, maxTokens, 12, max(column + 1, 1), labels)
@@ -146,7 +164,8 @@ public enum Aggregation {
     ) -> HeatmapInsights {
         let selected = filtered(events, range: range, tools: tools)
         let mostUsed = topModel(in: selected)
-        let recentStart = calendar.startOfDay(for: calendar.date(byAdding: .day, value: -29, to: now) ?? now)
+        let anchor = min(now, range.upperBound)
+        let recentStart = calendar.startOfDay(for: calendar.date(byAdding: .day, value: -29, to: anchor) ?? anchor)
         let recentUsed = topModel(in: selected.filter { $0.date >= recentStart })
         var dayCache: [Int: Date] = [:]
         var daySet = Set<Date>()
@@ -437,6 +456,11 @@ public enum Aggregation {
         }
     }
 
+    public static func heatmapColumnCaption(columns: Int, range: ClosedRange<Date>) -> String {
+        let unit = granularity(for: range) == .hour ? "dias" : "semanas"
+        return "\(columns) \(unit)"
+    }
+
     /// Passo do eixo X: 2h quando o intervalo cabe; senão 1/4, 1/3 ou 1/2 dia; depois dia/semana.
     public static func axisStep(for range: ClosedRange<Date>) -> TimeInterval {
         let duration = max(range.upperBound.timeIntervalSince(range.lowerBound), 3600)
@@ -461,6 +485,7 @@ public enum Aggregation {
             let days = max(Int((step / 86400).rounded()), 1)
             var cursor = calendar.startOfDay(for: range.lowerBound)
             if cursor < range.lowerBound {
+                ticks.append(range.lowerBound)
                 cursor = calendar.date(byAdding: .day, value: days, to: cursor) ?? cursor
             }
             while cursor <= range.upperBound {
@@ -472,6 +497,7 @@ public enum Aggregation {
             let hours = max(Int((step / 3600).rounded()), 2)
             var cursor = alignToHourStep(range.lowerBound, hours: hours, calendar: calendar)
             if cursor < range.lowerBound {
+                ticks.append(range.lowerBound)
                 cursor = calendar.date(byAdding: .hour, value: hours, to: cursor) ?? cursor
             }
             while cursor <= range.upperBound {
@@ -484,6 +510,14 @@ public enum Aggregation {
             ticks = [range.lowerBound]
         }
         return ticks
+    }
+
+    public static func hoverLabel(_ date: Date, range: ClosedRange<Date>, calendar: Calendar = .current) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "pt_BR")
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = granularity(for: range) == .hour ? "dd/MM HH:mm" : "dd/MM"
+        return formatter.string(from: date)
     }
 
     public static func axisLabel(_ date: Date, range: ClosedRange<Date>, calendar: Calendar = .current) -> String {

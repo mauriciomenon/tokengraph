@@ -16,8 +16,12 @@ public final class UsageStore {
     public var lastScanUsedCache = false
     public var cacheByteCount: Int64 = 0
     public var preset: PeriodPreset = .year
-    public var customFrom: Date = Calendar.current.date(byAdding: .year, value: -1, to: Date()) ?? Date()
-    public var customTo: Date = Date()
+    public var customFrom: Date = Calendar.current.date(byAdding: .year, value: -1, to: Date()) ?? Date() {
+        didSet { clearAggregationCaches() }
+    }
+    public var customTo: Date = Date() {
+        didSet { clearAggregationCaches() }
+    }
     public var panels: [ChartPanel] = []
     public var settings: AppSettings {
         didSet {
@@ -33,6 +37,8 @@ public final class UsageStore {
     public var isRedrawing = false
     private var didSeedPanels = false
     private var userChangedPanels = false
+    private var knownAvailableTools: Set<ToolID> = []
+    private var chipUndoOpen = false
     private var undoStack: [UISnapshot] = []
     private let persistSettings: Bool
 
@@ -46,29 +52,50 @@ public final class UsageStore {
     }
 
     public var availableTools: Set<ToolID> {
-        let disabled = Set(settings.disabledTools.compactMap { ToolID(rawValue: $0) })
-        return Set(statuses.filter { $0.eventCount > 0 }.map(\.tool)).subtracting(disabled)
+        Set(ToolID.allCases.filter(isToolEnabled))
     }
 
     /// Eventos das ferramentas ligadas na barra lateral. Toda agregação usa isto.
     @ObservationIgnored private var enabledEventsCache: [TokenEvent]?
+    @ObservationIgnored private var periodToolsCache: (range: ClosedRange<Date>, totals: [ToolID: (input: Int, output: Int, total: Int)])?
+
+    /// Totais do período global, sem filtro de ferramenta ligada. Inventário da sidebar.
+    public var periodInventoryByTool: [ToolID: (input: Int, output: Int, total: Int)] {
+        let current = range
+        if let periodToolsCache, periodToolsCache.range == current {
+            return periodToolsCache.totals
+        }
+        let totals = Aggregation.totalsByTool(events: events, range: current)
+        periodToolsCache = (current, totals)
+        return totals
+    }
+
+    /// Ferramentas com tokens no período global atual, sem olhar override.
+    private var toolsWithPeriodTokens: Set<ToolID> {
+        Set(periodInventoryByTool.filter { $0.value.total > 0 }.map(\.key))
+    }
 
     public var activeEvents: [TokenEvent] {
         if let enabledEventsCache { return enabledEventsCache }
-        let withData = Set(statuses.filter { $0.eventCount > 0 }.map(\.tool))
-        let forceOn = Set(settings.enabledTools.compactMap { ToolID(rawValue: $0) })
-        let forceOff = Set(settings.disabledTools.compactMap { ToolID(rawValue: $0) })
-        let enabled = withData.union(forceOn).subtracting(forceOff)
-        let result = enabled.count == ToolID.allCases.count ? events : events.filter { enabled.contains($0.tool) }
+        let enabled = availableTools
+        let result = events.filter { enabled.contains($0.tool) }
         enabledEventsCache = result
         return result
     }
 
-    /// Padrão: ligada só se tem dados. Zerada ou não instalada nasce desligada.
+    /// Instalada: tem sessão no disco, evento no store ou status disponível.
+    public func isToolInstalled(_ tool: ToolID) -> Bool {
+        if tool.isPresentOnDisk { return true }
+        if events.contains(where: { $0.tool == tool }) { return true }
+        return statuses.contains { $0.tool == tool && $0.available }
+    }
+
+    /// Padrão: ligada só se tem dados no período. Zerada ou não instalada nasce desligada.
     public func isToolEnabled(_ tool: ToolID) -> Bool {
+        guard isToolInstalled(tool) else { return false }
         if settings.enabledTools.contains(tool.rawValue) { return true }
         if settings.disabledTools.contains(tool.rawValue) { return false }
-        return (statuses.first { $0.tool == tool }?.eventCount ?? 0) > 0
+        return toolsWithPeriodTokens.contains(tool)
     }
 
     public var sharedTools: Set<ToolID> {
@@ -82,7 +109,8 @@ public final class UsageStore {
     }
 
     public func setToolEnabled(_ tool: ToolID, enabled: Bool) {
-        let hasData = (statuses.first { $0.tool == tool }?.eventCount ?? 0) > 0
+        guard isToolInstalled(tool) else { return }
+        let hasData = toolsWithPeriodTokens.contains(tool)
         settings.disabledTools.removeAll { $0 == tool.rawValue }
         settings.enabledTools.removeAll { $0 == tool.rawValue }
         if enabled != hasData {
@@ -90,6 +118,11 @@ public final class UsageStore {
                 settings.enabledTools.append(tool.rawValue)
             } else {
                 settings.disabledTools.append(tool.rawValue)
+            }
+        }
+        if enabled {
+            for index in panels.indices {
+                panels[index].tools.insert(tool)
             }
         }
         saveSettings()
@@ -132,6 +165,7 @@ public final class UsageStore {
     }
 
     public func applyPreset(_ preset: PeriodPreset) {
+        chipUndoOpen = false
         pushUndo()
         self.preset = preset
         if preset != .custom {
@@ -139,6 +173,7 @@ public final class UsageStore {
             customTo = now
             customFrom = Aggregation.range(preset: preset, from: now, to: now, now: now).lowerBound
         }
+        clearAggregationCaches()
     }
 
     public func redraw() {
@@ -157,7 +192,7 @@ public final class UsageStore {
         let started = Date()
         let outcome = await Task.detached(priority: .userInitiated) { () -> RefreshOutcome in
             let stamps = UsageCache.currentStamps()
-            if !force, let cache = UsageCache.load(), cache.stamps == stamps {
+            if !force, let cache = UsageCache.load(), UsageCache.canReuse(cache, stamps: stamps) {
                 return RefreshOutcome(
                     events: cache.events,
                     statuses: UsageStore.makeStatuses(from: cache.events),
@@ -166,9 +201,20 @@ public final class UsageStore {
                 )
             }
             let loaded = UsageLoaders.loadAll()
+            let failed = Set(loaded.statuses.compactMap { $0.warning == nil ? nil : $0.tool })
+            let events = UsageCache.mergePreservingFailedTools(
+                loaded: loaded.events,
+                previous: UsageCache.load()?.events,
+                failed: failed
+            )
             let savedAt = Date()
-            UsageCache.save(UsageSnapshot(savedAt: savedAt, stamps: stamps, events: loaded.events))
-            return RefreshOutcome(events: loaded.events, statuses: loaded.statuses, savedAt: savedAt, fromCache: false)
+            UsageCache.save(UsageSnapshot(
+                savedAt: savedAt,
+                stamps: stamps,
+                events: events,
+                failedTools: failed.map(\.rawValue).sorted()
+            ))
+            return RefreshOutcome(events: events, statuses: loaded.statuses, savedAt: savedAt, fromCache: false)
         }.value
         if preset != .custom {
             let now = Date()
@@ -176,8 +222,10 @@ public final class UsageStore {
             customFrom = Aggregation.range(preset: preset, from: now, to: now, now: now).lowerBound
         }
         slideCustomScalePanels()
-        if events != outcome.events {
+        if !outcome.fromCache || events.isEmpty {
             events = outcome.events
+        } else {
+            clearAggregationCaches()
         }
         statuses = outcome.statuses
         loadedFromCache = outcome.fromCache
@@ -202,9 +250,23 @@ public final class UsageStore {
         }
         let panel: ChartPanel
         if tools.isEmpty {
-            panel = ChartPanel(title: resolvedKind.title, kind: resolvedKind, tools: Set(ToolID.allCases.prefix(2)), colorMode: settings.defaultColorMode, bestFit: settings.defaultBestFit)
+            panel = ChartPanel(
+                title: resolvedKind.title,
+                kind: resolvedKind,
+                tools: [],
+                colorMode: settings.defaultColorMode,
+                bestFit: settings.defaultBestFit,
+                hideZeroTools: settings.hideZeroTools
+            )
         } else {
-            panel = ChartPanel(title: resolvedKind.title, kind: resolvedKind, tools: tools, colorMode: settings.defaultColorMode, bestFit: settings.defaultBestFit)
+            panel = ChartPanel(
+                title: resolvedKind.title,
+                kind: resolvedKind,
+                tools: tools,
+                colorMode: settings.defaultColorMode,
+                bestFit: settings.defaultBestFit,
+                hideZeroTools: settings.hideZeroTools
+            )
         }
         panels.append(panel)
         lastAddedPanelID = panel.id
@@ -222,7 +284,14 @@ public final class UsageStore {
     }
 
     public func captureBeforeEdit() {
+        chipUndoOpen = false
         pushUndo()
+    }
+
+    public func beginChipEdit() {
+        guard !chipUndoOpen else { return }
+        pushUndo()
+        chipUndoOpen = true
     }
 
     public func undo() {
@@ -231,6 +300,8 @@ public final class UsageStore {
         preset = snapshot.preset
         customFrom = snapshot.customFrom
         customTo = snapshot.customTo
+        chipUndoOpen = false
+        clearAggregationCaches()
     }
 
     public func saveSettings() {
@@ -271,10 +342,19 @@ public final class UsageStore {
         if !didSeedPanels && !userChangedPanels {
             panels = ChartPanel.defaultLayout(available: availableTools.isEmpty ? Set(ToolID.allCases) : availableTools)
             didSeedPanels = true
+            knownAvailableTools = availableTools
+            return
+        }
+        let newcomers = availableTools.subtracting(knownAvailableTools)
+        knownAvailableTools = availableTools
+        guard !newcomers.isEmpty else { return }
+        for index in panels.indices {
+            panels[index].tools.formUnion(newcomers)
         }
     }
 
     private func pushUndo() {
+        chipUndoOpen = false
         undoStack.append(UISnapshot(panels: panels, preset: preset, customFrom: customFrom, customTo: customTo))
         if undoStack.count > 5 {
             undoStack.removeFirst(undoStack.count - 5)
@@ -295,6 +375,7 @@ public final class UsageStore {
 
     private func clearAggregationCaches() {
         enabledEventsCache = nil
+        periodToolsCache = nil
         totalsCache.removeAll()
         byToolCache.removeAll()
         bucketsCache.removeAll()
@@ -325,6 +406,22 @@ public final class UsageStore {
         let value = Aggregation.totalsByTool(events: activeEvents, range: range)
         byToolCache[key] = value
         return value
+    }
+
+    public func inventoryByTool(range: ClosedRange<Date>) -> [ToolID: (input: Int, output: Int, total: Int)] {
+        if range == self.range { return periodInventoryByTool }
+        let key = aggKey("inventory", range, [])
+        if let cached = byToolCache[key] { return cached }
+        let value = Aggregation.totalsByTool(events: events, range: range)
+        byToolCache[key] = value
+        return value
+    }
+
+    public func plottedTools(in panel: ChartPanel, range: ClosedRange<Date>) -> Set<ToolID> {
+        let selected = (sharedTools.isEmpty ? panel.tools : sharedTools).intersection(availableTools)
+        guard panel.hideZeroTools else { return selected }
+        let totals = totalsByTool(range: range)
+        return Set(selected.filter { (totals[$0]?.total ?? 0) > 0 })
     }
 
     public func buckets(range: ClosedRange<Date>, tools: Set<ToolID>) -> [TimeBucket] {
@@ -369,7 +466,8 @@ public final class UsageStore {
     }
 
     public func insights(range: ClosedRange<Date>, tools: Set<ToolID>) -> HeatmapInsights {
-        let key = aggKey("insights", range, tools)
+        let dayStamp = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970
+        let key = aggKey("insights", range, tools, "\(dayStamp)")
         if let cached = insightsCache[key] { return cached }
         let value = Aggregation.insights(events: activeEvents, range: range, tools: tools)
         insightsCache[key] = value

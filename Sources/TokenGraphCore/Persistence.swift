@@ -67,11 +67,12 @@ struct FileStamp: Codable, Equatable, Sendable {
 }
 
 struct UsageSnapshot: Codable, Sendable {
-    static let currentVersion = 2
+    static let currentVersion = 4
     var version: Int = UsageSnapshot.currentVersion
     var savedAt: Date
     var stamps: [String: FileStamp]
     var events: [TokenEvent]
+    var failedTools: [String] = []
 }
 
 enum UsageCache {
@@ -84,6 +85,19 @@ enum UsageCache {
             }
         }
         return nil
+    }
+
+    static func mergePreservingFailedTools(
+        loaded: [TokenEvent],
+        previous: [TokenEvent]?,
+        failed: Set<ToolID>
+    ) -> [TokenEvent] {
+        guard let previous, !failed.isEmpty else { return loaded }
+        return loaded + previous.filter { failed.contains($0.tool) }
+    }
+
+    static func canReuse(_ snapshot: UsageSnapshot, stamps: [String: FileStamp]) -> Bool {
+        snapshot.failedTools.isEmpty && snapshot.stamps == stamps
     }
 
     static func save(_ snapshot: UsageSnapshot) {

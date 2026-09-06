@@ -315,6 +315,7 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
     public var scaleTo: Date
     public var bestFit: Bool
     public var logScale: Bool
+    public var hideZeroTools: Bool
 
     public init(
         id: UUID = UUID(),
@@ -327,7 +328,8 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         scaleFrom: Date = Calendar.current.date(byAdding: .year, value: -1, to: Date()) ?? Date(),
         scaleTo: Date = Date(),
         bestFit: Bool = false,
-        logScale: Bool = false
+        logScale: Bool = false,
+        hideZeroTools: Bool = false
     ) {
         self.id = id
         self.title = title
@@ -340,6 +342,7 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         self.scaleTo = scaleTo
         self.bestFit = bestFit
         self.logScale = logScale
+        self.hideZeroTools = hideZeroTools
     }
 
     public init(from decoder: Decoder) throws {
@@ -357,6 +360,7 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         scaleTo = try container.decodeIfPresent(Date.self, forKey: .scaleTo) ?? Date()
         bestFit = try container.decodeIfPresent(Bool.self, forKey: .bestFit) ?? false
         logScale = try container.decodeIfPresent(Bool.self, forKey: .logScale) ?? false
+        hideZeroTools = try container.decodeIfPresent(Bool.self, forKey: .hideZeroTools) ?? false
     }
 }
 

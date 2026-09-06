@@ -8,7 +8,7 @@
 - Ao corrigir um problema, varrer o app inteiro atrás do mesmo padrão ("onde mais isso acontece?"); não corrigir só o ponto reclamado.
 - Versionamento permanece 0.x para sempre; cada rodada sobe o minor e é proibido ir a 1.0.
 - Células do heatmap ficam quadradas e preenchem a largura disponível com teto maxCell=24 (ano preenche; ranges curtos não viram mega quadrados); não aumentar o tamanho sem pedido; incluir banner estilo slopmeter com IN/OUT/TOTAL; heatmap é o cartão de visita e não pode encolher nem ficar menor que os cabeçalhos.
-- Granularidade adapta ao range: até 92 dias (1 dia a 3 meses) é por HORA (heatmap vira grade dia×hora e preenche), acima é por dia; testado em granularityAdaptsToRangeLength.
+- Granularidade adapta ao range: até 92 dias (1 dia a 3 meses) é por HORA (heatmap vira grade dia×hora com linhas de 2h e preenche), acima é por dia; testado em granularityAdaptsToRangeLength.
 - Testes nunca leem o settings.json real: UsageStore(settings: AppSettings()) em todos; caso contrário os toggles que o usuário mexe no app quebram os testes.
 - Formato de tokens: estilo `180.5M` / `85.6B` / `1.0k`, ponto decimal, uma casa, sufixo k/M/B; proibido vírgula, notação científica e palavras tipo "milhões".
 - IN/OUT/TOTAL não pode aparecer duplicado no mesmo painel: heatmap usa só o banner, sem a barra de métricas genérica.
@@ -29,13 +29,13 @@
 - Padrão de visibilidade: ligada só se tem dados no período (zerada ou não instalada nasce DESLIGADA); overrides persistem em settings.enabledTools/disabledTools; não instalada não aparece na sidebar nem nos chips (settings.showNotInstalled, padrão off) mas é listada em Settings esmaecida com "não instalada"; zerada aparece desvanecida.
 - Ordem das ferramentas é só: por uso (totais DO PERÍODO via totalsByTool(store.range), igual em chips, sidebar e Settings), alfabética ou personalizada; proibido Set.prefix ou qualquer ordem não determinística.
 - store.range é estável (datas travadas em applyPreset, deslizadas só no refreshFromDisk); NUNCA recomputar com now por chamada, senão a deriva de tempo invalida todos os caches memoizados e a UI fica lenta e inconsistente.
-- Eixo Y dos gráficos: domínio fixo 0...max*1.1 (10% de folga, nunca auto); toggle "Log" por painel no cabeçalho (chartYScale type .log, domínio começa em 1); eixo X sempre chartXScale(domain: range) para respeitar o período selecionado; rótulos de data dd/MM (HH:mm em granularidade de hora).
+- Eixo Y dos gráficos: domínio fixo 0...max*1.1 (10% de folga, nunca auto); toggle "Log" por painel no cabeçalho (chartYScale type .log, domínio começa em 1); eixo X sempre chartXScale(domain: range) para respeitar o período selecionado; ticks de hora de 2h em 2h e, em escala de dias, blocos de 1/4, 1/3 ou 1/2 dia conforme o que preencher a largura; rótulos dd/MM (HH:mm em hora); linhas com interpolação linear (nunca Catmull-Rom que gera curva negativa).
 - Cache de floor de data: a chave do slot é (timeInterval + secondsFromGMT) / divisor, nunca intervalo UTC puro (mistura dias locais em fuso não-UTC).
 - refreshFromDisk tem guarda de reentrância (guard !isRefreshingDisk); nunca disparar leituras concorrentes.
 - Tema .system usa cores adaptativas (windowBackgroundColor/controlBackgroundColor/.primary); heatmapSteps(for: scheme) recebe o colorScheme.
-- Painéis padrão usam TODAS as ferramentas disponíveis (mesma seleção em todos); gráficos de modelo (barras e linhas) compartilham o mesmo store.modelBars memoizado para nunca divergir; mínimo de 5 modelos visíveis, máximo = settings.modelBarLimit (5 a 12).
+- Painéis padrão usam TODAS as ferramentas disponíveis (mesma seleção em todos); gráficos de modelo (barras e linhas) compartilham o mesmo store.modelBars memoizado para nunca divergir; cartões e legenda de modelo só no primeiro gráfico, os outros usam a mesma lista e sincronizam com a sidebar; mínimo de 5 modelos visíveis, máximo = settings.modelBarLimit (5 a 12).
 - Sidebar: título com "N eventos" embaixo, IN/OUT à direita em caption semibold; gráficos com minHeight 320.
-- Revisão por CLI externa (codex exec) é bem-vinda; claude -p com haiku está deprecado.
+- Revisão por CLI externa (codex exec, clawpatch, semgrep, snyk) é bem-vinda; claude -p com haiku está deprecado.
 - Settings tem padrões de painel (tipo, cores, best fit para painéis novos), ordem, limite de modelos, zerados e cores por ferramenta; detalhe que existe no painel deve ter padrão global em Settings.
 - Gráfico de modelos no modo brand usa theme.accent (não accentColor do sistema); linhas/barras de ferramenta sempre respeitam a cor da ferramenta.
 - zcode: sessões em ~/.zcode/cli/agents/*/transcript.jsonl, eventos model_complete com payload.usage (inputTokens/outputTokens/totalTokens/cacheReadTokens/cacheWriteTokens), modelo rastreado de model_request/modelRef.modelId no mesmo arquivo.

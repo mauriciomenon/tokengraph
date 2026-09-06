@@ -1,6 +1,12 @@
 import Foundation
 
 enum ExtraJSONLLoader {
+    static func eventsFromValue(_ value: Any, tool: ToolID, fallback: Date = Date()) -> [TokenEvent] {
+        var events: [TokenEvent] = []
+        collectValue(value, tool: tool, fallback: fallback, into: &events)
+        return events
+    }
+
     static func load(_ tool: ToolID) throws -> [TokenEvent] {
         var events: [TokenEvent] = []
         for root in tool.sessionRoots where FileManager.default.fileExists(atPath: root.path) {
@@ -33,8 +39,10 @@ enum ExtraJSONLLoader {
 
     private static func collectValue(_ value: Any, tool: ToolID, fallback: Date?, into events: inout [TokenEvent]) {
         if let object = JSONValue.object(value) {
-            if let event = TokenExtractor.event(tool: tool, object: object, fallbackDate: fallback) {
-                events.append(event)
+            let extracted = TokenExtractor.event(tool: tool, object: object, fallbackDate: fallback)
+            if let extracted {
+                events.append(extracted)
+                return
             }
             for key in ["messages", "items", "entries", "turns", "history", "conversations", "chats"] {
                 if let nested = object[key] as? [Any] {

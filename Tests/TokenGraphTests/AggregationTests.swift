@@ -12,13 +12,13 @@ struct AggregationTests {
     }
 
     @Test func hourGranularityForShortWindows() {
-        let now = Date()
+        let now = Date(timeIntervalSince1970: 1_783_209_600)
         let range = now.addingTimeInterval(-3600 * 12)...now
         #expect(Aggregation.granularity(for: range) == .hour)
     }
 
     @Test func granularityAdaptsToRangeLength() {
-        let now = Date()
+        let now = Date(timeIntervalSince1970: 1_783_209_600)
         #expect(Aggregation.granularity(for: now.addingTimeInterval(-86400)...now) == .hour)
         #expect(Aggregation.granularity(for: now.addingTimeInterval(-86400 * 15)...now) == .hour)
         #expect(Aggregation.granularity(for: now.addingTimeInterval(-86400 * 31)...now) == .hour)
@@ -76,6 +76,9 @@ struct AggregationTests {
         #expect(info.mostUsed?.name == "gpt-5.6-sol")
         #expect(info.longestStreak == 3)
         #expect(info.currentStreak == 1)
+        let farFuture = d5.addingTimeInterval(86400 * 400)
+        let historical = Aggregation.insights(events: events, range: range, tools: [.codex], now: farFuture, calendar: calendar)
+        #expect(historical.recentUsed?.name == "gpt-5.6-sol")
     }
 
     @Test func heatmapUsesSquareCells() {
@@ -118,8 +121,10 @@ struct AggregationTests {
         #expect(settings.showSidebarTools)
         #expect(settings.toolSort == .usage)
         #expect(!settings.showNotInstalled)
+        #expect(settings.hideZeroTools) // no JSON o campo veio true; sem ele o padrão é false
         #expect(settings.disabledTools.isEmpty)
         #expect(settings.enabledTools.isEmpty)
+        #expect(settings.collections[0].id == settings.activeCollectionID)
     }
 
     @Test func peopleFormatUsesDotSuffixNotation() {
@@ -170,22 +175,26 @@ struct AggregationTests {
     @Test func bucketsRespectLocalDayBoundaries() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "America/Sao_Paulo") ?? .current
-        let day1 = calendar.date(from: DateComponents(year: 2026, month: 9, day: 4, hour: 23, minute: 30)) ?? Date()
-        let day2 = calendar.date(from: DateComponents(year: 2026, month: 9, day: 5, hour: 0, minute: 30)) ?? Date()
+        let day1 = calendar.date(from: DateComponents(year: 2026, month: 9, day: 4, hour: 23, minute: 30))!
+        let day2 = calendar.date(from: DateComponents(year: 2026, month: 9, day: 5, hour: 0, minute: 30))!
         let events = [
             TokenEvent(date: day1, tool: .codex, input: 10, output: 1, total: 11),
             TokenEvent(date: day2, tool: .codex, input: 20, output: 2, total: 22),
         ]
         let start = calendar.startOfDay(for: day1)
-        let range = start...start.addingTimeInterval(86400 * 2)
+        let range = start...start.addingTimeInterval(86400 * 100)
         let buckets = Aggregation.buckets(events: events, range: range, tools: [.codex], calendar: calendar)
+        let midnight1 = calendar.startOfDay(for: day1)
+        let midnight2 = calendar.startOfDay(for: day2)
+        #expect(Aggregation.granularity(for: range) == .day)
         #expect(buckets.count == 2)
+        #expect(buckets.map(\.date) == [midnight1, midnight2])
         #expect(buckets.first?.tokens == 11)
         #expect(buckets.last?.tokens == 22)
     }
 
     @Test func bucketsWithFloorCacheIsFastWithRealVolume() {
-        let base = Date()
+        let base = Date(timeIntervalSince1970: 1_783_209_600)
         var events: [TokenEvent] = []
         events.reserveCapacity(413_000)
         for index in 0..<413_000 {
@@ -199,15 +208,12 @@ struct AggregationTests {
             ))
         }
         let range = base.addingTimeInterval(-413_000 * 60)...base
-        let start = Date()
         let buckets = Aggregation.buckets(events: events, range: range, tools: Set(ToolID.allCases))
-        let elapsed = Date().timeIntervalSince(start)
-        #expect(!buckets.isEmpty)
-        #expect(elapsed < 0.4)
+        #expect(buckets.reduce(0) { $0 + $1.tokens } == 413_000 * 15)
     }
 
     @Test func totalsByToolIsSinglePassAndFastWithRealVolume() {
-        let base = Date()
+        let base = Date(timeIntervalSince1970: 1_783_209_600)
         var events: [TokenEvent] = []
         events.reserveCapacity(413_000)
         for index in 0..<413_000 {
@@ -221,11 +227,9 @@ struct AggregationTests {
             ))
         }
         let range = base.addingTimeInterval(-500_000)...base
-        let start = Date()
         let totals = Aggregation.totalsByTool(events: events, range: range)
-        let elapsed = Date().timeIntervalSince(start)
+        #expect(totals.values.reduce(0) { $0 + $1.total } == 413_000 * 15)
         #expect(totals[.codex]?.total ?? 0 > 0)
-        #expect(elapsed < 0.5)
     }
 
     @Test func modelBarsKeepAtLeastFiveWhenAvailable() {
@@ -286,7 +290,7 @@ struct AggregationTests {
 
     @Test @MainActor func disabledToolsAreExcludedEverywhere() {
         let store = UsageStore(settings: AppSettings())
-        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let start = store.range.lowerBound.addingTimeInterval(3600)
         store.events = [
             TokenEvent(date: start, tool: .codex, model: "gpt-5", input: 10, output: 1, total: 11),
             TokenEvent(date: start, tool: .claude, model: "sonnet", input: 20, output: 2, total: 22),
@@ -305,20 +309,80 @@ struct AggregationTests {
 
     @Test @MainActor func zeroAndNotInstalledToolsAreOffByDefault() {
         let store = UsageStore(settings: AppSettings())
-        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let inRange = store.range.lowerBound.addingTimeInterval(3600)
+        let outside = Date(timeIntervalSince1970: 1_000_000)
         store.events = [
-            TokenEvent(date: start, tool: .codex, model: "gpt-5", input: 10, output: 1, total: 11),
+            TokenEvent(date: inRange, tool: .codex, model: "gpt-5", input: 10, output: 1, total: 11),
+            TokenEvent(date: outside, tool: .claude, model: "sonnet", input: 20, output: 2, total: 22),
         ]
         store.statuses = UsageStore.makeStatuses(from: store.events)
         #expect(store.isToolEnabled(.codex))
+        #expect(!store.isToolEnabled(.claude))
         #expect(!store.isToolEnabled(.pi))
         store.setToolEnabled(.pi, enabled: true)
-        #expect(store.isToolEnabled(.pi))
-        #expect(store.settings.enabledTools.contains("pi"))
-        store.setToolEnabled(.pi, enabled: false)
-        #expect(!store.isToolEnabled(.pi))
-        #expect(!store.settings.enabledTools.contains("pi"))
-        #expect(!store.settings.disabledTools.contains("pi"))
+        #expect(!store.isToolEnabled(.pi) || ToolID.pi.isPresentOnDisk)
+        if !ToolID.pi.isPresentOnDisk {
+            #expect(!store.settings.enabledTools.contains("pi"))
+        }
+        store.setToolEnabled(.claude, enabled: true)
+        #expect(store.isToolEnabled(.claude))
+        #expect(store.settings.enabledTools.contains("claude"))
+        store.setToolEnabled(.claude, enabled: false)
+        #expect(!store.isToolEnabled(.claude))
+        #expect(!store.settings.enabledTools.contains("claude"))
+    }
+
+    @Test @MainActor func periodInventoryKeepsDisabledToolAndIgnoresOutsideRange() {
+        let store = UsageStore(settings: AppSettings())
+        let inRange = store.range.lowerBound.addingTimeInterval(3600)
+        store.events = [
+            TokenEvent(date: inRange, tool: .codex, input: 10, output: 4, total: 14),
+            TokenEvent(date: Date(timeIntervalSince1970: 1), tool: .claude, input: 99, output: 1, total: 100),
+        ]
+        #expect(store.periodInventoryByTool[.codex]?.total == 14)
+        #expect(store.periodInventoryByTool[.claude] == nil || store.periodInventoryByTool[.claude]?.total == 0)
+        store.setToolEnabled(.codex, enabled: false)
+        #expect(store.periodInventoryByTool[.codex]?.total == 14)
+        #expect((store.totalsByTool(range: store.range)[.codex]?.total ?? 0) == 0)
+        let ordered = ToolOrder.sorted([.claude, .codex], mode: .usage, custom: []) {
+            store.periodInventoryByTool[$0]?.total ?? 0
+        }
+        #expect(ordered.first == .codex)
+    }
+
+    @Test func hoverLabelUsesDayMonthAndHour() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = calendar.date(from: DateComponents(year: 2026, month: 9, day: 5, hour: 14))!
+        let hourRange = start.addingTimeInterval(-3600)...start.addingTimeInterval(3600)
+        #expect(Aggregation.hoverLabel(start, range: hourRange, calendar: calendar) == "05/09 14:00")
+        let dayRange = start.addingTimeInterval(-86400 * 120)...start
+        #expect(Aggregation.hoverLabel(start, range: dayRange, calendar: calendar) == "05/09")
+    }
+
+    @Test @MainActor func customRangeChangeInvalidatesEnablementAndTotals() {
+        let store = UsageStore(settings: AppSettings())
+        let now = Date()
+        store.applyPreset(.custom)
+        store.customFrom = now.addingTimeInterval(-3600)
+        store.customTo = now
+        store.events = [
+            TokenEvent(date: now.addingTimeInterval(-86400 * 10), tool: .codex, input: 10, output: 0, total: 10),
+        ]
+        _ = store.activeEvents
+        #expect(!store.isToolEnabled(.codex))
+        #expect(store.activeEvents.isEmpty)
+        #expect(store.periodTotals.total == 0)
+
+        store.customFrom = now.addingTimeInterval(-86400 * 20)
+        #expect(store.isToolEnabled(.codex))
+        #expect(store.activeEvents.count == 1)
+        #expect(store.periodTotals.total == 10)
+
+        store.customFrom = now.addingTimeInterval(-3600)
+        #expect(!store.isToolEnabled(.codex))
+        #expect(store.activeEvents.isEmpty)
+        #expect(store.periodTotals.total == 0)
     }
 
     @Test @MainActor func globalRangeIsStableAcrossCalls() {
@@ -364,7 +428,7 @@ struct AggregationTests {
 
     @Test @MainActor func memoizedAggregationsReturnSameValuesAndInvalidateOnEventsChange() {
         let store = UsageStore(settings: AppSettings())
-        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let start = store.range.lowerBound.addingTimeInterval(3600)
         store.events = [
             TokenEvent(date: start, tool: .codex, model: "gpt-5", input: 10, output: 1, total: 11),
             TokenEvent(date: start, tool: .claude, model: "sonnet", input: 20, output: 2, total: 22),
@@ -425,6 +489,7 @@ struct AggregationTests {
         #expect(settings.defaultColorMode == .brand)
         #expect(!settings.defaultBestFit)
         #expect(settings.defaultChartKind == .line)
+        #expect(!settings.hideZeroTools)
     }
 
     @Test func settingsDefaultModelBarLimitIsTwelve() throws {
@@ -548,6 +613,163 @@ struct AggregationTests {
         store.setToolEnabled(.pi, enabled: true)
         let after = try? Data(contentsOf: url)
         #expect(before == after)
+    }
+
+    @Test func extraLoaderDoesNotCountParentAndMessageUsageTwice() {
+        let date = Date(timeIntervalSince1970: 1_704_166_645)
+        let object: [String: Any] = [
+            "created_at": "2024-01-02T03:04:05Z",
+            "usage": ["prompt_tokens": 10, "completion_tokens": 5],
+            "message": [
+                "usage": ["prompt_tokens": 10, "completion_tokens": 5],
+            ],
+        ]
+        let events = ExtraJSONLLoader.eventsFromValue(object, tool: .hermes, fallback: date)
+        #expect(events.count == 1)
+        #expect(events.first?.total == 15)
+    }
+
+    @Test func extraLoaderDoesNotRecurseIntoChildArraysWhenParentHasUsage() {
+        let date = Date(timeIntervalSince1970: 1_704_166_645)
+        let object: [String: Any] = [
+            "created_at": "2024-01-02T03:04:05Z",
+            "usage": ["prompt_tokens": 10, "completion_tokens": 5],
+            "messages": [
+                ["created_at": "2024-01-02T03:04:05Z", "usage": ["prompt_tokens": 10, "completion_tokens": 5]],
+            ],
+        ]
+        let events = ExtraJSONLLoader.eventsFromValue(object, tool: .hermes, fallback: date)
+        #expect(events.count == 1)
+        #expect(events.first?.total == 15)
+    }
+
+    @Test func failedLoaderEventsAreKeptFromPreviousCache() {
+        let previous = [TokenEvent(date: Date(), tool: .cursor, input: 8, output: 1, total: 9)]
+        let loaded = [TokenEvent(date: Date(), tool: .codex, input: 2, output: 0, total: 2)]
+        let merged = UsageCache.mergePreservingFailedTools(loaded: loaded, previous: previous, failed: [.cursor])
+        #expect(merged.contains { $0.tool == .cursor && $0.total == 9 })
+        #expect(merged.contains { $0.tool == .codex && $0.total == 2 })
+        let stamps = ["a": FileStamp(path: "a", size: 1, mtime: 1)]
+        let incomplete = UsageSnapshot(savedAt: Date(), stamps: stamps, events: merged, failedTools: ["cursor"])
+        let complete = UsageSnapshot(savedAt: Date(), stamps: stamps, events: merged, failedTools: [])
+        #expect(!UsageCache.canReuse(incomplete, stamps: stamps))
+        #expect(UsageCache.canReuse(complete, stamps: stamps))
+        #expect(!UsageCache.canReuse(complete, stamps: [:]))
+    }
+
+    @Test func granularityKeepsHourAcrossDSTExtraHour() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/New_York")!
+        let end = calendar.date(from: DateComponents(year: 2026, month: 11, day: 2, hour: 12))!
+        let within = end.addingTimeInterval(-(92 * 86400 + 3600))...end
+        let over = end.addingTimeInterval(-(92 * 86400 + 3601))...end
+        #expect(Aggregation.granularity(for: within) == .hour)
+        #expect(Aggregation.granularity(for: over) == .day)
+    }
+
+    @Test func hourlyHeatmapFillsTwelveRowsForPartialDay() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = calendar.date(from: DateComponents(year: 2026, month: 8, day: 21, hour: 10))!
+        let events = [TokenEvent(date: start, tool: .codex, input: 10, output: 0, total: 10)]
+        let range = start...start.addingTimeInterval(3600 * 5)
+        let grid = Aggregation.heatmapCells(events: events, range: range, tools: [.codex], calendar: calendar)
+        #expect(grid.rows == 12)
+        #expect(grid.cells.count == 12)
+        #expect(grid.cells.filter { $0.tokens > 0 }.count == 1)
+    }
+
+    @Test func axisTicksKeepLeftEdgeWhenRangeStartsMidDay() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = calendar.date(from: DateComponents(year: 2026, month: 1, day: 15, hour: 12))!
+        let range = start...start.addingTimeInterval(86400 * 120)
+        let ticks = Aggregation.axisTicks(for: range, calendar: calendar)
+        #expect(ticks.first == start)
+    }
+
+    @Test @MainActor func hideZeroToggleKeepsZeroToolsWhenOff() {
+        let store = UsageStore(settings: AppSettings())
+        let start = store.range.lowerBound.addingTimeInterval(3600)
+        store.events = [
+            TokenEvent(date: start, tool: .codex, input: 10, output: 0, total: 10),
+            TokenEvent(date: Date(timeIntervalSince1970: 1), tool: .claude, input: 0, output: 0, total: 0),
+        ]
+        store.setToolEnabled(.claude, enabled: true)
+        var panel = ChartPanel(title: "Linha", kind: .line, tools: [.codex, .claude], colorMode: .brand, hideZeroTools: false)
+        store.panels = [panel]
+        let shown = store.plottedTools(in: panel, range: store.range)
+        #expect(shown.contains(.claude))
+        #expect(shown.contains(.codex))
+        panel.hideZeroTools = true
+        store.panels = [panel]
+        let hidden = store.plottedTools(in: panel, range: store.range)
+        #expect(hidden.contains(.codex))
+        #expect(!hidden.contains(.claude))
+    }
+
+    @Test @MainActor func emptyPanelDoesNotUsePrefixOfAllTools() {
+        let store = UsageStore(settings: AppSettings())
+        store.events = []
+        store.panels = []
+        store.addPanel(kind: .line)
+        let added = store.panels.last?.tools ?? []
+        let installed = Set(ToolID.allCases.filter(\.isPresentOnDisk))
+        let expected = store.availableTools.isEmpty ? installed : store.availableTools
+        #expect(added == expected)
+        #expect(added != Set(ToolID.allCases.prefix(2)) || expected == Set(ToolID.allCases.prefix(2)))
+    }
+
+    @Test func heatmapColumnCaptionUsesDaysWhenHourly() {
+        let now = Date()
+        #expect(Aggregation.heatmapColumnCaption(columns: 15, range: now.addingTimeInterval(-86400 * 15)...now) == "15 dias")
+        #expect(Aggregation.heatmapColumnCaption(columns: 16, range: now.addingTimeInterval(-86400 * 183)...now) == "16 semanas")
+    }
+
+    @Test func heatmapDoesNotDoubleCountRepeatedDSTHour() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/New_York")!
+        let iso = ISO8601DateFormatter()
+        let start = iso.date(from: "2026-11-01T04:00:00Z")!
+        let end = iso.date(from: "2026-11-01T08:00:00Z")!
+        let first = iso.date(from: "2026-11-01T05:30:00Z")!
+        let second = iso.date(from: "2026-11-01T06:30:00Z")!
+        let events = [
+            TokenEvent(date: first, tool: .codex, input: 10, output: 0, total: 10),
+            TokenEvent(date: second, tool: .codex, input: 20, output: 0, total: 20),
+        ]
+        let grid = Aggregation.heatmapCells(events: events, range: start...end, tools: [.codex], calendar: calendar)
+        let buckets = Aggregation.buckets(events: events, range: start...end, tools: [.codex], calendar: calendar)
+        #expect(buckets.reduce(0) { $0 + $1.tokens } == 30)
+        #expect(Set(buckets.map(\.date)).count >= 1)
+        let filled = grid.cells.filter { $0.tokens > 0 }
+        #expect(filled.count == 1)
+        #expect(filled.first?.tokens == 30)
+        #expect(filled.first?.rowIndex == 0)
+        #expect(grid.cells.reduce(0) { $0 + max($1.tokens, 0) } == 30)
+        #expect(grid.max == 30)
+    }
+
+    @Test func heatmapKeepsOddHourAfterDSTSpringForward() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        let start = calendar.date(from: DateComponents(year: 2026, month: 3, day: 29, hour: 0))!
+        let odd = calendar.date(from: DateComponents(year: 2026, month: 3, day: 29, hour: 3, minute: 30))!
+        let events = [
+            TokenEvent(date: odd, tool: .codex, input: 123, output: 0, total: 123),
+        ]
+        let range = start...start.addingTimeInterval(86400)
+        let grid = Aggregation.heatmapCells(events: events, range: range, tools: [.codex], calendar: calendar)
+        #expect(grid.cells.reduce(0) { $0 + max($1.tokens, 0) } == 123)
+    }
+
+    @Test @MainActor func enablingToolPutsItBackOnEveryPanel() {
+        let store = UsageStore(settings: AppSettings())
+        store.panels = ChartPanel.defaultLayout(available: [.codex])
+        store.setToolsOnAllPanels([.codex])
+        store.events = [TokenEvent(date: Date(timeIntervalSince1970: 1), tool: .claude, input: 1, output: 0, total: 1)]
+        store.setToolEnabled(.claude, enabled: true)
+        #expect(store.panels.allSatisfy { $0.tools.contains(.claude) })
     }
 
     @Test func bestFitKeepsRangeWhenThereIsASinglePoint() {

@@ -73,8 +73,8 @@ enum ClaudeLoader {
                           let date = JSONValue.date(object["timestamp"]) else { return }
                     let cacheRead = JSONValue.int(usage["cache_read_input_tokens"]) ?? 0
                     let cacheWrite = JSONValue.int(usage["cache_creation_input_tokens"]) ?? 0
-                    let input = (JSONValue.int(usage["input_tokens"]) ?? 0) + cacheRead
-                    let output = (JSONValue.int(usage["output_tokens"]) ?? 0) + cacheWrite
+                    let input = (JSONValue.int(usage["input_tokens"]) ?? 0) + cacheRead + cacheWrite
+                    let output = JSONValue.int(usage["output_tokens"]) ?? 0
                     let total = input + output
                     guard total > 0 else { return }
                     let key = JSONValue.string(message["id"]) ?? "\(file.lastPathComponent)-\(date.timeIntervalSince1970)"
@@ -379,8 +379,8 @@ enum OpenCodeLoader {
         let cache = JSONValue.object(tokens["cache"]) ?? [:]
         let cacheRead = JSONValue.int(cache["read"]) ?? 0
         let cacheWrite = JSONValue.int(cache["write"]) ?? 0
-        let input = (JSONValue.int(tokens["input"]) ?? 0) + cacheRead
-        let output = (JSONValue.int(tokens["output"]) ?? 0) + cacheWrite
+        let input = (JSONValue.int(tokens["input"]) ?? 0) + cacheRead + cacheWrite
+        let output = JSONValue.int(tokens["output"]) ?? 0
         let total = input + output
         guard total > 0 else { return nil }
         let time = JSONValue.object(object["time"]) ?? [:]
@@ -416,8 +416,8 @@ enum PiLoader {
                 }
                 let cacheRead = JSONValue.int(usage["cacheRead"]) ?? 0
                 let cacheWrite = JSONValue.int(usage["cacheWrite"]) ?? 0
-                let input = (JSONValue.int(usage["input"]) ?? 0) + cacheRead
-                let output = (JSONValue.int(usage["output"]) ?? 0) + cacheWrite
+                let input = (JSONValue.int(usage["input"]) ?? 0) + cacheRead + cacheWrite
+                let output = JSONValue.int(usage["output"]) ?? 0
                 let total = JSONValue.int(usage["totalTokens"]) ?? (input + output)
                 guard total > 0 else { return }
                 events.append(

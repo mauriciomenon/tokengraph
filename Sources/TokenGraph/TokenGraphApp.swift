@@ -18,10 +18,9 @@ struct TokenGraphApp: App {
                 }
             }
             CommandGroup(after: .undoRedo) {
-                Button("Desfazer") {
+                Button("Desfazer painéis") {
                     store.undo()
                 }
-                .keyboardShortcut("z", modifiers: [.command])
                 .disabled(!store.canUndo)
             }
             CommandMenu("Gráfico") {

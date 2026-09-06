@@ -20,7 +20,8 @@ struct SettingsView: View {
                 Toggle("Mostrar ferramentas não instaladas", isOn: $store.settings.showNotInstalled)
                     .help("Desligado por padrão: quem não está neste Mac some da barra lateral e dos seletores. A lista de cores abaixo sempre mostra todas.")
                 Toggle("Exibir lista na barra lateral", isOn: $store.settings.showSidebarTools)
-                Text("Zeradas no período aparecem desvanecidas. Desligadas na barra lateral somem de todos os gráficos.")
+                Toggle("Esconder zerados nos painéis novos", isOn: $store.settings.hideZeroTools)
+                Text("Zeradas no período nascem desligadas e aparecem desvanecidas. Desligadas na barra lateral somem de todos os gráficos.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -142,7 +143,7 @@ struct SettingsView: View {
     }
 
     private var colorOrderedTools: [ToolID] {
-        let periodTotals = store.totalsByTool(range: store.range)
+        let periodTotals = store.periodInventoryByTool
         return ToolOrder.sorted(
             Array(ToolID.allCases),
             mode: store.settings.toolSort,
@@ -175,9 +176,12 @@ struct SettingsView: View {
                 store.settings.activeCollection.hexByTool[tool.rawValue] ?? String(format: "%06X", tool.defaultHex)
             },
             set: { newValue in
-                if let index = store.settings.collections.firstIndex(where: { $0.id == store.settings.activeCollectionID }) {
-                    store.settings.collections[index].hexByTool[tool.rawValue] = newValue.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "#", with: "")
-                }
+                guard let index = store.settings.collections.firstIndex(where: { $0.id == store.settings.activeCollectionID }) else { return }
+                var settings = store.settings
+                settings.collections[index].hexByTool[tool.rawValue] = newValue
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                    .replacingOccurrences(of: "#", with: "")
+                store.settings = settings
             }
         )
     }

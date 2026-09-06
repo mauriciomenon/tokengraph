@@ -42,11 +42,17 @@ public enum Palette {
         }
     }
 
-    public static func seriesColor(for tool: ToolID, index: Int, mode: ColorMode, settings: AppSettings) -> Color {
+    public static func seriesColor(
+        for tool: ToolID,
+        index: Int,
+        mode: ColorMode,
+        settings: AppSettings,
+        scheme: ColorScheme
+    ) -> Color {
         if mode == .brand {
             return color(for: tool, settings: settings)
         }
-        let steps = heatmapSteps(for: [tool], mode: mode, settings: settings, scheme: .dark)
+        let steps = heatmapSteps(for: [tool], mode: mode, settings: settings, scheme: scheme)
         return steps[min(index, steps.count - 1)]
     }
 

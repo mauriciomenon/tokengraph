@@ -107,10 +107,24 @@ struct SidebarView: View {
                         Text(preset.title).tag(preset)
                     }
                 }
-                DatePicker("De", selection: $store.customFrom, displayedComponents: [.date, .hourAndMinute])
+                DatePicker("De", selection: Binding(
+                    get: { store.customFrom },
+                    set: { newValue in
+                        guard newValue != store.customFrom else { return }
+                        store.captureBeforeEdit()
+                        store.customFrom = newValue
+                    }
+                ), displayedComponents: [.date, .hourAndMinute])
                     .disabled(store.preset != .custom)
                     .opacity(store.preset == .custom ? 1 : 0.45)
-                DatePicker("Até", selection: $store.customTo, displayedComponents: [.date, .hourAndMinute])
+                DatePicker("Até", selection: Binding(
+                    get: { store.customTo },
+                    set: { newValue in
+                        guard newValue != store.customTo else { return }
+                        store.captureBeforeEdit()
+                        store.customTo = newValue
+                    }
+                ), displayedComponents: [.date, .hourAndMinute])
                     .disabled(store.preset != .custom)
                     .opacity(store.preset == .custom ? 1 : 0.45)
                 Text(rangeCaption)
@@ -144,7 +158,7 @@ struct SidebarView: View {
             Section("Indicadores") {
                 let totals = store.periodTotals
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Tokens no período")
+                    Text("Tokens das ferramentas ligadas")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     HStack(spacing: 12) {
@@ -258,7 +272,7 @@ struct SidebarToolsSection: View {
     var body: some View {
         let rows = visibleStatuses
         Section("Ferramentas neste Mac") {
-            Text("O número grande é quantidade de eventos no disco, não tokens. Abaixo: IN e OUT.")
+            Text("Eventos são o inventário do disco. IN e OUT são tokens do período selecionado.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
             if rows.isEmpty {
@@ -300,22 +314,23 @@ struct SidebarToolsSection: View {
             }
             return status.available || status.eventCount > 0
         }
-        let periodTotals = store.totalsByTool(range: store.range)
-        let ordered = ToolOrder.sorted(
-            rows.map(\.tool),
-            mode: store.settings.toolSort,
-            custom: store.settings.customToolOrder
-        ) { tool in
-            periodTotals[tool]?.total ?? 0
-        }
-        return ordered.compactMap { tool in
-            rows.first { $0.tool == tool }
-        }
+                let inventory = store.periodInventoryByTool
+                let ordered = ToolOrder.sorted(
+                    rows.map(\.tool),
+                    mode: store.settings.toolSort,
+                    custom: store.settings.customToolOrder
+                ) { tool in
+                    inventory[tool]?.total ?? 0
+                }
+                return ordered.compactMap { tool in
+                    rows.first { $0.tool == tool }
+                }
     }
 
     private func statusRow(_ status: ToolStatus) -> some View {
         let enabled = store.isToolEnabled(status.tool)
         let color = Palette.color(for: status.tool, settings: store.settings)
+        let period = store.periodInventoryByTool[status.tool] ?? (0, 0, 0)
         return VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .center, spacing: 8) {
                 Toggle("Ligar \(status.tool.title)", isOn: Binding(
@@ -337,8 +352,8 @@ struct SidebarToolsSection: View {
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 1) {
-                    Text("IN \(compact(status.input))")
-                    Text("OUT \(compact(status.output))")
+                    Text("IN \(compact(period.input))")
+                    Text("OUT \(compact(period.output))")
                 }
                 .font(.caption.monospacedDigit().weight(.medium))
             }
@@ -403,6 +418,15 @@ struct PanelCard: View {
                 ))
                 .toggleStyle(.checkbox)
                 .help("Escala logarítmica: útil quando uma ferramenta ou modelo domina e esmaga os demais.")
+                Toggle("Esconder zerados", isOn: Binding(
+                    get: { panel.hideZeroTools },
+                    set: { value in
+                        store.captureBeforeEdit()
+                        panel.hideZeroTools = value
+                    }
+                ))
+                .toggleStyle(.checkbox)
+                .help("Tira do gráfico as ferramentas sem tokens neste período.")
                 Button {
                     ChartExport.png(from: exportBody, name: panel.title)
                 } label: {
@@ -505,7 +529,7 @@ struct PanelCard: View {
     private var chart: some View {
         switch panel.kind {
         case .heatmap:
-            HeatmapView(store: store, range: panelRange, tools: plottedTools(in: panel, store: store, range: panelRange), colorMode: panel.colorMode, settings: store.settings)
+            HeatmapView(store: store, range: panelRange, tools: store.plottedTools(in: panel, range: panelRange), colorMode: panel.colorMode, settings: store.settings)
         case .line:
             SeriesChart(store: store, panel: panel, range: panelRange, mark: .line)
         case .bar:
@@ -530,7 +554,7 @@ struct ToolPicker: View {
     @State private var rowWidth: CGFloat = 900
 
     var body: some View {
-        let totals = store.totalsByTool(range: range)
+        let totals = store.inventoryByTool(range: range)
         let tools = visibleTools(totals: totals)
         collapsedRow(tools: tools, totals: totals)
             .frame(height: 46)
@@ -617,7 +641,7 @@ struct ToolPicker: View {
             Toggle("Selecionar \(tool.title)", isOn: Binding(
                 get: { on },
                 set: { enabled in
-                    store.captureBeforeEdit()
+                    store.beginChipEdit()
                     if enabled {
                         selected.insert(tool)
                     } else if selected.count > 1 {
@@ -663,7 +687,7 @@ struct ToolPicker: View {
     }
 
     private func visibleTools(totals: [ToolID: (input: Int, output: Int, total: Int)]) -> [ToolID] {
-        let usage: (ToolID) -> Int = { totals[$0]?.total ?? 0 }
+        let usage: (ToolID) -> Int = { store.periodInventoryByTool[$0]?.total ?? 0 }
         let present = ToolID.allCases.filter { tool in
             let status = store.statuses.first { $0.tool == tool }
             return (status?.available ?? false) || (status?.eventCount ?? 0) > 0
@@ -686,14 +710,16 @@ struct SeriesChart: View {
     var panel: ChartPanel
     var range: ClosedRange<Date>
     var mark: SeriesMark
+    @Environment(\.colorScheme) private var colorScheme
     @State private var hoverDate: Date?
 
     var body: some View {
-        let tools = Array(plottedTools(in: panel, store: store, range: range)).sorted { $0.title < $1.title }
+        let tools = Array(store.plottedTools(in: panel, range: range)).sorted { $0.title < $1.title }
         let points = store.buckets(range: range, tools: Set(tools))
+        let pointsByTool = Dictionary(grouping: points, by: \.tool)
         Chart {
             ForEach(tools, id: \.self) { tool in
-                ForEach(points.filter { $0.tool == tool }) { point in
+                ForEach(pointsByTool[tool] ?? []) { point in
                     switch mark {
                     case .line:
                         LineMark(
@@ -718,7 +744,7 @@ struct SeriesChart: View {
             }
         }
         .chartForegroundStyleScale(domain: tools.map(\.title), range: tools.enumerated().map { index, tool in
-            Palette.seriesColor(for: tool, index: index, mode: panel.colorMode, settings: store.settings)
+            Palette.seriesColor(for: tool, index: index, mode: panel.colorMode, settings: store.settings, scheme: colorScheme)
         })
         .chartYScale(domain: chartYDomain(mark == .bar ? maxDailySum(points) : (points.map(\.tokens).max() ?? 0), log: panel.logScale), type: panel.logScale ? .log : .linear)
         .chartXScale(domain: range)
@@ -742,7 +768,8 @@ struct SeriesChart: View {
                 colorMode: panel.colorMode,
                 settings: store.settings,
                 showPercent: mark == .bar,
-                withTime: Aggregation.granularity(for: range) == .hour
+                range: range,
+                scheme: colorScheme
             )
         })
     }
@@ -752,14 +779,17 @@ struct CumulativeChart: View {
     var store: UsageStore
     var panel: ChartPanel
     var range: ClosedRange<Date>
+    @Environment(\.colorScheme) private var colorScheme
     @State private var hoverDate: Date?
 
     var body: some View {
-        let tools = plottedTools(in: panel, store: store, range: range)
-        let points = Aggregation.cumulative(
-            from: store.buckets(range: range, tools: tools)
-        )
-        let color = Palette.seriesColor(for: panel.tools.sorted { $0.title < $1.title }.first ?? .cursor, index: 0, mode: panel.colorMode, settings: store.settings)
+        let tools = store.plottedTools(in: panel, range: range)
+        let buckets = store.buckets(range: range, tools: tools)
+        let points = Aggregation.cumulative(from: buckets)
+        let colorTool = tools.sorted { $0.title < $1.title }.first { tool in
+            buckets.contains { $0.tool == tool && $0.tokens > 0 }
+        } ?? tools.sorted { $0.title < $1.title }.first ?? .cursor
+        let color = Palette.seriesColor(for: colorTool, index: 0, mode: panel.colorMode, settings: store.settings, scheme: colorScheme)
         Chart {
             ForEach(points, id: \.date) { point in
                 AreaMark(
@@ -794,7 +824,7 @@ struct CumulativeChart: View {
         }
         .modifier(TimeHoverOverlay(hoverDate: $hoverDate, dates: points.map(\.date)) { date in
             VStack(alignment: .leading, spacing: 3) {
-                Text(date.formatted(date: .abbreviated, time: Aggregation.granularity(for: range) == .hour ? .shortened : .omitted))
+                Text(Aggregation.hoverLabel(date, range: range))
                     .font(.caption2.weight(.semibold))
                 if let point = points.first(where: { $0.date == date }) {
                     Text("Acumulado \(compact(point.tokens))")
@@ -812,10 +842,11 @@ struct StackedToolChart: View {
     var store: UsageStore
     var panel: ChartPanel
     var range: ClosedRange<Date>
+    @Environment(\.colorScheme) private var colorScheme
     @State private var hoverDate: Date?
 
     var body: some View {
-        let tools = Array(plottedTools(in: panel, store: store, range: range)).sorted { $0.title < $1.title }
+        let tools = Array(store.plottedTools(in: panel, range: range)).sorted { $0.title < $1.title }
         let points = store.buckets(range: range, tools: Set(tools))
         Chart {
             ForEach(points) { point in
@@ -832,7 +863,7 @@ struct StackedToolChart: View {
             }
         }
         .chartForegroundStyleScale(domain: tools.map(\.title), range: tools.enumerated().map { index, tool in
-            Palette.seriesColor(for: tool, index: index, mode: panel.colorMode, settings: store.settings)
+            Palette.seriesColor(for: tool, index: index, mode: panel.colorMode, settings: store.settings, scheme: colorScheme)
         })
         .chartYScale(domain: chartYDomain(maxDailySum(points), log: panel.logScale), type: panel.logScale ? .log : .linear)
         .chartXScale(domain: range)
@@ -856,7 +887,8 @@ struct StackedToolChart: View {
                 colorMode: panel.colorMode,
                 settings: store.settings,
                 showPercent: true,
-                withTime: Aggregation.granularity(for: range) == .hour
+                range: range,
+                scheme: colorScheme
             )
         })
     }
@@ -869,7 +901,7 @@ struct ModelBarChart: View {
     @State private var hoverName: String?
 
     var body: some View {
-        let tools = plottedTools(in: panel, store: store, range: range)
+        let tools = store.plottedTools(in: panel, range: range)
         let rows = store.modelBars(range: range, tools: tools, limit: store.settings.modelBarLimit)
         let namedTotal = store.modelGrandTotal(range: range, tools: tools)
         if rows.isEmpty {
@@ -927,7 +959,8 @@ struct ModelBarChart: View {
                             .onContinuousHover { phase in
                                 switch phase {
                                 case .active(let location):
-                                    let index = Int((location.x - frame.origin.x) / band)
+                                    let offset = location.x - frame.origin.x
+                                    let index = offset < 0 ? -1 : Int((offset / band).rounded(.down))
                                     let newName = (index >= 0 && index < rows.count) ? rows[index].name : nil
                                     if newName != hoverName {
                                         hoverName = newName
@@ -985,16 +1018,17 @@ struct ModelLineChart: View {
     @State private var hoverDate: Date?
 
     var body: some View {
-        let tools = plottedTools(in: panel, store: store, range: range)
+        let tools = store.plottedTools(in: panel, range: range)
         let points = store.modelBuckets(range: range, tools: tools, limit: store.settings.modelBarLimit)
         if points.isEmpty {
             Text("Nenhum modelo com tokens neste período.")
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, minHeight: 160, alignment: .leading)
         } else {
+            let pointsByModel = Dictionary(grouping: points, by: \.model)
             Chart {
-                ForEach(Array(Set(points.map(\.model))).sorted(), id: \.self) { model in
-                    ForEach(points.filter { $0.model == model }) { point in
+                ForEach(pointsByModel.keys.sorted(), id: \.self) { model in
+                    ForEach(pointsByModel[model] ?? []) { point in
                         LineMark(
                             x: .value("Quando", point.date),
                             y: .value("Tokens", point.tokens)
@@ -1033,7 +1067,7 @@ struct ModelLineChart: View {
         let rows = points.filter { $0.date == date && $0.tokens > 0 }
         let dayTotal = rows.reduce(0) { $0 + $1.tokens }
         return VStack(alignment: .leading, spacing: 3) {
-            Text(date.formatted(date: .abbreviated, time: Aggregation.granularity(for: range) == .hour ? .shortened : .omitted))
+            Text(Aggregation.hoverLabel(date, range: range))
                 .font(.caption2.weight(.semibold))
             ForEach(rows) { point in
                 HStack(spacing: 6) {
@@ -1085,7 +1119,7 @@ struct HeatmapView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("\(grid.columns) semanas")
+                    Text(Aggregation.heatmapColumnCaption(columns: grid.columns, range: range))
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                     Text("pico \(compact(grid.max))")
@@ -1094,15 +1128,15 @@ struct HeatmapView: View {
                 }
                 Spacer()
                 HStack(alignment: .top, spacing: 28) {
-                    bannerMetric("Tokens IN", totals.input)
-                    bannerMetric("Tokens OUT", totals.output)
-                    bannerMetric("Tokens totais", totals.total)
+                    bannerMetric("IN", totals.input)
+                    bannerMetric("OUT", totals.output)
+                    bannerMetric("TOTAL", totals.total)
                 }
             }
             HStack(spacing: 6) {
                 Color.clear.frame(width: labelWidth)
                 ZStack(alignment: .leading) {
-                    ForEach(Array(headings.enumerated()), id: \.offset) { _, mark in
+                    ForEach(headings, id: \.column) { mark in
                         Text(mark.text.capitalized)
                             .font(.system(size: 10, weight: .medium))
                             .foregroundStyle(.secondary)
@@ -1246,12 +1280,13 @@ func toolHoverCard(
     colorMode: ColorMode,
     settings: AppSettings,
     showPercent: Bool,
-    withTime: Bool
+    range: ClosedRange<Date>,
+    scheme: ColorScheme
 ) -> some View {
     let rows = points.filter { $0.date == date && $0.tokens > 0 }
     let dayTotal = rows.reduce(0) { $0 + $1.tokens }
     return VStack(alignment: .leading, spacing: 3) {
-        Text(date.formatted(date: .abbreviated, time: withTime ? .shortened : .omitted))
+        Text(Aggregation.hoverLabel(date, range: range))
             .font(.caption2.weight(.semibold))
         ForEach(rows) { point in
             HStack(spacing: 6) {
@@ -1260,7 +1295,8 @@ func toolHoverCard(
                         for: point.tool,
                         index: tools.firstIndex(of: point.tool) ?? 0,
                         mode: colorMode,
-                        settings: settings
+                        settings: settings,
+                        scheme: scheme
                     ))
                     .frame(width: 7, height: 7)
                 Text(point.tool.title)
@@ -1319,11 +1355,4 @@ func maxDailySum(_ points: [TimeBucket]) -> Int {
         byDate[point.date, default: 0] += point.tokens
     }
     return byDate.values.max() ?? 0
-}
-
-@MainActor
-func plottedTools(in panel: ChartPanel, store: UsageStore, range: ClosedRange<Date>) -> Set<ToolID> {
-    let selected = store.sharedTools.isEmpty ? panel.tools : store.sharedTools
-    let totals = store.totalsByTool(range: range)
-    return Set(selected.filter { (totals[$0]?.total ?? 0) > 0 })
 }
