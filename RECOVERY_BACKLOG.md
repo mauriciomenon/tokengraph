@@ -1,6 +1,6 @@
 # Pendencias de recuperacao
 
-- Validacao visual 0.23: configuracoes e paineis capturados com novo layout, mas redimensionamento pela automacao retornou noWindowsAvailable/timeout ou nao mudou a largura. Revalidar a largura minima, incluindo caminhos longos e seletor expandido. Sample do app durante o incidente mostrou thread principal em espera de eventos e CPU 0%; isso nao determina sozinho a causa da falha de automacao.
+- Validacao visual 0.23 encerrada na 0.24 por renderizacao nativa das views nas larguras minima/larga, incluindo caminhos longos e seletor expandido. Arraste real de janela continua sem evidencia por limitacao da automacao; nao foi contado como aprovado. Ver docs/VALIDACAO_0.24.md.
 
 - Perfil 0.22: Instruments Allocations falhou ao anexar; trace sem coleta nao vale como validacao. leaks apontou 19.936 bytes na abertura e 31.984 apos interacoes. Ensaio separado com MallocStackLogging localizou ciclos NSXPCConnection em AppIntents/LinkServices e NSAccessibilityCustomAction em NSToolbarItemViewer do AppKit, no macOS 27 beta. Reproduzir em macOS estavel e medir sessao prolongada; nao remover acessibilidade nem ocultar achados. Footprint apos releitura completa: 361,8 MiB, pico 552,8 MiB; amostras nao provam ausencia de outros vazamentos.
 - Deteccao de instalacao 0.22 cobre executaveis e aplicativos nos locais conhecidos. Extensoes de editores, comandos com outros nomes e diretorios externos precisam cobertura dedicada; ausencia no inventario nao prova desinstalacao. Historicos continuam disponiveis no segundo nivel.

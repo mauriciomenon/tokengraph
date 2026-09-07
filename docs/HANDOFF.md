@@ -154,7 +154,7 @@ open TokenGraph.app
 - Sidebar e seletor: compactado, instaladas, todas. Numero de Mais conta somente instaladas recolhidas. Nao restaurar showNotInstalled: foi substituido por expansao local.
 - Defaults de cores/bestFit/hideZeroTools aplicados na abertura e novos paineis; paineis abertos preservam seus ajustes. hideZeroTools padrao true, false persistido respeitado.
 - Cores de modelos usam paleta propria; seu seletor sem efeito removido. Cortar inicio vazio independente de periodo proprio. Selecao compartilhada vazia permitida.
-- Avisos e detalhes ficam juntos na sidebar, em bullets com fonte normal. Ordem customizada se chama Personalizada. HEX so aplica no Enter apos validacao.
+- Avisos e detalhes ficam na sidebar, recolhidos por padrao; expandir fontes e detalhes sob demanda. Ordem customizada se chama Personalizada. HEX so aplica no Enter apos validacao.
 - Series mantem zeros e interpolacao linear, com pontos positivos e unidade temporal. Nao suavizar agregados de sessao inventando consumo entre horarios.
 - Relatorio: [VALIDACAO_0.22.md](VALIDACAO_0.22.md). Perfil de vazamentos com achados ainda sem origem conclusiva; ver backlog.
 
@@ -165,3 +165,10 @@ open TokenGraph.app
 - Seletor expandido usa altura proporcional ao numero de linhas, com limite e rolagem. Nao reservar 300 pt quando o conteudo ocupa menos.
 - Antes de entregar UI, comparar captura com largura usada, duplicacao de rotulos, hierarquia, alinhamento e espaco vazio. Usar skills de SwiftUI/layout; nao basta compilar nem presumir que o componente nativo ficou adequado.
 - Relatorio: [VALIDACAO_0.23.md](VALIDACAO_0.23.md). Capturas confirmam layout largo; automacao nao concluiu redimensionamento nesta rodada.
+
+## Fechamento visual 0.24
+
+- Avisos: uma linha secundaria com contagem, fontes recolhidas e detalhes completos selecionaveis. Falha na leitura permanece identificavel em controle proprio.
+- Sidebar com botoes em ate duas linhas; seletor expandido com fundo opaco do tema e camada compacta oculta, sem interceptar cliques ou duplicar acessibilidade.
+- Renderizacao nativa: Settings em 640/900 pt; seletores em 640/1120 pt; paineis em 1100/1600 pt; sidebar em 300 pt. Caminhos longos completos com quebra.
+- Relatorio: [VALIDACAO_0.24.md](VALIDACAO_0.24.md). Ensaio de layout encerrado; arraste da janela pelo sistema nao foi validado pela automacao.

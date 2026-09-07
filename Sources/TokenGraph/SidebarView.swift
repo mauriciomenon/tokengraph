@@ -95,17 +95,13 @@ struct SidebarView: View {
                         Text("nenhum")
                     }
                 } else {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Avisos")
-                            .foregroundStyle(.secondary)
+                    DisclosureGroup {
                         ForEach(store.warningStatuses, id: \.tool) { status in
-                            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Text("\u{2022}")
-                                    .accessibilityHidden(true)
+                            DisclosureGroup(status.tool.title) {
                                 VStack(alignment: .leading, spacing: 4) {
                                     let message = status.detail ?? status.warning ?? ""
                                     let prefix = status.tool.title + ": "
-                                    Text(message.hasPrefix(prefix) ? message : prefix + message)
+                                    Text(message.hasPrefix(prefix) ? String(message.dropFirst(prefix.count)) : message)
                                     if let warning = status.warning, status.detail != nil, warning != status.detail {
                                         Text(warning)
                                     }
@@ -114,11 +110,20 @@ struct SidebarView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                             }
                         }
+                    } label: {
+                        HStack {
+                            Text("Avisos")
+                            Spacer()
+                            Text("\(store.warningStatuses.count)")
+                                .monospacedDigit()
+                        }
                     }
+                    .foregroundStyle(.secondary)
                 }
                 if let error = store.lastError {
-                    Text("\u{2022} " + error)
-                        .textSelection(.enabled)
+                    DisclosureGroup("Falha na leitura") {
+                        Text(error).textSelection(.enabled)
+                    }
                 }
                 if store.isRefreshingDisk {
                     Text("Lendo disco e APIs em segundo plano...")
@@ -181,8 +186,14 @@ struct SidebarView: View {
         Button {
             store.addPanel(kind: kind)
         } label: {
-            Label(kind.title, systemImage: kind.symbol)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            Label {
+                Text(kind.title)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: kind.symbol)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .buttonStyle(.bordered)
     }

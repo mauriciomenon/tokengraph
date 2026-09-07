@@ -3,6 +3,17 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.24.0] - 2026-09-07
+
+### Corrigido
+
+- Avisos recolhidos por padrao em uma linha com contagem; fontes e detalhes completos aparecem sob demanda.
+- Botoes de graficos permitem duas linhas na sidebar estreita.
+- Seletor expandido oculta a camada compacta e usa fundo opaco do tema, evitando sobreposicao visual.
+- Layout de configuracoes e paineis validado por renderizacao nativa em larguras estreitas e largas, incluindo caminhos longos.
+
+Validacao e limites: [relatorio 0.24](docs/VALIDACAO_0.24.md).
+
 ## [0.23.0] - 2026-09-07
 
 ### Corrigido

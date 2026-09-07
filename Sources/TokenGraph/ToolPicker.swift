@@ -16,6 +16,9 @@ struct ToolPicker: View {
         let totals = store.inventoryByTool(range: range)
         let groups = store.toolGroups(range: range)
         collapsedRow(tools: groups.installed, hasOther: !groups.other.isEmpty, totals: totals)
+            .opacity(expansion == .compact ? 1 : 0)
+            .allowsHitTesting(expansion == .compact)
+            .accessibilityHidden(expansion != .compact)
             .frame(height: 46)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(8)
@@ -99,7 +102,7 @@ struct ToolPicker: View {
             }
         }
         .padding(10)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .background(store.settings.theme.card, in: RoundedRectangle(cornerRadius: 12))
     }
 
     private func toolChip(_ tool: ToolID, totals: [ToolID: (input: Int, output: Int, total: Int)]) -> some View {
