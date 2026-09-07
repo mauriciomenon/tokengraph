@@ -1160,7 +1160,7 @@ struct HeatmapView: View {
                             .offset(x: CGFloat(mark.column) * (cellSide + gap))
                     }
                 }
-                .frame(height: 14, alignment: .leading)
+                .frame(width: CGFloat(grid.columns) * (cellSide + gap), height: 14, alignment: .leading)
                 .clipped()
             }
             HStack(alignment: .top, spacing: 6) {

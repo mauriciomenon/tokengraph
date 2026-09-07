@@ -167,73 +167,46 @@ public enum Aggregation {
         maxColumns: Int = 52
     ) -> (cells: [HeatmapCell], max: Int, rows: Int, columns: Int, rowLabels: [String]) {
         let granularity = granularity(for: range)
+        if granularity == .hour {
+            let columnHours = heatmapColumnHours(for: range, maxColumns: maxColumns, calendar: calendar)
+            let rowHours = heatmapRowHours(for: range, calendar: calendar)
+            let rows = 24 / rowHours
+            let lowerDay = calendar.startOfDay(for: range.lowerBound)
+            let origin = calendar.isDate(range.lowerBound, inSameDayAs: range.upperBound)
+                ? lowerDay : range.lowerBound
+            let originSeconds = origin.timeIntervalSince1970 + Double(calendar.timeZone.secondsFromGMT(for: origin))
+            let endSeconds = range.upperBound.timeIntervalSince1970 + Double(calendar.timeZone.secondsFromGMT(for: range.upperBound))
+            let columns = max(24 / columnHours, Int(ceil((endSeconds - originSeconds) / Double(columnHours * 3600))))
+            let originComponents = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: origin)
+            var cells = (0..<columns).flatMap { column in
+                var components = originComponents
+                components.hour = (components.hour ?? 0) + column * columnHours
+                let date = calendar.date(from: components) ?? origin
+                components.hour = (components.hour ?? 0) + columnHours
+                let end = calendar.date(from: components) ?? date
+                let outside = date > range.upperBound || end <= range.lowerBound
+                return (0..<rows).map { row in
+                    HeatmapCell(date: date, tokens: outside ? -1 : 0, weekIndex: column, rowIndex: row)
+                }
+            }
+            var maxTokens = 0
+            for event in events where tools.contains(event.tool) && range.contains(event.date) {
+                let civilSeconds = event.date.timeIntervalSince1970 + Double(calendar.timeZone.secondsFromGMT(for: event.date))
+                let hour = (Int(Foundation.floor(civilSeconds / 3600)) % 24 + 24) % 24
+                let seconds = civilSeconds - originSeconds
+                // Horas civis agrupam a hora repetida do DST na mesma celula.
+                let column = min(columns - 1, max(0, Int(seconds / Double(columnHours * 3600))))
+                let index = column * rows + hour / rowHours
+                cells[index].tokens = max(0, cells[index].tokens) + event.total
+                maxTokens = max(maxTokens, cells[index].tokens)
+            }
+            return (cells, maxTokens, rows, columns, (0..<rows).map { String(format: "%02dh", $0 * rowHours) })
+        }
+
         let combined = combinedBuckets(from: buckets(events: events, range: range, tools: tools, calendar: calendar))
         let byDate = Dictionary(uniqueKeysWithValues: combined.map { ($0.date, $0.tokens) })
         var calendar = calendar
         calendar.firstWeekday = 2
-
-        if granularity == .hour {
-            let columnHours = heatmapColumnHours(for: range, maxColumns: maxColumns)
-            let rowHours = heatmapRowHours(for: range)
-            let slotsPerDay = max(1, 24 / columnHours)
-            let rows = max(1, 24 / rowHours)
-            let contentDays = heatmapContentDays(for: range)
-            let lowerDay = calendar.startOfDay(for: range.lowerBound)
-            var lastDay = calendar.startOfDay(for: range.upperBound)
-            if range.upperBound == lastDay,
-               let previous = calendar.date(byAdding: .day, value: -1, to: lastDay),
-               previous >= lowerDay {
-                lastDay = previous
-            }
-            let firstDay = calendar.date(byAdding: .day, value: -(contentDays - 1), to: lastDay) ?? lastDay
-            let gridEnd = calendar.date(byAdding: .hour, value: 23, to: lastDay) ?? range.upperBound
-            var merged: [String: (date: Date, tokens: Int, column: Int, row: Int)] = [:]
-            var consumedHours: Set<Date> = []
-            var cursor = firstDay
-            var maxTokens = 0
-            while cursor <= gridEnd {
-                let cursorDay = calendar.startOfDay(for: cursor)
-                let dayOffset = calendar.dateComponents([.day], from: firstDay, to: cursorDay).day ?? 0
-                guard dayOffset >= 0, dayOffset < contentDays else {
-                    cursor = calendar.date(byAdding: .hour, value: 1, to: cursor) ?? gridEnd.addingTimeInterval(1)
-                    continue
-                }
-                let hour = calendar.component(.hour, from: cursor)
-                // Escalas independentes: X = bloco de columnHours; Y = faixa da hora do dia.
-                let column = dayOffset * slotsPerDay + hour / columnHours
-                let row = hour / rowHours
-                let floored = floor(cursor, granularity: .hour, calendar: calendar)
-                let hourEnd = calendar.date(byAdding: .hour, value: 1, to: cursor) ?? cursor.addingTimeInterval(3600)
-                let inRange = cursor <= range.upperBound && hourEnd > range.lowerBound
-                let tokens: Int
-                if !inRange {
-                    tokens = -1
-                } else if consumedHours.contains(floored) {
-                    tokens = 0
-                } else {
-                    tokens = byDate[floored] ?? 0
-                    consumedHours.insert(floored)
-                }
-                let key = "\(column)-\(row)"
-                if var current = merged[key] {
-                    if tokens >= 0 {
-                        current.tokens = max(current.tokens, 0) + tokens
-                    }
-                    merged[key] = current
-                } else {
-                    merged[key] = (cursor, tokens, column, row)
-                }
-                cursor = calendar.date(byAdding: .hour, value: 1, to: cursor) ?? gridEnd.addingTimeInterval(1)
-            }
-            let cells = merged.values.map { item in
-                maxTokens = max(maxTokens, item.tokens)
-                return HeatmapCell(date: item.date, tokens: item.tokens, weekIndex: item.column, rowIndex: item.row)
-            }
-            let labels = (0..<rows).map { String(format: "%02dh", $0 * rowHours) }
-            let columns = max(contentDays * slotsPerDay, 1)
-            return (cells, maxTokens, rows, columns, labels)
-        }
-
         let startDay = calendar.startOfDay(for: range.lowerBound)
         let endDay = calendar.startOfDay(for: range.upperBound)
         let weekday = calendar.component(.weekday, from: startDay)
@@ -258,16 +231,17 @@ public enum Aggregation {
     }
 
     /// Dias de conteúdo do período (duração), não contagem inclusiva (7 ≠ 8).
-    public static func heatmapContentDays(for range: ClosedRange<Date>) -> Int {
-        max(1, Int((range.upperBound.timeIntervalSince(range.lowerBound) / 86400.0).rounded()))
+    public static func heatmapContentDays(for range: ClosedRange<Date>, calendar: Calendar = .current) -> Int {
+        let offset = calendar.timeZone.secondsFromGMT(for: range.upperBound) - calendar.timeZone.secondsFromGMT(for: range.lowerBound)
+        return max(1, Int(ceil((range.upperBound.timeIntervalSince(range.lowerBound) + Double(offset)) / 86400)))
     }
 
     /// Horas por coluna no eixo X. Quadrado fixo; 1/2/4/6/8/12h conforme período e largura.
-    public static func heatmapColumnHours(for range: ClosedRange<Date>, maxColumns: Int = 52) -> Int {
-        let totalHours = max(heatmapContentDays(for: range) * 24, 1)
+    public static func heatmapColumnHours(for range: ClosedRange<Date>, maxColumns: Int = 52, calendar: Calendar = .current) -> Int {
+        let totalHours = max(heatmapContentDays(for: range, calendar: calendar) * 24, 1)
         let cap = max(maxColumns, 8)
         for hours in [1, 2, 4, 6, 8, 12] {
-            if totalHours / hours <= cap {
+            if (totalHours + hours - 1) / hours <= cap {
                 return hours
             }
         }
@@ -275,8 +249,8 @@ public enum Aggregation {
     }
 
     /// Faixas do eixo Y (hora do dia). Independente do X — multi-dia nunca vira 1 linha.
-    public static func heatmapRowHours(for range: ClosedRange<Date>) -> Int {
-        let days = heatmapContentDays(for: range)
+    public static func heatmapRowHours(for range: ClosedRange<Date>, calendar: Calendar = .current) -> Int {
+        let days = heatmapContentDays(for: range, calendar: calendar)
         if days <= 1 {
             return 24 // 1 dia: tempo no eixo X (colunas de 1h)
         }
@@ -302,12 +276,10 @@ public enum Aggregation {
         calendar: Calendar = .current
     ) -> HeatmapInsights {
         let selected = filtered(events, range: range, tools: tools)
-        let rangeDays = heatmapContentDays(for: range)
+        let rangeDays = heatmapContentDays(for: range, calendar: calendar)
         let recentWindowDays = min(30, rangeDays)
         let anchor = min(now, range.upperBound)
-        let recentStart = calendar.startOfDay(
-            for: calendar.date(byAdding: .day, value: -(recentWindowDays - 1), to: anchor) ?? anchor
-        )
+        let recentStart = max(range.lowerBound, calendar.date(byAdding: .day, value: -recentWindowDays, to: anchor) ?? anchor)
         let recentSelected = selected.filter { $0.date >= recentStart }
         var dayCache: [Int: Date] = [:]
         var daySet = Set<Date>()

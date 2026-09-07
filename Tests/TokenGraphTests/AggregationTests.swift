@@ -583,7 +583,7 @@ struct AggregationTests {
         let filled = grid.cells.filter { $0.tokens > 0 }
         #expect(filled.count == 1)
         #expect(filled.first?.rowIndex == 2) // 08h–12h
-        #expect(filled.first.map { $0.weekIndex % 6 } == 2)
+        #expect(filled.first?.weekIndex == 9)
     }
 
     @Test func heatmapWeekHeadingsUseDayMonthNotMonthName() {
@@ -936,5 +936,66 @@ struct AggregationTests {
         let gaps = zip(marks, marks.dropFirst()).map { $1.column - $0.column }
         #expect(gaps.allSatisfy { $0 >= 2 })
         _ = end
+    }
+}
+
+extension AggregationTests {
+    @Test func heatmapPreservesEntireRollingRange() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = calendar.date(from: DateComponents(year: 2026, month: 8, day: 30, hour: 12, minute: 15))!
+        for days in [1, 7, 30] {
+            let end = calendar.date(byAdding: .day, value: days, to: start)!
+            let events = [start, start.addingTimeInterval(3600), end].map {
+                TokenEvent(date: $0, tool: .codex, model: "boundary", input: 100, output: 0, total: 100)
+            }
+            let grid = Aggregation.heatmapCells(events: events, range: start...end, tools: [.codex], calendar: calendar)
+            #expect(grid.cells.reduce(0) { $0 + max(0, $1.tokens) } == 300)
+            #expect(grid.cells.allSatisfy { $0.weekIndex < grid.columns && $0.rowIndex < grid.rows })
+            let insights = Aggregation.insights(events: events, range: start...end, tools: [.codex], now: end, calendar: calendar)
+            #expect(insights.recentModels.first?.tokens == 300)
+        }
+    }
+}
+
+
+extension AggregationTests {
+    @Test func heatmapCivilColumnDatesStayAlignedAcrossDST() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/New_York")!
+        let start = calendar.date(from: DateComponents(year: 2026, month: 11, day: 1))!
+        let end = calendar.date(byAdding: .day, value: 1, to: start)!
+        let event = calendar.date(from: DateComponents(year: 2026, month: 11, day: 1, hour: 3, minute: 30))!
+        let grid = Aggregation.heatmapCells(events: [TokenEvent(date: event, tool: .codex, input: 10, output: 0, total: 10)], range: start...end, tools: [.codex], calendar: calendar)
+        let filled = grid.cells.first { $0.tokens > 0 }
+        #expect(filled?.weekIndex == 3)
+        #expect(filled.map { calendar.component(.hour, from: $0.date) } == 3)
+    }
+
+    @Test func heatmapMarksHoursOutsidePartialDay() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = calendar.date(from: DateComponents(year: 2026, month: 9, day: 1, hour: 10))!
+        let grid = Aggregation.heatmapCells(events: [], range: start...start.addingTimeInterval(5 * 3600), tools: [.codex], calendar: calendar)
+        #expect(grid.cells.prefix(10).allSatisfy { $0.tokens == -1 })
+        #expect(grid.cells[10].tokens == 0)
+        #expect(grid.cells[15].tokens == 0)
+        #expect(grid.cells.suffix(8).allSatisfy { $0.tokens == -1 })
+    }
+}
+
+
+extension AggregationTests {
+    @Test func partialMultiDayRangeKeepsFinalColumnAndMultipleRows() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = Date(timeIntervalSince1970: 1_780_000_000)
+        let end = start.addingTimeInterval(33 * 3600)
+        let event = TokenEvent(date: end.addingTimeInterval(-60), tool: .codex, input: 5, output: 0, total: 5)
+        let grid = Aggregation.heatmapCells(events: [event], range: start...end, tools: [.codex], calendar: calendar)
+        #expect(grid.rows == 6)
+        #expect(grid.columns == 33)
+        #expect(grid.cells.first { $0.tokens > 0 }?.weekIndex == 32)
+        #expect(grid.cells.reduce(0) { $0 + max(0, $1.tokens) } == 5)
     }
 }
