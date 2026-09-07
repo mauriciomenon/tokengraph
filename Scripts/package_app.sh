@@ -62,7 +62,7 @@ if [[ ${#ARCH_LIST[@]} -eq 0 ]]; then
 fi
 
 for ARCH in "${ARCH_LIST[@]}"; do
-  swift build --build-system native -c "$CONF" --arch "$ARCH"
+  swift build --build-system native --scratch-path ".build/package-$ARCH" -c "$CONF" --arch "$ARCH"
 done
 
 APP="$ROOT/${APP_NAME}.app"
@@ -108,21 +108,7 @@ PLIST
 build_product_path() {
   local name="$1"
   local arch="$2"
-  local product_dir="Debug"
-  [[ "$CONF" == "release" ]] && product_dir="Release"
-  local candidates=(
-    ".build/${arch}-apple-macosx/$CONF/$name"
-    ".build/$CONF/$name"
-    ".build/out/Products/${product_dir}/$name"
-  )
-  local src
-  for src in "${candidates[@]}"; do
-    if [[ -f "$src" ]]; then
-      echo "$src"
-      return 0
-    fi
-  done
-  echo ".build/${arch}-apple-macosx/$CONF/$name"
+  echo ".build/package-${arch}/${arch}-apple-macosx/$CONF/$name"
 }
 
 verify_binary_arches() {
@@ -187,7 +173,7 @@ if [[ ${#SWIFTPM_BUNDLES[@]} -gt 0 ]]; then
 fi
 
 # Embed frameworks if any exist in the build folder.
-FRAMEWORK_DIRS=(".build/$CONF" ".build/${ARCH_LIST[0]}-apple-macosx/$CONF")
+FRAMEWORK_DIRS=("$PREFERRED_BUILD_DIR")
 for dir in "${FRAMEWORK_DIRS[@]}"; do
   if compgen -G "${dir}/*.framework" >/dev/null; then
     cp -R "${dir}/"*.framework "$APP/Contents/Frameworks/"

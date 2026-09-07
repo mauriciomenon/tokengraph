@@ -66,7 +66,7 @@ Nenhum pedido foi ignorado. Os limites de fonte nao foram preenchidos com estima
 
 - 201 testes passaram em 12 suites; depois, 21 testes focados passaram apos ajuste de fechamento de handles nas fixtures.
 - Regressao cobre arquivo gigante, UTF-8, rollback Codex, cache por arquivo, rebase de indices, falha seguida de nova tentativa, migracao de versao, cobertura parcial Qwen, NULL/zero, WAL, datas invalidas e mensagens Gemini sem ID na mesma data.
-- Builds release arm64 e x86_64; bundle universal confirmado por lipo, assinatura ad hoc verificada e minimo macOS 14 em ambas as arquiteturas.
+- Builds release arm64 e x86_64; bundle universal confirmado por lipo, assinatura ad hoc verificada e minimo macOS 14 em ambas as arquiteturas. Empacotamento usa scratch separado por arquitetura em .build/package-ARCH, sem compartilhar cache de build com os testes.
 - ShellCheck e git diff --check passaram.
 - Semgrep: 109 regras, 38 arquivos, zero achados; parsing de aproximadamente 96,2%, limitado por macros Swift de testes.
 - Gitleaks no diff preparado, TruffleHog e detect-secrets nos fontes/testes/scripts/documentacao: zero achados. Nao implica garantia absoluta de ausencia de vulnerabilidades.

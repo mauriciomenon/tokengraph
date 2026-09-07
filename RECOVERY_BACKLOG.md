@@ -9,5 +9,5 @@
 - Redesenho semantico dos eixos do heatmap depende de proposta visual aprovada. Grade completa preserva a distribuicao temporal atual, inclusive celulas sem intersecao horaria.
 - Gravacao de settings corrigida e testada. Falhas de leitura/migracao ainda precisam tratamento explicito em rodada especifica.
 - SwiftLint tem divida de estilo, incluindo tamanho de arquivos/testes e complexidade; nao esta limpo. Semgrep teve parsing parcial das macros de testes.
-- Empacotamento seleciona motor native do SwiftPM para separar produtos arm64/x86_64. Esse motor esta depreciado no toolchain atual; migrar para produtos isolados do swiftbuild antes de sua remocao.
+- Empacotamento seleciona motor native do SwiftPM com scratch separado por arquitetura em .build/package-ARCH. Esse motor esta depreciado no toolchain atual; migrar para produtos isolados do swiftbuild antes de sua remocao.
 - Execucao validada em macOS arm64; build x86_64 verificado, execucao Intel pendente. Windows/Linux nao suportados pela interface SwiftUI atual.
