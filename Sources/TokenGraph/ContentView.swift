@@ -1122,7 +1122,8 @@ struct HeatmapView: View {
         let cellSide = CGFloat(cell.width)
         let canvasHeight = CGFloat(HeatmapLayout.canvasHeight(rows: grid.rows, cell: cell.width))
         // "dd/MM" ~34pt; deixa folga para não sobrepor.
-        let maxHeadingLabels = max(2, Int(usableWidth / 40))
+        let headingWidth = min(usableWidth, CGFloat(grid.columns) * (cellSide + gap))
+        let maxHeadingLabels = max(2, Int(headingWidth / 40))
         let headings = Aggregation.headingMarks(
             cells: grid.cells,
             columns: grid.columns,

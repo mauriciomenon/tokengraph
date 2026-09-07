@@ -999,3 +999,16 @@ extension AggregationTests {
         #expect(grid.cells.reduce(0) { $0 + max(0, $1.tokens) } == 5)
     }
 }
+
+
+extension AggregationTests {
+    @Test func partialFirstDayHeadingDoesNotCollideWithNextDay() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = calendar.date(from: DateComponents(year: 2026, month: 9, day: 1, hour: 22))!
+        let grid = Aggregation.heatmapCells(events: [], range: start...start.addingTimeInterval(7 * 86400), tools: [.codex], calendar: calendar)
+        let marks = Aggregation.headingMarks(cells: grid.cells, columns: grid.columns, rows: grid.rows, calendar: calendar, maxLabels: Int(Double(grid.columns) * 27 / 40))
+        #expect(marks.count > 1)
+        #expect(zip(marks, marks.dropFirst()).allSatisfy { $1.column - $0.column >= 2 })
+    }
+}

@@ -447,7 +447,7 @@ public enum Aggregation {
         if let text = label(for: lastColumn) {
             if let previous = marks.last {
                 // Só acrescenta o fim se couber sem colidir com o anterior.
-                if lastColumn - previous.column >= max(1, step / 2), text != previous.text {
+                if lastColumn - previous.column >= step, text != previous.text {
                     marks.append((lastColumn, text))
                 } else if text != previous.text, lastColumn - previous.column >= step {
                     marks.append((lastColumn, text))
