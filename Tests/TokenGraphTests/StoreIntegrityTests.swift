@@ -3,6 +3,107 @@ import Testing
 @testable import TokenGraphCore
 
 struct StoreIntegrityTests {
+    @Test @MainActor func instalacaoRealNaoSeConfundeComHistoricoENaoApagaConsumo() async {
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.events = [TokenEvent(date: store.range.lowerBound, tool: .claude, input: 100, output: 0, total: 100)]
+        let detections = [
+            ToolDetection(tool: .agy, dataPaths: [], programPaths: ["/fixture/bin/agy"]),
+            ToolDetection(tool: .claude, dataPaths: ["/fixture/.claude"], programPaths: []),
+        ]
+        await store.refreshToolDetection { detections }
+        #expect(store.toolGroups(range: store.range).installed == [.agy])
+        #expect(store.toolGroups(range: store.range).other.contains(.claude))
+        #expect(store.isToolInstalled(.agy))
+        #expect(!store.isToolInstalled(.claude))
+        #expect(store.isToolEnabled(.claude))
+        #expect(!store.isToolEnabled(.agy))
+        #expect(store.periodTotals.total == 100)
+        store.setToolEnabled(.agy, enabled: true)
+        #expect(store.isToolEnabled(.agy))
+        await store.refreshToolDetection { [] }
+        #expect(store.toolGroups(range: store.range).installed.isEmpty)
+        #expect(!store.isToolEnabled(.agy))
+        #expect(store.isToolEnabled(.claude))
+        #expect(store.periodTotals.total == 100)
+    }
+
+    @Test func zeradosPadraoEMigracaoPreservamEscolhaExplicita() throws {
+        let decoder = JSONDecoder()
+        #expect(AppSettings().hideZeroTools)
+        #expect(try decoder.decode(AppSettings.self, from: Data("{}".utf8)).hideZeroTools)
+        let oldSettings = Data("{\"hideZeroTools\":false,\"showNotInstalled\":true}".utf8)
+        let restored = try decoder.decode(AppSettings.self, from: oldSettings)
+        #expect(!restored.hideZeroTools)
+        let encodedSettings = try JSONEncoder().encode(restored)
+        let settingsObject = try #require(JSONSerialization.jsonObject(with: encodedSettings) as? [String: Any])
+        #expect(settingsObject["showNotInstalled"] == nil)
+        var panel = ChartPanel(title: "Linha", kind: .line, tools: [.codex], colorMode: .brand)
+        #expect(panel.hideZeroTools)
+        for explicit in [false, true] {
+            panel.hideZeroTools = explicit
+            let encoded = try JSONEncoder().encode(panel)
+            #expect(try decoder.decode(ChartPanel.self, from: encoded).hideZeroTools == explicit)
+            var legacy = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+            legacy.removeValue(forKey: "hideZeroTools")
+            #expect(try decoder.decode(ChartPanel.self, from: JSONSerialization.data(withJSONObject: legacy)).hideZeroTools)
+        }
+    }
+
+    @Test @MainActor func padroesAplicamAoIniciarEAdicionarSemAlterarPaineisExistentes() throws {
+        let settings = AppSettings(defaultColorMode: .fire, defaultBestFit: true, defaultChartKind: .models, hideZeroTools: false)
+        let store = UsageStore(settings: settings, installedTools: [.codex])
+        #expect(store.panels.map(\.kind) == ChartKind.allCases)
+        #expect(store.panels.allSatisfy { $0.colorMode == .fire && $0.bestFit && !$0.hideZeroTools })
+        store.setToolsOnAllPanels([])
+        let existing = store.panels
+        store.settings.defaultColorMode = .ice
+        store.settings.defaultBestFit = false
+        store.settings.hideZeroTools = true
+        #expect(store.panels == existing)
+        store.addPanel()
+        let added = try #require(store.panels.last)
+        #expect(added.kind == .models)
+        #expect(added.tools.isEmpty)
+        #expect(added.colorMode == .ice && !added.bestFit && added.hideZeroTools)
+        #expect(Array(store.panels.dropLast()) == existing)
+        store.undo()
+        #expect(store.panels == existing)
+        store.addPanel(kind: .bar)
+        #expect(store.panels.last?.kind == .bar)
+    }
+
+    @Test @MainActor func gruposOrdenamInventarioDoPeriodoSemConfundirAvisoComInstalacao() {
+        let store = UsageStore(settings: AppSettings(), installedTools: [.codex, .claude, .cursor])
+        let now = store.range.upperBound
+        let old = store.range.lowerBound.addingTimeInterval(-86400)
+        store.events = [
+            TokenEvent(date: now, tool: .claude, input: 20, output: 0, total: 20),
+            TokenEvent(date: now, tool: .codex, input: 10, output: 0, total: 10),
+            TokenEvent(date: old, tool: .codex, input: 100, output: 0, total: 100),
+        ]
+        let unavailable = ToolStatus(tool: .aider, available: false, eventCount: 0, warning: "Sem dados", detail: "Fonte ausente")
+        store.statuses = [unavailable, ToolStatus(tool: .cursor, available: true, eventCount: 0)]
+        #expect(store.warningStatuses == [unavailable])
+        #expect(store.warningStatuses.first?.warning == "Sem dados")
+        #expect(store.warningStatuses.first?.detail == "Fonte ausente")
+        #expect(store.toolGroups(range: store.range).installed == [.claude, .codex, .cursor])
+        #expect(store.toolGroups(range: old...now).installed == [.codex, .claude, .cursor])
+        store.settings.disabledTools = ["claude"]
+        #expect(store.toolGroups(range: store.range).installed == [.claude, .codex, .cursor])
+        store.settings.toolSort = .custom
+        store.settings.customToolOrder = ["cursor", "codex", "claude", "aider"]
+        let groups = store.toolGroups(range: store.range)
+        #expect(groups.installed == [.cursor, .codex, .claude])
+        #expect(groups.other.first == .aider)
+        #expect(Set(groups.installed).isDisjoint(with: groups.other))
+        #expect(Set(groups.installed + groups.other) == Set(ToolID.allCases))
+        store.settings.toolSort = .alphabetical
+        #expect(store.toolGroups(range: store.range).installed == [.claude, .codex, .cursor])
+        store.events = []
+        store.statuses = []
+        #expect(store.toolGroups(range: store.range).installed == [.claude, .codex, .cursor])
+    }
+
     @Test @MainActor func fecharReabrirRemoverPreservaConfiguracaoEUndo() throws {
         let store = UsageStore(settings: AppSettings(), installedTools: [])
         var panel = try #require(store.panels.first)
@@ -221,20 +322,20 @@ struct StoreIntegrityTests {
 
     @Test @MainActor func inventarioAtualizaPorEventosEStatusSemDisco() {
         let store = UsageStore(settings: AppSettings(), installedTools: [])
-        #expect(!store.isToolInstalled(.cursor))
+        #expect(!store.isToolAvailable(.cursor))
         let partial = ToolStatus(tool: .cursor, available: true, eventCount: 0, detail: "Dados parciais")
         store.statuses = [partial]
-        #expect(store.isToolInstalled(.cursor))
+        #expect(store.isToolAvailable(.cursor))
         #expect(store.warningStatuses == [partial])
         #expect(store.warningStatuses.first?.warning == nil)
         store.statuses = []
-        #expect(!store.isToolInstalled(.cursor))
+        #expect(!store.isToolAvailable(.cursor))
         #expect(store.warningStatuses.isEmpty)
         store.events = [TokenEvent(date: store.range.lowerBound, tool: .codex, input: 1, output: 0, total: 1)]
-        #expect(store.isToolInstalled(.codex))
+        #expect(store.isToolAvailable(.codex))
         #expect(store.isToolEnabled(.codex))
         store.events = []
-        #expect(!store.isToolInstalled(.codex))
+        #expect(!store.isToolAvailable(.codex))
         #expect(!store.isToolEnabled(.codex))
     }
 

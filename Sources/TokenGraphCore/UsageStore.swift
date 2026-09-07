@@ -17,6 +17,8 @@ public final class UsageStore {
     private var eventTools: Set<ToolID> = []
     private var statusTools: Set<ToolID> = []
     private var diskTools: Set<ToolID> = []
+    private var programTools: Set<ToolID> = []
+    public private(set) var toolDetections: [ToolDetection] = []
     public var isRefreshingDisk = false
     public var loadedFromCache = false
     public var lastDiskRead: Date?
@@ -95,9 +97,41 @@ public final class UsageStore {
         return result
     }
 
-    /// Instalada: tem sessão no disco, evento no store ou status disponível.
+    /// Instalacao exige executavel ou aplicativo detectado.
     public func isToolInstalled(_ tool: ToolID) -> Bool {
-        diskTools.contains(tool) || eventTools.contains(tool) || statusTools.contains(tool)
+        programTools.contains(tool)
+    }
+
+    /// Historicos continuam utilizaveis mesmo sem o programa instalado.
+    public func isToolAvailable(_ tool: ToolID) -> Bool {
+        isToolInstalled(tool) || diskTools.contains(tool) || eventTools.contains(tool) || statusTools.contains(tool)
+    }
+
+    public func refreshToolDetection(
+        scan: @escaping @Sendable () -> [ToolDetection] = { ToolDetection.scan() }
+    ) async {
+        let detections = await Task.detached(priority: .utility, operation: scan).value
+        guard !Task.isCancelled else { return }
+        toolDetections = detections
+        programTools = Set(detections.lazy.filter { !$0.programPaths.isEmpty }.map(\.tool))
+        diskTools = Set(detections.lazy.filter { !$0.dataPaths.isEmpty }.map(\.tool))
+    }
+
+    public func toolGroups(range: ClosedRange<Date>) -> (installed: [ToolID], other: [ToolID]) {
+        let inventory = inventoryByTool(range: range)
+        let ordered = ToolOrder.sorted(
+            Array(ToolID.allCases), mode: settings.toolSort, custom: settings.customToolOrder
+        ) { inventory[$0]?.total ?? 0 }
+        var installed: [ToolID] = []
+        var other: [ToolID] = []
+        for tool in ordered {
+            if isToolInstalled(tool) {
+                installed.append(tool)
+            } else {
+                other.append(tool)
+            }
+        }
+        return (installed, other)
     }
 
     /// Padrão: ligada só se tem dados no período. Zerada ou não instalada nasce desligada.
@@ -106,7 +140,7 @@ public final class UsageStore {
     }
 
     public func isToolEnabled(_ tool: ToolID, range: ClosedRange<Date>) -> Bool {
-        guard isToolInstalled(tool), !settings.disabledTools.contains(tool.rawValue) else { return false }
+        guard isToolAvailable(tool), !settings.disabledTools.contains(tool.rawValue) else { return false }
         if settings.enabledTools.contains(tool.rawValue) { return true }
         return (inventoryByTool(range: range)[tool]?.total ?? 0) > 0
     }
@@ -122,7 +156,7 @@ public final class UsageStore {
     }
 
     public func setToolEnabled(_ tool: ToolID, enabled: Bool) {
-        guard isToolInstalled(tool) else { return }
+        guard isToolAvailable(tool) else { return }
         pushUndo()
         settings.disabledTools.removeAll { $0 == tool.rawValue }
         settings.enabledTools.removeAll { $0 == tool.rawValue }
@@ -151,9 +185,10 @@ public final class UsageStore {
 
     public init(settings: AppSettings? = nil, installedTools: Set<ToolID>? = nil) {
         persistSettings = settings == nil
-        panels = ChartPanel.defaultLayout(available: Set(ToolID.allCases))
         self.settings = settings ?? SettingsStore.load()
-        diskTools = installedTools ?? Set(ToolID.allCases.filter(\.isPresentOnDisk))
+        panels = ChartPanel.defaultLayout(available: Set(ToolID.allCases), settings: self.settings)
+        diskTools = installedTools ?? []
+        programTools = installedTools ?? []
         preset = .week
         let now = Date()
         customTo = now
@@ -251,33 +286,21 @@ public final class UsageStore {
         pushUndo()
         let resolvedKind = kind ?? settings.defaultChartKind
         let tools: Set<ToolID>
-        if let shared = panels.first?.tools, !shared.isEmpty {
+        if let shared = panels.first?.tools {
             tools = shared
         } else if availableTools.isEmpty {
             tools = diskTools
         } else {
             tools = availableTools
         }
-        let panel: ChartPanel
-        if tools.isEmpty {
-            panel = ChartPanel(
-                title: resolvedKind.title,
-                kind: resolvedKind,
-                tools: [],
-                colorMode: settings.defaultColorMode,
-                bestFit: settings.defaultBestFit,
-                hideZeroTools: settings.hideZeroTools
-            )
-        } else {
-            panel = ChartPanel(
-                title: resolvedKind.title,
-                kind: resolvedKind,
-                tools: tools,
-                colorMode: settings.defaultColorMode,
-                bestFit: settings.defaultBestFit,
-                hideZeroTools: settings.hideZeroTools
-            )
-        }
+        let panel = ChartPanel(
+            title: resolvedKind.title,
+            kind: resolvedKind,
+            tools: tools,
+            colorMode: settings.defaultColorMode,
+            bestFit: settings.defaultBestFit,
+            hideZeroTools: settings.hideZeroTools
+        )
         panels.append(panel)
         lastAddedPanelID = panel.id
     }
@@ -397,7 +420,7 @@ public final class UsageStore {
 
     private func seedPanelsIfNeeded() {
         if !didSeedPanels && !userChangedPanels {
-            panels = ChartPanel.defaultLayout(available: availableTools.isEmpty ? Set(ToolID.allCases) : availableTools)
+            panels = ChartPanel.defaultLayout(available: availableTools, settings: settings)
             didSeedPanels = true
             knownAvailableTools = availableTools
             return

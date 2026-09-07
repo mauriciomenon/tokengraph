@@ -1,5 +1,8 @@
 # Pendencias de recuperacao
 
+- Perfil 0.22: Instruments Allocations falhou ao anexar; trace sem coleta nao vale como validacao. leaks apontou 19.936 bytes na abertura e 31.984 apos interacoes. Ensaio separado com MallocStackLogging localizou ciclos NSXPCConnection em AppIntents/LinkServices e NSAccessibilityCustomAction em NSToolbarItemViewer do AppKit, no macOS 27 beta. Reproduzir em macOS estavel e medir sessao prolongada; nao remover acessibilidade nem ocultar achados. Footprint apos releitura completa: 361,8 MiB, pico 552,8 MiB; amostras nao provam ausencia de outros vazamentos.
+- Deteccao de instalacao 0.22 cobre executaveis e aplicativos nos locais conhecidos. Extensoes de editores, comandos com outros nomes e diretorios externos precisam cobertura dedicada; ausencia no inventario nao prova desinstalacao. Historicos continuam disponiveis no segundo nivel.
+
 - Pico de persistencia reduzido na 0.21 com plist binario e agregacoes sem vetores temporarios; evidencias em docs/VALIDACAO_0.21.md. Perfil prolongado de alocacoes/vazamentos continua pendente. Primeira leitura do JSON legado ainda tem custo elevado; arquivos antigos permanecem como alternativa e ocupam disco.
 - Fontes locais alem do Codex reutilizam cache por ferramenta; um banco SQLite alterado ainda exige sua releitura. Inicializacao precisa decodificar o snapshot persistido uma vez.
 - Zcode sem IDs comuns usa maior TOTAL por sessao, informando divergencias. Uniao exata de fontes complementares exige identidade confiavel fornecida pelo produtor.

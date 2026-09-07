@@ -192,7 +192,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var defaultChartKind: ChartKind
     public var disabledTools: [String]
     public var enabledTools: [String]
-    public var showNotInstalled: Bool
     public var hideZeroTools: Bool
 
     public init(
@@ -209,8 +208,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         defaultChartKind: ChartKind = .line,
         disabledTools: [String] = [],
         enabledTools: [String] = [],
-        showNotInstalled: Bool = false,
-        hideZeroTools: Bool = false
+        hideZeroTools: Bool = true
     ) {
         self.theme = theme
         self.collections = collections.isEmpty ? [ColorCollection.factoryDefaults()] : collections
@@ -225,7 +223,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.defaultChartKind = defaultChartKind
         self.disabledTools = disabledTools
         self.enabledTools = enabledTools
-        self.showNotInstalled = showNotInstalled
         self.hideZeroTools = hideZeroTools
         if !self.collections.contains(where: { $0.id == self.activeCollectionID }) {
             self.activeCollectionID = self.collections[0].id
@@ -249,8 +246,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         defaultChartKind = try container.decodeIfPresent(ChartKind.self, forKey: .defaultChartKind) ?? .line
         disabledTools = try container.decodeIfPresent([String].self, forKey: .disabledTools) ?? []
         enabledTools = try container.decodeIfPresent([String].self, forKey: .enabledTools) ?? []
-        showNotInstalled = try container.decodeIfPresent(Bool.self, forKey: .showNotInstalled) ?? false
-        hideZeroTools = try container.decodeIfPresent(Bool.self, forKey: .hideZeroTools) ?? false
+        hideZeroTools = try container.decodeIfPresent(Bool.self, forKey: .hideZeroTools) ?? true
         if !collections.contains(where: { $0.id == activeCollectionID }) {
             activeCollectionID = collections[0].id
         }

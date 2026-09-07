@@ -3,6 +3,24 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.22.0] - 2026-09-07
+
+### Corrigido
+
+- Padroes de cores, corte inicial e zerados aplicados nos paineis iniciais. Esconder zerados nasce ligado; preferencias explicitas antigas continuam respeitadas.
+- Ordenacao da sidebar persiste; selecao vazia e permitida. HEX invalido informa erro sem substituir a cor anterior.
+- Cortar inicio vazio fica acessivel em todos os tamanhos. Controles de cores sem efeito nos graficos de modelos foram retirados desses paineis.
+
+### Alterado
+
+- Seletores expandem primeiro programas instalados, depois todo o catalogo. Contagem de Mais considera somente instaladas recolhidas.
+- Aba Deteccao mostra caminhos completos de executaveis, aplicativos e historicos, somente leitura. Historicos isolados nao comprovam instalacao, mas continuam utilizaveis.
+- Avisos em lista com fonte normal, sem detalhes repetidos nas linhas das ferramentas. Ordem personalizada com nome Personalizada.
+- Linhas temporais incluem marcadores positivos e unidade por intervalo; interpolacao linear e zeros preservados.
+- Sidebar, cartao de painel e seletor separados de ContentView; descoberta em segundo plano concomitante com bootstrap.
+
+Validacao e pendencias: [relatorio 0.22](docs/VALIDACAO_0.22.md).
+
 ## [0.21.0] - 2026-09-07
 
 ### Alterado

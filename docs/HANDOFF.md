@@ -146,3 +146,14 @@ open TokenGraph.app
 - activeEvents compartilha o vetor original quando nao ha ferramentas desabilitadas. Seu cache depende de eventos e disabledTools; caches de agregacao continuam invalidados por periodo/selecao.
 - Agregacoes usam filtro preguicoso compartilhado. API publica filtered conserva retorno em array. Totais usam uma passagem; trimLeadingEmpty busca minimo sem ordenar.
 - Relatorio: [VALIDACAO_0.21.md](VALIDACAO_0.21.md). Probes e capturas com dados locais ficam fora do repositorio.
+
+## Estabilizacao 0.22
+
+- isToolInstalled exige executavel/aplicativo; isToolAvailable inclui historico, eventos e status para preservar acesso aos dados sem programa instalado.
+- ToolDetection consulta PATH, locais comuns de executaveis, Applications e raizes conhecidas. Scan fora da thread principal; nao executa ferramentas nem le historicos. Settings usa o mesmo inventario.
+- Sidebar e seletor: compactado, instaladas, todas. Numero de Mais conta somente instaladas recolhidas. Nao restaurar showNotInstalled: foi substituido por expansao local.
+- Defaults de cores/bestFit/hideZeroTools aplicados na abertura e novos paineis; paineis abertos preservam seus ajustes. hideZeroTools padrao true, false persistido respeitado.
+- Cores de modelos usam paleta propria; seu seletor sem efeito removido. Cortar inicio vazio independente de periodo proprio. Selecao compartilhada vazia permitida.
+- Avisos e detalhes ficam juntos na sidebar, em bullets com fonte normal. Ordem customizada se chama Personalizada. HEX so aplica no Enter apos validacao.
+- Series mantem zeros e interpolacao linear, com pontos positivos e unidade temporal. Nao suavizar agregados de sessao inventando consumo entre horarios.
+- Relatorio: [VALIDACAO_0.22.md](VALIDACAO_0.22.md). Perfil de vazamentos com achados ainda sem origem conclusiva; ver backlog.

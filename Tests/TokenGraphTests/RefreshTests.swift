@@ -4,6 +4,23 @@ import Testing
 @testable import TokenGraphCore
 
 struct RefreshTests {
+    @Test @MainActor func preferenciasSobrevivemInicializacaoPeloCache() async {
+        let settings = AppSettings(defaultColorMode: .ice, defaultBestFit: true, hideZeroTools: false)
+        let store = UsageStore(settings: settings, installedTools: [])
+        var injected = io()
+        let cached = snapshot()
+        injected.loadCache = { cached }
+        store.refreshIO = injected
+        await store.bootstrap()
+        #expect(store.panels.count == ChartKind.allCases.count)
+        #expect(store.panels.allSatisfy { $0.colorMode == .ice && $0.bestFit && !$0.hideZeroTools })
+        store.panels[0].colorMode = .fire
+        store.panels[0].hideZeroTools = true
+        await store.refreshFromDisk(force: false)
+        #expect(store.panels[0].colorMode == .fire)
+        #expect(store.panels[0].hideZeroTools)
+    }
+
     @Test @MainActor func activeEventsShareStorageAndKeepFilterAcrossPeriodChanges() {
         let store = UsageStore(settings: AppSettings(), installedTools: [])
         store.events = [event(.codex), event(.claude)]

@@ -330,7 +330,7 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         scaleTo: Date = Date(),
         bestFit: Bool = false,
         logScale: Bool = false,
-        hideZeroTools: Bool = false,
+        hideZeroTools: Bool = true,
         isCollapsed: Bool = false
     ) {
         self.id = id
@@ -363,7 +363,7 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         scaleTo = try container.decodeIfPresent(Date.self, forKey: .scaleTo) ?? Date()
         bestFit = try container.decodeIfPresent(Bool.self, forKey: .bestFit) ?? false
         logScale = try container.decodeIfPresent(Bool.self, forKey: .logScale) ?? false
-        hideZeroTools = try container.decodeIfPresent(Bool.self, forKey: .hideZeroTools) ?? false
+        hideZeroTools = try container.decodeIfPresent(Bool.self, forKey: .hideZeroTools) ?? true
         isCollapsed = try container.decodeIfPresent(Bool.self, forKey: .isCollapsed) ?? false
     }
 }
@@ -479,16 +479,17 @@ public struct UISnapshot: Equatable, Sendable {
 }
 
 public extension ChartPanel {
-    static func defaultLayout(available: Set<ToolID>) -> [ChartPanel] {
+    static func defaultLayout(available: Set<ToolID>, settings: AppSettings = AppSettings()) -> [ChartPanel] {
         let present = available.isEmpty ? Set(ToolID.allCases) : available
-        return [
-            ChartPanel(title: "Mapa de calor", kind: .heatmap, tools: present, colorMode: .brand),
-            ChartPanel(title: "Linha", kind: .line, tools: present, colorMode: .brand),
-            ChartPanel(title: "Barras", kind: .bar, tools: present, colorMode: .brand),
-            ChartPanel(title: "Acumulado", kind: .cumulative, tools: present, colorMode: .discreteBlue),
-            ChartPanel(title: "Tokens por ferramenta", kind: .stackedTools, tools: present, colorMode: .brand),
-            ChartPanel(title: "Barras por modelo", kind: .models, tools: present, colorMode: .brand),
-            ChartPanel(title: "Linhas por modelo", kind: .modelLines, tools: present, colorMode: .brand),
-        ]
+        return ChartKind.allCases.map { kind in
+            ChartPanel(
+                title: kind == .stackedTools ? "Tokens por ferramenta" : kind.title,
+                kind: kind,
+                tools: present,
+                colorMode: settings.defaultColorMode,
+                bestFit: settings.defaultBestFit,
+                hideZeroTools: settings.hideZeroTools
+            )
+        }
     }
 }

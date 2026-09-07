@@ -181,8 +181,7 @@ struct AggregationTests {
         #expect(settings.showPanelTools)
         #expect(settings.showSidebarTools)
         #expect(settings.toolSort == .usage)
-        #expect(!settings.showNotInstalled)
-        #expect(settings.hideZeroTools) // no JSON o campo veio true; sem ele o padrão é false
+        #expect(settings.hideZeroTools)
         #expect(settings.disabledTools.isEmpty)
         #expect(settings.enabledTools.isEmpty)
         #expect(settings.collections[0].id == settings.activeCollectionID)
@@ -554,7 +553,7 @@ struct AggregationTests {
         #expect(settings.defaultColorMode == .brand)
         #expect(!settings.defaultBestFit)
         #expect(settings.defaultChartKind == .line)
-        #expect(!settings.hideZeroTools)
+        #expect(settings.hideZeroTools)
     }
 
     @Test func settingsDefaultModelBarLimitIsTwelve() throws {

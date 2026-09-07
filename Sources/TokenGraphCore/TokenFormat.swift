@@ -36,7 +36,7 @@ public enum ToolSortMode: String, CaseIterable, Identifiable, Codable, Sendable 
         switch self {
         case .usage: "Por uso"
         case .alphabetical: "Alfabética"
-        case .custom: "Ordem minha"
+        case .custom: "Personalizada"
         }
     }
 }

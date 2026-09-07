@@ -4,7 +4,7 @@ App macOS para ver o uso de tokens das ferramentas de código neste Mac: heatmap
 
 Leitura local dos historicos e consulta autenticada ao Cursor para obter seu uso. Interface em portugues do Brasil.
 
-Versao 0.21: cache binario para reduzir o pico de memoria e agregacoes sem vetores temporarios. Contagem e leitores da 0.20 preservados. Evidencias e limites em [docs/VALIDACAO_0.21.md](docs/VALIDACAO_0.21.md).
+Versao 0.22: preferencias aplicadas na abertura, deteccao de programas e historicos com caminhos completos, seletores em dois niveis e avisos centralizados. Cache binario e contagem preservados. Evidencias e limites em [docs/VALIDACAO_0.22.md](docs/VALIDACAO_0.22.md).
 
 ## Handoff (ordens do produto)
 
