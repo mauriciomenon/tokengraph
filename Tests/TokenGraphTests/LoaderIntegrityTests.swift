@@ -5,6 +5,23 @@ import Testing
 struct LoaderIntegrityTests {
     private let fallback = Date(timeIntervalSince1970: 1_700_000_000)
 
+    @Test func datasAbsurdasNaoEntramNosGraficos() throws {
+        for value: Any in [1e30, Double.infinity, Double.nan, Int.max, Date(timeIntervalSince1970: 1e30)] {
+            #expect(JSONValue.date(value) == nil)
+        }
+        #expect(DatabaseUsage.date("1e30") == nil)
+        #expect(JSONValue.date(1_700_000_000) == fallback)
+        #expect(JSONValue.date(1_700_000_000_000.0) == fallback)
+        #expect(JSONValue.date(fallback) == fallback)
+        #expect(JSONValue.date("2023-11-14T22:13:20Z") == fallback)
+        #expect(throws: LoaderError.self) {
+            try OpenCodeLoader.event([
+                "role": "assistant", "time": ["created": 1e30],
+                "tokens": ["input": 100, "output": 20],
+            ])
+        }
+    }
+
     private func withFile(_ data: Data, extension suffix: String = "jsonl", _ body: (URL) throws -> Void) throws {
         let file = FileManager.default.temporaryDirectory
             .appendingPathComponent("tokengraph-integridade-\(UUID().uuidString).\(suffix)")
@@ -38,7 +55,7 @@ struct LoaderIntegrityTests {
 
     @Test func registroValidoAcimaDeDoisMB() throws {
         let padding = String(repeating: "a", count: 3 * 1024 * 1024)
-        let text = "{\"input_tokens\":17,\"padding\":\"\(padding)\"}\n"
+        let text = "{\"timestamp\":\"2026-09-01T12:00:00Z\",\"input_tokens\":17,\"padding\":\"\(padding)\"}\n"
         try withFile(Data(text.utf8)) { file in
             var events: [TokenEvent] = []
             try ExtraJSONLLoader.collect(file: file, tool: .omp, into: &events)
@@ -153,17 +170,17 @@ struct LoaderIntegrityTests {
         #expect(events.first?.input == 12)
     }
 
-    @Test func arquivosJsonEJsonlUsamStampConsistente() throws {
+    @Test func arquivosSemDataNaoTransformamMtimeEmConsumo() throws {
         for suffix in ["json", "jsonl"] {
             let item = "{\"input_tokens\":7}"
             let text = suffix == "json" ? "[\(item),\(item)]" : "\(item)\n\(item)"
             try withFile(Data(text.utf8), extension: suffix) { file in
                 try FileManager.default.setAttributes([.modificationDate: fallback], ofItemAtPath: file.path)
-                let stamp = try file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
                 var events: [TokenEvent] = []
-                try ExtraJSONLLoader.collect(file: file, tool: .omp, into: &events)
-                #expect(events.count == 2)
-                #expect(events.allSatisfy { $0.date == stamp })
+                var undated = 0
+                try ExtraJSONLLoader.collect(file: file, tool: .omp, into: &events, onUndated: { undated += 1 })
+                #expect(events.isEmpty)
+                #expect(undated == 2)
             }
         }
     }

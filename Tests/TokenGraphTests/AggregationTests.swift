@@ -472,21 +472,21 @@ struct AggregationTests {
         #expect(String(describing: dracula) != String(describing: system))
     }
 
-    @Test func zcodeParsesModelCompleteWithTrackedModel() {
+    @Test func zcodeParsesModelCompleteWithTrackedModel() throws {
         var model = ""
         let request: [String: Any] = [
             "type": "model_request",
             "timestamp": "2026-09-01T10:00:00Z",
             "payload": ["modelRef": ["modelId": "glm-5.2", "providerId": "zai"]],
         ]
-        #expect(ZcodeLoader.process(line: request, currentModel: &model) == nil)
+        #expect(try ZcodeLoader.process(line: request, currentModel: &model) == nil)
         #expect(model == "glm-5.2")
         let complete: [String: Any] = [
             "type": "model_complete",
             "timestamp": "2026-09-01T10:00:05Z",
             "payload": ["usage": ["inputTokens": 100, "outputTokens": 20, "totalTokens": 120, "cacheReadTokens": 5, "cacheWriteTokens": 5]],
         ]
-        let event = ZcodeLoader.process(line: complete, currentModel: &model)
+        let event = try ZcodeLoader.process(line: complete, currentModel: &model)
         #expect(event?.tool == .zcode)
         #expect(event?.model == "glm-5.2")
         #expect(event?.input == 100)

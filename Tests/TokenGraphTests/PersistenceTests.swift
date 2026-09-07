@@ -82,4 +82,68 @@ struct PersistenceTests {
             #expect(decoded.version == UsageSnapshot.currentVersion)
         }
     }
+    @Test func stampDoesNotReuseURLResourceValues() throws {
+        try withDatabase { url, _ in
+            let file = url.deletingLastPathComponent().appendingPathComponent("session.jsonl")
+            try Data("one".utf8).write(to: file)
+            let enumerated = try #require(FileWalker.filesChecked(in: file.deletingLastPathComponent(), extensions: ["jsonl"]).first)
+            _ = try enumerated.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+            let before = try #require(UsageCache.stamp(for: enumerated))
+            try Data("longer content".utf8).write(to: file)
+            let after = try #require(UsageCache.stamp(for: enumerated))
+            #expect(before.size != after.size)
+            #expect(after.size == 14)
+        }
+    }
+
+    @Test func stampsExcludeUnconsumedFilesAndIncludeDatabaseWAL() throws {
+        try withDatabase { database, _ in
+            let root = database.deletingLastPathComponent().resolvingSymlinksInPath()
+            for name in ["session.jsonl", "settings.json", "opencode-main.db", "other.db", "state.db", "state.db-wal", "db.sqlite", "db.sqlite-wal"] {
+                try Data("test".utf8).write(to: root.appendingPathComponent(name))
+            }
+            let codex = try UsageCache.currentStamps { $0 == .codex ? [root] : [] }
+            #expect(Set(codex.keys.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }) == [root.appendingPathComponent("session.jsonl").path])
+            let open = try UsageCache.currentStamps { $0 == .opencode ? [root] : [] }
+            #expect(Set(open.keys.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }) == [root.appendingPathComponent("opencode-main.db").path])
+            let hermes = try UsageCache.currentStamps { $0 == .hermes ? [root.appendingPathComponent("state.db")] : [] }
+            #expect(hermes.count == 1)
+            #expect(hermes.values.first?.walSize == 4)
+            let zcode = try UsageCache.currentStamps { $0 == .zcode ? [root.appendingPathComponent("db.sqlite")] : [] }
+            #expect(zcode.count == 1)
+            #expect(zcode.values.first?.walSize == 4)
+            let extra = try UsageCache.currentStamps { $0 == .agy ? [root] : [] }
+            #expect(Set(extra.keys.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }) == [root.appendingPathComponent("session.jsonl").path])
+        }
+    }
+
+    @Test func qwenAndGrokStampsMatchDedicatedSources() throws {
+        try withDatabase { database, _ in
+            let root = database.deletingLastPathComponent().resolvingSymlinksInPath()
+            let names = [
+                "qwen/usage/token-usage-a.jsonl", "qwen/usage/ignored.jsonl",
+                "qwen/projects/p/chats/a.jsonl", "qwen/projects/p/ignored.jsonl",
+                "qwen/other/chats/a.jsonl", "qwen/settings.json",
+                "grok/sessions/s/updates.jsonl", "grok/sessions/s/history.jsonl",
+                "grok/memtrace/s/updates.jsonl",
+            ]
+            for name in names {
+                let file = root.appendingPathComponent(name)
+                try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data("test".utf8).write(to: file)
+            }
+            let stamps = try UsageCache.currentStamps { tool in
+                switch tool {
+                case .qwen: [root.appendingPathComponent("qwen")]
+                case .grok: [root.appendingPathComponent("grok/sessions"), root.appendingPathComponent("grok/memtrace")]
+                default: []
+                }
+            }
+            #expect(Set(stamps.keys.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }) == Set([
+                "qwen/usage/token-usage-a.jsonl", "qwen/projects/p/chats/a.jsonl",
+                "grok/sessions/s/updates.jsonl",
+            ].map { root.appendingPathComponent($0).path }))
+        }
+    }
+
 }

@@ -100,7 +100,7 @@ open TokenGraph.app
 2. Não fazer alterações não solicitadas.
 3. Ao corrigir um bug, varrer o app pelo mesmo padrão.
 4. Não contradizer este handoff: se duas frases parecerem opostas, aplicar a tabela de escalas acima.
-5. Commit/push somente com autorizacao; SSH na branch autorizada. Branch padrao master; rodada 0.19 autorizada em dev. Nunca criar branch ou PR por inferencia.
+5. Commit/push somente com autorizacao; SSH na branch autorizada. Branch padrao master; rodada 0.20 autorizada em dev. Nunca criar branch ou PR por inferencia.
 
 ## Estado da rodada documentada
 
@@ -123,7 +123,18 @@ open TokenGraph.app
 - Sidebar destaca TOTAL do periodo; eventos em disco ficam na ajuda. Modelos horizontais compactos usam denominador total, cobertura desconhecida e corte de 1% explicitos.
 - Heatmap conserva celulas de 24 pt e seis faixas na semana; viewport determina colunas e permite rolagem horizontal. Insights adaptam disposicao.
 - Cursor valida autenticacao, formato e integridade do CSV. Campos ausentes nao viram estimativas; detalhes informam cobertura. Prazo global de rede 30 segundos.
-- Cache v6 por ferramenta; Cursor tem TTL de 300 segundos. Botao principal forca leitura completa; menu contextual verifica alteracoes. Falha de fonte preserva dados anteriores com aviso.
+- Na 0.19, cache v6 por ferramenta; comportamento de atualizacao substituido pela 0.20 abaixo. Falha de fonte preserva dados anteriores com aviso.
 - Leitor JSONL limita registros a 16 MiB e reporta leitura/UTF-8 invalidos. Arrays nao possuem limite arbitrario de 4000 eventos.
 - Disponibilidade instalada e series densas memoizadas; filtros de periodo personalizado nao dependem da disponibilidade no periodo global.
 - Relatorio: [VALIDACAO_0.19.md](VALIDACAO_0.19.md). Pendencias explicitas em RECOVERY_BACKLOG.md.
+
+## Estabilizacao 0.20
+
+- Cache v7 em memoria, com intervalos absolutos por arquivo Codex no vetor unico de eventos. Rebase dos intervalos quando fontes anteriores mudam; sem duplicar eventos na persistencia.
+- Atualizar consulta Cursor e le fontes locais alteradas. Reler todas as fontes ignora cache. Inicializacao respeita TTL Cursor de 300 segundos; falha nao renova TTL nem stamps.
+- Codex inclui sessions e archived_sessions, ignora corpos response_item/compacted durante streaming e rejeita mudanca de arquivo enquanto le.
+- Zcode le db.sqlite, model_usage e transcripts. Com ID explicito, deduplica mensagens preservando subchamadas. Sem ID comum, maior TOTAL por sessao; empate prioriza banco. Pode omitir chamadas complementares: cobertura explicitada.
+- Hermes usa state.db; agregados sao atribuidos ao encerramento da sessao ou inicio quando ausente. Nao equivalem a horarios individuais de chamadas.
+- Qwen CLI mede cliente, inclusive modelos de outros provedores; API prevalece sobre chat da mesma sessao. Grok CLI usa prompt concluido. Kimi CLI e Cursor Agent sem schema reconhecido nao significam consumo zero.
+- OpenCode inclui bancos opencode*.db e storage/message, com IDs para deduplicacao. Raciocinio separado soma ao OUT assinado da fonte; TOTAL explicito preservado.
+- Relatorio: [VALIDACAO_0.20.md](VALIDACAO_0.20.md). Branch de trabalho autorizada permanece dev; sem merge ou PR.

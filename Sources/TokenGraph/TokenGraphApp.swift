@@ -44,8 +44,11 @@ struct TokenGraphApp: App {
                 .disabled(store.closedPanels.isEmpty)
                 Divider()
                 Button("Redesenhar") { store.redraw() }
-                Button("Atualizar dados do disco") {
-                    Task { await store.refreshFromDisk(force: true) }
+                Button("Atualizar dados") {
+                    Task { await store.refreshFromDisk(force: false, refreshRemote: true) }
+                }
+                Button("Reler todas as fontes") {
+                    Task { await store.refreshFromDisk(force: true, refreshRemote: true) }
                 }
             }
         }

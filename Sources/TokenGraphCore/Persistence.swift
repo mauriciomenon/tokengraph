@@ -68,7 +68,7 @@ struct FileStamp: Codable, Equatable, Sendable {
 }
 
 struct UsageSnapshot: Codable, Sendable {
-    static let currentVersion = 6
+    static let currentVersion = 7
     var version: Int = UsageSnapshot.currentVersion
     var savedAt: Date
     var stamps: [String: FileStamp]
@@ -76,6 +76,22 @@ struct UsageSnapshot: Codable, Sendable {
     var failedTools: [String] = []
     var statuses: [ToolStatus]?
     var cursorSavedAt: Date?
+    var fileRanges: [String: Range<Int>]?
+
+    var hasValidFileRanges: Bool {
+        guard let fileRanges else { return true }
+        var end = 0
+        var covered = 0
+        for range in fileRanges.values.sorted(by: { $0.lowerBound < $1.lowerBound }) {
+            guard range.lowerBound >= 0, range.upperBound <= events.count else { return false }
+            if range.isEmpty { continue }
+            guard range.lowerBound >= end,
+                  events[range].allSatisfy({ $0.tool == .codex }) else { return false }
+            covered += range.count
+            end = range.upperBound
+        }
+        return covered == events.lazy.filter { $0.tool == .codex }.count
+    }
 }
 
 enum UsageCache {
@@ -143,11 +159,12 @@ enum UsageCache {
     }
 
     static func stamp(for url: URL) -> FileStamp? {
+        let url = URL(fileURLWithPath: url.path)
         guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]) else {
             return nil
         }
         let wal = URL(fileURLWithPath: url.path + "-wal")
-        let walValues = ["db", "vscdb"].contains(url.pathExtension)
+        let walValues = ["db", "sqlite", "vscdb"].contains(url.pathExtension.lowercased())
             ? try? wal.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]) : nil
         return FileStamp(
             path: url.path,
@@ -158,34 +175,25 @@ enum UsageCache {
         )
     }
 
-    static func currentStamps() -> [String: FileStamp] {
+    static func currentStamps(roots: (ToolID) -> [URL] = { tool in
+        tool == .cursor
+            ? [FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Cursor/User/globalStorage/state.vscdb")]
+            : tool.sessionRoots
+    }) throws -> [String: FileStamp] {
         var stamps: [String: FileStamp] = [:]
         for tool in ToolID.allCases {
-            for root in tool.sessionRoots where FileManager.default.fileExists(atPath: root.path) {
+            for root in roots(tool) where FileManager.default.fileExists(atPath: root.path) {
                 var isDir: ObjCBool = false
                 FileManager.default.fileExists(atPath: root.path, isDirectory: &isDir)
-                if !isDir.boolValue {
-                    if let stamp = stamp(for: root) {
-                        stamps[root.path] = stamp
+                let files = isDir.boolValue
+                    ? try FileWalker.filesChecked(in: root, extensions: ["json", "jsonl", "db", "sqlite", "vscdb"]) : [root]
+                for file in files where UsageSources.accepts(file, tool: tool, in: root) {
+                    guard let stamp = stamp(for: file) else {
+                        throw LoaderError.message("Nao foi possivel obter metadados de fonte de consumo.")
                     }
-                    continue
-                }
-                for file in FileWalker.files(in: root, extensions: ["jsonl", "json", "db"]) {
-                    if let stamp = stamp(for: file) {
-                        stamps[file.path] = stamp
-                    }
+                    stamps[file.path] = stamp
                 }
             }
-        }
-        let cursorDB = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/Cursor/User/globalStorage/state.vscdb")
-        if let stamp = stamp(for: cursorDB) {
-            stamps[cursorDB.path] = stamp
-        }
-        let openDB = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".local/share/opencode/opencode.db")
-        if let stamp = stamp(for: openDB) {
-            stamps[openDB.path] = stamp
         }
         return stamps
     }

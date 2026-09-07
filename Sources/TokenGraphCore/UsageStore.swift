@@ -49,6 +49,9 @@ public final class UsageStore {
     private var knownAvailableTools: Set<ToolID> = []
     private var chipUndoOpen = false
     private var undoStack: [UISnapshot] = []
+    @ObservationIgnored var refreshIO = UsageRefreshIO()
+    @ObservationIgnored private var diskSnapshot: UsageSnapshot?
+    @ObservationIgnored private var didLoadSnapshot = false
     private let persistSettings: Bool
 
     /// Intervalo estável: para presets não-custom usa as datas travadas em applyPreset
@@ -153,19 +156,25 @@ public final class UsageStore {
     }
 
     public func bootstrap() async {
-        let cached = await Task.detached(priority: .userInitiated) { () -> (UsageSnapshot, [ToolStatus])? in
-            guard let cache = UsageCache.load() else { return nil }
-            return (cache, cache.statuses ?? UsageStore.makeStatuses(from: cache.events))
-        }.value
-        if let cached {
-            events = cached.0.events
-            statuses = cached.1
+        guard !isRefreshingDisk else { return }
+        isRefreshingDisk = true
+        defer { isRefreshingDisk = false }
+        await loadSnapshotIfNeeded()
+        if let cache = diskSnapshot {
+            events = cache.events
+            statuses = cache.statuses ?? UsageStore.makeStatuses(from: cache.events)
             loadedFromCache = true
-            lastDiskRead = cached.0.savedAt
-            cacheByteCount = UsageCache.sizeOnDisk()
+            lastDiskRead = cache.savedAt
             seedPanelsIfNeeded()
         }
-        await refreshFromDisk(force: false)
+        await performRefresh(force: false, refreshRemote: false)
+    }
+
+    private func loadSnapshotIfNeeded() async {
+        guard !didLoadSnapshot else { return }
+        let io = refreshIO
+        diskSnapshot = await Task.detached(priority: .userInitiated) { io.loadCache() }.value
+        didLoadSnapshot = true
     }
 
     public func applyPreset(_ preset: PeriodPreset) {
@@ -189,58 +198,29 @@ public final class UsageStore {
         }
     }
 
-    public func refreshFromDisk(force: Bool) async {
+    public func refreshFromDisk(force: Bool, refreshRemote: Bool = false) async {
         guard !isRefreshingDisk else { return }
         isRefreshingDisk = true
+        defer { isRefreshingDisk = false }
+        await loadSnapshotIfNeeded()
+        await performRefresh(force: force, refreshRemote: refreshRemote)
+    }
+
+    private func performRefresh(force: Bool, refreshRemote: Bool) async {
         lastError = nil
         let started = Date()
-        let outcome = await Task.detached(priority: .userInitiated) { () -> RefreshOutcome in
-            let stamps = UsageCache.currentStamps()
-            let cache = UsageCache.load()
-            if !force, let cache, UsageCache.canReuse(cache, stamps: stamps) {
-                return RefreshOutcome(events: cache.events,
-                                      statuses: cache.statuses ?? UsageStore.makeStatuses(from: cache.events),
-                                      savedAt: cache.savedAt, fromCache: true)
-            }
-            let previousByTool = Dictionary(grouping: cache?.events ?? [], by: \.tool)
-            let previousStatuses = cache?.statuses ?? UsageStore.makeStatuses(from: cache?.events ?? [])
-            var events: [TokenEvent] = []
-            var statuses: [ToolStatus] = []
-            var failed: [String] = []
-            var cursorSavedAt = cache?.cursorSavedAt
-            for tool in ToolID.allCases {
-                if !force, let cache, UsageCache.canReuseTool(tool, snapshot: cache, stamps: stamps, now: started),
-                   let status = previousStatuses.first(where: { $0.tool == tool }) {
-                    events.append(contentsOf: previousByTool[tool] ?? [])
-                    statuses.append(status)
-                    continue
-                }
-                let loaded = UsageLoaders.load(tool)
-                var status = loaded.status
-                if let warning = status.warning {
-                    failed.append(tool.rawValue)
-                    let previous = previousByTool[tool] ?? []
-                    events.append(contentsOf: previous)
-                    if let old = previousStatuses.first(where: { $0.tool == tool }), !previous.isEmpty {
-                        status = old
-                        status.warning = "Dados anteriores preservados: " + warning
-                    }
-                } else {
-                    events.append(contentsOf: loaded.events)
-                    if tool == .cursor { cursorSavedAt = Date() }
-                }
-                statuses.append(status)
-            }
-            let savedAt = Date()
-            var cacheError: String?
+        let previous = diskSnapshot
+        let io = refreshIO
+        let outcome = await Task.detached(priority: .userInitiated) {
             do {
-                try UsageCache.save(UsageSnapshot(savedAt: savedAt, stamps: stamps, events: events,
-                                                 failedTools: failed.sorted(), statuses: statuses, cursorSavedAt: cursorSavedAt))
+                return UsageRefresh.run(previous: previous, stamps: try io.stamps(), force: force,
+                                        refreshRemote: refreshRemote, now: started, io: io)
             } catch {
-                cacheError = "Falha ao gravar cache: \(error.localizedDescription)"
+                return RefreshOutcome(snapshot: previous ?? UsageSnapshot(savedAt: started, stamps: [:], events: []),
+                                      fromCache: true, cacheError: "Falha ao verificar fontes: \(error.localizedDescription)")
             }
-            return RefreshOutcome(events: events, statuses: statuses, savedAt: savedAt, fromCache: false, cacheError: cacheError)
         }.value
+        diskSnapshot = outcome.snapshot
         if preset != .custom {
             let now = Date()
             customTo = now
@@ -248,17 +228,16 @@ public final class UsageStore {
         }
         slideCustomScalePanels()
         if !outcome.fromCache || events.isEmpty {
-            events = outcome.events
+            events = outcome.snapshot.events
         } else {
             clearAggregationCaches()
         }
         lastError = outcome.cacheError
-        statuses = outcome.statuses
+        statuses = outcome.snapshot.statuses ?? []
         loadedFromCache = outcome.fromCache
-        lastDiskRead = outcome.savedAt
+        lastDiskRead = outcome.snapshot.savedAt
         seedPanelsIfNeeded()
         recordScan(started: started, usedCache: outcome.fromCache)
-        isRefreshingDisk = false
         redraw()
     }
 
@@ -394,7 +373,7 @@ public final class UsageStore {
     private func recordScan(started: Date, usedCache: Bool) {
         lastScanDuration = Date().timeIntervalSince(started)
         lastScanUsedCache = usedCache
-        cacheByteCount = UsageCache.sizeOnDisk()
+        cacheByteCount = refreshIO.size()
     }
 
     private func slideCustomScalePanels() {
@@ -615,12 +594,4 @@ public final class UsageStore {
             )
         }
     }
-}
-
-private struct RefreshOutcome: Sendable {
-    var events: [TokenEvent]
-    var statuses: [ToolStatus]
-    var savedAt: Date
-    var fromCache: Bool
-    var cacheError: String? = nil
 }

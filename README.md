@@ -4,7 +4,7 @@ App macOS para ver o uso de tokens das ferramentas de código neste Mac: heatmap
 
 Leitura local dos historicos e consulta autenticada ao Cursor para obter seu uso. Interface em portugues do Brasil.
 
-Versao 0.19: contagem do Cursor corrigida, paineis com fechar/reabrir/recolher, modelos em barras compactas e indicadores por tokens do periodo. Evidencias e limites em [docs/VALIDACAO_0.19.md](docs/VALIDACAO_0.19.md).
+Versao 0.20: historico zcode e Hermes recuperado, Qwen sem duplicacao, Grok por prompt e Codex incremental por arquivo. Evidencias e limites em [docs/VALIDACAO_0.20.md](docs/VALIDACAO_0.20.md).
 
 ## Handoff (ordens do produto)
 

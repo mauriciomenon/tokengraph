@@ -1,25 +1,38 @@
 import Foundation
 
 enum ExtraJSONLLoader {
-    static func eventsFromValue(_ value: Any, tool: ToolID, fallback: Date = Date()) -> [TokenEvent] {
+    struct LoadResult {
         var events: [TokenEvent] = []
-        collectValue(value, tool: tool, fallback: fallback, into: &events)
+        var undatedEventCount = 0
+    }
+
+    static func eventsFromValue(
+        _ value: Any, tool: ToolID, fallback: Date? = nil, onUndated: (() -> Void)? = nil
+    ) -> [TokenEvent] {
+        var events: [TokenEvent] = []
+        collectValue(value, tool: tool, fallback: fallback, model: "", onUndated: onUndated, into: &events)
         return events
     }
 
     static func load(_ tool: ToolID) throws -> [TokenEvent] {
-        var events: [TokenEvent] = []
-        for root in tool.sessionRoots where FileManager.default.fileExists(atPath: root.path) {
+        try loadWithCoverage(tool).events
+    }
+
+    static func loadWithCoverage(_ tool: ToolID) throws -> LoadResult {
+        var result = LoadResult()
+        var undated = 0
+        for root in tool.sessionRoots {
             if root.pathExtension == "jsonl" {
-                try collect(file: root, tool: tool, into: &events)
+                try collect(file: root, tool: tool, into: &result.events, onUndated: { undated += 1 })
                 continue
             }
-            for file in FileWalker.files(in: root, extensions: ["jsonl", "json"]) {
-                guard isUsageFile(file, in: root) else { continue }
-                try collect(file: file, tool: tool, into: &events)
+            for file in try FileWalker.filesChecked(in: root, extensions: ["jsonl", "json"]) {
+                guard UsageSources.accepts(file, tool: tool, in: root) else { continue }
+                try collect(file: file, tool: tool, into: &result.events, onUndated: { undated += 1 })
             }
         }
-        return events
+        result.undatedEventCount = undated
+        return result
     }
 
     private static let excludedDirectories: Set<String> = [
@@ -52,44 +65,53 @@ enum ExtraJSONLLoader {
         }
     }
 
-    static func collect(file: URL, tool: ToolID, into events: inout [TokenEvent]) throws {
+    static func collect(
+        file: URL, tool: ToolID, into events: inout [TokenEvent], onUndated: (() -> Void)? = nil
+    ) throws {
         do {
-            let fallback = try file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
             if file.pathExtension.lowercased() == "json" {
                 let data = try Data(contentsOf: file)
                 let parsed = try JSONSerialization.jsonObject(with: data)
-                collectValue(parsed, tool: tool, fallback: fallback, into: &events)
+                collectValue(parsed, tool: tool, fallback: nil, model: "", onUndated: onUndated, into: &events)
                 return
             }
             try FileWalker.forEachJSONL(in: file) { line in
                 let parsed = try JSONSerialization.jsonObject(with: Data(line.utf8))
-                collectValue(parsed, tool: tool, fallback: fallback, into: &events)
+                collectValue(parsed, tool: tool, fallback: nil, model: "", onUndated: onUndated, into: &events)
             }
         } catch {
             throw FileError(file: file, underlying: error)
         }
     }
 
-    private static func collectValue(_ value: Any, tool: ToolID, fallback: Date?, into events: inout [TokenEvent]) {
+    private static func collectValue(
+        _ value: Any, tool: ToolID, fallback: Date?, model: String,
+        onUndated: (() -> Void)?, into events: inout [TokenEvent]
+    ) {
         if let object = JSONValue.object(value) {
-            let extracted = TokenExtractor.event(tool: tool, object: object, fallbackDate: fallback)
+            let date = TokenExtractor.date(from: object) ?? fallback
+            let model = TokenExtractor.model(from: object) ?? model
+            let extracted = TokenExtractor.event(
+                tool: tool, object: object, fallbackDate: date, fallbackModel: model,
+                includeMessageUsage: false, onUndated: onUndated
+            )
             if let extracted {
                 events.append(extracted)
                 return
             }
             for key in ["messages", "items", "entries", "turns", "history", "conversations", "chats"] {
                 if let nested = object[key] {
-                    collectValue(nested, tool: tool, fallback: fallback, into: &events)
+                    collectValue(nested, tool: tool, fallback: date, model: model, onUndated: onUndated, into: &events)
                 }
             }
             if let message = object["message"] {
-                collectValue(message, tool: tool, fallback: fallback, into: &events)
+                collectValue(message, tool: tool, fallback: date, model: model, onUndated: onUndated, into: &events)
             }
             return
         }
         if let array = value as? [Any] {
             for item in array {
-                collectValue(item, tool: tool, fallback: fallback, into: &events)
+                collectValue(item, tool: tool, fallback: fallback, model: model, onUndated: onUndated, into: &events)
             }
         }
     }
@@ -105,20 +127,32 @@ enum TokenExtractor {
         "candidates_token_count", "candidatesTokenCount", "num_output_tokens",
     ]
     private static let cacheKeys = [
-        "cached", "cached_tokens", "cache_tokens", "cachedContentTokenCount", "cached_content_token_count",
+        "cached", "cached_tokens", "cachedTokens", "cache_tokens", "cachedContentTokenCount", "cached_content_token_count",
     ]
     private static let totalKeys = [
-        "total_tokens", "totalTokens", "total", "token_count",
+        "total_tokens", "totalTokens", "totalTokenCount", "total_token_count", "total", "token_count",
+    ]
+    private static let labelledTotalKeys = totalKeys.filter { $0 != "total" }
+    private static let rawTokenKeys = inputKeys + outputKeys + labelledTotalKeys + [
+        "cache_read_input_tokens", "cache_creation_input_tokens", "cacheRead", "cacheWrite",
     ]
     private static let dateKeys = [
         "timestamp", "time", "created_at", "createdAt", "updated_at", "started_at",
         "startedAt", "date", "datetime",
     ]
 
-    static func event(tool: ToolID, object: [String: Any], fallbackDate: Date? = nil) -> TokenEvent? {
-        let usage = usageObject(from: object)
+    static func event(
+        tool: ToolID, object: [String: Any], fallbackDate: Date? = nil, fallbackModel: String = "",
+        includeMessageUsage: Bool = true, onUndated: (() -> Void)? = nil
+    ) -> TokenEvent? {
+        let nestedUsage = usageObject(from: object, includeMessageUsage: includeMessageUsage)
+        let usage = nestedUsage ?? object
+        // Um total administrativo isolado nao identifica consumo de tokens.
+        guard nestedUsage != nil
+            || JSONValue.firstInt(object, keys: rawTokenKeys) != nil
+        else { return nil }
         var input = JSONValue.firstInt(usage, keys: inputKeys) ?? 0
-        let output = JSONValue.firstInt(usage, keys: outputKeys) ?? 0
+        var output = JSONValue.firstInt(usage, keys: outputKeys) ?? 0
         let cacheRead = JSONValue.firstInt(usage, keys: ["cache_read_input_tokens", "cacheRead"])
         let cacheWrite = JSONValue.firstInt(usage, keys: ["cache_creation_input_tokens", "cacheWrite"])
         let cache: Int
@@ -138,24 +172,31 @@ enum TokenExtractor {
         }
         let total: Int
         if let explicit = JSONValue.firstInt(usage, keys: totalKeys)
-            ?? JSONValue.firstInt(object, keys: totalKeys) {
+            ?? JSONValue.firstInt(object, keys: labelledTotalKeys) {
             total = explicit
         } else {
             let sum = input.addingReportingOverflow(output)
             guard !sum.overflow else { return nil }
             total = sum.partialValue
         }
+        // Qwen tambem usa nomes Google para respostas OpenAI, cujo OUT ja
+        // inclui raciocinio. So classificar pensamentos separados quando o
+        // TOTAL informado confirma essa decomposicao, sem estimar consumo.
+        if JSONValue.firstInt(usage, keys: ["candidatesTokenCount", "candidates_token_count"]) != nil,
+           let thoughts = JSONValue.firstInt(usage, keys: ["thoughtsTokenCount", "thoughts_token_count"]),
+           thoughts > 0 {
+            let combined = output.addingReportingOverflow(thoughts)
+            let expected = input.addingReportingOverflow(combined.partialValue)
+            if !combined.overflow, !expected.overflow, total == expected.partialValue {
+                output = combined.partialValue
+            }
+        }
         guard total > 0 else { return nil }
-        let date = JSONValue.firstDate(object, keys: dateKeys)
-            ?? JSONValue.firstDate(JSONValue.object(object["message"]) ?? [:], keys: dateKeys)
-            ?? JSONValue.date(JSONValue.object(object["time"])?["created"])
-            ?? fallbackDate
-        guard let date else { return nil }
-        let model = JSONValue.string(object["model"])
-            ?? JSONValue.string(object["modelID"])
-            ?? JSONValue.string(object["model_id"])
-            ?? JSONValue.string(JSONValue.object(object["message"])?["model"])
-            ?? ""
+        guard let date = date(from: object) ?? JSONValue.date(fallbackDate) else {
+            onUndated?()
+            return nil
+        }
+        let model = model(from: object) ?? fallbackModel
         return TokenEvent(
             date: date,
             tool: tool,
@@ -167,16 +208,31 @@ enum TokenExtractor {
         )
     }
 
-    private static func usageObject(from object: [String: Any]) -> [String: Any] {
+    static func date(from object: [String: Any]) -> Date? {
+        for container in [object, JSONValue.object(object["message"]) ?? [:]] {
+            for key in dateKeys {
+                if let date = JSONValue.date(container[key]) { return date }
+            }
+        }
+        return JSONValue.date(JSONValue.object(object["time"])?["created"])
+    }
+
+    static func model(from object: [String: Any]) -> String? {
+        JSONValue.string(object["model"])
+            ?? JSONValue.string(object["modelID"])
+            ?? JSONValue.string(object["model_id"])
+            ?? JSONValue.string(JSONValue.object(object["message"])?["model"])
+    }
+
+    private static func usageObject(from object: [String: Any], includeMessageUsage: Bool) -> [String: Any]? {
         JSONValue.object(object["usage"])
             ?? JSONValue.object(object["tokens"])
             ?? JSONValue.object(object["token_usage"])
             ?? JSONValue.object(object["tokenUsage"])
             ?? JSONValue.object(object["usage_metadata"])
             ?? JSONValue.object(object["usageMetadata"])
-            ?? JSONValue.object(JSONValue.object(object["message"])?["usage"])
+            ?? (includeMessageUsage ? JSONValue.object(JSONValue.object(object["message"])?["usage"]) : nil)
             ?? JSONValue.object(JSONValue.object(object["response"])?["usage"])
             ?? JSONValue.object(JSONValue.object(object["info"])?["tokens"])
-            ?? object
     }
 }

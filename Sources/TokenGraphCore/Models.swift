@@ -31,7 +31,7 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .qcoder: "QCoder"
         case .devin: "Devin"
         case .minicode: "MiniCode"
-        case .kimi: "Kimi"
+        case .kimi: "Kimi CLI"
         case .ccswitch: "CCSwitch"
         case .openclaude: "OpenClaude"
         case .cline: "Cline"
@@ -39,7 +39,7 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .factory: "Factory"
         case .kiro: "Kiro"
         case .openclaw: "OpenClaw"
-        case .qwen: "Qwen"
+        case .qwen: "Qwen CLI"
         case .roo: "Roo"
         case .copilot: "Copilot"
         case .aider: "Aider"
@@ -102,7 +102,7 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .claude:
             return [home.appendingPathComponent(".claude/projects"), home.appendingPathComponent(".config/claude/projects")]
         case .codex:
-            return [home.appendingPathComponent(".codex/sessions")]
+            return [home.appendingPathComponent(".codex/sessions"), home.appendingPathComponent(".codex/archived_sessions")]
         case .cursor:
             return []
         case .opencode:
@@ -110,15 +110,15 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .pi:
             return [home.appendingPathComponent(".pi/agent/sessions")]
         case .gemini:
-            return [home.appendingPathComponent(".gemini/tmp"), home.appendingPathComponent(".gemini")]
+            return [home.appendingPathComponent(".gemini/tmp")]
         case .omp:
             return [home.appendingPathComponent(".omp/agent/sessions")]
         case .agy:
             return [home.appendingPathComponent(".agy")]
         case .hermes:
-            return [home.appendingPathComponent(".hermes/sessions")]
+            return [home.appendingPathComponent(".hermes/state.db")]
         case .grok:
-            return [home.appendingPathComponent(".grok/memtrace"), home.appendingPathComponent(".grok/sessions")]
+            return [home.appendingPathComponent(".grok/sessions")]
         case .mimo:
             return [home.appendingPathComponent(".mimo"), home.appendingPathComponent(".mimocode")]
         case .codewhale:
@@ -183,7 +183,7 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .amp:
             return [home.appendingPathComponent(".amp")]
         case .zcode:
-            return [home.appendingPathComponent(".zcode/cli/agents")]
+            return [home.appendingPathComponent(".zcode/cli/db/db.sqlite"), home.appendingPathComponent(".zcode/cli/agents")]
         }
     }
 

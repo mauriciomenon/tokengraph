@@ -117,7 +117,8 @@ enum SQLite {
         guard let backup = sqlite3_backup_init(destination, "main", source, "main") else {
             throw SQLiteError.prepare(String(cString: sqlite3_errmsg(destination)))
         }
-        defer { sqlite3_backup_finish(backup) }
+        var backupFinished = false
+        defer { if !backupFinished { sqlite3_backup_finish(backup) } }
 
         while true {
             guard ContinuousClock.now < deadline else { throw SQLiteError.busy(path.lastPathComponent) }
@@ -132,6 +133,16 @@ enum SQLite {
             if step != SQLITE_OK {
                 throw SQLiteError.prepare(String(cString: sqlite3_errmsg(destination)))
             }
+        }
+        let finish = sqlite3_backup_finish(backup)
+        backupFinished = true
+        guard finish == SQLITE_OK else {
+            throw SQLiteError.prepare(String(cString: sqlite3_errmsg(destination)))
+        }
+        // A copia herda WAL, mas nao seus arquivos auxiliares. Normalizar apenas
+        // o destino permite reabertura readonly/query_only sem modificar a fonte.
+        guard sqlite3_exec(destination, "PRAGMA journal_mode=DELETE", nil, nil, nil) == SQLITE_OK else {
+            throw SQLiteError.prepare(String(cString: sqlite3_errmsg(destination)))
         }
         completed = true
         return copy

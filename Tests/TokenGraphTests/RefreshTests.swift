@@ -1,0 +1,261 @@
+import Foundation
+import os
+import Testing
+@testable import TokenGraphCore
+
+struct RefreshTests {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func event(_ tool: ToolID) -> TokenEvent {
+        TokenEvent(date: now, tool: tool, model: "test", input: 1, output: 1, cache: 0, total: 2)
+    }
+
+    private func snapshot() -> UsageSnapshot {
+        let events = [event(.claude), event(.codex), event(.codex), event(.cursor)]
+        return UsageSnapshot(savedAt: now, stamps: [:], events: events,
+                             statuses: ToolID.allCases.map { tool in
+                                 ToolStatus(tool: tool, available: true, eventCount: events.filter { $0.tool == tool }.count)
+                             }, cursorSavedAt: now, fileRanges: ["a": 1..<2, "b": 2..<3, "empty": 3..<3])
+    }
+
+    private func io() -> UsageRefreshIO {
+        UsageRefreshIO(loadCache: { nil }, stamps: { [:] }, save: { _ in }, size: { 0 },
+                       load: { tool, _, _, _ in
+                           ([], ToolStatus(tool: tool, available: false, eventCount: 0), [:])
+                       })
+    }
+
+    @Test func remoteRefreshLoadsOnlyCursorAndKeepsIndex() {
+        let calls = OSAllocatedUnfairLock(initialState: [ToolID]())
+        var io = io()
+        io.load = { tool, _, _, force in
+            calls.withLock { $0.append(tool) }
+            #expect(force)
+            return ([], ToolStatus(tool: tool, available: true, eventCount: 0), [:])
+        }
+        let result = UsageRefresh.run(previous: snapshot(), stamps: [:], force: false,
+                                      refreshRemote: true, now: now, io: io)
+        #expect(calls.withLock { $0 } == [.cursor])
+        #expect(result.snapshot.fileRanges == snapshot().fileRanges)
+        #expect(result.snapshot.events.count == 3)
+    }
+
+    @Test func reusedAndFailedCodexRangesRebaseAfterEarlierToolGrows() {
+        for fails in [false, true] {
+            var old = snapshot()
+            old.failedTools = fails ? ["claude", "codex"] : ["claude"]
+            let replacement = [event(.claude), event(.claude)]
+            var io = io()
+            io.load = { tool, _, _, _ in
+                if tool == .claude {
+                    return (replacement, ToolStatus(tool: tool, available: true, eventCount: 2), [:])
+                }
+                return ([], ToolStatus(tool: tool, available: false, eventCount: 0, warning: "falha teste"), [:])
+            }
+            let result = UsageRefresh.run(previous: old, stamps: [:], force: false,
+                                          refreshRemote: false, now: now, io: io)
+            #expect(result.snapshot.fileRanges == ["a": 2..<3, "b": 3..<4, "empty": 4..<4])
+            #expect(result.snapshot.hasValidFileRanges)
+            #expect(result.snapshot.events.count == 5)
+            #expect(result.snapshot.failedTools.contains("codex") == fails)
+        }
+    }
+
+    @Test func relativeRangesShiftAndRemoteFailureDoesNotRenewTTL() {
+        let codex = [event(.codex)]
+        var io = io()
+        io.load = { tool, _, _, _ in
+            if tool == .codex {
+                return (codex, ToolStatus(tool: tool, available: true, eventCount: 1), ["new": 0..<1])
+            }
+            return ([], ToolStatus(tool: tool, available: false, eventCount: 0, warning: "falha"), [:])
+        }
+        let old = snapshot()
+        let result = UsageRefresh.run(previous: old, stamps: [:], force: true,
+                                      refreshRemote: true, now: now.addingTimeInterval(10), io: io)
+        #expect(result.snapshot.fileRanges == ["new": 1..<2])
+        #expect(result.snapshot.cursorSavedAt == old.cursorSavedAt)
+        #expect(result.snapshot.events.last?.tool == .cursor)
+        #expect(result.snapshot.statuses?.first { $0.tool == .cursor }?.warning != nil)
+    }
+
+    @Test func corruptIndexIsReportedAndNeverPassedToLoader() {
+        var old = snapshot()
+        old.fileRanges = ["bad": 0..<100]
+        let calls = OSAllocatedUnfairLock(initialState: [ToolID]())
+        var io = io()
+        io.load = { tool, previous, _, force in
+            calls.withLock { $0.append(tool) }
+            #expect(previous?.fileRanges == nil)
+            #expect(force)
+            return ([], ToolStatus(tool: tool, available: true, eventCount: 0), [:])
+        }
+        let result = UsageRefresh.run(previous: old, stamps: [:], force: false,
+                                      refreshRemote: false, now: now, io: io)
+        #expect(calls.withLock { $0 } == [.codex])
+        #expect(result.cacheError?.contains("invalido") == true)
+        #expect(result.snapshot.hasValidFileRanges)
+    }
+
+    @Test @MainActor func bootstrapDecodesOnceAndKeepsMemoryAfterSaveFailure() async {
+        enum Failure: Error { case save }
+        let reads = OSAllocatedUnfairLock(initialState: 0)
+        let calls = OSAllocatedUnfairLock(initialState: 0)
+        let old = snapshot()
+        let fresh = [event(.codex)]
+        var io = io()
+        io.loadCache = { reads.withLock { $0 += 1 }; return old }
+        io.save = { _ in throw Failure.save }
+        io.load = { tool, _, _, _ in
+            if tool == .codex {
+                let count = calls.withLock { $0 += 1; return $0 }
+                if count == 1 { return (fresh, ToolStatus(tool: tool, available: true, eventCount: 1), ["fresh": 0..<1]) }
+            }
+            return ([], ToolStatus(tool: tool, available: false, eventCount: 0, warning: "falha"), [:])
+        }
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.refreshIO = io
+        await store.bootstrap()
+        await store.refreshFromDisk(force: true)
+        #expect(store.lastError != nil)
+        await store.refreshFromDisk(force: true)
+        #expect(reads.withLock { $0 } == 1)
+        #expect(store.events.filter { $0.tool == .codex }.count == 1)
+    }
+
+    @Test func indexValidationRejectsOverlapWrongToolAndMissingCoverage() throws {
+        let old = snapshot()
+        for ranges in [["a": 1..<3, "b": 2..<3], ["a": 0..<2], ["a": 1..<2], ["a": -1..<1]] {
+            var bad = old
+            bad.fileRanges = ranges
+            #expect(!bad.hasValidFileRanges)
+        }
+        let decoded = try JSONDecoder().decode(UsageSnapshot.self, from: JSONEncoder().encode(old))
+        #expect(decoded.fileRanges == old.fileRanges)
+        #expect(decoded.hasValidFileRanges)
+        var legacy = old
+        legacy.fileRanges = nil
+        #expect(legacy.hasValidFileRanges)
+    }
+    @Test func missingIndexForcesFirstCodexLoad() {
+        var old = snapshot()
+        old.fileRanges = nil
+        let calls = OSAllocatedUnfairLock(initialState: [ToolID]())
+        var io = io()
+        io.load = { tool, _, _, force in
+            calls.withLock { $0.append(tool) }
+            #expect(force)
+            return ([], ToolStatus(tool: tool, available: false, eventCount: 0), [:])
+        }
+        let result = UsageRefresh.run(previous: old, stamps: [:], force: false,
+                                      refreshRemote: false, now: now, io: io)
+        #expect(calls.withLock { $0 } == [.codex])
+        #expect(result.snapshot.fileRanges == [:])
+    }
+
+    @Test @MainActor func bootstrapGuardCoversCacheRead() async {
+        let entered = DispatchSemaphore(value: 0)
+        let release = DispatchSemaphore(value: 0)
+        let reads = OSAllocatedUnfairLock(initialState: 0)
+        let old = snapshot()
+        var io = io()
+        io.loadCache = {
+            reads.withLock { $0 += 1 }
+            entered.signal()
+            #expect(release.wait(timeout: .now() + 5) == .success)
+            return old
+        }
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.refreshIO = io
+        let task = Task { await store.bootstrap() }
+        let started = await withCheckedContinuation { continuation in
+            DispatchQueue.global().async {
+                continuation.resume(returning: entered.wait(timeout: .now() + 5) == .success)
+            }
+        }
+        #expect(started)
+        #expect(store.isRefreshingDisk)
+        await store.refreshFromDisk(force: true)
+        release.signal()
+        await task.value
+        #expect(reads.withLock { $0 } == 1)
+        #expect(!store.isRefreshingDisk)
+    }
+
+    @Test @MainActor func stampFailurePreservesMemoryAndDoesNotSave() async {
+        enum Failure: Error { case scan }
+        let old = snapshot()
+        var io = io()
+        io.loadCache = { old }
+        io.stamps = { throw Failure.scan }
+        io.save = { _ in Issue.record("Falha de scan nao deve gravar cache") }
+        io.load = { tool, _, _, _ in
+            Issue.record("Falha de scan nao deve carregar fontes")
+            return ([], ToolStatus(tool: tool, available: false, eventCount: 0), [:])
+        }
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.refreshIO = io
+        await store.bootstrap()
+        #expect(store.events == old.events)
+        #expect(store.lastError?.contains("verificar fontes") == true)
+    }
+
+    @Test func forcedCodexFailureRequiresReparseBeforeClearingWarning() {
+        let old = snapshot()
+        let attempts = OSAllocatedUnfairLock(initialState: 0)
+        let replacement = [event(.codex)]
+        var io = io()
+        io.load = { tool, _, _, force in
+            if tool == .codex {
+                #expect(force)
+                let attempt = attempts.withLock { $0 += 1; return $0 }
+                if attempt < 3 {
+                    return ([], ToolStatus(tool: tool, available: false, eventCount: 0, warning: "fonte indisponivel"), [:])
+                }
+                return (replacement, ToolStatus(tool: tool, available: true, eventCount: 1), ["new": 0..<1])
+            }
+            return ([], ToolStatus(tool: tool, available: false, eventCount: 0), [:])
+        }
+        let first = UsageRefresh.run(previous: old, stamps: old.stamps, force: true,
+                                     refreshRemote: false, now: now, io: io)
+        let second = UsageRefresh.run(previous: first.snapshot, stamps: old.stamps, force: false,
+                                      refreshRemote: false, now: now, io: io)
+        #expect(second.snapshot.events == old.events.filter { $0.tool == .codex })
+        #expect(second.snapshot.hasValidFileRanges)
+        #expect(second.snapshot.failedTools == ["codex"])
+        #expect(second.snapshot.statuses?.first { $0.tool == .codex }?.warning != nil)
+        let third = UsageRefresh.run(previous: second.snapshot, stamps: old.stamps, force: false,
+                                     refreshRemote: false, now: now, io: io)
+        #expect(attempts.withLock { $0 } == 3)
+        #expect(third.snapshot.events == replacement)
+        #expect(third.snapshot.failedTools.isEmpty)
+        #expect(third.snapshot.statuses?.first { $0.tool == .codex }?.warning == nil)
+    }
+
+    @Test func oldVersionRangesAreDiscardedWhileFailedEventsSurvive() {
+        var old = snapshot()
+        old.version = UsageSnapshot.currentVersion - 1
+        let attempts = OSAllocatedUnfairLock(initialState: 0)
+        var io = io()
+        io.load = { tool, previous, _, force in
+            if tool == .codex {
+                #expect(force)
+                #expect(previous?.fileRanges == nil)
+                attempts.withLock { $0 += 1 }
+            }
+            return ([], ToolStatus(tool: tool, available: false, eventCount: 0, warning: "falha"), [:])
+        }
+        let first = UsageRefresh.run(previous: old, stamps: old.stamps, force: false,
+                                     refreshRemote: false, now: now, io: io)
+        #expect(first.snapshot.events == old.events)
+        #expect(first.snapshot.version == UsageSnapshot.currentVersion)
+        #expect(first.snapshot.fileRanges == nil)
+        let second = UsageRefresh.run(previous: first.snapshot, stamps: old.stamps, force: false,
+                                      refreshRemote: false, now: now, io: io)
+        #expect(second.snapshot.events == old.events)
+        #expect(second.snapshot.fileRanges == nil)
+        #expect(second.snapshot.failedTools.contains("codex"))
+        #expect(attempts.withLock { $0 } == 2)
+    }
+
+}

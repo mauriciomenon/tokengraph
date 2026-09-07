@@ -3,6 +3,24 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.20.0] - 2026-09-07
+
+### Corrigido
+
+- Zcode combina banco, ledger e transcripts; sem identidade comum, escolhe maior TOTAL por sessao e informa a limitacao de cobertura.
+- Hermes importa estado SQLite, consumo por modelo e auxiliar sem duplicar agregados. OpenCode inclui bancos adicionais, WAL e raciocinio separado do OUT.
+- Qwen prioriza registros de API por sessao; Grok usa prompts concluidos. Kimi CLI e Cursor Agent sem contadores reconhecidos informam uso nao medido.
+- Codex inclui sessoes arquivadas e preserva zero de ultima chamada apos reset. Gemini evita duplicar cache inclusivo e inclui raciocinio no OUT.
+- Fontes genericas exigem contadores e datas de uso; data de modificacao do arquivo nao vira consumo.
+
+### Alterado
+
+- Cache v7 guarda intervalos de eventos Codex por arquivo, reutiliza arquivos inalterados e evita decodificar o cache completo em cada atualizacao.
+- Botao Atualizar consulta Cursor e fontes locais alteradas; menu Reler todas as fontes forca reconstrucao. Falhas preservam dados e carimbos anteriores.
+- Selecao de arquivos compartilhada com o cache ignora configuracoes, logs e arquivos sem consumo conhecido.
+
+Validacao e pendencias: [relatorio 0.20](docs/VALIDACAO_0.20.md).
+
 ## [0.19.0] - 2026-09-06
 
 ### Corrigido

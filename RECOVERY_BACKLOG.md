@@ -1,10 +1,13 @@
 # Pendencias de recuperacao
 
-- Confirmar esquemas OpenCode suportados antes de alterar o fallback da tabela message para session. Nao esconder erros de consulta com try?.
-- Series densas agora memoizadas. Perfil instrumentado de memoria/CPU continua pendente: amostra real teve footprint de 255.3 MiB e pico de 1.1 GiB; nao comprova ausencia de vazamento.
-- Leitura incremental por arquivo ainda nao implementada; uma fonte local alterada reprocessa sua ferramenta. Vetor de eventos e cache JSON completo ainda custam memoria.
+- Perfil instrumentado de memoria/CPU continua pendente. Cache e agregacoes memoizados, Codex incremental por arquivo na 0.20; vetor de eventos e serializacao JSON completa ainda custam memoria. Amostras de RSS/footprint nao comprovam ausencia de vazamento.
+- Fontes locais alem do Codex reutilizam cache por ferramenta; um banco SQLite alterado ainda exige sua releitura. Inicializacao precisa decodificar o snapshot persistido uma vez.
+- Zcode sem IDs comuns usa maior TOTAL por sessao, informando divergencias. Uniao exata de fontes complementares exige identidade confiavel fornecida pelo produtor.
+- Hermes e Grok possuem agregados por sessao/prompt, sem horarios de chamadas individuais. Nao inferir distribuicao diaria ausente na fonte.
+- Kimi CLI e Cursor Agent sem contador local reconhecido: uso nao medido. Cursor Agent inclui armazenamento binario com schema nao decodificado. Nao inventar tokens a partir do texto dos transcripts.
+- Pi usa as raizes padrao; diretorios externos configurados por variaveis do CLI precisam selecao explicita de fonte no app. Gemini JSONL de versoes mais recentes ainda nao tem leitor dedicado; formato JSON existente corrigido na 0.20.
 - Redesenho semantico dos eixos do heatmap depende de proposta visual aprovada. Grade completa preserva a distribuicao temporal atual, inclusive celulas sem intersecao horaria.
 - Gravacao de settings corrigida e testada. Falhas de leitura/migracao ainda precisam tratamento explicito em rodada especifica.
-- SwiftLint tem divida de estilo, incluindo avisos novos de tamanho de arquivo/testes; nao esta limpo. Semgrep teve parsing parcial das macros de testes.
-- Conferir visualmente o ultimo ajuste do heatmap em janela estreita e barras logaritmicas; Mac bloqueado impediu a ultima inspecao. Fechar/reabrir/recolher e cartao de detalhe ja verificados na interface.
+- SwiftLint tem divida de estilo, incluindo tamanho de arquivos/testes e complexidade; nao esta limpo. Semgrep teve parsing parcial das macros de testes.
+- Empacotamento seleciona motor native do SwiftPM para separar produtos arm64/x86_64. Esse motor esta depreciado no toolchain atual; migrar para produtos isolados do swiftbuild antes de sua remocao.
 - Execucao validada em macOS arm64; build x86_64 verificado, execucao Intel pendente. Windows/Linux nao suportados pela interface SwiftUI atual.

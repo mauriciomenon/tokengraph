@@ -30,40 +30,42 @@ enum JSONValue {
 
     static func date(_ value: Any?) -> Date? {
         if let date = value as? Date {
-            return date
+            // Anos 0001...9999, limite comum aos calendarios e graficos.
+            let seconds = date.timeIntervalSince1970
+            return seconds.isFinite && (-62_135_596_800..<253_402_300_800).contains(seconds) ? date : nil
         }
         if let number = value as? NSNumber, !(value is Bool) {
             let raw = number.doubleValue
             guard raw.isFinite else { return nil }
             let interval = raw > 1_000_000_000_000 ? raw / 1000 : raw
-            return Date(timeIntervalSince1970: interval)
+            return date(Date(timeIntervalSince1970: interval))
         }
         if let number = value as? Double {
             guard number.isFinite else { return nil }
             let interval = number > 1_000_000_000_000 ? number / 1000 : number
-            return Date(timeIntervalSince1970: interval)
+            return date(Date(timeIntervalSince1970: interval))
         }
         if let number = value as? Int {
             let interval = Double(number > 1_000_000_000_000 ? number / 1000 : number)
-            return Date(timeIntervalSince1970: interval)
+            return date(Date(timeIntervalSince1970: interval))
         }
         guard let text = string(value) else {
             return nil
         }
         if let parsed = try? Date(text, strategy: .iso8601) {
-            return parsed
+            return date(parsed)
         }
         if let parsed = try? Date(text, strategy: .iso8601.year().month().day().time(includingFractionalSeconds: true)) {
-            return parsed
+            return date(parsed)
         }
         if let parsed = try? Date(text, strategy: .iso8601.year().month().day().dateTimeSeparator(.space)) {
-            return parsed
+            return date(parsed)
         }
         let parts = text.split(separator: "T")
         if parts.count == 1, text.count == 10 {
             let bits = text.split(separator: "-").compactMap { Int($0) }
             if bits.count == 3 {
-                return Calendar.current.date(from: DateComponents(year: bits[0], month: bits[1], day: bits[2]))
+                return date(Calendar.current.date(from: DateComponents(year: bits[0], month: bits[1], day: bits[2])))
             }
         }
         return nil
@@ -93,21 +95,29 @@ enum JSONValue {
 }
 
 enum FileWalker {
-    static func files(in directory: URL, extensions: Set<String>) -> [URL] {
-        guard FileManager.default.fileExists(atPath: directory.path) else {
+    static func filesChecked(in directory: URL, extensions: Set<String>) throws -> [URL] {
+        do {
+            _ = try directory.resourceValues(forKeys: [.isDirectoryKey])
+        } catch CocoaError.fileReadNoSuchFile {
             return []
         }
-        let enumerator = FileManager.default.enumerator(
+        var failure: Error?
+        guard let enumerator = FileManager.default.enumerator(
             at: directory,
-            includingPropertiesForKeys: [.isRegularFileKey],
-            options: [.skipsHiddenFiles]
-        )
+            includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey],
+            options: [.skipsHiddenFiles],
+            errorHandler: { _, error in failure = error; return false }
+        ) else {
+            throw LoaderError.message("Nao foi possivel enumerar fontes em \(directory.path).")
+        }
         var result: [URL] = []
-        while let url = enumerator?.nextObject() as? URL {
-            if extensions.contains(url.pathExtension.lowercased()) {
+        while let url = enumerator.nextObject() as? URL {
+            if extensions.contains(url.pathExtension.lowercased()),
+               try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true {
                 result.append(url)
             }
         }
+        if let failure { throw failure }
         return result
     }
 
@@ -128,9 +138,10 @@ enum FileWalker {
         }
     }
 
-    // Memoria de leitura limitada a uma linha e um bloco de 256 KiB.
+    // Memoria limitada por linha. O filtro pode descartar corpos sem consumo pelo cabecalho.
     static func forEachJSONL(
-        in file: URL, maxBytes: Int = 16 * 1024 * 1024, _ body: (String) throws -> Void
+        in file: URL, maxBytes: Int = 16 * 1024 * 1024,
+        skipping skipRecord: ((Data) -> Bool)? = nil, _ body: (String) throws -> Void
     ) throws {
         guard maxBytes > 0 else { throw JSONLError.invalidLimit }
         let handle = try FileHandle(forReadingFrom: file)
@@ -140,13 +151,36 @@ enum FileWalker {
         }
         var leftover = Data()
         var lineNumber = 1
-        func emitLine() throws {
-            guard let line = String(data: leftover, encoding: .utf8) else {
-                throw JSONLError.invalidUTF8(file, lineNumber)
+        var skipping = false
+        var prefixChecked = false
+        func append(_ bytes: UnsafeRawBufferPointer, from start: Int, to end: Int) throws {
+            guard !skipping else { return }
+            var start = start
+            if let skipRecord, !prefixChecked {
+                let prefixLimit = min(512, maxBytes)
+                let count = min(end - start, prefixLimit - leftover.count)
+                leftover.append(contentsOf: bytes[start..<(start + count)])
+                start += count
+                skipping = skipRecord(leftover)
+                prefixChecked = leftover.count >= prefixLimit
+                if skipping { leftover.removeAll(keepingCapacity: true); return }
             }
-            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty { try body(trimmed) }
+            guard end - start <= maxBytes - leftover.count else {
+                throw JSONLError.lineTooLong(file, lineNumber, maxBytes)
+            }
+            leftover.append(contentsOf: bytes[start..<end])
+        }
+        func emitLine() throws {
+            if !skipping {
+                guard let line = String(data: leftover, encoding: .utf8) else {
+                    throw JSONLError.invalidUTF8(file, lineNumber)
+                }
+                let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty { try body(trimmed) }
+            }
             leftover.removeAll(keepingCapacity: true)
+            skipping = false
+            prefixChecked = false
             lineNumber += 1
         }
         while try autoreleasepool(invoking: {
@@ -156,17 +190,11 @@ enum FileWalker {
             try chunk.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
                 var start = 0
                 for index in bytes.indices where bytes[index] == 0x0A {
-                    guard index - start <= maxBytes - leftover.count else {
-                        throw JSONLError.lineTooLong(file, lineNumber, maxBytes)
-                    }
-                    leftover.append(contentsOf: bytes[start..<index])
+                    try append(bytes, from: start, to: index)
                     try emitLine()
                     start = index + 1
                 }
-                guard bytes.count - start <= maxBytes - leftover.count else {
-                    throw JSONLError.lineTooLong(file, lineNumber, maxBytes)
-                }
-                leftover.append(contentsOf: bytes[start..<bytes.count])
+                try append(bytes, from: start, to: bytes.count)
             }
             return true
         }) {}

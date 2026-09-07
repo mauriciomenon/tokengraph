@@ -66,7 +66,7 @@ public struct ContentView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    Task { await store.refreshFromDisk(force: true) }
+                    Task { await store.refreshFromDisk(force: false, refreshRemote: true) }
                 } label: {
                     if store.isRefreshingDisk {
                         ProgressView()
@@ -76,12 +76,12 @@ public struct ContentView: View {
                     }
                 }
                 .disabled(store.isRefreshingDisk)
-                .help("Rele disco e APIs. A interface continua usavel enquanto carrega.")
+                .help("Consulta Cursor e le somente fontes locais alteradas. A interface continua usavel enquanto carrega.")
                 .contextMenu {
-                    Button("Verificar alteracoes usando cache") {
-                        Task { await store.refreshFromDisk(force: false) }
+                    Button("Reler todas as fontes") {
+                        Task { await store.refreshFromDisk(force: true, refreshRemote: true) }
                     }
-                    .help("Reutiliza fontes locais inalteradas; consulta Cursor quando o cache tiver mais de 5 minutos.")
+                    .help("Ignora o cache e reconstrui os dados a partir de todas as fontes. Pode demorar.")
                 }
             }
             ToolbarItem(placement: .primaryAction) {
@@ -265,7 +265,7 @@ struct SidebarView: View {
         if store.lastDiskRead == nil {
             return "disco completo"
         }
-        return "completa, disco e APIs"
+        return "alteracoes locais e Cursor"
     }
 
     private func labeledMetric(_ title: String, _ value: Int) -> some View {
