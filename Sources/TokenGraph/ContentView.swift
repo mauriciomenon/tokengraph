@@ -715,7 +715,10 @@ struct SeriesChart: View {
 
     var body: some View {
         let tools = Array(store.plottedTools(in: panel, range: range)).sorted { $0.title < $1.title }
-        let points = store.buckets(range: range, tools: Set(tools))
+        let sparse = store.buckets(range: range, tools: Set(tools))
+        let points = mark == .line
+            ? Aggregation.denseBuckets(from: sparse, range: range, tools: Set(tools))
+            : sparse
         let pointsByTool = Dictionary(grouping: points, by: \.tool)
         Chart {
             ForEach(tools, id: \.self) { tool in
@@ -724,7 +727,7 @@ struct SeriesChart: View {
                     case .line:
                         LineMark(
                             x: .value("Quando", point.date),
-                            y: .value("Tokens", point.tokens)
+                            y: .value("Tokens", chartYValue(point.tokens, log: panel.logScale))
                         )
                         .foregroundStyle(by: .value("Ferramenta", tool.title))
                         .interpolationMethod(.linear)
@@ -760,7 +763,7 @@ struct SeriesChart: View {
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .modifier(TimeHoverOverlay(hoverDate: $hoverDate, dates: points.map(\.date)) { date in
+        .modifier(TimeHoverOverlay(hoverDate: $hoverDate, dates: Array(Set(points.map(\.date))).sorted()) { date in
             toolHoverCard(
                 date: date,
                 points: points,
@@ -785,7 +788,7 @@ struct CumulativeChart: View {
     var body: some View {
         let tools = store.plottedTools(in: panel, range: range)
         let buckets = store.buckets(range: range, tools: tools)
-        let points = Aggregation.cumulative(from: buckets)
+        let points = Aggregation.denseCumulative(from: buckets, range: range)
         let colorTool = tools.sorted { $0.title < $1.title }.first { tool in
             buckets.contains { $0.tool == tool && $0.tokens > 0 }
         } ?? tools.sorted { $0.title < $1.title }.first ?? .cursor
@@ -794,14 +797,15 @@ struct CumulativeChart: View {
             ForEach(points, id: \.date) { point in
                 AreaMark(
                     x: .value("Quando", point.date),
-                    y: .value("Acumulado", point.tokens)
+                    y: .value("Acumulado", chartYValue(point.tokens, log: panel.logScale))
                 )
                 .foregroundStyle(color.opacity(0.18))
                 LineMark(
                     x: .value("Quando", point.date),
-                    y: .value("Acumulado", point.tokens)
+                    y: .value("Acumulado", chartYValue(point.tokens, log: panel.logScale))
                 )
                 .foregroundStyle(color)
+                .interpolationMethod(.linear)
             }
             if let hoverDate {
                 RuleMark(x: .value("Quando", hoverDate))
@@ -1026,12 +1030,15 @@ struct ModelLineChart: View {
                 .frame(maxWidth: .infinity, minHeight: 160, alignment: .leading)
         } else {
             let pointsByModel = Dictionary(grouping: points, by: \.model)
+            let models = Set(pointsByModel.keys)
+            let dense = Aggregation.denseModelPoints(from: points, range: range, models: models)
+            let denseByModel = Dictionary(grouping: dense, by: \.model)
             Chart {
-                ForEach(pointsByModel.keys.sorted(), id: \.self) { model in
-                    ForEach(pointsByModel[model] ?? []) { point in
+                ForEach(denseByModel.keys.sorted(), id: \.self) { model in
+                    ForEach(denseByModel[model] ?? []) { point in
                         LineMark(
                             x: .value("Quando", point.date),
-                            y: .value("Tokens", point.tokens)
+                            y: .value("Tokens", chartYValue(point.tokens, log: panel.logScale))
                         )
                         .foregroundStyle(by: .value("Modelo", model))
                         .interpolationMethod(.linear)
@@ -1043,7 +1050,7 @@ struct ModelLineChart: View {
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
                 }
             }
-            .chartYScale(domain: chartYDomain(points.map(\.tokens).max() ?? 0, log: panel.logScale), type: panel.logScale ? .log : .linear)
+            .chartYScale(domain: chartYDomain(dense.map(\.tokens).max() ?? 0, log: panel.logScale), type: panel.logScale ? .log : .linear)
             .chartXScale(domain: range)
             .modifier(ChartTimeAxis(range: range))
             .chartYAxis {
@@ -1057,8 +1064,8 @@ struct ModelLineChart: View {
             .chartPlotStyle { plot in
                 plot.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .modifier(TimeHoverOverlay(hoverDate: $hoverDate, dates: points.map(\.date)) { date in
-                modelDayCard(date: date, points: points)
+            .modifier(TimeHoverOverlay(hoverDate: $hoverDate, dates: Array(Set(dense.map(\.date))).sorted()) { date in
+                modelDayCard(date: date, points: dense)
             })
         }
     }
@@ -1099,13 +1106,13 @@ struct HeatmapView: View {
     @State private var width: CGFloat = 900
 
     var body: some View {
-        let grid = store.heatmapCells(range: range, tools: tools)
-        let headings = Aggregation.headingMarks(cells: grid.cells, columns: grid.columns, rows: grid.rows)
-        let steps = Palette.heatmapSteps(for: tools, mode: colorMode, settings: settings, scheme: colorScheme)
-        let empty = Palette.empty(scheme: colorScheme)
         let labelWidth = CGFloat(HeatmapLayout.labelWidth)
         let gap = CGFloat(HeatmapLayout.gap)
         let usableWidth = max(160, width - labelWidth - 6)
+        let maxColumns = max(8, Int(usableWidth / (HeatmapLayout.maxCell + HeatmapLayout.gap)))
+        let grid = store.heatmapCells(range: range, tools: tools, maxColumns: maxColumns)
+        let steps = Palette.heatmapSteps(for: tools, mode: colorMode, settings: settings, scheme: colorScheme)
+        let empty = Palette.empty(scheme: colorScheme)
         let cell = HeatmapLayout.cell(
             availableWidth: Double(usableWidth),
             availableHeight: 0,
@@ -1114,12 +1121,20 @@ struct HeatmapView: View {
         )
         let cellSide = CGFloat(cell.width)
         let canvasHeight = CGFloat(HeatmapLayout.canvasHeight(rows: grid.rows, cell: cell.width))
+        // "dd/MM" ~34pt; deixa folga para não sobrepor.
+        let maxHeadingLabels = max(2, Int(usableWidth / 40))
+        let headings = Aggregation.headingMarks(
+            cells: grid.cells,
+            columns: grid.columns,
+            rows: grid.rows,
+            maxLabels: maxHeadingLabels
+        )
         let totals = store.totals(range: range, tools: tools)
         let info = store.insights(range: range, tools: tools)
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(Aggregation.heatmapColumnCaption(columns: grid.columns, range: range))
+                    Text(Aggregation.heatmapColumnCaption(columns: grid.columns, range: range, maxColumns: maxColumns))
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                     Text("pico \(compact(grid.max))")
@@ -1140,10 +1155,13 @@ struct HeatmapView: View {
                         Text(mark.text.capitalized)
                             .font(.system(size: 10, weight: .medium))
                             .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .fixedSize()
                             .offset(x: CGFloat(mark.column) * (cellSide + gap))
                     }
                 }
-                .frame(height: 14)
+                .frame(height: 14, alignment: .leading)
+                .clipped()
             }
             HStack(alignment: .top, spacing: 6) {
                 VStack(alignment: .trailing, spacing: gap) {
@@ -1179,8 +1197,8 @@ struct HeatmapView: View {
                 Spacer()
             }
             HStack(alignment: .top, spacing: 24) {
-                insightBlock("Modelo mais usado", modelText(info.mostUsed))
-                insightBlock("Uso recente (30 dias)", modelText(info.recentUsed))
+                insightModelsBlock("Mais usados", info.topModels)
+                insightModelsBlock("Uso recente (\(info.recentWindowDays) dias)", info.recentModels)
                 Spacer(minLength: 12)
                 insightBlock("Maior sequência", "\(info.longestStreak) dias")
                 insightBlock("Sequência atual", "\(info.currentStreak) dias")
@@ -1220,9 +1238,22 @@ struct HeatmapView: View {
         }
     }
 
-    private func modelText(_ stat: ModelStat?) -> String {
-        guard let stat else { return "nenhum" }
-        return "\(stat.name) (\(compact(stat.tokens)))"
+    private func insightModelsBlock(_ title: String, _ models: [ModelStat]) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+            if models.isEmpty {
+                Text("nenhum")
+                    .font(.subheadline.weight(.semibold))
+            } else {
+                ForEach(Array(models.prefix(4).enumerated()), id: \.offset) { _, stat in
+                    Text("\(stat.name) (\(compact(stat.tokens)))")
+                        .font(.subheadline.weight(.semibold))
+                        .textSelection(.enabled)
+                }
+            }
+        }
     }
 }
 
@@ -1330,6 +1361,11 @@ func peopleAxisText(_ value: AxisValue) -> Text {
 func chartYDomain(_ maxValue: Int, log: Bool) -> ClosedRange<Double> {
     let upper = max(Double(maxValue) * 1.1, 1.0)
     return log ? 1...upper : 0...upper
+}
+
+/// Em escala log, 0 vira 1 (chão do domínio); em linear permanece 0.
+func chartYValue(_ tokens: Int, log: Bool) -> Double {
+    log ? Double(max(tokens, 1)) : Double(tokens)
 }
 
 struct ChartTimeAxis: ViewModifier {

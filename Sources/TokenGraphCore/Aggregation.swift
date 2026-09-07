@@ -71,11 +71,100 @@ public enum Aggregation {
         }
     }
 
+    /// Preenche cada slot do período com 0 quando não há eventos — evita diagonal no gráfico de linha.
+    public static func denseBuckets(
+        from buckets: [TimeBucket],
+        range: ClosedRange<Date>,
+        tools: Set<ToolID>,
+        calendar: Calendar = .current
+    ) -> [TimeBucket] {
+        let granularity = granularity(for: range)
+        var byTool: [ToolID: [Date: Int]] = [:]
+        for bucket in buckets where tools.contains(bucket.tool) {
+            byTool[bucket.tool, default: [:]][bucket.date, default: 0] += bucket.tokens
+        }
+        let orderedTools = tools.sorted { $0.rawValue < $1.rawValue }
+        guard !orderedTools.isEmpty else { return [] }
+        let start = floor(range.lowerBound, granularity: granularity, calendar: calendar)
+        let end = floor(range.upperBound, granularity: granularity, calendar: calendar)
+        var result: [TimeBucket] = []
+        result.reserveCapacity(orderedTools.count * max(1, Int(end.timeIntervalSince(start) / (granularity == .hour ? 3600 : 86400)) + 1))
+        var cursor = start
+        while cursor <= end {
+            for tool in orderedTools {
+                result.append(TimeBucket(date: cursor, tool: tool, tokens: byTool[tool]?[cursor] ?? 0))
+            }
+            let component: Calendar.Component = granularity == .hour ? .hour : .day
+            guard let next = calendar.date(byAdding: component, value: 1, to: cursor), next > cursor else {
+                break
+            }
+            cursor = next
+        }
+        return result
+    }
+
+    /// Mesma ideia para modelos: buracos viram 0, sem reta diagonal.
+    public static func denseModelPoints(
+        from points: [ModelPoint],
+        range: ClosedRange<Date>,
+        models: Set<String>,
+        calendar: Calendar = .current
+    ) -> [ModelPoint] {
+        let granularity = granularity(for: range)
+        var byModel: [String: [Date: Int]] = [:]
+        for point in points where models.contains(point.model) {
+            byModel[point.model, default: [:]][point.date, default: 0] += point.tokens
+        }
+        let ordered = models.sorted()
+        guard !ordered.isEmpty else { return [] }
+        let start = floor(range.lowerBound, granularity: granularity, calendar: calendar)
+        let end = floor(range.upperBound, granularity: granularity, calendar: calendar)
+        var result: [ModelPoint] = []
+        var cursor = start
+        while cursor <= end {
+            for model in ordered {
+                result.append(ModelPoint(date: cursor, model: model, tokens: byModel[model]?[cursor] ?? 0))
+            }
+            let component: Calendar.Component = granularity == .hour ? .hour : .day
+            guard let next = calendar.date(byAdding: component, value: 1, to: cursor), next > cursor else {
+                break
+            }
+            cursor = next
+        }
+        return result
+    }
+
+    /// Acumulado denso: nos buracos mantém o valor (degrau), nunca desce nem sobe em diagonal.
+    public static func denseCumulative(
+        from buckets: [TimeBucket],
+        range: ClosedRange<Date>,
+        calendar: Calendar = .current
+    ) -> [(date: Date, tokens: Int)] {
+        let granularity = granularity(for: range)
+        let byDate = Dictionary(uniqueKeysWithValues: combinedBuckets(from: buckets).map { ($0.date, $0.tokens) })
+        let start = floor(range.lowerBound, granularity: granularity, calendar: calendar)
+        let end = floor(range.upperBound, granularity: granularity, calendar: calendar)
+        var running = 0
+        var result: [(date: Date, tokens: Int)] = []
+        var cursor = start
+        while cursor <= end {
+            running += byDate[cursor] ?? 0
+            result.append((cursor, running))
+            let component: Calendar.Component = granularity == .hour ? .hour : .day
+            guard let next = calendar.date(byAdding: component, value: 1, to: cursor), next > cursor else {
+                break
+            }
+            cursor = next
+        }
+        return result
+    }
+
     public static func heatmapCells(
         events: [TokenEvent],
         range: ClosedRange<Date>,
         tools: Set<ToolID>,
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        maxColumns: Int = 52
     ) -> (cells: [HeatmapCell], max: Int, rows: Int, columns: Int, rowLabels: [String]) {
         let granularity = granularity(for: range)
         let combined = combinedBuckets(from: buckets(events: events, range: range, tools: tools, calendar: calendar))
@@ -84,23 +173,35 @@ public enum Aggregation {
         calendar.firstWeekday = 2
 
         if granularity == .hour {
-            let firstDay = calendar.startOfDay(for: range.lowerBound)
-            let lastDay = calendar.startOfDay(for: range.upperBound)
+            let columnHours = heatmapColumnHours(for: range, maxColumns: maxColumns)
+            let rowHours = heatmapRowHours(for: range)
+            let slotsPerDay = max(1, 24 / columnHours)
+            let rows = max(1, 24 / rowHours)
+            let contentDays = heatmapContentDays(for: range)
+            let lowerDay = calendar.startOfDay(for: range.lowerBound)
+            var lastDay = calendar.startOfDay(for: range.upperBound)
+            if range.upperBound == lastDay,
+               let previous = calendar.date(byAdding: .day, value: -1, to: lastDay),
+               previous >= lowerDay {
+                lastDay = previous
+            }
+            let firstDay = calendar.date(byAdding: .day, value: -(contentDays - 1), to: lastDay) ?? lastDay
             let gridEnd = calendar.date(byAdding: .hour, value: 23, to: lastDay) ?? range.upperBound
             var merged: [String: (date: Date, tokens: Int, column: Int, row: Int)] = [:]
             var consumedHours: Set<Date> = []
             var cursor = firstDay
             var maxTokens = 0
-            var column = 0
-            var lastDayNumber = calendar.component(.day, from: firstDay)
             while cursor <= gridEnd {
-                let day = calendar.component(.day, from: cursor)
-                if day != lastDayNumber {
-                    column += 1
-                    lastDayNumber = day
+                let cursorDay = calendar.startOfDay(for: cursor)
+                let dayOffset = calendar.dateComponents([.day], from: firstDay, to: cursorDay).day ?? 0
+                guard dayOffset >= 0, dayOffset < contentDays else {
+                    cursor = calendar.date(byAdding: .hour, value: 1, to: cursor) ?? gridEnd.addingTimeInterval(1)
+                    continue
                 }
                 let hour = calendar.component(.hour, from: cursor)
-                let row = hour / 2
+                // Escalas independentes: X = bloco de columnHours; Y = faixa da hora do dia.
+                let column = dayOffset * slotsPerDay + hour / columnHours
+                let row = hour / rowHours
                 let floored = floor(cursor, granularity: .hour, calendar: calendar)
                 let hourEnd = calendar.date(byAdding: .hour, value: 1, to: cursor) ?? cursor.addingTimeInterval(3600)
                 let inRange = cursor <= range.upperBound && hourEnd > range.lowerBound
@@ -128,8 +229,9 @@ public enum Aggregation {
                 maxTokens = max(maxTokens, item.tokens)
                 return HeatmapCell(date: item.date, tokens: item.tokens, weekIndex: item.column, rowIndex: item.row)
             }
-            let labels = (0..<12).map { String(format: "%02dh", $0 * 2) }
-            return (cells, maxTokens, 12, max(column + 1, 1), labels)
+            let labels = (0..<rows).map { String(format: "%02dh", $0 * rowHours) }
+            let columns = max(contentDays * slotsPerDay, 1)
+            return (cells, maxTokens, rows, columns, labels)
         }
 
         let startDay = calendar.startOfDay(for: range.lowerBound)
@@ -155,6 +257,43 @@ public enum Aggregation {
         return (cells, maxTokens, 7, max(column + 1, 1), ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"])
     }
 
+    /// Dias de conteúdo do período (duração), não contagem inclusiva (7 ≠ 8).
+    public static func heatmapContentDays(for range: ClosedRange<Date>) -> Int {
+        max(1, Int((range.upperBound.timeIntervalSince(range.lowerBound) / 86400.0).rounded()))
+    }
+
+    /// Horas por coluna no eixo X. Quadrado fixo; 1/2/4/6/8/12h conforme período e largura.
+    public static func heatmapColumnHours(for range: ClosedRange<Date>, maxColumns: Int = 52) -> Int {
+        let totalHours = max(heatmapContentDays(for: range) * 24, 1)
+        let cap = max(maxColumns, 8)
+        for hours in [1, 2, 4, 6, 8, 12] {
+            if totalHours / hours <= cap {
+                return hours
+            }
+        }
+        return 24
+    }
+
+    /// Faixas do eixo Y (hora do dia). Independente do X — multi-dia nunca vira 1 linha.
+    public static func heatmapRowHours(for range: ClosedRange<Date>) -> Int {
+        let days = heatmapContentDays(for: range)
+        if days <= 1 {
+            return 24 // 1 dia: tempo no eixo X (colunas de 1h)
+        }
+        if days <= 21 {
+            return 4 // semana: 00h…20h (6 linhas)
+        }
+        return 2 // mês: 12 linhas de 2h
+    }
+
+    /// slotsPerDay = colunas por dia (eixo X); rowHours = faixa vertical (eixo Y). Escalas separadas.
+    public static func heatmapPlan(for range: ClosedRange<Date>, maxColumns: Int = 52) -> (slotsPerDay: Int, rowHours: Int) {
+        let columnHours = heatmapColumnHours(for: range, maxColumns: maxColumns)
+        let rowHours = heatmapRowHours(for: range)
+        let slotsPerDay = max(1, 24 / columnHours)
+        return (slotsPerDay, rowHours)
+    }
+
     public static func insights(
         events: [TokenEvent],
         range: ClosedRange<Date>,
@@ -163,10 +302,13 @@ public enum Aggregation {
         calendar: Calendar = .current
     ) -> HeatmapInsights {
         let selected = filtered(events, range: range, tools: tools)
-        let mostUsed = topModel(in: selected)
+        let rangeDays = heatmapContentDays(for: range)
+        let recentWindowDays = min(30, rangeDays)
         let anchor = min(now, range.upperBound)
-        let recentStart = calendar.startOfDay(for: calendar.date(byAdding: .day, value: -29, to: anchor) ?? anchor)
-        let recentUsed = topModel(in: selected.filter { $0.date >= recentStart })
+        let recentStart = calendar.startOfDay(
+            for: calendar.date(byAdding: .day, value: -(recentWindowDays - 1), to: anchor) ?? anchor
+        )
+        let recentSelected = selected.filter { $0.date >= recentStart }
         var dayCache: [Int: Date] = [:]
         var daySet = Set<Date>()
         for event in selected where event.total > 0 {
@@ -183,8 +325,9 @@ public enum Aggregation {
         }
         let days = daySet.sorted()
         return HeatmapInsights(
-            mostUsed: mostUsed,
-            recentUsed: recentUsed,
+            topModels: topModels(in: selected, limit: 4),
+            recentModels: topModels(in: recentSelected, limit: 4),
+            recentWindowDays: recentWindowDays,
             longestStreak: longestStreak(days: days, calendar: calendar),
             currentStreak: currentStreak(days: days, end: calendar.startOfDay(for: min(now, range.upperBound)), calendar: calendar)
         )
@@ -224,7 +367,7 @@ public enum Aggregation {
         return text
     }
 
-    private static func topModel(in events: [TokenEvent]) -> ModelStat? {
+    private static func topModels(in events: [TokenEvent], limit: Int) -> [ModelStat] {
         var totals: [String: Int] = [:]
         var normCache: [String: String] = [:]
         for event in events {
@@ -232,10 +375,19 @@ public enum Aggregation {
             guard !name.isEmpty else { continue }
             totals[name, default: 0] += event.total
         }
-        guard let best = totals.max(by: { $0.value < $1.value }), best.value > 0 else {
-            return nil
-        }
-        return ModelStat(name: best.key, tokens: best.value)
+        return totals
+            .filter { $0.value > 0 }
+            .map { ModelStat(name: $0.key, tokens: $0.value) }
+            .sorted {
+                if $0.tokens != $1.tokens { return $0.tokens > $1.tokens }
+                return $0.name < $1.name
+            }
+            .prefix(max(limit, 0))
+            .map { $0 }
+    }
+
+    private static func topModel(in events: [TokenEvent]) -> ModelStat? {
+        topModels(in: events, limit: 1).first
     }
 
     private static func cachedNormalizedModel(_ raw: String, cache: inout [String: String]) -> String {
@@ -281,23 +433,55 @@ public enum Aggregation {
         cells: [HeatmapCell],
         columns: Int,
         rows: Int,
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        maxLabels: Int = 10
     ) -> [(column: Int, text: String)] {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "pt_BR")
         formatter.timeZone = calendar.timeZone
-        formatter.dateFormat = rows > 7 ? "dd/MM" : "MMM"
-        var marks: [(column: Int, text: String)] = []
-        var last = ""
-        for column in 0..<columns {
+        // Ano (7 linhas Seg–Dom): mês. Faixa horária (1 linha): hora se cabe, senão dd/MM.
+        // Demais grades dia×hora: sempre dd/MM (nunca "Ago." numa semana).
+        if rows == 7 {
+            formatter.dateFormat = "MMM"
+        } else if rows <= 1 {
+            formatter.dateFormat = columns > 24 ? "dd/MM" : "HH:mm"
+        } else {
+            formatter.dateFormat = "dd/MM"
+        }
+        guard columns > 0 else { return [] }
+
+        func label(for column: Int) -> String? {
             guard let cell = cells.first(where: { $0.weekIndex == column && $0.rowIndex == 0 })
                     ?? cells.first(where: { $0.weekIndex == column }) else {
-                continue
+                return nil
             }
-            let text = formatter.string(from: cell.date)
-            if text != last {
+            return formatter.string(from: cell.date)
+        }
+
+        // No modo diário (hora×dia), limitar rótulos para não empilhar dd/MM.
+        let limit = max(2, maxLabels)
+        let step = max(1, Int(ceil(Double(columns) / Double(limit))))
+        var marks: [(column: Int, text: String)] = []
+        var lastText = ""
+        var column = 0
+        while column < columns {
+            if let text = label(for: column), text != lastText || marks.isEmpty {
                 marks.append((column, text))
-                last = text
+                lastText = text
+            }
+            column += step
+        }
+        let lastColumn = columns - 1
+        if let text = label(for: lastColumn) {
+            if let previous = marks.last {
+                // Só acrescenta o fim se couber sem colidir com o anterior.
+                if lastColumn - previous.column >= max(1, step / 2), text != previous.text {
+                    marks.append((lastColumn, text))
+                } else if text != previous.text, lastColumn - previous.column >= step {
+                    marks.append((lastColumn, text))
+                }
+            } else {
+                marks.append((lastColumn, text))
             }
         }
         return marks
@@ -456,9 +640,20 @@ public enum Aggregation {
         }
     }
 
-    public static func heatmapColumnCaption(columns: Int, range: ClosedRange<Date>) -> String {
-        let unit = granularity(for: range) == .hour ? "dias" : "semanas"
-        return "\(columns) \(unit)"
+    public static func heatmapColumnCaption(columns: Int, range: ClosedRange<Date>, maxColumns: Int = 52) -> String {
+        if granularity(for: range) != .hour {
+            return "\(columns) semanas"
+        }
+        let days = heatmapContentDays(for: range)
+        let columnHours = heatmapColumnHours(for: range, maxColumns: maxColumns)
+        if columnHours < 24 {
+            return "\(days) dias · \(columnHours)h"
+        }
+        let rowHours = heatmapRowHours(for: range)
+        if rowHours != 2 {
+            return "\(days) dias · \(rowHours)h"
+        }
+        return "\(days) dias"
     }
 
     /// Passo do eixo X: 2h quando o intervalo cabe; senão 1/4, 1/3 ou 1/2 dia; depois dia/semana.
@@ -557,7 +752,7 @@ public enum Aggregation {
 
 public enum HeatmapLayout {
     public static let minCell = 8.0
-    /// Teto que preenche a largura no ano (53 semanas) sem virar mega quadrado em ranges curtos.
+    /// Tamanho fixo de exibição: nunca muda entre semana/mês/ano.
     public static let maxCell = 24.0
     public static let gap = 3.0
     public static let labelWidth = 28.0
@@ -569,7 +764,8 @@ public enum HeatmapLayout {
         rows: Int
     ) -> (width: Double, height: Double) {
         let cols = Double(max(columns, 1))
-        let side = min(maxCell, max(minCell, availableWidth / cols - gap))
+        let natural = availableWidth / cols - gap
+        let side = min(maxCell, max(minCell, natural))
         _ = availableHeight
         _ = rows
         return (side, side)

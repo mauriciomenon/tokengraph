@@ -324,8 +324,8 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         tools: Set<ToolID>,
         colorMode: ColorMode,
         usesCustomScale: Bool = false,
-        scalePreset: PeriodPreset = .year,
-        scaleFrom: Date = Calendar.current.date(byAdding: .year, value: -1, to: Date()) ?? Date(),
+        scalePreset: PeriodPreset = .week,
+        scaleFrom: Date = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date(),
         scaleTo: Date = Date(),
         bestFit: Bool = false,
         logScale: Bool = false,
@@ -353,9 +353,9 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         tools = try container.decode(Set<ToolID>.self, forKey: .tools)
         colorMode = try container.decode(ColorMode.self, forKey: .colorMode)
         usesCustomScale = try container.decodeIfPresent(Bool.self, forKey: .usesCustomScale) ?? false
-        scalePreset = try container.decodeIfPresent(PeriodPreset.self, forKey: .scalePreset) ?? .year
+        scalePreset = try container.decodeIfPresent(PeriodPreset.self, forKey: .scalePreset) ?? .week
         scaleFrom = try container.decodeIfPresent(Date.self, forKey: .scaleFrom)
-            ?? Calendar.current.date(byAdding: .year, value: -1, to: Date())
+            ?? Calendar.current.date(byAdding: .day, value: -7, to: Date())
             ?? Date()
         scaleTo = try container.decodeIfPresent(Date.self, forKey: .scaleTo) ?? Date()
         bestFit = try container.decodeIfPresent(Bool.self, forKey: .bestFit) ?? false
@@ -419,14 +419,25 @@ public struct ModelStat: Sendable, Equatable, Hashable {
 }
 
 public struct HeatmapInsights: Sendable, Equatable {
-    public var mostUsed: ModelStat?
-    public var recentUsed: ModelStat?
+    public var topModels: [ModelStat]
+    public var recentModels: [ModelStat]
+    public var recentWindowDays: Int
     public var longestStreak: Int
     public var currentStreak: Int
 
-    public init(mostUsed: ModelStat? = nil, recentUsed: ModelStat? = nil, longestStreak: Int = 0, currentStreak: Int = 0) {
-        self.mostUsed = mostUsed
-        self.recentUsed = recentUsed
+    public var mostUsed: ModelStat? { topModels.first }
+    public var recentUsed: ModelStat? { recentModels.first }
+
+    public init(
+        topModels: [ModelStat] = [],
+        recentModels: [ModelStat] = [],
+        recentWindowDays: Int = 0,
+        longestStreak: Int = 0,
+        currentStreak: Int = 0
+    ) {
+        self.topModels = topModels
+        self.recentModels = recentModels
+        self.recentWindowDays = recentWindowDays
         self.longestStreak = longestStreak
         self.currentStreak = currentStreak
     }
@@ -437,7 +448,7 @@ public struct HeatmapCell: Identifiable, Sendable, Hashable {
     public var tokens: Int
     public var weekIndex: Int
     public var rowIndex: Int
-    public var id: TimeInterval { date.timeIntervalSince1970 }
+    public var id: String { "\(weekIndex)-\(rowIndex)-\(date.timeIntervalSince1970)" }
     public init(date: Date, tokens: Int, weekIndex: Int, rowIndex: Int) {
         self.date = date
         self.tokens = tokens

@@ -15,8 +15,8 @@ public final class UsageStore {
     public var lastScanDuration: TimeInterval?
     public var lastScanUsedCache = false
     public var cacheByteCount: Int64 = 0
-    public var preset: PeriodPreset = .year
-    public var customFrom: Date = Calendar.current.date(byAdding: .year, value: -1, to: Date()) ?? Date() {
+    public var preset: PeriodPreset = .week
+    public var customFrom: Date = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date() {
         didSet { clearAggregationCaches() }
     }
     public var customTo: Date = Date() {
@@ -142,10 +142,10 @@ public final class UsageStore {
         persistSettings = settings == nil
         panels = ChartPanel.defaultLayout(available: Set(ToolID.allCases))
         self.settings = settings ?? SettingsStore.load()
-        preset = .year
+        preset = .week
         let now = Date()
         customTo = now
-        customFrom = Aggregation.range(preset: .year, from: now, to: now, now: now).lowerBound
+        customFrom = Aggregation.range(preset: .week, from: now, to: now, now: now).lowerBound
     }
 
     public func bootstrap() async {
@@ -457,10 +457,19 @@ public final class UsageStore {
         return value
     }
 
-    public func heatmapCells(range: ClosedRange<Date>, tools: Set<ToolID>) -> (cells: [HeatmapCell], max: Int, rows: Int, columns: Int, rowLabels: [String]) {
-        let key = aggKey("heatmap", range, tools)
+    public func heatmapCells(
+        range: ClosedRange<Date>,
+        tools: Set<ToolID>,
+        maxColumns: Int = 52
+    ) -> (cells: [HeatmapCell], max: Int, rows: Int, columns: Int, rowLabels: [String]) {
+        let key = aggKey("heatmap", range, tools, "\(maxColumns)")
         if let cached = heatmapCache[key] { return cached }
-        let value = Aggregation.heatmapCells(events: activeEvents, range: range, tools: tools)
+        let value = Aggregation.heatmapCells(
+            events: activeEvents,
+            range: range,
+            tools: tools,
+            maxColumns: maxColumns
+        )
         heatmapCache[key] = value
         return value
     }

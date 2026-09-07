@@ -348,19 +348,68 @@ enum OpenCodeLoader {
         let db = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".local/share/opencode/opencode.db")
         if FileManager.default.fileExists(atPath: db.path) {
-            return try SQLite.withSnapshot(of: db) { path in
-                var events: [TokenEvent] = []
-                try SQLite.forEachRow(path, sql: "SELECT id, data FROM message") { row in
-                    guard let data = row["data"]?.data(using: .utf8),
-                          let object = JSONValue.object(JSONValue.parse(data)),
-                          let parsed = event(from: object) else {
-                        return
-                    }
-                    events.append(parsed)
+            do {
+                return try loadFromDatabase(db)
+            } catch {
+                let legacy = loadLegacyFiles()
+                if !legacy.isEmpty {
+                    return legacy
                 }
-                return events
+                throw error
             }
         }
+        return loadLegacyFiles()
+    }
+
+    private static func loadFromDatabase(_ db: URL) throws -> [TokenEvent] {
+        try SQLite.withSnapshot(of: db) { path in
+            var events: [TokenEvent] = []
+            try SQLite.forEachRow(path, sql: "SELECT id, data FROM message") { row in
+                guard let data = row["data"]?.data(using: .utf8),
+                      let object = JSONValue.object(JSONValue.parse(data)),
+                      let parsed = event(from: object) else {
+                    return
+                }
+                events.append(parsed)
+            }
+            if !events.isEmpty {
+                return events
+            }
+            // Schema novo / message vazia: agregados por sessão ainda salvam tokens.
+            try SQLite.forEachRow(
+                path,
+                sql: """
+                SELECT model, time_updated, tokens_input, tokens_output, tokens_cache_read, tokens_cache_write
+                FROM session
+                WHERE tokens_input + tokens_output + tokens_cache_read + tokens_cache_write > 0
+                """
+            ) { row in
+                let cacheRead = Int(row["tokens_cache_read"] ?? "") ?? 0
+                let cacheWrite = Int(row["tokens_cache_write"] ?? "") ?? 0
+                let input = (Int(row["tokens_input"] ?? "") ?? 0) + cacheRead + cacheWrite
+                let output = Int(row["tokens_output"] ?? "") ?? 0
+                let total = input + output
+                guard total > 0 else { return }
+                let millis = Double(row["time_updated"] ?? "") ?? 0
+                let seconds = millis > 1_000_000_000_000 ? millis / 1000 : millis
+                guard seconds > 0 else { return }
+                events.append(
+                    TokenEvent(
+                        date: Date(timeIntervalSince1970: seconds),
+                        tool: .opencode,
+                        model: row["model"] ?? "",
+                        input: input,
+                        output: output,
+                        cache: cacheRead + cacheWrite,
+                        total: total
+                    )
+                )
+            }
+            return events
+        }
+    }
+
+    private static func loadLegacyFiles() -> [TokenEvent] {
         let legacy = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".local/share/opencode/storage/message")
         var events: [TokenEvent] = []

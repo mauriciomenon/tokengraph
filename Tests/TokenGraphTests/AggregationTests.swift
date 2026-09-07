@@ -70,15 +70,21 @@ struct AggregationTests {
             TokenEvent(date: d1, tool: .codex, model: "gpt-5.6-sol", input: 20, output: 2, total: 22),
             TokenEvent(date: d2, tool: .codex, model: "other", input: 1, output: 1, total: 2),
             TokenEvent(date: d5, tool: .codex, model: "gpt-5.6-sol", input: 5, output: 1, total: 6),
+            TokenEvent(date: d1, tool: .codex, model: "claude-sonnet", input: 8, output: 1, total: 9),
+            TokenEvent(date: d2, tool: .codex, model: "gemini-pro", input: 7, output: 1, total: 8),
+            TokenEvent(date: d0, tool: .codex, model: "qwen", input: 4, output: 1, total: 5),
         ]
         let range = d0...d5
         let info = Aggregation.insights(events: events, range: range, tools: [.codex], now: d5, calendar: calendar)
         #expect(info.mostUsed?.name == "gpt-5.6-sol")
+        #expect(info.topModels.count == 4)
+        #expect(info.recentWindowDays == 5) // d0...d5 = 5 dias de duração
         #expect(info.longestStreak == 3)
         #expect(info.currentStreak == 1)
         let farFuture = d5.addingTimeInterval(86400 * 400)
         let historical = Aggregation.insights(events: events, range: range, tools: [.codex], now: farFuture, calendar: calendar)
         #expect(historical.recentUsed?.name == "gpt-5.6-sol")
+        #expect(historical.recentWindowDays == 5)
     }
 
     @Test func heatmapUsesSquareCells() {
@@ -92,12 +98,16 @@ struct AggregationTests {
         #expect(tight.width >= HeatmapLayout.minCell)
     }
 
-    @Test func heatmapCapsCellSoShortRangesDoNotBecomeMegaSquares() {
-        let month = HeatmapLayout.cell(availableWidth: 1400, availableHeight: 0, columns: 5, rows: 7)
-        #expect(month.width == HeatmapLayout.maxCell)
-        #expect(month.width == month.height)
-        let threeMonths = HeatmapLayout.cell(availableWidth: 1400, availableHeight: 0, columns: 14, rows: 7)
-        #expect(threeMonths.width == HeatmapLayout.maxCell)
+    @Test func heatmapShortRangesKeepFixedCellSize() {
+        // Tamanho de exibição fixo: semana e ano compartilham o mesmo teto maxCell.
+        let week = HeatmapLayout.cell(availableWidth: 1400, availableHeight: 0, columns: 7, rows: 6)
+        #expect(week.width == week.height)
+        #expect(week.width == HeatmapLayout.maxCell)
+        let yearWide = HeatmapLayout.cell(availableWidth: 2000, availableHeight: 0, columns: 53, rows: 7)
+        #expect(yearWide.width == HeatmapLayout.maxCell)
+        let yearTight = HeatmapLayout.cell(availableWidth: 1400, availableHeight: 0, columns: 53, rows: 7)
+        #expect(yearTight.width < HeatmapLayout.maxCell)
+        #expect(yearTight.width == yearTight.height)
     }
 
     @Test func bestFitTrimsLeadingEmptyWhenThereAreTwoPoints() {
@@ -404,12 +414,12 @@ struct AggregationTests {
         #expect(ordered.first == .zcode)
     }
 
-    @Test @MainActor func freshStoreHasNoUndoAndYearRange() {
+    @Test @MainActor func freshStoreHasNoUndoAndWeekRange() {
         let store = UsageStore(settings: AppSettings())
         #expect(!store.canUndo)
-        #expect(store.preset == .year)
+        #expect(store.preset == .week)
         let days = store.range.upperBound.timeIntervalSince(store.range.lowerBound) / 86400
-        #expect(days > 360 && days < 370)
+        #expect(days > 6 && days < 8)
     }
 
     @Test @MainActor func presetSwitchUpdatesGlobalRangeConsistently() {
@@ -539,7 +549,8 @@ struct AggregationTests {
             TokenEvent(date: start, tool: .codex, input: 10, output: 0, total: 10),
             TokenEvent(date: start.addingTimeInterval(3600), tool: .codex, input: 5, output: 0, total: 5),
         ]
-        let range = start...start.addingTimeInterval(3600 * 5)
+        // Intervalo de ~1 mês: grade clássica dia × 2h.
+        let range = start.addingTimeInterval(-86400 * 20)...start.addingTimeInterval(86400 * 10)
         let grid = Aggregation.heatmapCells(events: events, range: range, tools: [.codex], calendar: calendar)
         #expect(grid.rows == 12)
         #expect(grid.rowLabels == (0..<12).map { String(format: "%02dh", $0 * 2) })
@@ -547,6 +558,66 @@ struct AggregationTests {
         #expect(filled.count == 1)
         #expect(filled.first?.tokens == 15)
         #expect(filled.first?.rowIndex == 5)
+    }
+
+    @Test func heatmapWeekUsesFourHourBandsAndDayColumns() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Sao_Paulo")!
+        let end = calendar.date(from: DateComponents(year: 2026, month: 9, day: 6, hour: 19, minute: 7))!
+        let start = calendar.date(byAdding: .day, value: -7, to: end)!
+        #expect(Aggregation.heatmapContentDays(for: start...end) == 7)
+        #expect(Aggregation.heatmapColumnHours(for: start...end) == 4)
+        #expect(Aggregation.heatmapRowHours(for: start...end) == 4)
+        let plan = Aggregation.heatmapPlan(for: start...end)
+        #expect(plan.slotsPerDay == 6) // X: colunas de 4h
+        #expect(plan.rowHours == 4) // Y: faixas 00h…20h
+        let eventHour = calendar.date(from: DateComponents(year: 2026, month: 9, day: 1, hour: 10))!
+        let events = [TokenEvent(date: eventHour, tool: .codex, input: 10, output: 0, total: 10)]
+        let grid = Aggregation.heatmapCells(events: events, range: start...end, tools: [.codex], calendar: calendar)
+        #expect(grid.columns == 42)
+        #expect(grid.rows == 6) // NÃO uma linha
+        #expect(grid.rowLabels == (0..<6).map { String(format: "%02dh", $0 * 4) })
+        #expect(Aggregation.heatmapColumnCaption(columns: grid.columns, range: start...end) == "7 dias · 4h")
+        let cell = HeatmapLayout.cell(availableWidth: 1400, availableHeight: 0, columns: grid.columns, rows: grid.rows)
+        #expect(cell.width == HeatmapLayout.maxCell)
+        let filled = grid.cells.filter { $0.tokens > 0 }
+        #expect(filled.count == 1)
+        #expect(filled.first?.rowIndex == 2) // 08h–12h
+        #expect(filled.first.map { $0.weekIndex % 6 } == 2)
+    }
+
+    @Test func heatmapWeekHeadingsUseDayMonthNotMonthName() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = calendar.date(from: DateComponents(year: 2026, month: 8, day: 30, hour: 19))!
+        let end = calendar.date(from: DateComponents(year: 2026, month: 9, day: 6, hour: 19))!
+        let grid = Aggregation.heatmapCells(events: [], range: start...end, tools: [.codex], calendar: calendar)
+        #expect(grid.columns == 42)
+        let marks = Aggregation.headingMarks(
+            cells: grid.cells,
+            columns: grid.columns,
+            rows: grid.rows,
+            calendar: calendar,
+            maxLabels: 8
+        )
+        #expect(!marks.isEmpty)
+        #expect(marks.allSatisfy { !$0.text.lowercased().hasPrefix("ago") })
+        #expect(marks.contains { $0.text.contains("/") })
+    }
+
+    @Test func heatmapDayUsesHourColumns() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = calendar.date(from: DateComponents(year: 2026, month: 9, day: 1, hour: 0))!
+        let end = calendar.date(from: DateComponents(year: 2026, month: 9, day: 1, hour: 23, minute: 59))!
+        #expect(Aggregation.heatmapColumnHours(for: start...end) == 1)
+        #expect(Aggregation.heatmapRowHours(for: start...end) == 24)
+        let plan = Aggregation.heatmapPlan(for: start...end)
+        #expect(plan.slotsPerDay == 24)
+        #expect(plan.rowHours == 24)
+        let grid = Aggregation.heatmapCells(events: [], range: start...end, tools: [.codex], calendar: calendar)
+        #expect(grid.columns == 24) // dia NÃO é 1 coluna
+        #expect(grid.rows == 1)
     }
 
     @Test func axisStepUsesTwoHoursAndFractionalDays() {
@@ -667,15 +738,17 @@ struct AggregationTests {
         #expect(Aggregation.granularity(for: over) == .day)
     }
 
-    @Test func hourlyHeatmapFillsTwelveRowsForPartialDay() {
+    @Test func hourlyHeatmapFillsHourColumnsForPartialDay() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         let start = calendar.date(from: DateComponents(year: 2026, month: 8, day: 21, hour: 10))!
         let events = [TokenEvent(date: start, tool: .codex, input: 10, output: 0, total: 10)]
         let range = start...start.addingTimeInterval(3600 * 5)
         let grid = Aggregation.heatmapCells(events: events, range: range, tools: [.codex], calendar: calendar)
-        #expect(grid.rows == 12)
-        #expect(grid.cells.count == 12)
+        // Dia curto: 24 colunas de 1h (preenche largura), 1 linha.
+        #expect(grid.rows == 1)
+        #expect(grid.columns == 24)
+        #expect(grid.cells.count == 24)
         #expect(grid.cells.filter { $0.tokens > 0 }.count == 1)
     }
 
@@ -722,7 +795,8 @@ struct AggregationTests {
 
     @Test func heatmapColumnCaptionUsesDaysWhenHourly() {
         let now = Date()
-        #expect(Aggregation.heatmapColumnCaption(columns: 15, range: now.addingTimeInterval(-86400 * 15)...now) == "15 dias")
+        #expect(Aggregation.heatmapColumnCaption(columns: 15, range: now.addingTimeInterval(-86400 * 15)...now) == "15 dias · 8h")
+        #expect(Aggregation.heatmapColumnCaption(columns: 30, range: now.addingTimeInterval(-86400 * 30)...now) == "30 dias")
         #expect(Aggregation.heatmapColumnCaption(columns: 16, range: now.addingTimeInterval(-86400 * 183)...now) == "16 semanas")
     }
 
@@ -758,7 +832,9 @@ struct AggregationTests {
         let events = [
             TokenEvent(date: odd, tool: .codex, input: 123, output: 0, total: 123),
         ]
-        let range = start...start.addingTimeInterval(86400)
+        // +1 dia civil (não +86400s: no DST de primavera o dia tem 23h).
+        let end = calendar.date(byAdding: .day, value: 1, to: start)!
+        let range = start...end
         let grid = Aggregation.heatmapCells(events: events, range: range, tools: [.codex], calendar: calendar)
         #expect(grid.cells.reduce(0) { $0 + max($1.tokens, 0) } == 123)
     }
@@ -780,5 +856,85 @@ struct AggregationTests {
         let range = start...start.addingTimeInterval(86400 * 120)
         let trimmed = Aggregation.trimLeadingEmpty(events: events, range: range, tools: [.cursor])
         #expect(trimmed == range)
+    }
+
+    @Test func denseBucketsGoToZeroAcrossEmptySlots() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let hour0 = calendar.date(from: DateComponents(year: 2026, month: 7, day: 1, hour: 10))!
+        let hour2 = calendar.date(from: DateComponents(year: 2026, month: 7, day: 1, hour: 12))!
+        let hour1 = calendar.date(from: DateComponents(year: 2026, month: 7, day: 1, hour: 11))!
+        let range = hour0...hour2.addingTimeInterval(3599)
+        let sparse = [
+            TimeBucket(date: hour0, tool: .codex, tokens: 100),
+            TimeBucket(date: hour2, tool: .codex, tokens: 50),
+        ]
+        let dense = Aggregation.denseBuckets(from: sparse, range: range, tools: [.codex], calendar: calendar)
+        let byDate = Dictionary(uniqueKeysWithValues: dense.map { ($0.date, $0.tokens) })
+        #expect(byDate[hour0] == 100)
+        #expect(byDate[hour1] == 0)
+        #expect(byDate[hour2] == 50)
+    }
+
+    @Test func denseCumulativeHoldsValueAcrossEmptySlots() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let hour0 = calendar.date(from: DateComponents(year: 2026, month: 7, day: 1, hour: 10))!
+        let hour2 = calendar.date(from: DateComponents(year: 2026, month: 7, day: 1, hour: 12))!
+        let hour1 = calendar.date(from: DateComponents(year: 2026, month: 7, day: 1, hour: 11))!
+        let range = hour0...hour2.addingTimeInterval(3599)
+        let sparse = [
+            TimeBucket(date: hour0, tool: .codex, tokens: 100),
+            TimeBucket(date: hour2, tool: .codex, tokens: 50),
+        ]
+        let dense = Aggregation.denseCumulative(from: sparse, range: range, calendar: calendar)
+        let byDate = Dictionary(uniqueKeysWithValues: dense.map { ($0.date, $0.tokens) })
+        #expect(byDate[hour0] == 100)
+        #expect(byDate[hour1] == 100)
+        #expect(byDate[hour2] == 150)
+    }
+
+    @Test func denseModelPointsGoToZeroAcrossEmptySlots() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let hour0 = calendar.date(from: DateComponents(year: 2026, month: 7, day: 1, hour: 10))!
+        let hour2 = calendar.date(from: DateComponents(year: 2026, month: 7, day: 1, hour: 12))!
+        let hour1 = calendar.date(from: DateComponents(year: 2026, month: 7, day: 1, hour: 11))!
+        let range = hour0...hour2.addingTimeInterval(3599)
+        let sparse = [
+            ModelPoint(date: hour0, model: "gpt", tokens: 40),
+            ModelPoint(date: hour2, model: "gpt", tokens: 10),
+        ]
+        let dense = Aggregation.denseModelPoints(from: sparse, range: range, models: ["gpt"], calendar: calendar)
+        let byDate = Dictionary(uniqueKeysWithValues: dense.map { ($0.date, $0.tokens) })
+        #expect(byDate[hour0] == 40)
+        #expect(byDate[hour1] == 0)
+        #expect(byDate[hour2] == 10)
+    }
+
+    @Test func sqliteErrorHasReadableDescription() {
+        #expect(SQLiteError.open("opencode.db").errorDescription?.contains("opencode.db") == true)
+        #expect(SQLiteError.busy("opencode.db").errorDescription?.contains("em uso") == true)
+        #expect(SQLiteError.prepare("no such table").errorDescription?.contains("no such table") == true)
+    }
+
+    @Test func heatmapHeadingMarksStaySparseForManyDayColumns() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = calendar.date(from: DateComponents(year: 2026, month: 8, day: 6))!
+        let end = calendar.date(from: DateComponents(year: 2026, month: 9, day: 6, hour: 23))!
+        var cells: [HeatmapCell] = []
+        for column in 0..<32 {
+            let day = calendar.date(byAdding: .day, value: column, to: start)!
+            cells.append(HeatmapCell(date: day, tokens: column == 0 ? 1 : 0, weekIndex: column, rowIndex: 0))
+        }
+        let marks = Aggregation.headingMarks(cells: cells, columns: 32, rows: 12, calendar: calendar, maxLabels: 8)
+        #expect(marks.count <= 9)
+        #expect(marks.first?.column == 0)
+        #expect(marks.count >= 2)
+        // Colunas consecutivas não podem todas receber rótulo.
+        let gaps = zip(marks, marks.dropFirst()).map { $1.column - $0.column }
+        #expect(gaps.allSatisfy { $0 >= 2 })
+        _ = end
     }
 }

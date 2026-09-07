@@ -32,6 +32,11 @@ enum JSONValue {
         if let date = value as? Date {
             return date
         }
+        if let number = value as? NSNumber, !(value is Bool) {
+            let raw = number.doubleValue
+            let interval = raw > 1_000_000_000_000 ? raw / 1000 : raw
+            return Date(timeIntervalSince1970: interval)
+        }
         if let number = value as? Double {
             let interval = number > 1_000_000_000_000 ? number / 1000 : number
             return Date(timeIntervalSince1970: interval)

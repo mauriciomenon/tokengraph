@@ -3,6 +3,20 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.17.0] - 2026-09-06
+
+### Alterado
+
+- Heatmap: eixos X/Y independentes; coluna adapta 1/2/4/6/8/12 h; linhas de hora do dia preservadas no multi-dia; quadrado fixo 24 pt
+- Semana = 7 dias de conteúdo (duração); insights com `recentWindowDays` do período e até 4 modelos
+- Período padrão do app = 1 semana
+- Documentação canônica em `docs/HANDOFF.md`; README e `AGENTS.md` alinhados
+
+### Corrigido
+
+- Cabeçalhos do heatmap usam `dd/MM` (não nome de mês)
+- Linhas densas sem diagonal em buracos; leitores Open Code / SQLite mais resistentes
+
 ## [0.16.0] - 2026-09-05
 
 ### Alterado

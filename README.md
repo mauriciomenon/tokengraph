@@ -4,6 +4,14 @@ App macOS para ver o uso de tokens das ferramentas de código neste Mac: heatmap
 
 Leitura local. Sem nuvem. Interface em português do Brasil.
 
+## Handoff (ordens do produto)
+
+Regras canônicas para agentes e manutenção, **sem contradição** (heatmap, eixos, período, git, testes):
+
+→ **[docs/HANDOFF.md](docs/HANDOFF.md)**
+
+Preferências curtas também em [AGENTS.md](AGENTS.md).
+
 ## Requisitos
 
 - macOS 14 ou superior
@@ -25,6 +33,14 @@ Scripts/package_app.sh
 
 O bundle sai em `TokenGraph.app` na raiz do repositório.
 
+## Heatmap (resumo)
+
+- Quadrado **fixo** (`maxCell=24`)
+- Eixo **X**: colunas de 1/2/4/6/8/12 h conforme o período (1 dia = muitas colunas de 1 h; semana = blocos ~4 h)
+- Eixo **Y**: faixas da hora do dia em multi-dia (semana: `00h`…`20h`, 6 linhas) — **nunca** uma linha só na semana
+- Semana = **7** dias de conteúdo
+- Detalhe completo no handoff
+
 ## Onde ficam os dados
 
 - Ajustes e cache: `~/Library/Application Support/TokenGraph`
@@ -35,7 +51,7 @@ Os testes nunca leem o `settings.json` real. Sempre `UsageStore(settings: AppSet
 
 ## Versão
 
-Versionamento permanece `0.x`. Esta rodada é **0.16**. Não vai a 1.0.
+Versionamento permanece `0.x`. Esta rodada é **0.17**. Não vai a 1.0.
 
 ## Licença
 
