@@ -21,7 +21,7 @@ public struct ContentView: View {
                             PanelCard(
                                 store: store,
                                 panel: $panel,
-                                showToolPicker: panel.id == store.panels.first?.id
+                                showToolPicker: panel.id == store.panels.first(where: { !$0.isCollapsed })?.id
                             )
                             .id(panel.id)
                         }
@@ -75,7 +75,28 @@ public struct ContentView: View {
                         Text("Atualizar dados")
                     }
                 }
-                .help("Relê disco e APIs. A interface continua usável enquanto carrega.")
+                .disabled(store.isRefreshingDisk)
+                .help("Rele disco e APIs. A interface continua usavel enquanto carrega.")
+                .contextMenu {
+                    Button("Verificar alteracoes usando cache") {
+                        Task { await store.refreshFromDisk(force: false) }
+                    }
+                    .help("Reutiliza fontes locais inalteradas; consulta Cursor quando o cache tiver mais de 5 minutos.")
+                }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Menu("Paineis") {
+                    Button("Recolher todos") { store.setPanelsCollapsed(true) }
+                        .disabled(store.panels.isEmpty)
+                    Button("Expandir todos") { store.setPanelsCollapsed(false) }
+                        .disabled(store.panels.isEmpty)
+                    Menu("Reabrir") {
+                        ForEach(store.closedPanels) { closed in
+                            Button(closed.title) { store.reopenPanel(closed.id) }
+                        }
+                    }
+                    .disabled(store.closedPanels.isEmpty)
+                }
             }
             ToolbarItem(placement: .primaryAction) {
                 Button("Novo painel") {
@@ -168,7 +189,7 @@ struct SidebarView: View {
                     }
                 }
                 LabeledContent("Fonte") {
-                    Text(store.loadedFromCache ? "cache" : "disco")
+                    Text(store.loadedFromCache ? "cache" : "disco e APIs")
                 }
                 LabeledContent("Última leitura") {
                     Text(store.lastDiskRead?.formatted(date: .abbreviated, time: .shortened) ?? "nenhuma")
@@ -191,14 +212,17 @@ struct SidebarView: View {
                         Text("Avisos")
                             .foregroundStyle(.secondary)
                         ForEach(store.warningStatuses, id: \.tool) { status in
-                            Text("\(status.tool.title): \(status.warning ?? "")")
+                            Text("\(status.tool.title): \(status.warning ?? status.detail ?? "")")
                                 .font(.caption)
                                 .foregroundStyle(.orange)
                         }
                     }
                 }
+                if let error = store.lastError {
+                    Text(error).font(.caption).foregroundStyle(.orange)
+                }
                 if store.isRefreshingDisk {
-                    Text("Lendo disco em segundo plano…")
+                    Text("Lendo disco e APIs em segundo plano...")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -241,7 +265,7 @@ struct SidebarView: View {
         if store.lastDiskRead == nil {
             return "disco completo"
         }
-        return "incremental, se o disco não mudou"
+        return "completa, disco e APIs"
     }
 
     private func labeledMetric(_ title: String, _ value: Int) -> some View {
@@ -272,9 +296,15 @@ struct SidebarToolsSection: View {
     var body: some View {
         let rows = visibleStatuses
         Section("Ferramentas neste Mac") {
-            Text("Eventos são o inventário do disco. IN e OUT são tokens do período selecionado.")
+            Text("TOTAL do periodo selecionado")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
+            Picker("Ordenar", selection: $store.settings.toolSort) {
+                ForEach(ToolSortMode.allCases) { mode in
+                    Text(mode == .usage ? "TOTAL do periodo" : mode.title).tag(mode)
+                }
+            }
+            .help("Ordem por uso considera o TOTAL do periodo selecionado")
             if rows.isEmpty {
                 Text("Nenhuma ferramenta com eventos neste Mac.")
                     .font(.caption)
@@ -344,25 +374,33 @@ struct SidebarToolsSection: View {
                 Circle()
                     .fill(color)
                     .frame(width: 8, height: 8)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(status.tool.title)
-                    Text("\(status.eventCount.formatted(.number)) eventos")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
+                Text(status.tool.title)
+                    .lineLimit(1)
                 Spacer()
                 VStack(alignment: .trailing, spacing: 1) {
+                    Text("TOTAL").font(.caption2).foregroundStyle(.secondary)
+                    Text(compact(period.total)).font(.headline.monospacedDigit())
                     Text("IN \(compact(period.input))")
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.secondary)
                     Text("OUT \(compact(period.output))")
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.secondary)
                 }
                 .font(.caption.monospacedDigit().weight(.medium))
+            }
+            if let detail = status.detail {
+                Text(detail)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if let warning = status.warning {
                 Text(warning).font(.caption2).foregroundStyle(.orange)
             }
         }
         .opacity(enabled ? 1 : 0.45)
-        .help(enabled ? "Desliga \(status.tool.title) em todos os gráficos" : "\(status.tool.title) está desligada em todos os gráficos")
+        .help("\(status.eventCount.formatted(.number)) eventos no disco")
     }
 }
 
@@ -371,90 +409,119 @@ struct PanelCard: View {
     @Binding var panel: ChartPanel
     var showToolPicker = false
 
+    @FocusState private var titleFocused: Bool
+    @State private var titleEditCaptured = false
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: 10) {
-                TextField("Título", text: $panel.title)
-                    .font(.headline)
-                    .textFieldStyle(.plain)
-                Picker("Tipo", selection: $panel.kind) {
-                    ForEach(ChartKind.allCases) { kind in
-                        Text(kind.title).tag(kind)
-                    }
-                }
-                .labelsHidden()
-                .frame(width: 170)
-                Picker("Cores", selection: $panel.colorMode) {
-                    ForEach(ColorMode.allCases) { mode in
-                        Text(mode.title).tag(mode)
-                    }
-                }
-                .labelsHidden()
-                .frame(width: 170)
-                Button(role: .destructive) {
-                    store.removePanel(panel.id)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Button {
+                    store.setPanelCollapsed(panel.id, collapsed: !panel.isCollapsed)
                 } label: {
-                    Image(systemName: "trash")
+                    Image(systemName: panel.isCollapsed ? "chevron.right" : "chevron.down")
                 }
                 .buttonStyle(.borderless)
-                Spacer(minLength: 12)
+                .help(panel.isCollapsed ? "Expandir painel" : "Recolher painel")
+                TextField("Titulo", text: Binding(
+                    get: { panel.title },
+                    set: { value in
+                        guard value != panel.title else { return }
+                        if !titleEditCaptured {
+                            store.captureBeforeEdit()
+                            titleEditCaptured = true
+                        }
+                        panel.title = value
+                    }
+                ))
+                .focused($titleFocused)
+                .onChange(of: titleFocused) { _, _ in titleEditCaptured = false }
+                .onSubmit { titleFocused = false }
+                .font(.headline)
+                .textFieldStyle(.plain)
+                .frame(minWidth: 80, maxWidth: .infinity)
                 if panel.kind != .heatmap {
-                    headerMetrics
+                    ViewThatFits(in: .horizontal) {
+                        headerMetrics
+                        headerMetric("TOTAL", store.totals(range: panelRange, tools: store.plottedTools(in: panel, range: panelRange)).total)
+                    }
                 }
-                Toggle("Escala customizada", isOn: Binding(
-                    get: { panel.usesCustomScale },
-                    set: { value in
-                        store.captureBeforeEdit()
-                        panel.usesCustomScale = value
+                Menu {
+                    Button("Exportar PNG", systemImage: "square.and.arrow.up") {
+                        ChartExport.png(from: exportBody, name: panel.title)
                     }
-                ))
-                .toggleStyle(.checkbox)
-                Toggle("Log", isOn: Binding(
-                    get: { panel.logScale },
-                    set: { value in
-                        store.captureBeforeEdit()
-                        panel.logScale = value
+                    Divider()
+                    Button("Excluir configuracao do painel", systemImage: "trash", role: .destructive) {
+                        store.removePanel(panel.id)
                     }
-                ))
-                .toggleStyle(.checkbox)
-                .help("Escala logarítmica: útil quando uma ferramenta ou modelo domina e esmaga os demais.")
-                Toggle("Esconder zerados", isOn: Binding(
-                    get: { panel.hideZeroTools },
-                    set: { value in
-                        store.captureBeforeEdit()
-                        panel.hideZeroTools = value
-                    }
-                ))
-                .toggleStyle(.checkbox)
-                .help("Tira do gráfico as ferramentas sem tokens neste período.")
-                Button {
-                    ChartExport.png(from: exportBody, name: panel.title)
+                    .help("Exclui apenas a configuracao deste painel. Dados de uso sao preservados.")
                 } label: {
-                    Label("Exportar", systemImage: "square.and.arrow.up")
+                    Image(systemName: "ellipsis")
                 }
-                .buttonStyle(.bordered)
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help("Exportar ou excluir apenas a configuracao do painel")
+                Button {
+                    store.closePanel(panel.id)
+                } label: {
+                    Image(systemName: "xmark")
+                }
+                .buttonStyle(.borderless)
+                .help("Fechar painel preservando configuracao. Reabra no menu Paineis.")
             }
-
-            if panel.usesCustomScale {
-                scaleFields
+            if !panel.isCollapsed {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) { panelPickers; Spacer(minLength: 0); panelToggles }
+                    VStack(alignment: .leading, spacing: 10) { panelPickers; panelToggles }
+                }
+                if panel.usesCustomScale { scaleFields }
+                if store.settings.showPanelTools, showToolPicker {
+                    ToolPicker(
+                        store: store,
+                        selected: Binding(get: { store.sharedTools }, set: { store.setToolsOnAllPanels($0) }),
+                        range: panelRange
+                    )
+                }
+                chart
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: panel.kind == .heatmap || panel.kind == .models ? nil : 320)
             }
-
-            if store.settings.showPanelTools, showToolPicker {
-                ToolPicker(
-                    store: store,
-                    selected: Binding(
-                        get: { panel.tools },
-                        set: { store.setToolsOnAllPanels($0) }
-                    ),
-                    range: panelRange
-                )
-            }
-            chart
-                .frame(maxWidth: .infinity)
-                .frame(minHeight: panel.kind == .heatmap ? nil : 320)
         }
         .padding(16)
         .background(RoundedRectangle(cornerRadius: 16).fill(store.settings.theme.card))
+    }
+
+    private func edit<Value: Equatable>(_ keyPath: WritableKeyPath<ChartPanel, Value>) -> Binding<Value> {
+        Binding(get: { panel[keyPath: keyPath] }, set: { value in
+            guard panel[keyPath: keyPath] != value else { return }
+            titleEditCaptured = false
+            store.captureBeforeEdit()
+            panel[keyPath: keyPath] = value
+        })
+    }
+
+    private var panelPickers: some View {
+        HStack(spacing: 12) {
+            Picker("Tipo", selection: edit(\.kind)) {
+                ForEach(ChartKind.allCases) { Text($0.title).tag($0) }
+            }
+            Picker("Cores", selection: edit(\.colorMode)) {
+                ForEach(ColorMode.allCases) { Text($0.title).tag($0) }
+            }
+        }
+        .frame(maxWidth: 440)
+    }
+
+    private var panelToggles: some View {
+        HStack(spacing: 12) {
+            Toggle("Periodo proprio", isOn: edit(\.usesCustomScale))
+            if panel.kind != .heatmap {
+                Toggle("Log", isOn: edit(\.logScale))
+                    .help("Escala logaritmica. Barras positivas agrupadas com base em 1.")
+            }
+            Toggle("Esconder zerados", isOn: edit(\.hideZeroTools))
+        }
+        .toggleStyle(.checkbox)
+        .fixedSize()
     }
 
     private var panelRange: ClosedRange<Date> {
@@ -462,36 +529,40 @@ struct PanelCard: View {
     }
 
     private var scaleFields: some View {
-        HStack(alignment: .center, spacing: 12) {
-            Picker("Período", selection: $panel.scalePreset) {
-                ForEach(PeriodPreset.allCases) { preset in
-                    Text(preset.title).tag(preset)
-                }
-            }
-            .frame(width: 160)
-            .onChange(of: panel.scalePreset) { _, preset in
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { scaleControls }
+            VStack(alignment: .leading, spacing: 10) { scaleControls }
+        }
+    }
+
+    @ViewBuilder private var scaleControls: some View {
+        Picker("Periodo", selection: Binding(
+            get: { panel.scalePreset },
+            set: { preset in
+                guard preset != panel.scalePreset else { return }
+                titleEditCaptured = false
+                store.captureBeforeEdit()
+                panel.scalePreset = preset
                 if preset != .custom {
                     let now = Date()
                     panel.scaleTo = now
                     panel.scaleFrom = Aggregation.range(preset: preset, from: now, to: now, now: now).lowerBound
                 }
             }
-            DatePicker("De", selection: $panel.scaleFrom, displayedComponents: [.date, .hourAndMinute])
-                .disabled(panel.scalePreset != .custom)
-                .opacity(panel.scalePreset == .custom ? 1 : 0.45)
-            DatePicker("Até", selection: $panel.scaleTo, displayedComponents: [.date, .hourAndMinute])
-                .disabled(panel.scalePreset != .custom)
-                .opacity(panel.scalePreset == .custom ? 1 : 0.45)
-            Toggle("Best fit", isOn: Binding(
-                get: { panel.bestFit },
-                set: { value in
-                    store.captureBeforeEdit()
-                    panel.bestFit = value
-                }
-            ))
-            .help("Remove um período longo sem dados no começo. Não altera se houver só um ponto.")
-            Spacer(minLength: 0)
+        )) {
+            ForEach(PeriodPreset.allCases) { preset in
+                Text(preset.title).tag(preset)
+            }
         }
+        .frame(width: 160)
+        DatePicker("De", selection: edit(\.scaleFrom), displayedComponents: [.date, .hourAndMinute])
+            .disabled(panel.scalePreset != .custom)
+            .opacity(panel.scalePreset == .custom ? 1 : 0.45)
+        DatePicker("Até", selection: edit(\.scaleTo), displayedComponents: [.date, .hourAndMinute])
+            .disabled(panel.scalePreset != .custom)
+            .opacity(panel.scalePreset == .custom ? 1 : 0.45)
+        Toggle("Best fit", isOn: edit(\.bestFit))
+        .help("Remove um período longo sem dados no começo. Não altera se houver só um ponto.")
     }
 
     private var exportBody: some View {
@@ -506,7 +577,7 @@ struct PanelCard: View {
     }
 
     private var headerMetrics: some View {
-        let totals = store.totals(range: panelRange, tools: store.sharedTools.isEmpty ? panel.tools : store.sharedTools)
+        let totals = store.totals(range: panelRange, tools: store.plottedTools(in: panel, range: panelRange))
         return HStack(alignment: .firstTextBaseline, spacing: 14) {
             headerMetric("IN", totals.input)
             headerMetric("OUT", totals.output)
@@ -631,8 +702,8 @@ struct ToolPicker: View {
 
     private func toolChip(_ tool: ToolID, totals: [ToolID: (input: Int, output: Int, total: Int)]) -> some View {
         let on = selected.contains(tool)
-        let installed = store.statuses.first { $0.tool == tool }?.available ?? false
-        let globallyOff = !store.isToolEnabled(tool)
+        let installed = store.isToolInstalled(tool)
+        let globallyOff = !store.isToolEnabled(tool, range: range)
         let usable = installed && !globallyOff
         let hasData = (totals[tool]?.total ?? 0) > 0
         let toolTotals = totals[tool] ?? (0, 0, 0)
@@ -681,17 +752,17 @@ struct ToolPicker: View {
             return "\(tool.title) não está instalada neste Mac"
         }
         if globallyOff {
-            return "\(tool.title) está desligada na barra lateral"
+            if store.settings.disabledTools.contains(tool.rawValue) {
+                return "\(tool.title) foi desligada na barra lateral"
+            }
+            return "\(tool.title) sem tokens neste periodo. Pode ser ligada na barra lateral."
         }
         return tool.title
     }
 
     private func visibleTools(totals: [ToolID: (input: Int, output: Int, total: Int)]) -> [ToolID] {
-        let usage: (ToolID) -> Int = { store.periodInventoryByTool[$0]?.total ?? 0 }
-        let present = ToolID.allCases.filter { tool in
-            let status = store.statuses.first { $0.tool == tool }
-            return (status?.available ?? false) || (status?.eventCount ?? 0) > 0
-        }
+        let usage: (ToolID) -> Int = { totals[$0]?.total ?? 0 }
+        let present = ToolID.allCases.filter { store.isToolInstalled($0) }
         var tools = store.settings.showNotInstalled ? Array(ToolID.allCases) : present
         for tool in selected where !tools.contains(tool) {
             tools.append(tool)
@@ -715,10 +786,9 @@ struct SeriesChart: View {
 
     var body: some View {
         let tools = Array(store.plottedTools(in: panel, range: range)).sorted { $0.title < $1.title }
-        let sparse = store.buckets(range: range, tools: Set(tools))
         let points = mark == .line
-            ? Aggregation.denseBuckets(from: sparse, range: range, tools: Set(tools))
-            : sparse
+            ? store.denseBuckets(range: range, tools: Set(tools))
+            : store.buckets(range: range, tools: Set(tools))
         let pointsByTool = Dictionary(grouping: points, by: \.tool)
         Chart {
             ForEach(tools, id: \.self) { tool in
@@ -732,11 +802,15 @@ struct SeriesChart: View {
                         .foregroundStyle(by: .value("Ferramenta", tool.title))
                         .interpolationMethod(.linear)
                     case .bar:
-                        BarMark(
-                            x: .value("Quando", point.date),
-                            y: .value("Tokens", point.tokens)
-                        )
-                        .foregroundStyle(by: .value("Ferramenta", tool.title))
+                        if point.tokens > 0 {
+                            BarMark(
+                                x: .value("Quando", max(point.date, range.lowerBound)),
+                                yStart: .value("Base", panel.logScale ? 1.0 : 0.0),
+                                yEnd: .value("Tokens", Double(point.tokens))
+                            )
+                            .position(by: .value("Ferramenta", tool.title))
+                            .foregroundStyle(by: .value("Ferramenta", tool.title))
+                        }
                     }
                 }
             }
@@ -749,7 +823,7 @@ struct SeriesChart: View {
         .chartForegroundStyleScale(domain: tools.map(\.title), range: tools.enumerated().map { index, tool in
             Palette.seriesColor(for: tool, index: index, mode: panel.colorMode, settings: store.settings, scheme: colorScheme)
         })
-        .chartYScale(domain: chartYDomain(mark == .bar ? maxDailySum(points) : (points.map(\.tokens).max() ?? 0), log: panel.logScale), type: panel.logScale ? .log : .linear)
+        .chartYScale(domain: chartYDomain((points.map(\.tokens).max() ?? 0), log: panel.logScale), type: panel.logScale ? .log : .linear)
         .chartXScale(domain: range)
         .modifier(ChartTimeAxis(range: range))
         .chartYAxis {
@@ -797,14 +871,15 @@ struct CumulativeChart: View {
             ForEach(points, id: \.date) { point in
                 AreaMark(
                     x: .value("Quando", point.date),
-                    y: .value("Acumulado", chartYValue(point.tokens, log: panel.logScale))
+                    yStart: .value("Base", panel.logScale ? 1.0 : 0.0),
+                    yEnd: .value("Acumulado", chartYValue(point.tokens, log: panel.logScale))
                 )
-                .foregroundStyle(color.opacity(0.18))
+                .foregroundStyle(color.opacity(0.07))
                 LineMark(
                     x: .value("Quando", point.date),
                     y: .value("Acumulado", chartYValue(point.tokens, log: panel.logScale))
                 )
-                .foregroundStyle(color)
+                .foregroundStyle(color.opacity(0.65))
                 .interpolationMethod(.linear)
             }
             if let hoverDate {
@@ -854,11 +929,23 @@ struct StackedToolChart: View {
         let points = store.buckets(range: range, tools: Set(tools))
         Chart {
             ForEach(points) { point in
-                BarMark(
-                    x: .value("Quando", point.date),
-                    y: .value("Tokens", point.tokens)
-                )
-                .foregroundStyle(by: .value("Ferramenta", point.tool.title))
+                if point.tokens > 0 {
+                    if panel.logScale {
+                        BarMark(
+                            x: .value("Quando", max(point.date, range.lowerBound)),
+                            yStart: .value("Base", 1.0),
+                            yEnd: .value("Tokens", Double(point.tokens))
+                        )
+                        .position(by: .value("Ferramenta", point.tool.title))
+                        .foregroundStyle(by: .value("Ferramenta", point.tool.title))
+                    } else {
+                        BarMark(
+                            x: .value("Quando", max(point.date, range.lowerBound)),
+                            y: .value("Tokens", point.tokens)
+                        )
+                        .foregroundStyle(by: .value("Ferramenta", point.tool.title))
+                    }
+                }
             }
             if let hoverDate {
                 RuleMark(x: .value("Quando", hoverDate))
@@ -869,7 +956,7 @@ struct StackedToolChart: View {
         .chartForegroundStyleScale(domain: tools.map(\.title), range: tools.enumerated().map { index, tool in
             Palette.seriesColor(for: tool, index: index, mode: panel.colorMode, settings: store.settings, scheme: colorScheme)
         })
-        .chartYScale(domain: chartYDomain(maxDailySum(points), log: panel.logScale), type: panel.logScale ? .log : .linear)
+        .chartYScale(domain: chartYDomain(panel.logScale ? (points.map(\.tokens).max() ?? 0) : maxDailySum(points), log: panel.logScale), type: panel.logScale ? .log : .linear)
         .chartXScale(domain: range)
         .modifier(ChartTimeAxis(range: range))
         .chartYAxis {
@@ -902,116 +989,45 @@ struct ModelBarChart: View {
     var store: UsageStore
     var panel: ChartPanel
     var range: ClosedRange<Date>
-    @State private var hoverName: String?
-
     var body: some View {
         let tools = store.plottedTools(in: panel, range: range)
         let rows = store.modelBars(range: range, tools: tools, limit: store.settings.modelBarLimit)
-        let namedTotal = store.modelGrandTotal(range: range, tools: tools)
-        if rows.isEmpty {
-            Text("Nenhum modelo com tokens neste período.")
+        let total = store.totals(range: range, tools: tools).total
+        let shown = rows.reduce(0) { $0 + $1.tokens }
+        let others = max(0, total - shown)
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Modelos exibidos: \(TokenFormat.percent(shown, of: total)) do TOTAL | Outros: \(compact(others)) (\(TokenFormat.percent(others, of: total)))")
+                .font(.caption)
                 .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, minHeight: 160, alignment: .leading)
-        } else {
-            Chart {
-                ForEach(rows, id: \.name) { row in
-                    BarMark(
-                        x: .value("Modelo", row.name),
-                        y: .value("Tokens", row.tokens)
-                    )
-                    .foregroundStyle(barColor.opacity(hoverName == nil || hoverName == row.name ? 1 : 0.35))
-                    .annotation(position: .top) {
-                        Text("\(TokenFormat.people(row.tokens)) · \(TokenFormat.percent(row.tokens, of: namedTotal))")
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-            .chartXAxis {
-                AxisMarks { value in
-                    AxisGridLine()
-                    AxisValueLabel(anchor: rows.count > 8 ? .topTrailing : .top) {
-                        if let name = value.as(String.self) {
-                            Text(name)
-                                .font(.caption)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                                .rotationEffect(.degrees(rows.count > 8 ? -40 : 0))
-                        }
-                    }
-                }
-            }
-            .chartYScale(domain: chartYDomain(rows.first?.tokens ?? 0, log: panel.logScale), type: panel.logScale ? .log : .linear)
-            .chartYAxis {
-                AxisMarks(position: .leading) { value in
-                    AxisGridLine()
-                    AxisTick()
-                    AxisValueLabel { peopleAxisText(value) }
-                }
-            }
-            .chartPlotStyle { plot in
-                plot.frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            .chartOverlay { proxy in
-                GeometryReader { geo in
-                    if let plotAnchor = proxy.plotFrame {
-                        let frame = geo[plotAnchor]
-                        let band = frame.width / CGFloat(max(rows.count, 1))
-                        Rectangle()
-                            .fill(.clear)
-                            .contentShape(Rectangle())
-                            .onContinuousHover { phase in
-                                switch phase {
-                                case .active(let location):
-                                    let offset = location.x - frame.origin.x
-                                    let index = offset < 0 ? -1 : Int((offset / band).rounded(.down))
-                                    let newName = (index >= 0 && index < rows.count) ? rows[index].name : nil
-                                    if newName != hoverName {
-                                        hoverName = newName
-                                    }
-                                case .ended:
-                                    hoverName = nil
-                                }
-                            }
-                        if let hoverName, let row = rows.first(where: { $0.name == hoverName }) {
-                            let index = rows.firstIndex(where: { $0.name == hoverName }) ?? 0
-                            let xPos = frame.origin.x + (CGFloat(index) + 0.5) * band
-                            modelHoverCard(row, total: namedTotal)
-                                .position(x: min(max(xPos, frame.minX + 90), frame.maxX - 90), y: frame.minY + 26)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private func modelHoverCard(_ row: ModelStat, total: Int) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(row.name)
-                .font(.caption.weight(.semibold))
-            HStack(spacing: 8) {
-                Text(TokenFormat.people(row.tokens))
-                    .font(.caption2.monospacedDigit())
-                Text(TokenFormat.percent(row.tokens, of: total))
-                    .font(.caption2.monospacedDigit())
+                .help("Outros inclui modelos fora do limite ou corte e tokens sem modelo identificado.")
+            if rows.isEmpty {
+                Text("Nenhum modelo identificado atingiu o corte de 1% neste periodo.")
                     .foregroundStyle(.secondary)
+            } else {
+                ForEach(rows, id: \.name) { row in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(row.name).lineLimit(1).truncationMode(.middle)
+                            Spacer(minLength: 8)
+                            Text("\(compact(row.tokens)) | \(TokenFormat.percent(row.tokens, of: total))")
+                                .monospacedDigit()
+                        }
+                        .font(.caption)
+                        GeometryReader { geo in
+                            let fraction = panel.logScale
+                                ? log1p(Double(row.tokens)) / log1p(Double(max(total, 1)))
+                                : Double(row.tokens) / Double(max(total, 1))
+                            Capsule().fill(store.settings.theme.accent.opacity(0.1))
+                            Capsule().fill(store.settings.theme.accent)
+                                .frame(width: geo.size.width * min(1, max(0, fraction)))
+                        }
+                        .frame(height: 7)
+                    }
+                    .help("\(row.name): \(row.tokens.formatted()) tokens, \(TokenFormat.percent(row.tokens, of: total)) do TOTAL")
+                }
             }
         }
-        .padding(8)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-        .shadow(radius: 2)
-    }
-
-    private var barColor: Color {
-        switch panel.colorMode {
-        case .brand: store.settings.theme.accent
-        case .discreteBlue: Color(hex: 0x3B82F6)
-        case .discreteGreen: Color(hex: 0x22C55E)
-        case .github: Color(hex: 0x26A641)
-        case .fire: Color(hex: 0xF97316)
-        case .ice: Color(hex: 0x22D3EE)
-        case .mono: .secondary
-        }
+        .padding(.vertical, 4)
     }
 }
 
@@ -1023,15 +1039,13 @@ struct ModelLineChart: View {
 
     var body: some View {
         let tools = store.plottedTools(in: panel, range: range)
-        let points = store.modelBuckets(range: range, tools: tools, limit: store.settings.modelBarLimit)
+        let points = store.denseModelBuckets(range: range, tools: tools, limit: store.settings.modelBarLimit)
         if points.isEmpty {
             Text("Nenhum modelo com tokens neste período.")
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, minHeight: 160, alignment: .leading)
         } else {
-            let pointsByModel = Dictionary(grouping: points, by: \.model)
-            let models = Set(pointsByModel.keys)
-            let dense = Aggregation.denseModelPoints(from: points, range: range, models: models)
+            let dense = points
             let denseByModel = Dictionary(grouping: dense, by: \.model)
             Chart {
                 ForEach(denseByModel.keys.sorted(), id: \.self) { model in
@@ -1149,46 +1163,51 @@ struct HeatmapView: View {
                     bannerMetric("TOTAL", totals.total)
                 }
             }
-            HStack(spacing: 6) {
-                Color.clear.frame(width: labelWidth)
-                ZStack(alignment: .leading) {
-                    ForEach(headings, id: \.column) { mark in
-                        Text(mark.text.capitalized)
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .fixedSize()
-                            .offset(x: CGFloat(mark.column) * (cellSide + gap))
-                    }
-                }
-                .frame(width: CGFloat(grid.columns) * (cellSide + gap), height: 14, alignment: .leading)
-                .clipped()
-            }
-            HStack(alignment: .top, spacing: 6) {
-                VStack(alignment: .trailing, spacing: gap) {
-                    ForEach(Array(grid.rowLabels.enumerated()), id: \.offset) { _, label in
-                        Text(label)
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .frame(width: labelWidth, height: cellSide, alignment: .trailing)
-                    }
-                }
-                Canvas { context, _ in
-                    for item in grid.cells {
-                        let x = CGFloat(item.weekIndex) * (cellSide + gap)
-                        let y = CGFloat(item.rowIndex) * (cellSide + gap)
-                        let rect = CGRect(x: x, y: y, width: cellSide, height: cellSide)
-                        let color: Color
-                        if item.tokens < 0 {
-                            color = empty.opacity(0.22)
-                        } else {
-                            color = Palette.fill(tokens: item.tokens, maxTokens: grid.max, steps: steps, empty: empty)
+            ScrollView(.horizontal) {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 6) {
+                        Color.clear.frame(width: labelWidth)
+                        ZStack(alignment: .leading) {
+                            ForEach(headings, id: \.column) { mark in
+                                Text(mark.text.capitalized)
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .fixedSize()
+                                    .offset(x: CGFloat(mark.column) * (cellSide + gap))
+                            }
                         }
-                        context.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(color))
+                        .frame(width: CGFloat(grid.columns) * (cellSide + gap), height: 14, alignment: .leading)
+                        .clipped()
+                    }
+                    HStack(alignment: .top, spacing: 6) {
+                        VStack(alignment: .trailing, spacing: gap) {
+                            ForEach(Array(grid.rowLabels.enumerated()), id: \.offset) { _, label in
+                                Text(label)
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: labelWidth, height: cellSide, alignment: .trailing)
+                            }
+                        }
+                        Canvas { context, _ in
+                            for item in grid.cells {
+                                let x = CGFloat(item.weekIndex) * (cellSide + gap)
+                                let y = CGFloat(item.rowIndex) * (cellSide + gap)
+                                let rect = CGRect(x: x, y: y, width: cellSide, height: cellSide)
+                                let color: Color
+                                if item.tokens < 0 {
+                                    color = empty.opacity(0.22)
+                                } else {
+                                    color = Palette.fill(tokens: item.tokens, maxTokens: grid.max, steps: steps, empty: empty)
+                                }
+                                context.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(color))
+                            }
+                        }
+                        .frame(width: CGFloat(grid.columns) * (cellSide + gap), height: canvasHeight)
                     }
                 }
-                .frame(width: CGFloat(grid.columns) * (cellSide + gap), height: canvasHeight)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 6) {
                 Text("Menos").font(.caption2).foregroundStyle(.secondary)
                 ForEach(Array(steps.enumerated()), id: \.offset) { _, color in
@@ -1197,12 +1216,16 @@ struct HeatmapView: View {
                 Text("Mais").font(.caption2).foregroundStyle(.secondary)
                 Spacer()
             }
-            HStack(alignment: .top, spacing: 24) {
-                insightModelsBlock("Mais usados", info.topModels)
-                insightModelsBlock("Uso recente (\(info.recentWindowDays) dias)", info.recentModels)
-                Spacer(minLength: 12)
-                insightBlock("Maior sequência", "\(info.longestStreak) dias")
-                insightBlock("Sequência atual", "\(info.currentStreak) dias")
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 24) {
+                    modelInsights(info)
+                    Spacer(minLength: 12)
+                    streakInsights(info)
+                }
+                VStack(alignment: .leading, spacing: 12) {
+                    modelInsights(info)
+                    streakInsights(info)
+                }
             }
             .padding(.top, 4)
         }
@@ -1215,6 +1238,20 @@ struct HeatmapView: View {
                         width = newWidth
                     }
             }
+        }
+    }
+
+    private func modelInsights(_ info: HeatmapInsights) -> some View {
+        HStack(alignment: .top, spacing: 24) {
+            insightModelsBlock("Mais usados", info.topModels)
+            insightModelsBlock("Uso recente (\(info.recentWindowDays) dias)", info.recentModels)
+        }
+    }
+
+    private func streakInsights(_ info: HeatmapInsights) -> some View {
+        HStack(alignment: .top, spacing: 24) {
+            insightBlock("Maior sequencia", "\(info.longestStreak) dias")
+            insightBlock("Sequencia atual", "\(info.currentStreak) dias")
         }
     }
 
@@ -1270,39 +1307,59 @@ struct TimeHoverOverlay<Card: View>: ViewModifier {
     @Binding var hoverDate: Date?
     var dates: [Date]
     @ViewBuilder var card: (Date) -> Card
+    @State private var cardHeight: CGFloat = 0
 
     func body(content: Content) -> some View {
         content.chartOverlay { proxy in
             GeometryReader { geo in
-                Rectangle()
-                    .fill(.clear)
-                    .contentShape(Rectangle())
-                    .onContinuousHover { phase in
-                        switch phase {
-                        case .active(let location):
-                            if let plotAnchor = proxy.plotFrame {
-                                let origin = geo[plotAnchor].origin.x
-                                if let date = proxy.value(atX: location.x - origin, as: Date.self),
-                                   let snapped = nearestDate(to: date, in: dates),
-                                   snapped != hoverDate {
-                                    hoverDate = snapped
-                                }
-                            }
-                        case .ended:
-                            hoverDate = nil
-                        }
+                let selectAt: (CGPoint) -> Void = { location in
+                    guard let plotAnchor = proxy.plotFrame else {
+                        hoverDate = nil
+                        return
                     }
-                if let hoverDate, let plotAnchor = proxy.plotFrame, let xPos = proxy.position(forX: hoverDate) {
                     let frame = geo[plotAnchor]
-                    card(hoverDate)
+                    guard frame.contains(location),
+                          let date = proxy.value(atX: location.x - frame.minX, as: Date.self) else {
+                        hoverDate = nil
+                        return
+                    }
+                    let snapped = nearestDate(to: date, in: dates)
+                    if snapped != hoverDate { hoverDate = snapped }
+                }
+                ZStack(alignment: .topLeading) {
+                    Rectangle()
+                        .fill(.clear)
+                        .contentShape(Rectangle())
+                        .onTapGesture(coordinateSpace: .local, perform: selectAt)
+                    if let hoverDate, let plotAnchor = proxy.plotFrame, let xPos = proxy.position(forX: hoverDate) {
+                        let frame = geo[plotAnchor]
+                        let width = min(300, geo.size.width)
+                        let height = min(cardHeight, geo.size.height)
+                        ScrollView {
+                            card(hoverDate)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
+                        }
+                        .frame(width: width, height: height)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
                         .position(
-                            x: min(max(frame.minX + xPos, frame.minX + 90), frame.maxX - 90),
-                            y: frame.minY + 30
+                            x: min(max(frame.minX + xPos, width / 2), geo.size.width - width / 2),
+                            y: min(frame.minY + height / 2, geo.size.height - height / 2)
                         )
+                    }
+                }
+                .onContinuousHover { phase in
+                    switch phase {
+                    case .active(let location):
+                        selectAt(location)
+                    case .ended:
+                        hoverDate = nil
+                    }
                 }
             }
         }
     }
+
 }
 
 func toolHoverCard(
@@ -1360,7 +1417,7 @@ func peopleAxisText(_ value: AxisValue) -> Text {
 
 /// Domínio Y com 10% de folga acima do maior valor; log começa em 1.
 func chartYDomain(_ maxValue: Int, log: Bool) -> ClosedRange<Double> {
-    let upper = max(Double(maxValue) * 1.1, 1.0)
+    let upper = max(Double(maxValue) * 1.1, log ? 10.0 : 1.0)
     return log ? 1...upper : 0...upper
 }
 

@@ -53,10 +53,9 @@ public enum SettingsStore {
         return AppSettings()
     }
 
-    public static func save(_ settings: AppSettings) {
-        if let data = try? JSONEncoder().encode(settings) {
-            try? data.write(to: AppPaths.settingsFile, options: .atomic)
-        }
+    public static func save(_ settings: AppSettings, to destination: URL? = nil) throws {
+        let data = try JSONEncoder().encode(settings)
+        try data.write(to: destination ?? AppPaths.settingsFile, options: .atomic)
     }
 }
 
@@ -69,20 +68,22 @@ struct FileStamp: Codable, Equatable, Sendable {
 }
 
 struct UsageSnapshot: Codable, Sendable {
-    static let currentVersion = 4
+    static let currentVersion = 6
     var version: Int = UsageSnapshot.currentVersion
     var savedAt: Date
     var stamps: [String: FileStamp]
     var events: [TokenEvent]
     var failedTools: [String] = []
+    var statuses: [ToolStatus]?
+    var cursorSavedAt: Date?
 }
 
 enum UsageCache {
-    static func load() -> UsageSnapshot? {
-        for url in [AppPaths.cacheFile, AppPaths.portableCache] {
+    static func load(sources: [URL]? = nil) -> UsageSnapshot? {
+        for url in sources ?? [AppPaths.cacheFile, AppPaths.portableCache] {
             if let data = try? Data(contentsOf: url),
                let snapshot = try? JSONDecoder().decode(UsageSnapshot.self, from: data),
-               snapshot.version == UsageSnapshot.currentVersion {
+               (4...UsageSnapshot.currentVersion).contains(snapshot.version) {
                 return snapshot
             }
         }
@@ -98,8 +99,26 @@ enum UsageCache {
         return loaded + previous.filter { failed.contains($0.tool) }
     }
 
-    static func canReuse(_ snapshot: UsageSnapshot, stamps: [String: FileStamp]) -> Bool {
-        snapshot.failedTools.isEmpty && snapshot.stamps == stamps
+    static func canReuse(_ snapshot: UsageSnapshot, stamps: [String: FileStamp], now: Date = Date()) -> Bool {
+        snapshot.version == UsageSnapshot.currentVersion && snapshot.failedTools.isEmpty && snapshot.stamps == stamps && cursorIsFresh(snapshot, now: now)
+    }
+
+    static func cursorIsFresh(_ snapshot: UsageSnapshot, now: Date) -> Bool {
+        guard let saved = snapshot.cursorSavedAt else { return false }
+        let age = now.timeIntervalSince(saved)
+        return age >= 0 && age < 300
+    }
+
+    static func canReuseTool(_ tool: ToolID, snapshot: UsageSnapshot, stamps: [String: FileStamp], now: Date) -> Bool {
+        guard snapshot.version == UsageSnapshot.currentVersion, !snapshot.failedTools.contains(tool.rawValue) else { return false }
+        if tool == .cursor && !cursorIsFresh(snapshot, now: now) { return false }
+        let roots = tool == .cursor
+            ? [FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Cursor/User/globalStorage/state.vscdb").path]
+            : tool.sessionRoots.map(\.path)
+        func belongs(_ path: String) -> Bool {
+            roots.contains { path == $0 || path.hasPrefix($0 + "/") }
+        }
+        return snapshot.stamps.filter { belongs($0.key) } == stamps.filter { belongs($0.key) }
     }
 
     static func save(_ snapshot: UsageSnapshot, destinations: [URL]? = nil) throws {

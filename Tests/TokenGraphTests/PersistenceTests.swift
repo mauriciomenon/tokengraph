@@ -56,6 +56,20 @@ struct PersistenceTests {
         }
     }
 
+    @Test func settingsWriteFailureIsReportedWithoutTouchingRealSettings() throws {
+        try withDatabase { url, _ in
+            let destination = url.deletingLastPathComponent().appendingPathComponent("settings-test.json")
+            var settings = AppSettings()
+            settings.modelBarLimit = 8
+            try SettingsStore.save(settings, to: destination)
+            let restored = try JSONDecoder().decode(AppSettings.self, from: Data(contentsOf: destination))
+            #expect(restored.modelBarLimit == 8)
+            #expect(throws: (any Error).self) {
+                try SettingsStore.save(settings, to: url.appendingPathComponent("invalid.json"))
+            }
+        }
+    }
+
     @Test func cacheWriteFailureIsReportedAndOtherDestinationStillWritten() throws {
         try withDatabase { url, _ in
             let good = url.deletingLastPathComponent().appendingPathComponent("cache.json")

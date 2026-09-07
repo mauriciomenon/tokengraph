@@ -4,7 +4,7 @@ Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo m
 
 ## O que é
 
-App macOS (SwiftUI / SPM) que lê uso de tokens das ferramentas de código **neste Mac** e mostra heatmap, linhas, barras, acumulado e gráficos por modelo. Leitura local. Sem nuvem.
+App macOS (SwiftUI / SPM) para visualizar uso de tokens. Le historicos locais e consulta a API autenticada do Cursor. Mostra heatmap, linhas, barras, acumulado e modelos.
 
 - Nome do produto: **TokenGraph**
 - Pasta local do repo: `tokengrafos`
@@ -63,7 +63,7 @@ API relevante: `heatmapContentDays`, `heatmapColumnHours`, `heatmapRowHours`, `h
 
 ## Gráficos (não heatmap)
 
-- Domínio Y `0...max*1.1`; Log por painel; eixo X `chartXScale(domain: range)`.
+- Dominio Y linear `0...max*1.1`; Log por painel usa dominio positivo e barras agrupadas com base 1. Eixo X `chartXScale(domain: range)`.
 - Hover: RuleMark + cartão via `chartOverlay` (nunca annotation).
 - Linhas com interpolação linear; buracos viram 0 (sem diagonal falsa).
 - Modelos: cores neutras/theme.accent; sem nulos; corte 1%; limite 5–12 em Settings.
@@ -100,7 +100,7 @@ open TokenGraph.app
 2. Não fazer alterações não solicitadas.
 3. Ao corrigir um bug, varrer o app pelo mesmo padrão.
 4. Não contradizer este handoff: se duas frases parecerem opostas, aplicar a tabela de escalas acima.
-5. Commit/push só quando o usuário pedir; publicação usa SSH em `master`.
+5. Commit/push somente com autorizacao; SSH na branch autorizada. Branch padrao master; rodada 0.19 autorizada em dev. Nunca criar branch ou PR por inferencia.
 
 ## Estado da rodada documentada
 
@@ -115,3 +115,15 @@ open TokenGraph.app
 - Carimbos de bancos incluem tamanho/data do WAL; backup tem prazo monotonicamente limitado a 5 segundos.
 - Falhas de gravacao do cache aparecem em lastError; dados lidos continuam na memoria.
 - Pendencias de formato OpenCode e desempenho em RECOVERY_BACKLOG.md.
+
+## Estabilizacao 0.19
+
+- X fecha o painel e conserva sua configuracao durante a sessao; menu permite reabrir. Lixeira remove configuracao, nunca dados de uso. Recolher/expandir e desfazer disponiveis.
+- Ao reabrir, periodo relativo usa o instante atual; intervalo personalizado permanece fixo. Filtros compartilhados atuais prevalecem se houver outro painel aberto. Layouts nao persistem entre execucoes.
+- Sidebar destaca TOTAL do periodo; eventos em disco ficam na ajuda. Modelos horizontais compactos usam denominador total, cobertura desconhecida e corte de 1% explicitos.
+- Heatmap conserva celulas de 24 pt e seis faixas na semana; viewport determina colunas e permite rolagem horizontal. Insights adaptam disposicao.
+- Cursor valida autenticacao, formato e integridade do CSV. Campos ausentes nao viram estimativas; detalhes informam cobertura. Prazo global de rede 30 segundos.
+- Cache v6 por ferramenta; Cursor tem TTL de 300 segundos. Botao principal forca leitura completa; menu contextual verifica alteracoes. Falha de fonte preserva dados anteriores com aviso.
+- Leitor JSONL limita registros a 16 MiB e reporta leitura/UTF-8 invalidos. Arrays nao possuem limite arbitrario de 4000 eventos.
+- Disponibilidade instalada e series densas memoizadas; filtros de periodo personalizado nao dependem da disponibilidade no periodo global.
+- Relatorio: [VALIDACAO_0.19.md](VALIDACAO_0.19.md). Pendencias explicitas em RECOVERY_BACKLOG.md.

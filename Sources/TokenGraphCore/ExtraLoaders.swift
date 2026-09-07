@@ -11,29 +11,62 @@ enum ExtraJSONLLoader {
         var events: [TokenEvent] = []
         for root in tool.sessionRoots where FileManager.default.fileExists(atPath: root.path) {
             if root.pathExtension == "jsonl" {
-                collect(file: root, tool: tool, into: &events)
+                try collect(file: root, tool: tool, into: &events)
                 continue
             }
             for file in FileWalker.files(in: root, extensions: ["jsonl", "json"]) {
-                if file.path.contains("/node_modules/") || file.path.contains("/extensions/") {
-                    continue
-                }
-                collect(file: file, tool: tool, into: &events)
+                guard isUsageFile(file, in: root) else { continue }
+                try collect(file: file, tool: tool, into: &events)
             }
         }
         return events
     }
 
-    private static func collect(file: URL, tool: ToolID, into events: inout [TokenEvent]) {
-        if file.pathExtension == "json" {
-            if let data = try? Data(contentsOf: file), let parsed = JSONValue.parse(data) {
-                collectValue(parsed, tool: tool, fallback: fileStampDate(file), into: &events)
+    private static let excludedDirectories: Set<String> = [
+        "node_modules", "extensions", "skills", "plugins", "installed-plugins",
+        "marketplace-cache", "pkg", "hooks", "mcp-oauth-config", "tweakcc", "todos",
+    ]
+    private static let excludedFiles: Set<String> = [
+        "argv.json", "config.json", "settings.json", "mcp-config.json", "tsconfig.json",
+        "package.json", "package-lock.json", "variant.json",
+    ]
+
+    // Configuracoes e codigo de plugins nao sao fontes de consumo.
+    static func isUsageFile(_ file: URL, in root: URL) -> Bool {
+        let components = file.pathComponents.dropFirst(root.pathComponents.count)
+        return !components.dropLast().contains(where: excludedDirectories.contains)
+            && !excludedFiles.contains(file.lastPathComponent)
+    }
+
+    struct FileError: LocalizedError {
+        let file: URL
+        let underlying: any Error
+
+        var errorDescription: String? {
+            if let lineError = underlying as? FileWalker.JSONLError {
+                return lineError.localizedDescription
             }
-            return
+            let error = underlying as NSError
+            // Dominio e codigo preservam o diagnostico sem expor conteudo do JSON.
+            return "Falha ao carregar \(file.path): \(error.domain), codigo \(error.code)."
         }
-        FileWalker.forEachJSONL(in: file) { line in
-            guard let parsed = JSONValue.parse(Data(line.utf8)) else { return }
-            collectValue(parsed, tool: tool, fallback: fileStampDate(file), into: &events)
+    }
+
+    static func collect(file: URL, tool: ToolID, into events: inout [TokenEvent]) throws {
+        do {
+            let fallback = try file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+            if file.pathExtension.lowercased() == "json" {
+                let data = try Data(contentsOf: file)
+                let parsed = try JSONSerialization.jsonObject(with: data)
+                collectValue(parsed, tool: tool, fallback: fallback, into: &events)
+                return
+            }
+            try FileWalker.forEachJSONL(in: file) { line in
+                let parsed = try JSONSerialization.jsonObject(with: Data(line.utf8))
+                collectValue(parsed, tool: tool, fallback: fallback, into: &events)
+            }
+        } catch {
+            throw FileError(file: file, underlying: error)
         }
     }
 
@@ -45,10 +78,8 @@ enum ExtraJSONLLoader {
                 return
             }
             for key in ["messages", "items", "entries", "turns", "history", "conversations", "chats"] {
-                if let nested = object[key] as? [Any] {
-                    for item in nested.prefix(4000) {
-                        collectValue(item, tool: tool, fallback: fallback, into: &events)
-                    }
+                if let nested = object[key] {
+                    collectValue(nested, tool: tool, fallback: fallback, into: &events)
                 }
             }
             if let message = object["message"] {
@@ -57,17 +88,10 @@ enum ExtraJSONLLoader {
             return
         }
         if let array = value as? [Any] {
-            for item in array.prefix(4000) {
-                if let object = JSONValue.object(item),
-                   let event = TokenExtractor.event(tool: tool, object: object, fallbackDate: fallback) {
-                    events.append(event)
-                }
+            for item in array {
+                collectValue(item, tool: tool, fallback: fallback, into: &events)
             }
         }
-    }
-
-    private static func fileStampDate(_ url: URL) -> Date? {
-        (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
     }
 }
 
@@ -81,7 +105,7 @@ enum TokenExtractor {
         "candidates_token_count", "candidatesTokenCount", "num_output_tokens",
     ]
     private static let cacheKeys = [
-        "cache_read_input_tokens", "cacheRead", "cached", "cached_tokens", "cache_tokens",
+        "cached", "cached_tokens", "cache_tokens", "cachedContentTokenCount", "cached_content_token_count",
     ]
     private static let totalKeys = [
         "total_tokens", "totalTokens", "total", "token_count",
@@ -93,12 +117,34 @@ enum TokenExtractor {
 
     static func event(tool: ToolID, object: [String: Any], fallbackDate: Date? = nil) -> TokenEvent? {
         let usage = usageObject(from: object)
-        let input = JSONValue.firstInt(usage, keys: inputKeys) ?? 0
+        var input = JSONValue.firstInt(usage, keys: inputKeys) ?? 0
         let output = JSONValue.firstInt(usage, keys: outputKeys) ?? 0
-        let cache = JSONValue.firstInt(usage, keys: cacheKeys) ?? 0
-        let total = JSONValue.firstInt(usage, keys: totalKeys)
-            ?? JSONValue.firstInt(object, keys: totalKeys)
-            ?? (input + output + cache)
+        let cacheRead = JSONValue.firstInt(usage, keys: ["cache_read_input_tokens", "cacheRead"])
+        let cacheWrite = JSONValue.firstInt(usage, keys: ["cache_creation_input_tokens", "cacheWrite"])
+        let cache: Int
+        if cacheRead != nil || cacheWrite != nil {
+            // OMP/Pi e Claude informam cache separado do input sem cache.
+            let cached = (cacheRead ?? 0).addingReportingOverflow(cacheWrite ?? 0)
+            let combined = input.addingReportingOverflow(cached.partialValue)
+            guard !cached.overflow, !combined.overflow else { return nil }
+            cache = cached.partialValue
+            input = combined.partialValue
+        } else {
+            // OpenAI/Gemini ja incluem o cache em input/prompt tokens.
+            let details = JSONValue.object(usage["input_tokens_details"])
+                ?? JSONValue.object(usage["prompt_tokens_details"]) ?? [:]
+            cache = JSONValue.firstInt(usage, keys: cacheKeys)
+                ?? JSONValue.int(details["cached_tokens"]) ?? 0
+        }
+        let total: Int
+        if let explicit = JSONValue.firstInt(usage, keys: totalKeys)
+            ?? JSONValue.firstInt(object, keys: totalKeys) {
+            total = explicit
+        } else {
+            let sum = input.addingReportingOverflow(output)
+            guard !sum.overflow else { return nil }
+            total = sum.partialValue
+        }
         guard total > 0 else { return nil }
         let date = JSONValue.firstDate(object, keys: dateKeys)
             ?? JSONValue.firstDate(JSONValue.object(object["message"]) ?? [:], keys: dateKeys)

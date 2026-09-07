@@ -316,6 +316,7 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
     public var bestFit: Bool
     public var logScale: Bool
     public var hideZeroTools: Bool
+    public var isCollapsed: Bool
 
     public init(
         id: UUID = UUID(),
@@ -329,7 +330,8 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         scaleTo: Date = Date(),
         bestFit: Bool = false,
         logScale: Bool = false,
-        hideZeroTools: Bool = false
+        hideZeroTools: Bool = false,
+        isCollapsed: Bool = false
     ) {
         self.id = id
         self.title = title
@@ -343,6 +345,7 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         self.bestFit = bestFit
         self.logScale = logScale
         self.hideZeroTools = hideZeroTools
+        self.isCollapsed = isCollapsed
     }
 
     public init(from decoder: Decoder) throws {
@@ -361,10 +364,11 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         bestFit = try container.decodeIfPresent(Bool.self, forKey: .bestFit) ?? false
         logScale = try container.decodeIfPresent(Bool.self, forKey: .logScale) ?? false
         hideZeroTools = try container.decodeIfPresent(Bool.self, forKey: .hideZeroTools) ?? false
+        isCollapsed = try container.decodeIfPresent(Bool.self, forKey: .isCollapsed) ?? false
     }
 }
 
-public struct ToolStatus: Sendable, Equatable {
+public struct ToolStatus: Sendable, Equatable, Codable {
     public var tool: ToolID
     public var available: Bool
     public var eventCount: Int
@@ -372,8 +376,9 @@ public struct ToolStatus: Sendable, Equatable {
     public var output: Int
     public var total: Int
     public var warning: String?
+    public var detail: String? = nil
 
-    public init(tool: ToolID, available: Bool, eventCount: Int, input: Int = 0, output: Int = 0, total: Int = 0, warning: String? = nil) {
+    public init(tool: ToolID, available: Bool, eventCount: Int, input: Int = 0, output: Int = 0, total: Int = 0, warning: String? = nil, detail: String? = nil) {
         self.tool = tool
         self.available = available
         self.eventCount = eventCount
@@ -381,6 +386,7 @@ public struct ToolStatus: Sendable, Equatable {
         self.output = output
         self.total = total
         self.warning = warning
+        self.detail = detail
     }
 }
 
@@ -463,6 +469,9 @@ public enum BucketGranularity: Sendable {
 }
 
 public struct UISnapshot: Equatable, Sendable {
+    public var closedPanels: [ChartPanel] = []
+    public var enabledTools: [String] = []
+    public var disabledTools: [String] = []
     public var panels: [ChartPanel]
     public var preset: PeriodPreset
     public var customFrom: Date

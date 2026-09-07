@@ -3,6 +3,25 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.19.0] - 2026-09-06
+
+### Corrigido
+
+- Cursor autentica com cookie completo, rejeita respostas HTML e valida CSV; falhas preservam o cache anterior e linhas sem tokens aparecem na cobertura.
+- Leitores JSONL reportam falhas e limitam memoria por registro; listas nao perdem eventos apos 4000 itens. Cache de entrada exclusivo entra no IN sem duplicar cache inclusivo.
+- Cache v6 reutiliza fontes locais inalteradas e expira Cursor em 5 minutos; erros de gravacao de ajustes ficam visiveis.
+- Metricas seguem as ferramentas do painel; periodos personalizados mantem dados historicos. Totais invalidos ou com overflow geram erro.
+- Barras agrupadas em escala logaritmica, dominio empilhado, limites dos detalhes e espacamento dos eixos corrigidos.
+
+### Alterado
+
+- X fecha preservando configuracao na sessao; menu reabre, recolhe ou expande paineis. Lixeira exclui somente a configuracao e permite desfazer.
+- Sidebar destaca TOTAL do periodo; modelos usam barras horizontais compactas com cobertura explicita; acumulado tem preenchimento mais discreto.
+- Heatmap adapta largura com rolagem horizontal e insights responsivos, mantendo celulas fixas e faixas horarias.
+- Series densas e disponibilidade de ferramentas ficam em memoria para evitar recomputacao e acesso a disco durante interacao.
+
+Validacao e pendencias: [relatorio 0.19](docs/VALIDACAO_0.19.md).
+
 ## [0.18.0] - 2026-09-06
 
 ### Corrigido

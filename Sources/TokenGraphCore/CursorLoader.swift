@@ -1,0 +1,182 @@
+import Foundation
+
+enum CursorLoader {
+    struct Export {
+        var events: [TokenEvent]
+        var missingTokens: Int
+        var detail: String? {
+            missingTokens > 0 ? "Exportacao Cursor: \(missingTokens) registros sem tokens informados; total contabiliza apenas valores fornecidos." : nil
+        }
+    }
+
+    static func load() throws -> Export {
+        let db = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/Cursor/User/globalStorage/state.vscdb")
+        guard FileManager.default.fileExists(atPath: db.path) else { return Export(events: [], missingTokens: 0) }
+        let rows = try SQLite.withSnapshot(of: db) { path in
+            try SQLite.query(path, sql: "SELECT value FROM ItemTable WHERE key = ? LIMIT 1", bind: ["cursorAuth/accessToken"])
+        }
+        guard let token = rows.first?["value"], !token.isEmpty else {
+            throw LoaderError.message("Cursor autenticado nao encontrado em state.vscdb")
+        }
+        return try fetchCSV(token: token)
+    }
+
+    private static func fetchCSV(token: String) throws -> Export {
+        let url = URL(string: "https://cursor.com/api/dashboard/export-usage-events-csv?strategy=tokens")!
+        var attempts: [[String: String]] = []
+        if let subject = jwtSubject(token) {
+            attempts.append(["Cookie": "WorkosCursorSessionToken=\(subject)::\(token)"])
+        }
+        attempts.append(["Authorization": "Bearer \(token)"])
+        attempts.append(["Cookie": "WorkosCursorSessionToken=\(token)"])
+        let deadline = DispatchTime.now() + .seconds(30)
+        var last = "sem resposta"
+        for headers in attempts {
+            guard DispatchTime.now() < deadline else { break }
+            var request = URLRequest(url: url, timeoutInterval: 15)
+            request.setValue("text/csv", forHTTPHeaderField: "Accept")
+            for (key, value) in headers { request.setValue(value, forHTTPHeaderField: key) }
+            let result = FetchBox()
+            let semaphore = DispatchSemaphore(value: 0)
+            let task = URLSession.shared.dataTask(with: request) { body, response, error in
+                result.data = body
+                result.response = response
+                result.error = error
+                semaphore.signal()
+            }
+            task.resume()
+            guard semaphore.wait(timeout: deadline) == .success else {
+                task.cancel()
+                throw LoaderError.message("Cursor: exportacao excedeu 30 segundos")
+            }
+            if let error = result.error { last = error.localizedDescription; continue }
+            do {
+                return try validatedExport(data: result.data, response: result.response)
+            } catch { last = error.localizedDescription }
+        }
+        throw LoaderError.message("Falha ao exportar CSV do Cursor: \(last)")
+    }
+
+    static func validatedExport(data: Data?, response: URLResponse?) throws -> Export {
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw LoaderError.message("HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)")
+        }
+        guard http.mimeType != "text/html", http.mimeType != "application/json",
+              let data, let text = String(data: data, encoding: .utf8) else {
+            throw LoaderError.message("Cursor retornou conteudo diferente de CSV; verifique a sessao")
+        }
+        return try parseCSV(text)
+    }
+
+    private static func jwtSubject(_ token: String) -> String? {
+        let parts = token.split(separator: ".")
+        guard parts.count >= 2 else { return nil }
+        var payload = String(parts[1])
+            .replacingOccurrences(of: "-", with: "+")
+            .replacingOccurrences(of: "_", with: "/")
+        let remainder = payload.count % 4
+        if remainder > 0 {
+            payload += String(repeating: "=", count: 4 - remainder)
+        }
+        guard let data = Data(base64Encoded: payload),
+              let object = JSONValue.object(JSONValue.parse(data)) else {
+            return nil
+        }
+        return JSONValue.string(object["sub"])
+    }
+
+    static func parseCSV(_ text: String) throws -> Export {
+        let rows = try csvRows(text.hasPrefix("\u{feff}") ? String(text.dropFirst()) : text)
+        guard let first = rows.first else { throw LoaderError.message("CSV Cursor vazio, sem cabecalho") }
+        let headers = first.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\u{feff}", with: "") }
+        guard let dateColumn = headers.firstIndex(of: "Date"),
+              let totalColumn = headers.firstIndex(of: "Total Tokens") ?? headers.firstIndex(of: "Tokens"),
+              let modelColumn = headers.firstIndex(of: "Model") else {
+            throw LoaderError.message("CSV Cursor sem colunas Date, Model e Total Tokens")
+        }
+        let inputColumns = ["Input (w/ Cache Write)", "Input (w/o Cache Write)", "Cache Read"].compactMap { headers.firstIndex(of: $0) }
+        let outputColumn = headers.firstIndex(of: "Output Tokens")
+        let cacheColumn = headers.firstIndex(of: "Cache Read")
+        var events: [TokenEvent] = []
+        var missing = 0
+        for (offset, row) in rows.dropFirst().enumerated() {
+            guard row.count == headers.count, let date = JSONValue.date(row[dateColumn]) else {
+                throw LoaderError.message("CSV Cursor: estrutura ou data invalida na linha \(offset + 2)")
+            }
+            let rawTotal = row[totalColumn].trimmingCharacters(in: .whitespaces)
+            guard !rawTotal.isEmpty else { missing += 1; continue }
+            guard let total = Int(rawTotal), total >= 0 else {
+                throw LoaderError.message("CSV Cursor: TOTAL invalido na linha \(offset + 2)")
+            }
+            func tokens(_ column: Int?) throws -> Int {
+                guard let column else { return 0 }
+                let value = row[column].trimmingCharacters(in: .whitespaces)
+                if value.isEmpty { return 0 }
+                guard let number = Int(value), number >= 0 else {
+                    throw LoaderError.message("CSV Cursor: tokens invalidos na linha \(offset + 2)")
+                }
+                return number
+            }
+            var input = 0
+            for column in inputColumns {
+                let value = try tokens(column)
+                let addition = input.addingReportingOverflow(value)
+                guard !addition.overflow else { throw LoaderError.message("CSV Cursor: IN fora do limite") }
+                input = addition.partialValue
+            }
+            let output = try tokens(outputColumn)
+            guard input <= total, output <= total - input else {
+                throw LoaderError.message("CSV Cursor: IN/OUT excedem TOTAL na linha \(offset + 2)")
+            }
+            guard total > 0 else { continue }
+            events.append(TokenEvent(date: date, tool: .cursor, model: row[modelColumn], input: input,
+                                     output: output, cache: try tokens(cacheColumn), total: total))
+        }
+        return Export(events: events, missingTokens: missing)
+    }
+
+    private static func csvRows(_ text: String) throws -> [[String]] {
+        var rows: [[String]] = []
+        var row: [String] = []
+        var field: [UInt8] = []
+        var quoted = false
+        var afterQuote = false
+        var previousCR = false
+        for byte in text.utf8 {
+            if previousCR && byte == 10 { previousCR = false; continue }
+            previousCR = false
+            if quoted {
+                if byte == 34 { quoted = false; afterQuote = true }
+                else { field.append(byte) }
+            } else if afterQuote && byte == 34 {
+                field.append(34); quoted = true; afterQuote = false
+            } else if byte == 44 || byte == 10 || byte == 13 {
+                row.append(String(decoding: field, as: UTF8.self)); field.removeAll(keepingCapacity: true)
+                afterQuote = false
+                if byte != 44 {
+                    if row != [""] { rows.append(row) }
+                    row.removeAll(keepingCapacity: true)
+                    previousCR = byte == 13
+                }
+            } else if byte == 34 && field.isEmpty && !afterQuote {
+                quoted = true
+            } else {
+                guard !afterQuote && byte != 34 else { throw LoaderError.message("CSV Cursor: aspas invalidas") }
+                field.append(byte)
+            }
+        }
+        guard !quoted else { throw LoaderError.message("CSV Cursor: campo entre aspas incompleto") }
+        if !field.isEmpty || !row.isEmpty || afterQuote {
+            row.append(String(decoding: field, as: UTF8.self)); rows.append(row)
+        }
+        return rows
+    }
+}
+
+
+private final class FetchBox: @unchecked Sendable {
+    var data: Data?
+    var response: URLResponse?
+    var error: Error?
+}

@@ -242,14 +242,14 @@ struct AggregationTests {
         #expect(totals[.codex]?.total ?? 0 > 0)
     }
 
-    @Test func modelBarsKeepAtLeastFiveWhenAvailable() {
+    @Test func modelBarsExcludeModelsBelowOnePercent() {
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         var events = [TokenEvent(date: start, tool: .codex, model: "grande", input: 10_000, output: 0, total: 10_000)]
         for index in 0..<20 {
             events.append(TokenEvent(date: start, tool: .codex, model: "nano-\(index)", input: 10, output: 0, total: 10))
         }
         let rows = Aggregation.modelBars(events: events, range: start...start.addingTimeInterval(60), tools: [.codex])
-        #expect(rows.count == 5)
+        #expect(rows.count == 1)
         #expect(rows.first?.name == "grande")
         #expect(!rows.contains { $0.name == "nano-19" })
     }
@@ -281,8 +281,10 @@ struct AggregationTests {
         #expect(limited.count == 5)
     }
 
-    @Test func percentFormatsZeroOrOneDecimal() {
-        #expect(TokenFormat.percent(37, of: 48) == "77%")
+    @Test func percentFormatsCoverageWithOneDecimal() {
+        #expect(TokenFormat.percent(37, of: 48) == "77.1%")
+        #expect(TokenFormat.percent(986, of: 1000) == "98.6%")
+        #expect(TokenFormat.people(Int.min) == "-9223372036.9B")
         #expect(TokenFormat.percent(1, of: 200) == "0.5%")
         #expect(TokenFormat.percent(0, of: 100) == "0%")
         #expect(TokenFormat.percent(5, of: 0) == "0%")
@@ -371,7 +373,7 @@ struct AggregationTests {
     }
 
     @Test @MainActor func customRangeChangeInvalidatesEnablementAndTotals() {
-        let store = UsageStore(settings: AppSettings())
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
         let now = Date()
         store.applyPreset(.custom)
         store.customFrom = now.addingTimeInterval(-3600)
@@ -381,7 +383,8 @@ struct AggregationTests {
         ]
         _ = store.activeEvents
         #expect(!store.isToolEnabled(.codex))
-        #expect(store.activeEvents.isEmpty)
+        #expect(store.activeEvents == store.events)
+        #expect(store.totals(range: store.range, tools: [.codex]).total == 0)
         #expect(store.periodTotals.total == 0)
 
         store.customFrom = now.addingTimeInterval(-86400 * 20)
@@ -391,7 +394,8 @@ struct AggregationTests {
 
         store.customFrom = now.addingTimeInterval(-3600)
         #expect(!store.isToolEnabled(.codex))
-        #expect(store.activeEvents.isEmpty)
+        #expect(store.activeEvents == store.events)
+        #expect(store.totals(range: store.range, tools: [.codex]).total == 0)
         #expect(store.periodTotals.total == 0)
     }
 
@@ -722,7 +726,7 @@ struct AggregationTests {
         #expect(merged.contains { $0.tool == .codex && $0.total == 2 })
         let stamps = ["a": FileStamp(path: "a", size: 1, mtime: 1)]
         let incomplete = UsageSnapshot(savedAt: Date(), stamps: stamps, events: merged, failedTools: ["cursor"])
-        let complete = UsageSnapshot(savedAt: Date(), stamps: stamps, events: merged, failedTools: [])
+        let complete = UsageSnapshot(savedAt: Date(), stamps: stamps, events: merged, failedTools: [], cursorSavedAt: Date())
         #expect(!UsageCache.canReuse(incomplete, stamps: stamps))
         #expect(UsageCache.canReuse(complete, stamps: stamps))
         #expect(!UsageCache.canReuse(complete, stamps: [:]))
@@ -782,15 +786,15 @@ struct AggregationTests {
     }
 
     @Test @MainActor func emptyPanelDoesNotUsePrefixOfAllTools() {
-        let store = UsageStore(settings: AppSettings())
-        store.events = []
+        let installed: Set<ToolID> = [.codex, .claude, .cursor]
+        let store = UsageStore(settings: AppSettings(), installedTools: installed)
         store.panels = []
         store.addPanel(kind: .line)
-        let added = store.panels.last?.tools ?? []
-        let installed = Set(ToolID.allCases.filter(\.isPresentOnDisk))
-        let expected = store.availableTools.isEmpty ? installed : store.availableTools
-        #expect(added == expected)
-        #expect(added != Set(ToolID.allCases.prefix(2)) || expected == Set(ToolID.allCases.prefix(2)))
+        #expect(store.panels.last?.tools == installed)
+        let emptyStore = UsageStore(settings: AppSettings(), installedTools: [])
+        emptyStore.panels = []
+        emptyStore.addPanel(kind: .line)
+        #expect(emptyStore.panels.last?.tools == [])
     }
 
     @Test func heatmapColumnCaptionUsesDaysWhenHourly() {

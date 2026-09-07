@@ -46,7 +46,7 @@ public enum Aggregation {
             totals[key, default: 0] += event.total
         }
         return totals
-            .map { TimeBucket(date: $0.key.date, tool: $0.key.tool, tokens: $0.value) }
+            .map { TimeBucket(date: max($0.key.date, range.lowerBound), tool: $0.key.tool, tokens: $0.value) }
             .sorted { lhs, rhs in
                 if lhs.date != rhs.date {
                     return lhs.date < rhs.date
@@ -81,7 +81,7 @@ public enum Aggregation {
         let granularity = granularity(for: range)
         var byTool: [ToolID: [Date: Int]] = [:]
         for bucket in buckets where tools.contains(bucket.tool) {
-            byTool[bucket.tool, default: [:]][bucket.date, default: 0] += bucket.tokens
+            byTool[bucket.tool, default: [:]][max(bucket.date, range.lowerBound), default: 0] += bucket.tokens
         }
         let orderedTools = tools.sorted { $0.rawValue < $1.rawValue }
         guard !orderedTools.isEmpty else { return [] }
@@ -92,7 +92,7 @@ public enum Aggregation {
         var cursor = start
         while cursor <= end {
             for tool in orderedTools {
-                result.append(TimeBucket(date: cursor, tool: tool, tokens: byTool[tool]?[cursor] ?? 0))
+                result.append(TimeBucket(date: max(cursor, range.lowerBound), tool: tool, tokens: byTool[tool]?[max(cursor, range.lowerBound)] ?? 0))
             }
             let component: Calendar.Component = granularity == .hour ? .hour : .day
             guard let next = calendar.date(byAdding: component, value: 1, to: cursor), next > cursor else {
@@ -113,7 +113,7 @@ public enum Aggregation {
         let granularity = granularity(for: range)
         var byModel: [String: [Date: Int]] = [:]
         for point in points where models.contains(point.model) {
-            byModel[point.model, default: [:]][point.date, default: 0] += point.tokens
+            byModel[point.model, default: [:]][max(point.date, range.lowerBound), default: 0] += point.tokens
         }
         let ordered = models.sorted()
         guard !ordered.isEmpty else { return [] }
@@ -123,7 +123,7 @@ public enum Aggregation {
         var cursor = start
         while cursor <= end {
             for model in ordered {
-                result.append(ModelPoint(date: cursor, model: model, tokens: byModel[model]?[cursor] ?? 0))
+                result.append(ModelPoint(date: max(cursor, range.lowerBound), model: model, tokens: byModel[model]?[max(cursor, range.lowerBound)] ?? 0))
             }
             let component: Calendar.Component = granularity == .hour ? .hour : .day
             guard let next = calendar.date(byAdding: component, value: 1, to: cursor), next > cursor else {
@@ -141,15 +141,18 @@ public enum Aggregation {
         calendar: Calendar = .current
     ) -> [(date: Date, tokens: Int)] {
         let granularity = granularity(for: range)
-        let byDate = Dictionary(uniqueKeysWithValues: combinedBuckets(from: buckets).map { ($0.date, $0.tokens) })
+        var byDate: [Date: Int] = [:]
+        for bucket in buckets {
+            byDate[max(bucket.date, range.lowerBound), default: 0] += bucket.tokens
+        }
         let start = floor(range.lowerBound, granularity: granularity, calendar: calendar)
         let end = floor(range.upperBound, granularity: granularity, calendar: calendar)
         var running = 0
         var result: [(date: Date, tokens: Int)] = []
         var cursor = start
         while cursor <= end {
-            running += byDate[cursor] ?? 0
-            result.append((cursor, running))
+            running += byDate[max(cursor, range.lowerBound)] ?? 0
+            result.append((max(cursor, range.lowerBound), running))
             let component: Calendar.Component = granularity == .hour ? .hour : .day
             guard let next = calendar.date(byAdding: component, value: 1, to: cursor), next > cursor else {
                 break
@@ -449,8 +452,6 @@ public enum Aggregation {
                 // Só acrescenta o fim se couber sem colidir com o anterior.
                 if lastColumn - previous.column >= step, text != previous.text {
                     marks.append((lastColumn, text))
-                } else if text != previous.text, lastColumn - previous.column >= step {
-                    marks.append((lastColumn, text))
                 }
             } else {
                 marks.append((lastColumn, text))
@@ -511,17 +512,9 @@ public enum Aggregation {
                 return lhs.name.localizedCompare(rhs.name) == .orderedAscending
             }
         let grand = rows.reduce(0) { $0 + $1.tokens }
-        guard grand > 0 else { return rows }
-        let cutoff = max(1, grand / 100)
-        var significant = rows.filter { $0.tokens >= cutoff }
-        if significant.count < 5 {
-            significant = Array(rows.prefix(5))
-        }
-        let cap = max(1, limit)
-        if significant.count > cap {
-            significant = Array(significant.prefix(cap))
-        }
-        return significant
+        guard grand > 0 else { return [] }
+        let significant = rows.filter { Double($0.tokens) / Double(grand) >= 0.01 }
+        return Array(significant.prefix(max(1, limit)))
     }
 
     public static func modelBuckets(
@@ -552,7 +545,7 @@ public enum Aggregation {
             totals[ModelBucketKey(date: floored, model: name), default: 0] += event.total
         }
         return totals
-            .map { ModelPoint(date: $0.key.date, model: $0.key.model, tokens: $0.value) }
+            .map { ModelPoint(date: max($0.key.date, range.lowerBound), model: $0.key.model, tokens: $0.value) }
             .sorted { lhs, rhs in
                 if lhs.date != rhs.date {
                     return lhs.date < rhs.date
@@ -636,7 +629,7 @@ public enum Aggregation {
         let thirdDay: TimeInterval = 8 * 3600
         let halfDay: TimeInterval = 12 * 3600
         let day: TimeInterval = 86400
-        let maxTicks = 16.0
+        let maxTicks = 12.0
         if granularity(for: range) == .hour {
             let candidates: [TimeInterval] = [twoHours, quarterDay, thirdDay, halfDay, day, 2 * day, 7 * day]
             return candidates.first { duration / $0 <= maxTicks } ?? 14 * day
@@ -675,6 +668,8 @@ public enum Aggregation {
         }
         if ticks.isEmpty {
             ticks = [range.lowerBound]
+        } else if ticks.count > 1, ticks[1].timeIntervalSince(ticks[0]) < step / 2 {
+            ticks.remove(at: 1)
         }
         return ticks
     }

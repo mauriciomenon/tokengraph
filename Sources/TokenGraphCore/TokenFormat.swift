@@ -4,7 +4,7 @@ public enum TokenFormat {
     /// Formato compacto com ponto decimal e uma casa: 999, 1.0k, 180.5M, 85.6B.
     public static func people(_ value: Int) -> String {
         let sign = value < 0 ? "-" : ""
-        let amount = abs(value)
+        let amount = value.magnitude
         if amount >= 1_000_000_000 {
             return sign + String(format: "%.1fB", Double(amount) / 1_000_000_000)
         }
@@ -17,13 +17,10 @@ public enum TokenFormat {
         return sign + String(amount)
     }
 
-    /// Percentual com zero ou uma casa: 77%, 4.6%, 0.5%.
+    /// Percentual positivo com uma casa para preservar a leitura da cobertura.
     public static func percent(_ part: Int, of whole: Int) -> String {
         guard whole > 0, part > 0 else { return "0%" }
         let value = Double(part) / Double(whole) * 100
-        if value >= 9.95 {
-            return String(format: "%.0f%%", value)
-        }
         return String(format: "%.1f%%", value)
     }
 }

@@ -2,7 +2,9 @@
 
 App macOS para ver o uso de tokens das ferramentas de código neste Mac: heatmap, linhas, barras, acumulado e gráficos por modelo.
 
-Leitura local. Sem nuvem. Interface em português do Brasil.
+Leitura local dos historicos e consulta autenticada ao Cursor para obter seu uso. Interface em portugues do Brasil.
+
+Versao 0.19: contagem do Cursor corrigida, paineis com fechar/reabrir/recolher, modelos em barras compactas e indicadores por tokens do periodo. Evidencias e limites em [docs/VALIDACAO_0.19.md](docs/VALIDACAO_0.19.md).
 
 ## Handoff (ordens do produto)
 

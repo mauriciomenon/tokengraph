@@ -10,9 +10,9 @@ enum JSONValue {
         case let number as Int:
             return number
         case let number as Double:
-            return Int(number)
+            return Int(exactly: number.rounded(.towardZero))
         case let number as NSNumber:
-            return number.intValue
+            return Int(exactly: number.doubleValue.rounded(.towardZero))
         case let text as String:
             return Int(text.replacingOccurrences(of: ",", with: ""))
         default:
@@ -34,10 +34,12 @@ enum JSONValue {
         }
         if let number = value as? NSNumber, !(value is Bool) {
             let raw = number.doubleValue
+            guard raw.isFinite else { return nil }
             let interval = raw > 1_000_000_000_000 ? raw / 1000 : raw
             return Date(timeIntervalSince1970: interval)
         }
         if let number = value as? Double {
+            guard number.isFinite else { return nil }
             let interval = number > 1_000_000_000_000 ? number / 1000 : number
             return Date(timeIntervalSince1970: interval)
         }
@@ -109,35 +111,65 @@ enum FileWalker {
         return result
     }
 
-    static func forEachJSONL(in file: URL, maxBytes: Int = 2_000_000, _ body: (String) -> Void) {
-        guard let handle = try? FileHandle(forReadingFrom: file) else {
-            return
+    enum JSONLError: LocalizedError {
+        case invalidLimit
+        case lineTooLong(URL, Int, Int)
+        case invalidUTF8(URL, Int)
+
+        var errorDescription: String? {
+            switch self {
+            case .invalidLimit:
+                return "Limite de bytes por linha deve ser positivo."
+            case let .lineTooLong(file, line, limit):
+                return "Linha \(line) excede \(limit) bytes em \(file.path)."
+            case let .invalidUTF8(file, line):
+                return "UTF-8 invalido na linha \(line) de \(file.path)."
+            }
         }
-        defer { try? handle.close() }
+    }
+
+    // Memoria de leitura limitada a uma linha e um bloco de 256 KiB.
+    static func forEachJSONL(
+        in file: URL, maxBytes: Int = 16 * 1024 * 1024, _ body: (String) throws -> Void
+    ) throws {
+        guard maxBytes > 0 else { throw JSONLError.invalidLimit }
+        let handle = try FileHandle(forReadingFrom: file)
+        defer {
+            do { try handle.close() }
+            catch { NSLog("Falha ao fechar %@: %@", file.path, error.localizedDescription) }
+        }
         var leftover = Data()
-        while autoreleasepool(invoking: {
-            let chunk = handle.readData(ofLength: 1024 * 256)
-            if chunk.isEmpty {
+        var lineNumber = 1
+        func emitLine() throws {
+            guard let line = String(data: leftover, encoding: .utf8) else {
+                throw JSONLError.invalidUTF8(file, lineNumber)
+            }
+            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty { try body(trimmed) }
+            leftover.removeAll(keepingCapacity: true)
+            lineNumber += 1
+        }
+        while try autoreleasepool(invoking: {
+            guard let chunk = try handle.read(upToCount: 256 * 1024), !chunk.isEmpty else {
                 return false
             }
-            leftover.append(chunk)
-            while let range = leftover.range(of: Data([0x0A])) {
-                let lineData = leftover.subdata(in: leftover.startIndex..<range.lowerBound)
-                leftover.removeSubrange(leftover.startIndex...range.lowerBound)
-                if lineData.count <= maxBytes, let line = String(data: lineData, encoding: .utf8) {
-                    let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !trimmed.isEmpty {
-                        body(trimmed)
+            try chunk.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
+                var start = 0
+                for index in bytes.indices where bytes[index] == 0x0A {
+                    guard index - start <= maxBytes - leftover.count else {
+                        throw JSONLError.lineTooLong(file, lineNumber, maxBytes)
                     }
+                    leftover.append(contentsOf: bytes[start..<index])
+                    try emitLine()
+                    start = index + 1
                 }
+                guard bytes.count - start <= maxBytes - leftover.count else {
+                    throw JSONLError.lineTooLong(file, lineNumber, maxBytes)
+                }
+                leftover.append(contentsOf: bytes[start..<bytes.count])
             }
             return true
         }) {}
-        if leftover.count <= maxBytes, let line = String(data: leftover, encoding: .utf8) {
-            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty {
-                body(trimmed)
-            }
-        }
+        if !leftover.isEmpty { try emitLine() }
     }
 }

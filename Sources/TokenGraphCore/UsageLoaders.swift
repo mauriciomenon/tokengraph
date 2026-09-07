@@ -15,13 +15,16 @@ enum UsageLoaders {
     static func load(_ tool: ToolID) -> (events: [TokenEvent], status: ToolStatus) {
         do {
             let events: [TokenEvent]
+            var detail: String?
             switch tool {
             case .claude:
                 events = try ClaudeLoader.load()
             case .codex:
                 events = try CodexLoader.load()
             case .cursor:
-                events = try CursorLoader.load()
+                let export = try CursorLoader.load()
+                events = export.events
+                detail = export.detail
             case .opencode:
                 events = try OpenCodeLoader.load()
             case .pi:
@@ -33,26 +36,44 @@ enum UsageLoaders {
             case .omp, .agy, .hermes, .grok, .mimo, .codewhale, .vscode, .cursorAgent, .qcoder, .devin, .minicode, .kimi, .ccswitch, .openclaude, .cline, .continueAgent, .factory, .kiro, .openclaw, .qwen, .roo, .copilot, .aider, .kilocode, .minimax, .augment, .codeium, .ccMirror, .windsurf, .amp:
                 events = try ExtraJSONLLoader.load(tool)
             }
-            let input = events.reduce(0) { $0 + $1.input }
-            let output = events.reduce(0) { $0 + $1.output }
-            let total = events.reduce(0) { $0 + $1.total }
-            return (
-                events,
-                ToolStatus(
-                    tool: tool,
-                    available: !events.isEmpty || tool.isPresentOnDisk,
-                    eventCount: events.count,
-                    input: input,
-                    output: output,
-                    total: total
-                )
-            )
+            return (events, try summarize(tool, events: events, detail: detail))
         } catch {
             return (
                 [],
                 ToolStatus(tool: tool, available: false, eventCount: 0, warning: error.localizedDescription)
             )
         }
+    }
+
+    static func summarize(_ tool: ToolID, events: [TokenEvent], detail: String? = nil) throws -> ToolStatus {
+        var input = 0
+        var output = 0
+        var total = 0
+        for event in events {
+            let nextInput = input.addingReportingOverflow(event.input)
+            let nextOutput = output.addingReportingOverflow(event.output)
+            let nextTotal = total.addingReportingOverflow(event.total)
+            guard event.input >= 0, event.output >= 0, event.total >= 0,
+                  !nextInput.overflow, !nextOutput.overflow, !nextTotal.overflow else {
+                throw LoaderError.message("\(tool.title): contagem de tokens invalida ou fora do limite")
+            }
+            input = nextInput.partialValue
+            output = nextOutput.partialValue
+            total = nextTotal.partialValue
+        }
+        let classified = input.addingReportingOverflow(output)
+        guard !classified.overflow else {
+            throw LoaderError.message("\(tool.title): soma IN + OUT fora do limite")
+        }
+        let difference = total - classified.partialValue
+        var detail = detail
+        if difference != 0 {
+            let coverage = "Historico importado: diferenca entre TOTAL e IN + OUT de "
+                + "\(TokenFormat.people(difference)) tokens, conforme informado pela fonte."
+            detail = [detail, coverage].compactMap { $0 }.joined(separator: " ")
+        }
+        return ToolStatus(tool: tool, available: !events.isEmpty || tool.isPresentOnDisk,
+                          eventCount: events.count, input: input, output: output, total: total, detail: detail)
     }
 }
 
@@ -66,7 +87,7 @@ enum ClaudeLoader {
         var seen = Set<String>()
         for root in roots where FileManager.default.fileExists(atPath: root.path) {
             for file in FileWalker.files(in: root, extensions: ["jsonl"]) {
-                FileWalker.forEachJSONL(in: file) { line in
+                try FileWalker.forEachJSONL(in: file) { line in
                     guard let object = JSONValue.object(JSONValue.parse(Data(line.utf8))) else { return }
                     guard let message = JSONValue.object(object["message"]),
                           let usage = JSONValue.object(message["usage"]),
@@ -106,7 +127,7 @@ enum CodexLoader {
         for file in FileWalker.files(in: root, extensions: ["jsonl"]) {
             var previous: CodexUsage?
             var currentModel = ""
-            FileWalker.forEachJSONL(in: file) { line in
+            try FileWalker.forEachJSONL(in: file) { line in
                 guard let object = JSONValue.object(JSONValue.parse(Data(line.utf8))) else { return }
                 let type = JSONValue.string(object["type"])
                 let payload = JSONValue.object(object["payload"]) ?? [:]
@@ -212,134 +233,6 @@ private struct CodexUsage {
 
     func rolledBack(from previous: CodexUsage) -> Bool {
         input < previous.input || cached < previous.cached || output < previous.output || total < previous.total
-    }
-}
-
-enum CursorLoader {
-    static func load() throws -> [TokenEvent] {
-        let db = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/Cursor/User/globalStorage/state.vscdb")
-        guard FileManager.default.fileExists(atPath: db.path) else { return [] }
-        let rows = try SQLite.withSnapshot(of: db) { path in
-            try SQLite.query(
-                path,
-                sql: "SELECT value FROM ItemTable WHERE key = ? LIMIT 1",
-                bind: ["cursorAuth/accessToken"]
-            )
-        }
-        guard let token = rows.first?["value"], !token.isEmpty else {
-            throw LoaderError.message("Cursor autenticado não encontrado em state.vscdb")
-        }
-        let csv = try fetchCSV(token: token)
-        return parseCSV(csv)
-    }
-
-    private static func fetchCSV(token: String) throws -> String {
-        let url = URL(string: "https://cursor.com/api/dashboard/export-usage-events-csv?strategy=tokens")!
-        var attempts: [[String: String]] = [
-            ["Authorization": "Bearer \(token)"],
-        ]
-        attempts.append(["Cookie": "WorkosCursorSessionToken=\(token)"])
-        if let payload = jwtSubject(token) {
-            attempts.append(["Cookie": "WorkosCursorSessionToken=\(payload)::\(token)"])
-        }
-        var last = "sem resposta"
-        for headers in attempts {
-            var request = URLRequest(url: url)
-            request.setValue("text/csv,text/plain;q=0.9,*/*;q=0.8", forHTTPHeaderField: "Accept")
-            for (key, value) in headers {
-                request.setValue(value, forHTTPHeaderField: key)
-            }
-            let result = FetchBox()
-            let semaphore = DispatchSemaphore(value: 0)
-            URLSession.shared.dataTask(with: request) { body, urlResponse, taskError in
-                result.data = body
-                result.response = urlResponse
-                result.error = taskError
-                semaphore.signal()
-            }.resume()
-            semaphore.wait()
-            if let error = result.error {
-                last = error.localizedDescription
-                continue
-            }
-            if let http = result.response as? HTTPURLResponse, (200..<300).contains(http.statusCode), let data = result.data, let text = String(data: data, encoding: .utf8) {
-                return text
-            }
-            last = "HTTP \((result.response as? HTTPURLResponse)?.statusCode ?? 0)"
-        }
-        throw LoaderError.message("Falha ao exportar CSV do Cursor: \(last)")
-    }
-
-    private static func jwtSubject(_ token: String) -> String? {
-        let parts = token.split(separator: ".")
-        guard parts.count >= 2 else { return nil }
-        var payload = String(parts[1])
-            .replacingOccurrences(of: "-", with: "+")
-            .replacingOccurrences(of: "_", with: "/")
-        let remainder = payload.count % 4
-        if remainder > 0 {
-            payload += String(repeating: "=", count: 4 - remainder)
-        }
-        guard let data = Data(base64Encoded: payload),
-              let object = JSONValue.object(JSONValue.parse(data)) else {
-            return nil
-        }
-        return JSONValue.string(object["sub"])
-    }
-
-    private static func parseCSV(_ text: String) -> [TokenEvent] {
-        let lines = text.split(whereSeparator: \.isNewline).map(String.init)
-        guard let headerLine = lines.first else { return [] }
-        let headers = splitCSV(headerLine)
-        var events: [TokenEvent] = []
-        for line in lines.dropFirst() {
-            let values = splitCSV(line)
-            var row: [String: String] = [:]
-            for (index, header) in headers.enumerated() where index < values.count {
-                row[header] = values[index]
-            }
-            guard let date = JSONValue.date(row["Date"]),
-                  let total = JSONValue.int(row["Total Tokens"]) ?? JSONValue.int(row["Tokens"]),
-                  total > 0 else { continue }
-            let input = (JSONValue.int(row["Input (w/ Cache Write)"]) ?? 0)
-                + (JSONValue.int(row["Input (w/o Cache Write)"]) ?? 0)
-                + (JSONValue.int(row["Cache Read"]) ?? 0)
-            let output = JSONValue.int(row["Output Tokens"]) ?? 0
-            events.append(
-                TokenEvent(
-                    date: date,
-                    tool: .cursor,
-                    model: row["Model"] ?? "",
-                    input: input,
-                    output: output,
-                    cache: JSONValue.int(row["Cache Read"]) ?? 0,
-                    total: total
-                )
-            )
-        }
-        return events
-    }
-
-    private static func splitCSV(_ line: String) -> [String] {
-        var values: [String] = []
-        var current = ""
-        var inQuotes = false
-        var iterator = line.makeIterator()
-        while let char = iterator.next() {
-            if char == "\"" {
-                inQuotes.toggle()
-                continue
-            }
-            if char == "," && !inQuotes {
-                values.append(current)
-                current = ""
-                continue
-            }
-            current.append(char)
-        }
-        values.append(current)
-        return values
     }
 }
 
@@ -454,7 +347,7 @@ enum PiLoader {
         guard FileManager.default.fileExists(atPath: root.path) else { return [] }
         var events: [TokenEvent] = []
         for file in FileWalker.files(in: root, extensions: ["jsonl"]) {
-            FileWalker.forEachJSONL(in: file) { line in
+            try FileWalker.forEachJSONL(in: file) { line in
                 guard let object = JSONValue.object(JSONValue.parse(Data(line.utf8))) else { return }
                 guard JSONValue.string(object["type"]) == "message" else { return }
                 let message = JSONValue.object(object["message"]) ?? object
@@ -537,7 +430,7 @@ enum ZcodeLoader {
         var events: [TokenEvent] = []
         for file in FileWalker.files(in: root, extensions: ["jsonl"]) {
             var currentModel = ""
-            FileWalker.forEachJSONL(in: file) { line in
+            try FileWalker.forEachJSONL(in: file) { line in
                 guard let object = JSONValue.object(JSONValue.parse(Data(line.utf8))) else { return }
                 if let event = process(line: object, currentModel: &currentModel) {
                     events.append(event)
@@ -584,10 +477,4 @@ enum LoaderError: LocalizedError {
         case .message(let text): text
         }
     }
-}
-
-private final class FetchBox: @unchecked Sendable {
-    var data: Data?
-    var response: URLResponse?
-    var error: Error?
 }

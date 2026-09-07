@@ -5,9 +5,17 @@ import Observation
 @Observable
 public final class UsageStore {
     public var events: [TokenEvent] = [] {
-        didSet { clearAggregationCaches() }
+        didSet {
+            eventTools = Set(events.map(\.tool))
+            clearAggregationCaches()
+        }
     }
-    public var statuses: [ToolStatus] = []
+    public var statuses: [ToolStatus] = [] {
+        didSet { statusTools = Set(statuses.filter(\.available).map(\.tool)) }
+    }
+    private var eventTools: Set<ToolID> = []
+    private var statusTools: Set<ToolID> = []
+    private var diskTools: Set<ToolID> = []
     public var isRefreshingDisk = false
     public var loadedFromCache = false
     public var lastDiskRead: Date?
@@ -23,6 +31,7 @@ public final class UsageStore {
         didSet { clearAggregationCaches() }
     }
     public var panels: [ChartPanel] = []
+    public var closedPanels: [ChartPanel] = []
     public var settings: AppSettings {
         didSet {
             if settings.disabledTools != oldValue.disabledTools || settings.enabledTools != oldValue.enabledTools {
@@ -70,32 +79,28 @@ public final class UsageStore {
         return totals
     }
 
-    /// Ferramentas com tokens no período global atual, sem olhar override.
-    private var toolsWithPeriodTokens: Set<ToolID> {
-        Set(periodInventoryByTool.filter { $0.value.total > 0 }.map(\.key))
-    }
-
     public var activeEvents: [TokenEvent] {
         if let enabledEventsCache { return enabledEventsCache }
-        let enabled = availableTools
-        let result = events.filter { enabled.contains($0.tool) }
+        let disabled = Set(settings.disabledTools)
+        let result = events.filter { !disabled.contains($0.tool.rawValue) }
         enabledEventsCache = result
         return result
     }
 
     /// Instalada: tem sessão no disco, evento no store ou status disponível.
     public func isToolInstalled(_ tool: ToolID) -> Bool {
-        if tool.isPresentOnDisk { return true }
-        if events.contains(where: { $0.tool == tool }) { return true }
-        return statuses.contains { $0.tool == tool && $0.available }
+        diskTools.contains(tool) || eventTools.contains(tool) || statusTools.contains(tool)
     }
 
     /// Padrão: ligada só se tem dados no período. Zerada ou não instalada nasce desligada.
     public func isToolEnabled(_ tool: ToolID) -> Bool {
-        guard isToolInstalled(tool) else { return false }
+        isToolEnabled(tool, range: range)
+    }
+
+    public func isToolEnabled(_ tool: ToolID, range: ClosedRange<Date>) -> Bool {
+        guard isToolInstalled(tool), !settings.disabledTools.contains(tool.rawValue) else { return false }
         if settings.enabledTools.contains(tool.rawValue) { return true }
-        if settings.disabledTools.contains(tool.rawValue) { return false }
-        return toolsWithPeriodTokens.contains(tool)
+        return (inventoryByTool(range: range)[tool]?.total ?? 0) > 0
     }
 
     public var sharedTools: Set<ToolID> {
@@ -110,15 +115,13 @@ public final class UsageStore {
 
     public func setToolEnabled(_ tool: ToolID, enabled: Bool) {
         guard isToolInstalled(tool) else { return }
-        let hasData = toolsWithPeriodTokens.contains(tool)
+        pushUndo()
         settings.disabledTools.removeAll { $0 == tool.rawValue }
         settings.enabledTools.removeAll { $0 == tool.rawValue }
-        if enabled != hasData {
-            if enabled {
-                settings.enabledTools.append(tool.rawValue)
-            } else {
-                settings.disabledTools.append(tool.rawValue)
-            }
+        if enabled {
+            settings.enabledTools.append(tool.rawValue)
+        } else {
+            settings.disabledTools.append(tool.rawValue)
         }
         if enabled {
             for index in panels.indices {
@@ -135,13 +138,14 @@ public final class UsageStore {
     }
 
     public var warningStatuses: [ToolStatus] {
-        statuses.filter { $0.warning != nil }
+        statuses.filter { $0.warning != nil || $0.detail != nil }
     }
 
-    public init(settings: AppSettings? = nil) {
+    public init(settings: AppSettings? = nil, installedTools: Set<ToolID>? = nil) {
         persistSettings = settings == nil
         panels = ChartPanel.defaultLayout(available: Set(ToolID.allCases))
         self.settings = settings ?? SettingsStore.load()
+        diskTools = installedTools ?? Set(ToolID.allCases.filter(\.isPresentOnDisk))
         preset = .week
         let now = Date()
         customTo = now
@@ -151,7 +155,7 @@ public final class UsageStore {
     public func bootstrap() async {
         let cached = await Task.detached(priority: .userInitiated) { () -> (UsageSnapshot, [ToolStatus])? in
             guard let cache = UsageCache.load() else { return nil }
-            return (cache, UsageStore.makeStatuses(from: cache.events))
+            return (cache, cache.statuses ?? UsageStore.makeStatuses(from: cache.events))
         }.value
         if let cached {
             events = cached.0.events
@@ -192,34 +196,50 @@ public final class UsageStore {
         let started = Date()
         let outcome = await Task.detached(priority: .userInitiated) { () -> RefreshOutcome in
             let stamps = UsageCache.currentStamps()
-            if !force, let cache = UsageCache.load(), UsageCache.canReuse(cache, stamps: stamps) {
-                return RefreshOutcome(
-                    events: cache.events,
-                    statuses: UsageStore.makeStatuses(from: cache.events),
-                    savedAt: cache.savedAt,
-                    fromCache: true
-                )
+            let cache = UsageCache.load()
+            if !force, let cache, UsageCache.canReuse(cache, stamps: stamps) {
+                return RefreshOutcome(events: cache.events,
+                                      statuses: cache.statuses ?? UsageStore.makeStatuses(from: cache.events),
+                                      savedAt: cache.savedAt, fromCache: true)
             }
-            let loaded = UsageLoaders.loadAll()
-            let failed = Set(loaded.statuses.compactMap { $0.warning == nil ? nil : $0.tool })
-            let events = UsageCache.mergePreservingFailedTools(
-                loaded: loaded.events,
-                previous: UsageCache.load()?.events,
-                failed: failed
-            )
+            let previousByTool = Dictionary(grouping: cache?.events ?? [], by: \.tool)
+            let previousStatuses = cache?.statuses ?? UsageStore.makeStatuses(from: cache?.events ?? [])
+            var events: [TokenEvent] = []
+            var statuses: [ToolStatus] = []
+            var failed: [String] = []
+            var cursorSavedAt = cache?.cursorSavedAt
+            for tool in ToolID.allCases {
+                if !force, let cache, UsageCache.canReuseTool(tool, snapshot: cache, stamps: stamps, now: started),
+                   let status = previousStatuses.first(where: { $0.tool == tool }) {
+                    events.append(contentsOf: previousByTool[tool] ?? [])
+                    statuses.append(status)
+                    continue
+                }
+                let loaded = UsageLoaders.load(tool)
+                var status = loaded.status
+                if let warning = status.warning {
+                    failed.append(tool.rawValue)
+                    let previous = previousByTool[tool] ?? []
+                    events.append(contentsOf: previous)
+                    if let old = previousStatuses.first(where: { $0.tool == tool }), !previous.isEmpty {
+                        status = old
+                        status.warning = "Dados anteriores preservados: " + warning
+                    }
+                } else {
+                    events.append(contentsOf: loaded.events)
+                    if tool == .cursor { cursorSavedAt = Date() }
+                }
+                statuses.append(status)
+            }
             let savedAt = Date()
             var cacheError: String?
             do {
-                try UsageCache.save(UsageSnapshot(
-                    savedAt: savedAt,
-                    stamps: stamps,
-                    events: events,
-                    failedTools: failed.map(\.rawValue).sorted()
-                ))
+                try UsageCache.save(UsageSnapshot(savedAt: savedAt, stamps: stamps, events: events,
+                                                 failedTools: failed.sorted(), statuses: statuses, cursorSavedAt: cursorSavedAt))
             } catch {
                 cacheError = "Falha ao gravar cache: \(error.localizedDescription)"
             }
-            return RefreshOutcome(events: events, statuses: loaded.statuses, savedAt: savedAt, fromCache: false, cacheError: cacheError)
+            return RefreshOutcome(events: events, statuses: statuses, savedAt: savedAt, fromCache: false, cacheError: cacheError)
         }.value
         if preset != .custom {
             let now = Date()
@@ -250,7 +270,7 @@ public final class UsageStore {
         if let shared = panels.first?.tools, !shared.isEmpty {
             tools = shared
         } else if availableTools.isEmpty {
-            tools = Set(ToolID.allCases.filter(\.isPresentOnDisk))
+            tools = diskTools
         } else {
             tools = availableTools
         }
@@ -278,10 +298,49 @@ public final class UsageStore {
         lastAddedPanelID = panel.id
     }
 
+    public func closePanel(_ id: UUID) {
+        guard let index = panels.firstIndex(where: { $0.id == id }) else { return }
+        userChangedPanels = true
+        pushUndo()
+        closedPanels.append(panels.remove(at: index))
+    }
+
+    public func reopenPanel(_ id: UUID) {
+        guard let index = closedPanels.firstIndex(where: { $0.id == id }) else { return }
+        userChangedPanels = true
+        pushUndo()
+        var panel = closedPanels.remove(at: index)
+        if !panels.isEmpty { panel.tools = sharedTools }
+        if panel.usesCustomScale, panel.scalePreset != .custom {
+            let now = Date()
+            panel.scaleTo = now
+            panel.scaleFrom = Aggregation.range(
+                preset: panel.scalePreset, from: now, to: now, now: now
+            ).lowerBound
+        }
+        panels.append(panel)
+        lastAddedPanelID = id
+    }
+
+    public func setPanelsCollapsed(_ collapsed: Bool) {
+        guard panels.contains(where: { $0.isCollapsed != collapsed }) else { return }
+        pushUndo()
+        for index in panels.indices { panels[index].isCollapsed = collapsed }
+    }
+
+    public func setPanelCollapsed(_ id: UUID, collapsed: Bool) {
+        guard let index = panels.firstIndex(where: { $0.id == id }),
+              panels[index].isCollapsed != collapsed else { return }
+        pushUndo()
+        panels[index].isCollapsed = collapsed
+    }
+
     public func removePanel(_ id: UUID) {
+        guard panels.contains(where: { $0.id == id }) || closedPanels.contains(where: { $0.id == id }) else { return }
         userChangedPanels = true
         pushUndo()
         panels.removeAll { $0.id == id }
+        closedPanels.removeAll { $0.id == id }
     }
 
     public func replacePanels(_ newPanels: [ChartPanel]) {
@@ -303,6 +362,10 @@ public final class UsageStore {
     public func undo() {
         guard let snapshot = undoStack.popLast() else { return }
         panels = snapshot.panels
+        closedPanels = snapshot.closedPanels
+        settings.enabledTools = snapshot.enabledTools
+        settings.disabledTools = snapshot.disabledTools
+        saveSettings()
         preset = snapshot.preset
         customFrom = snapshot.customFrom
         customTo = snapshot.customTo
@@ -312,7 +375,11 @@ public final class UsageStore {
 
     public func saveSettings() {
         guard persistSettings else { return }
-        SettingsStore.save(settings)
+        do {
+            try SettingsStore.save(settings)
+        } catch {
+            lastError = "Falha ao gravar preferencias: \(error.localizedDescription)"
+        }
     }
 
     public func saveCurrentColors(name: String) {
@@ -361,7 +428,15 @@ public final class UsageStore {
 
     private func pushUndo() {
         chipUndoOpen = false
-        undoStack.append(UISnapshot(panels: panels, preset: preset, customFrom: customFrom, customTo: customTo))
+        undoStack.append(UISnapshot(
+            closedPanels: closedPanels,
+            enabledTools: settings.enabledTools,
+            disabledTools: settings.disabledTools,
+            panels: panels,
+            preset: preset,
+            customFrom: customFrom,
+            customTo: customTo
+        ))
         if undoStack.count > 5 {
             undoStack.removeFirst(undoStack.count - 5)
         }
@@ -424,7 +499,7 @@ public final class UsageStore {
     }
 
     public func plottedTools(in panel: ChartPanel, range: ClosedRange<Date>) -> Set<ToolID> {
-        let selected = (sharedTools.isEmpty ? panel.tools : sharedTools).intersection(availableTools)
+        let selected = Set((panels.isEmpty ? panel.tools : sharedTools).filter { isToolEnabled($0, range: range) })
         guard panel.hideZeroTools else { return selected }
         let totals = totalsByTool(range: range)
         return Set(selected.filter { (totals[$0]?.total ?? 0) > 0 })
@@ -451,6 +526,23 @@ public final class UsageStore {
         if let cached = modelBucketsCache[key] { return cached }
         let topModels = Set(modelBars(range: range, tools: tools, limit: limit).map(\.name))
         let value = Aggregation.modelBuckets(events: activeEvents, range: range, tools: tools, topModels: topModels)
+        modelBucketsCache[key] = value
+        return value
+    }
+
+    public func denseBuckets(range: ClosedRange<Date>, tools: Set<ToolID>) -> [TimeBucket] {
+        let key = aggKey("denseBuckets", range, tools)
+        if let cached = bucketsCache[key] { return cached }
+        let value = Aggregation.denseBuckets(from: buckets(range: range, tools: tools), range: range, tools: tools)
+        bucketsCache[key] = value
+        return value
+    }
+
+    public func denseModelBuckets(range: ClosedRange<Date>, tools: Set<ToolID>, limit: Int) -> [ModelPoint] {
+        let key = aggKey("denseModelBuckets", range, tools, "\(limit)")
+        if let cached = modelBucketsCache[key] { return cached }
+        let points = modelBuckets(range: range, tools: tools, limit: limit)
+        let value = Aggregation.denseModelPoints(from: points, range: range, models: Set(points.map(\.model)))
         modelBucketsCache[key] = value
         return value
     }
@@ -492,9 +584,11 @@ public final class UsageStore {
     public func resolvedRange(panel: ChartPanel) -> ClosedRange<Date> {
         let global = range
         let extra = "\(panel.id.uuidString)|\(panel.usesCustomScale)|\(panel.scalePreset.rawValue)|\(panel.scaleFrom.timeIntervalSince1970)|\(panel.scaleTo.timeIntervalSince1970)|\(panel.bestFit)"
-        let key = aggKey("resolved", global, panel.tools, extra)
+        var selectedPanel = panel
+        selectedPanel.tools = panels.isEmpty ? panel.tools : sharedTools
+        let key = aggKey("resolved", global, selectedPanel.tools, extra)
         if let cached = resolvedCache[key] { return cached }
-        let value = Aggregation.resolvedRange(global: global, panel: panel, events: activeEvents)
+        let value = Aggregation.resolvedRange(global: global, panel: selectedPanel, events: activeEvents)
         resolvedCache[key] = value
         return value
     }
