@@ -197,9 +197,6 @@ struct SidebarToolsSection: View {
         let tools = expansion == .compact ? Array(groups.installed.prefix(4)) : groups.installed
         let counts = Dictionary(uniqueKeysWithValues: store.statuses.map { ($0.tool, $0.eventCount) })
         Section("Ferramentas neste Mac") {
-            Text("TOTAL do periodo selecionado")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
             Picker("Ordenar", selection: Binding(
                 get: { store.settings.toolSort },
                 set: { store.settings.toolSort = $0; store.saveSettings() }
@@ -260,17 +257,18 @@ struct SidebarToolsSection: View {
             .controlSize(.mini)
             .tint(color)
             .disabled(!store.isToolAvailable(tool))
-            Text(tool.title)
-                .lineLimit(1)
-            Spacer(minLength: 4)
-            VStack(alignment: .trailing, spacing: 1) {
-                Text("TOTAL").font(.caption2).foregroundStyle(.secondary)
-                Text(compact(period.total)).font(.headline.monospacedDigit()).foregroundStyle(.primary)
-                Text("IN \(compact(period.input))")
-                Text("OUT \(compact(period.output))")
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(tool.title).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text("TOTAL \(compact(period.total))")
+                        .font(.subheadline.monospacedDigit().weight(.medium))
+                        .fixedSize()
+                }
+                Text("IN \(compact(period.input))  |  OUT \(compact(period.output))")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
             }
-            .font(.caption2.monospacedDigit())
-            .foregroundStyle(.secondary)
         }
         .opacity(enabled ? 1 : 0.45)
         .help("\(eventCount.formatted(.number)) eventos no disco")

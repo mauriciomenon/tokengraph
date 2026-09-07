@@ -59,7 +59,10 @@ struct ToolPicker: View {
     private func expandedCard(
         installed: [ToolID], other: [ToolID], totals: [ToolID: (input: Int, output: Int, total: Int)]
     ) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let tools = expansion == .all ? installed + other : installed
+        let columns = max(1, Int((rowWidth - 12) / 218))
+        let rows = (tools.count + columns - 1) / columns
+        return VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(expansion == .all ? "Todas as ferramentas" : "Ferramentas instaladas")
                 Spacer(minLength: 8)
@@ -77,12 +80,13 @@ struct ToolPicker: View {
                     alignment: .leading,
                     spacing: 8
                 ) {
-                    ForEach(expansion == .all ? installed + other : installed) { tool in
+                    ForEach(tools) { tool in
                         toolChip(tool, totals: totals)
+                            .frame(height: 44)
                     }
                 }
             }
-            .frame(height: 300)
+            .frame(height: CGFloat(min(300, max(0, rows * 52 - 8))))
             if installed.isEmpty, expansion == .installed {
                 Text("Nenhuma ferramenta detectada neste Mac.").foregroundStyle(.secondary)
             }

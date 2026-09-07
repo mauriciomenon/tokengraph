@@ -157,3 +157,11 @@ open TokenGraph.app
 - Avisos e detalhes ficam juntos na sidebar, em bullets com fonte normal. Ordem customizada se chama Personalizada. HEX so aplica no Enter apos validacao.
 - Series mantem zeros e interpolacao linear, com pontos positivos e unidade temporal. Nao suavizar agregados de sessao inventando consumo entre horarios.
 - Relatorio: [VALIDACAO_0.22.md](VALIDACAO_0.22.md). Perfil de vazamentos com achados ainda sem origem conclusiva; ver backlog.
+
+## Densidade visual 0.23
+
+- Configuracoes: titulo unico, navegacao segmentada baixa e deteccao em colunas. Nome da ferramenta aparece uma vez; Programa e Dados ficam ao lado de seus caminhos, nunca em blocos verticais separados quando ha largura.
+- Sidebar: nome e TOTAL na primeira linha, IN/OUT na segunda. Preservar contagem do periodo e ajuda com eventos no disco.
+- Seletor expandido usa altura proporcional ao numero de linhas, com limite e rolagem. Nao reservar 300 pt quando o conteudo ocupa menos.
+- Antes de entregar UI, comparar captura com largura usada, duplicacao de rotulos, hierarquia, alinhamento e espaco vazio. Usar skills de SwiftUI/layout; nao basta compilar nem presumir que o componente nativo ficou adequado.
+- Relatorio: [VALIDACAO_0.23.md](VALIDACAO_0.23.md). Capturas confirmam layout largo; automacao nao concluiu redimensionamento nesta rodada.

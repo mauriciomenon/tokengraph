@@ -7,18 +7,32 @@ struct SettingsView: View {
     @State private var collectionName = "Minha coleção"
     @State private var hexDrafts: [ToolID: String] = [:]
     @State private var invalidHex: Set<ToolID> = []
+    @State private var showsDetection = false
 
     var body: some View {
-        TabView {
-            generalSettings
-                .tabItem { Text("Geral") }
-            detectionSettings
-                .tabItem { Text("Deteccao") }
+        VStack(spacing: 0) {
+            Picker("Secao", selection: $showsDetection) {
+                Text("Geral").tag(false)
+                Text("Deteccao").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 260)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            Divider()
+            if showsDetection {
+                detectionSettings
+            } else {
+                generalSettings
+            }
         }
+        .navigationTitle("Configuracoes")
         .background(store.settings.theme.background)
         .preferredColorScheme(store.settings.theme.colorScheme)
-        .padding(20)
-        .frame(minWidth: 560, minHeight: 460)
+        .frame(minWidth: 640, idealWidth: 860, maxWidth: .infinity,
+               minHeight: 460, idealHeight: 600, maxHeight: .infinity)
         .onChange(of: store.settings) { _, _ in
             store.saveSettings()
         }
@@ -157,27 +171,35 @@ struct SettingsView: View {
 
     private var detectionSettings: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 16) {
-                Text("Caminhos detectados automaticamente, somente leitura. Selecione o texto para copiar. "
-                     + "Historico/configuracao nao comprova instalacao; executaveis sao buscados no PATH e em locais comuns, "
-                     + "aplicativos nas pastas Applications.")
+            LazyVStack(alignment: .leading, spacing: 12) {
+                Text("Caminhos detectados, somente leitura. Selecione para copiar.")
                     .foregroundStyle(.secondary)
+                    .help("Programas: PATH, locais comuns e Applications. Dados: raizes conhecidas de historico e configuracao. "
+                          + "Dados encontrados nao comprovam instalacao.")
                 if store.toolDetections.isEmpty {
                     ProgressView("Verificando caminhos...")
                 }
                 ForEach(store.toolDetections) { detection in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(detection.tool.title).fontWeight(.semibold)
-                        Text("Executavel / aplicativo")
-                            .foregroundStyle(.secondary)
-                        Text(verbatim: detection.programPaths.isEmpty
-                             ? "Nao detectado nos locais consultados."
-                             : detection.programPaths.joined(separator: "\n"))
-                        Text("Historico / configuracao")
-                            .foregroundStyle(.secondary)
-                        Text(verbatim: detection.dataPaths.isEmpty
-                             ? "Nenhum caminho de dados detectado."
-                             : detection.dataPaths.joined(separator: "\n"))
+                    HStack(alignment: .top, spacing: 16) {
+                        Text(detection.tool.title)
+                            .fontWeight(.medium)
+                            .frame(width: 130, alignment: .leading)
+                        Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 6) {
+                            GridRow {
+                                Text("Programa").foregroundStyle(.secondary)
+                                Text(verbatim: detection.programPaths.isEmpty
+                                     ? "Nao detectado"
+                                     : detection.programPaths.joined(separator: "\n"))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            GridRow {
+                                Text("Dados").foregroundStyle(.secondary)
+                                Text(verbatim: detection.dataPaths.isEmpty
+                                     ? "Nao detectados"
+                                     : detection.dataPaths.joined(separator: "\n"))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Divider()

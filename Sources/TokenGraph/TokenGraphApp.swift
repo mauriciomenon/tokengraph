@@ -56,6 +56,7 @@ struct TokenGraphApp: App {
         Settings {
             SettingsView(store: store)
         }
+        .windowResizability(.contentMinSize)
 
         Window("Sobre TokenGraph", id: "about") {
             AboutView()

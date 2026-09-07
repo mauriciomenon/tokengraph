@@ -16,7 +16,7 @@ public struct ContentView: View {
         } detail: {
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 20) {
+                    LazyVStack(alignment: .leading, spacing: 12) {
                         ForEach($store.panels) { $panel in
                             PanelCard(
                                 store: store,
@@ -26,7 +26,7 @@ public struct ContentView: View {
                             .id(panel.id)
                         }
                     }
-                    .padding(24)
+                    .padding(12)
                     .id(store.redrawToken)
                 }
                 .background(store.settings.theme.background)

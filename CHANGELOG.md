@@ -3,6 +3,17 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.23.0] - 2026-09-07
+
+### Corrigido
+
+- Configuracoes usam seletor segmentado baixo e titulo unico; retiradas abas altas com rotulo repetido.
+- Deteccao alinha ferramenta, tipo e caminho em colunas. Um programa e um diretorio cabem em duas linhas, com caminhos completos e quebra quando necessario.
+- Sidebar usa duas linhas por ferramenta e elimina legenda redundante de ordenacao.
+- Seletor expandido calcula altura pelas linhas, limitado a 300 pt com rolagem. Margens externas e intervalo entre paineis reduzidos.
+
+Validacao e limites: [relatorio 0.23](docs/VALIDACAO_0.23.md).
+
 ## [0.22.0] - 2026-09-07
 
 ### Corrigido
