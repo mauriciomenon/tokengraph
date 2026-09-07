@@ -51,7 +51,7 @@ Os testes nunca leem o `settings.json` real. Sempre `UsageStore(settings: AppSet
 
 ## Versão
 
-Versionamento permanece `0.x`. Esta rodada é **0.17**. Não vai a 1.0.
+Versionamento permanece `0.x`. Esta rodada e **0.18**. Não vai a 1.0.
 
 ## Licença
 

@@ -55,7 +55,7 @@ else
   BUILD_NUMBER=${BUILD_NUMBER:-1}
 fi
 
-ARCH_LIST=( ${ARCHES:-} )
+read -r -a ARCH_LIST <<< "${ARCHES:-}"
 if [[ ${#ARCH_LIST[@]} -eq 0 ]]; then
   HOST_ARCH=$(uname -m)
   ARCH_LIST=("$HOST_ARCH")

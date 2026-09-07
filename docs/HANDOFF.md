@@ -106,3 +106,12 @@ open TokenGraph.app
 
 - Heatmap com eixos X/Y independentes, quadrado fixo, 7 dias na semana, insights com janela do período e até 4 modelos.
 - Preferências espelhadas em `AGENTS.md`.
+
+## Estabilizacao 0.18
+
+- Periodos que atravessam dias usam origem no inicio do intervalo para as colunas; as linhas continuam representando horas civis. Horas repetidas no DST compartilham a faixa, sem duplicar tokens.
+- Todos os eventos do intervalo fechado entram uma vez na grade; o limite final entra na ultima coluna.
+- Janela recente: ancora menos N dias civis, limitada pelo inicio selecionado.
+- Carimbos de bancos incluem tamanho/data do WAL; backup tem prazo monotonicamente limitado a 5 segundos.
+- Falhas de gravacao do cache aparecem em lastError; dados lidos continuam na memoria.
+- Pendencias de formato OpenCode e desempenho em RECOVERY_BACKLOG.md.

@@ -3,6 +3,16 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.18.0] - 2026-09-06
+
+### Corrigido
+
+- Heatmap conserva tokens de todo o intervalo, incluindo bordas parciais; janela recente usa a duracao anunciada.
+- Grade completa e cabecalhos com largura explicita, mantendo celulas de 24 pt e faixas horarias.
+- Cache observa WAL do SQLite e informa falhas de gravacao sem descartar dados carregados.
+- Backup SQLite tem prazo global de 5 segundos e limpeza ao falhar.
+- Empacotamento interpreta ARCHES sem expansao de nomes de arquivo.
+
 ## [0.17.0] - 2026-09-06
 
 ### Alterado
