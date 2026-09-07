@@ -208,13 +208,18 @@ public final class UsageStore {
                 failed: failed
             )
             let savedAt = Date()
-            UsageCache.save(UsageSnapshot(
-                savedAt: savedAt,
-                stamps: stamps,
-                events: events,
-                failedTools: failed.map(\.rawValue).sorted()
-            ))
-            return RefreshOutcome(events: events, statuses: loaded.statuses, savedAt: savedAt, fromCache: false)
+            var cacheError: String?
+            do {
+                try UsageCache.save(UsageSnapshot(
+                    savedAt: savedAt,
+                    stamps: stamps,
+                    events: events,
+                    failedTools: failed.map(\.rawValue).sorted()
+                ))
+            } catch {
+                cacheError = "Falha ao gravar cache: \(error.localizedDescription)"
+            }
+            return RefreshOutcome(events: events, statuses: loaded.statuses, savedAt: savedAt, fromCache: false, cacheError: cacheError)
         }.value
         if preset != .custom {
             let now = Date()
@@ -227,6 +232,7 @@ public final class UsageStore {
         } else {
             clearAggregationCaches()
         }
+        lastError = outcome.cacheError
         statuses = outcome.statuses
         loadedFromCache = outcome.fromCache
         lastDiskRead = outcome.savedAt
@@ -522,4 +528,5 @@ private struct RefreshOutcome: Sendable {
     var statuses: [ToolStatus]
     var savedAt: Date
     var fromCache: Bool
+    var cacheError: String? = nil
 }

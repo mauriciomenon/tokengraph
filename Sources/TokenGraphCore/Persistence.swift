@@ -64,6 +64,8 @@ struct FileStamp: Codable, Equatable, Sendable {
     var path: String
     var size: Int64
     var mtime: TimeInterval
+    var walSize: Int64?
+    var walMtime: TimeInterval?
 }
 
 struct UsageSnapshot: Codable, Sendable {
@@ -100,10 +102,18 @@ enum UsageCache {
         snapshot.failedTools.isEmpty && snapshot.stamps == stamps
     }
 
-    static func save(_ snapshot: UsageSnapshot) {
-        guard let data = try? JSONEncoder().encode(snapshot) else { return }
-        try? data.write(to: AppPaths.cacheFile, options: .atomic)
-        try? data.write(to: AppPaths.portableCache, options: .atomic)
+    static func save(_ snapshot: UsageSnapshot, destinations: [URL]? = nil) throws {
+        let data = try JSONEncoder().encode(snapshot)
+        var failure: Error?
+        for url in destinations ?? [AppPaths.cacheFile, AppPaths.portableCache] {
+            do {
+                try data.write(to: url, options: .atomic)
+            } catch {
+                NSLog("Falha ao gravar cache em %@: %@", url.path, error.localizedDescription)
+                failure = error
+            }
+        }
+        if let failure { throw failure }
     }
 
     static func sizeOnDisk() -> Int64 {
@@ -117,10 +127,15 @@ enum UsageCache {
         guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]) else {
             return nil
         }
+        let wal = URL(fileURLWithPath: url.path + "-wal")
+        let walValues = ["db", "vscdb"].contains(url.pathExtension)
+            ? try? wal.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]) : nil
         return FileStamp(
             path: url.path,
             size: Int64(values.fileSize ?? 0),
-            mtime: values.contentModificationDate?.timeIntervalSince1970 ?? 0
+            mtime: values.contentModificationDate?.timeIntervalSince1970 ?? 0,
+            walSize: walValues?.fileSize.map(Int64.init),
+            walMtime: walValues?.contentModificationDate?.timeIntervalSince1970
         )
     }
 

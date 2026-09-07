@@ -85,36 +85,42 @@ enum SQLite {
     }
 
     /// Cópia consistente via API de backup do SQLite (não copia WAL/SHM soltos).
-    private static func onlineBackup(of path: URL) throws -> URL {
+    static func onlineBackup(of path: URL, timeout: Duration = .seconds(5)) throws -> URL {
+        let deadline = ContinuousClock.now.advanced(by: timeout)
         let temp = FileManager.default.temporaryDirectory.appendingPathComponent("tokengraph-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
         let copy = temp.appendingPathComponent(path.lastPathComponent)
+        var completed = false
+        defer {
+            if !completed {
+                do { try FileManager.default.removeItem(at: temp) }
+                catch { NSLog("Falha ao remover backup temporario: %@", error.localizedDescription) }
+            }
+        }
 
         var source: OpaquePointer?
         var destination: OpaquePointer?
         let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_FULLMUTEX
         guard sqlite3_open_v2(path.path, &source, flags, nil) == SQLITE_OK, let source else {
             sqlite3_close(source)
-            try? FileManager.default.removeItem(at: temp)
             throw SQLiteError.open(path.lastPathComponent)
         }
         defer { sqlite3_close(source) }
-        sqlite3_busy_timeout(source, 5_000)
+        sqlite3_busy_timeout(source, 50)
 
         guard sqlite3_open(copy.path, &destination) == SQLITE_OK, let destination else {
             sqlite3_close(destination)
-            try? FileManager.default.removeItem(at: temp)
             throw SQLiteError.open(copy.lastPathComponent)
         }
         defer { sqlite3_close(destination) }
 
         guard let backup = sqlite3_backup_init(destination, "main", source, "main") else {
-            try? FileManager.default.removeItem(at: temp)
             throw SQLiteError.prepare(String(cString: sqlite3_errmsg(destination)))
         }
         defer { sqlite3_backup_finish(backup) }
 
         while true {
+            guard ContinuousClock.now < deadline else { throw SQLiteError.busy(path.lastPathComponent) }
             let step = sqlite3_backup_step(backup, 256)
             if step == SQLITE_DONE {
                 break
@@ -124,10 +130,10 @@ enum SQLite {
                 continue
             }
             if step != SQLITE_OK {
-                try? FileManager.default.removeItem(at: temp)
                 throw SQLiteError.prepare(String(cString: sqlite3_errmsg(destination)))
             }
         }
+        completed = true
         return copy
     }
 }
