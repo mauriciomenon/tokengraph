@@ -4,7 +4,7 @@ App macOS para ver o uso de tokens das ferramentas de código neste Mac: heatmap
 
 Leitura local dos historicos e consulta autenticada ao Cursor para obter seu uso. Interface em portugues do Brasil.
 
-Versao 0.20: historico zcode e Hermes recuperado, Qwen sem duplicacao, Grok por prompt e Codex incremental por arquivo. Evidencias e limites em [docs/VALIDACAO_0.20.md](docs/VALIDACAO_0.20.md).
+Versao 0.21: cache binario para reduzir o pico de memoria e agregacoes sem vetores temporarios. Contagem e leitores da 0.20 preservados. Evidencias e limites em [docs/VALIDACAO_0.21.md](docs/VALIDACAO_0.21.md).
 
 ## Handoff (ordens do produto)
 
@@ -53,7 +53,7 @@ Os testes nunca leem o `settings.json` real. Sempre `UsageStore(settings: AppSet
 
 ## Versão
 
-Versionamento permanece `0.x`. Esta rodada e **0.18**. Não vai a 1.0.
+Versionamento permanece `0.x`. Esta rodada e **0.21**. Nao vai a 1.0.
 
 ## Licença
 

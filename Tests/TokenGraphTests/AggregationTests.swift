@@ -3,6 +3,57 @@ import Testing
 @testable import TokenGraphCore
 
 struct AggregationTests {
+    @Test(arguments: [0, 1, 2]) func aggregationFiltersKeepInclusiveBounds(count: Int) {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let end = start.addingTimeInterval(3600)
+        let range = start...end
+        let included = Array([
+            TokenEvent(date: start, tool: .codex, model: "openai/gpt", input: 3, output: 2, total: 9),
+            TokenEvent(date: end, tool: .codex, model: "gpt", input: 7, output: 4, total: 15),
+        ].prefix(count))
+        let excluded = [
+            TokenEvent(date: start.addingTimeInterval(-1), tool: .codex, model: "other", input: 100, output: 100, total: 200),
+            TokenEvent(date: end.addingTimeInterval(1), tool: .codex, model: "other", input: 100, output: 100, total: 200),
+            TokenEvent(date: start, tool: .claude, model: "other", input: 100, output: 100, total: 200),
+        ]
+        let events = excluded + included.reversed()
+        let expected = [0, 9, 24][count]
+        let totals = Aggregation.totals(events: events, range: range, tools: [.codex])
+        #expect(totals.input == [0, 3, 10][count])
+        #expect(totals.output == [0, 2, 6][count])
+        #expect(totals.total == expected)
+        #expect(Aggregation.totals(events: events, range: range, tools: []).total == 0)
+        #expect(Aggregation.filtered(events, range: range, tools: [.codex]) == Array(included.reversed()))
+        #expect(Aggregation.buckets(events: events, range: range, tools: [.codex]).reduce(0) { $0 + $1.tokens } == expected)
+        #expect(Aggregation.modelGrandTotal(events: events, range: range, tools: [.codex]) == expected)
+        #expect(Aggregation.modelBars(events: events, range: range, tools: [.codex]).reduce(0) { $0 + $1.tokens } == expected)
+        #expect(Aggregation.modelBuckets(events: events, range: range, tools: [.codex], topModels: ["gpt"]).reduce(0) { $0 + $1.tokens } == expected)
+        let insights = Aggregation.insights(events: events, range: range, tools: [.codex], now: end)
+        #expect(insights.topModels.reduce(0) { $0 + $1.tokens } == expected)
+        #expect(insights.recentModels.reduce(0) { $0 + $1.tokens } == expected)
+    }
+
+    @Test(arguments: [0, 1, 2]) func trimCountsOnlySelectedEventsWithoutOrdering(count: Int) {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let range = start...start.addingTimeInterval(3600)
+        let first = start.addingTimeInterval(60)
+        let included = Array([
+            TokenEvent(date: range.upperBound, tool: .codex, input: 0, output: 0, total: 0),
+            TokenEvent(date: first, tool: .codex, input: 0, output: 0, total: 0),
+        ].prefix(count))
+        let events = included + [
+            TokenEvent(date: start, tool: .claude, input: 1, output: 0, total: 1),
+            TokenEvent(date: start.addingTimeInterval(-1), tool: .codex, input: 1, output: 0, total: 1),
+        ]
+        #expect(Aggregation.trimLeadingEmpty(events: events, range: range, tools: [.codex]) == (count == 2 ? first...range.upperBound : range))
+        #expect(Aggregation.trimLeadingEmpty(events: events, range: range, tools: []) == range)
+        if let event = included.first {
+            #expect(Aggregation.trimLeadingEmpty(events: [event, event], range: range, tools: [.codex]) == event.date...range.upperBound)
+            let boundary = TokenEvent(date: start, tool: .codex, input: 0, output: 0, total: 0)
+            #expect(Aggregation.trimLeadingEmpty(events: [event, boundary], range: range, tools: [.codex]) == range)
+        }
+    }
+
     @Test func customRangeKeepsDateAndTime() {
         let from = Date(timeIntervalSince1970: 1_700_000_000)
         let to = Date(timeIntervalSince1970: 1_700_086_400)

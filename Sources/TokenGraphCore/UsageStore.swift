@@ -6,7 +6,8 @@ import Observation
 public final class UsageStore {
     public var events: [TokenEvent] = [] {
         didSet {
-            eventTools = Set(events.map(\.tool))
+            eventTools = Set(events.lazy.map(\.tool))
+            enabledEventsCache = nil
             clearAggregationCaches()
         }
     }
@@ -34,6 +35,9 @@ public final class UsageStore {
     public var closedPanels: [ChartPanel] = []
     public var settings: AppSettings {
         didSet {
+            if settings.disabledTools != oldValue.disabledTools {
+                enabledEventsCache = nil
+            }
             if settings.disabledTools != oldValue.disabledTools || settings.enabledTools != oldValue.enabledTools {
                 clearAggregationCaches()
             }
@@ -83,6 +87,7 @@ public final class UsageStore {
     }
 
     public var activeEvents: [TokenEvent] {
+        if settings.disabledTools.isEmpty { return events }
         if let enabledEventsCache { return enabledEventsCache }
         let disabled = Set(settings.disabledTools)
         let result = events.filter { !disabled.contains($0.tool.rawValue) }
@@ -434,7 +439,6 @@ public final class UsageStore {
     @ObservationIgnored private var resolvedCache: [String: ClosedRange<Date>] = [:]
 
     private func clearAggregationCaches() {
-        enabledEventsCache = nil
         periodToolsCache = nil
         totalsCache.removeAll()
         byToolCache.removeAll()

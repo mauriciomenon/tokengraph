@@ -1,6 +1,6 @@
 # Pendencias de recuperacao
 
-- Perfil instrumentado de memoria/CPU continua pendente. Cache e agregacoes memoizados, Codex incremental por arquivo na 0.20; vetor de eventos e serializacao JSON completa ainda custam memoria. Amostras de RSS/footprint nao comprovam ausencia de vazamento.
+- Pico de persistencia reduzido na 0.21 com plist binario e agregacoes sem vetores temporarios; evidencias em docs/VALIDACAO_0.21.md. Perfil prolongado de alocacoes/vazamentos continua pendente. Primeira leitura do JSON legado ainda tem custo elevado; arquivos antigos permanecem como alternativa e ocupam disco.
 - Fontes locais alem do Codex reutilizam cache por ferramenta; um banco SQLite alterado ainda exige sua releitura. Inicializacao precisa decodificar o snapshot persistido uma vez.
 - Zcode sem IDs comuns usa maior TOTAL por sessao, informando divergencias. Uniao exata de fontes complementares exige identidade confiavel fornecida pelo produtor.
 - Hermes e Grok possuem agregados por sessao/prompt, sem horarios de chamadas individuais. Nao inferir distribuicao diaria ausente na fonte.

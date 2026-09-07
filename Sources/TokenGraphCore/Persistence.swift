@@ -24,8 +24,15 @@ enum AppPaths {
     }
 
     static var settingsFile: URL { support.appendingPathComponent("settings.json") }
-    static var cacheFile: URL { support.appendingPathComponent("usage-cache.json") }
-    static var portableCache: URL { portable.appendingPathComponent("usage-cache.json") }
+    static var cacheFile: URL { support.appendingPathComponent("usage-cache.plist") }
+    static var portableCache: URL { portable.appendingPathComponent("usage-cache.plist") }
+    static var cacheSources: [URL] {
+        [
+            cacheFile, portableCache,
+            support.appendingPathComponent("usage-cache.json"),
+            portable.appendingPathComponent("usage-cache.json"),
+        ]
+    }
 
     private static func migrate(from old: URL, to neu: URL) {
         let fm = FileManager.default
@@ -34,7 +41,7 @@ enum AppPaths {
             try? fm.moveItem(at: old, to: neu)
             return
         }
-        for name in ["settings.json", "usage-cache.json"] {
+        for name in ["settings.json", "usage-cache.plist", "usage-cache.json"] {
             let destination = neu.appendingPathComponent(name)
             let source = old.appendingPathComponent(name)
             if !fm.fileExists(atPath: destination.path), fm.fileExists(atPath: source.path) {
@@ -96,11 +103,18 @@ struct UsageSnapshot: Codable, Sendable {
 
 enum UsageCache {
     static func load(sources: [URL]? = nil) -> UsageSnapshot? {
-        for url in sources ?? [AppPaths.cacheFile, AppPaths.portableCache] {
-            if let data = try? Data(contentsOf: url),
-               let snapshot = try? JSONDecoder().decode(UsageSnapshot.self, from: data),
-               (4...UsageSnapshot.currentVersion).contains(snapshot.version) {
-                return snapshot
+        for url in sources ?? AppPaths.cacheSources {
+            do {
+                let data = try Data(contentsOf: url)
+                let snapshot = try data.starts(with: Data("bplist00".utf8))
+                    ? PropertyListDecoder().decode(UsageSnapshot.self, from: data)
+                    : JSONDecoder().decode(UsageSnapshot.self, from: data)
+                if (4...UsageSnapshot.currentVersion).contains(snapshot.version) { return snapshot }
+                NSLog("Versao de cache nao suportada em %@: %d", url.path, snapshot.version)
+            } catch CocoaError.fileReadNoSuchFile {
+                continue
+            } catch {
+                NSLog("Falha ao ler cache em %@: %@", url.path, error.localizedDescription)
             }
         }
         return nil
@@ -138,7 +152,9 @@ enum UsageCache {
     }
 
     static func save(_ snapshot: UsageSnapshot, destinations: [URL]? = nil) throws {
-        let data = try JSONEncoder().encode(snapshot)
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        let data = try encoder.encode(snapshot)
         var failure: Error?
         for url in destinations ?? [AppPaths.cacheFile, AppPaths.portableCache] {
             do {
@@ -152,7 +168,7 @@ enum UsageCache {
     }
 
     static func sizeOnDisk() -> Int64 {
-        [AppPaths.cacheFile, AppPaths.portableCache].reduce(0) { sum, url in
+        AppPaths.cacheSources.reduce(0) { sum, url in
             let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
             return sum + Int64(size)
         }

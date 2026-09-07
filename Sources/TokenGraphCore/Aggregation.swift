@@ -17,7 +17,13 @@ public enum Aggregation {
     }
 
     public static func filtered(_ events: [TokenEvent], range: ClosedRange<Date>, tools: Set<ToolID>) -> [TokenEvent] {
-        events.filter { event in
+        Array(lazyFiltered(events, range: range, tools: tools))
+    }
+
+    private static func lazyFiltered(
+        _ events: [TokenEvent], range: ClosedRange<Date>, tools: Set<ToolID>
+    ) -> LazyFilterSequence<[TokenEvent]> {
+        events.lazy.filter { event in
             tools.contains(event.tool) && range.contains(event.date)
         }
     }
@@ -32,7 +38,7 @@ public enum Aggregation {
         var totals: [BucketKey: Int] = [:]
         var floorCache: [Int: Date] = [:]
         let divisor: Double = granularity == .hour ? 3600 : 86400
-        for event in filtered(events, range: range, tools: tools) {
+        for event in lazyFiltered(events, range: range, tools: tools) {
             let offset = Double(calendar.timeZone.secondsFromGMT(for: event.date))
             let slot = Int((event.date.timeIntervalSince1970 + offset) / divisor)
             let floored: Date
@@ -193,7 +199,7 @@ public enum Aggregation {
                 }
             }
             var maxTokens = 0
-            for event in events where tools.contains(event.tool) && range.contains(event.date) {
+            for event in lazyFiltered(events, range: range, tools: tools) {
                 let civilSeconds = event.date.timeIntervalSince1970 + Double(calendar.timeZone.secondsFromGMT(for: event.date))
                 let hour = (Int(Foundation.floor(civilSeconds / 3600)) % 24 + 24) % 24
                 let seconds = civilSeconds - originSeconds
@@ -482,7 +488,7 @@ public enum Aggregation {
     ) -> Int {
         var normCache: [String: String] = [:]
         var sum = 0
-        for event in filtered(events, range: range, tools: tools) {
+        for event in lazyFiltered(events, range: range, tools: tools) {
             if !cachedNormalizedModel(event.model, cache: &normCache).isEmpty {
                 sum += event.total
             }
@@ -498,7 +504,7 @@ public enum Aggregation {
     ) -> [ModelStat] {
         var totals: [String: Int] = [:]
         var normCache: [String: String] = [:]
-        for event in filtered(events, range: range, tools: tools) {
+        for event in lazyFiltered(events, range: range, tools: tools) {
             let name = cachedNormalizedModel(event.model, cache: &normCache)
             guard !name.isEmpty else { continue }
             totals[name, default: 0] += event.total
@@ -530,7 +536,7 @@ public enum Aggregation {
         var floorCache: [Int: Date] = [:]
         var normCache: [String: String] = [:]
         var totals: [ModelBucketKey: Int] = [:]
-        for event in filtered(events, range: range, tools: tools) {
+        for event in lazyFiltered(events, range: range, tools: tools) {
             let name = cachedNormalizedModel(event.model, cache: &normCache)
             guard topModels.contains(name) else { continue }
             let offset = Double(calendar.timeZone.secondsFromGMT(for: event.date))
@@ -555,10 +561,14 @@ public enum Aggregation {
     }
 
     public static func totals(events: [TokenEvent], range: ClosedRange<Date>, tools: Set<ToolID>) -> (input: Int, output: Int, total: Int) {
-        let selected = filtered(events, range: range, tools: tools)
-        let input = selected.reduce(0) { $0 + $1.input }
-        let output = selected.reduce(0) { $0 + $1.output }
-        let total = selected.reduce(0) { $0 + $1.total }
+        var input = 0
+        var output = 0
+        var total = 0
+        for event in lazyFiltered(events, range: range, tools: tools) {
+            input += event.input
+            output += event.output
+            total += event.total
+        }
         return (input, output, total)
     }
 
@@ -587,12 +597,13 @@ public enum Aggregation {
         range: ClosedRange<Date>,
         tools: Set<ToolID>
     ) -> ClosedRange<Date> {
-        let selected = filtered(events, range: range, tools: tools).sorted { $0.date < $1.date }
-        guard selected.count >= 2 else { return range }
-        let first = selected[0].date
-        if first <= range.lowerBound {
-            return range
+        var first = range.upperBound
+        var count = 0
+        for event in lazyFiltered(events, range: range, tools: tools) {
+            first = min(first, event.date)
+            count += 1
         }
+        guard count >= 2, first > range.lowerBound else { return range }
         return first...range.upperBound
     }
 

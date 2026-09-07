@@ -3,6 +3,16 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.21.0] - 2026-09-07
+
+### Alterado
+
+- Cache usa plist binario do Foundation, mantendo o schema v7, eventos e metadados. JSON antigo continua legivel como alternativa; falhas de leitura sao registradas.
+- Agregacoes filtram durante a iteracao, totais usam uma passagem e corte do inicio vazio dispensa ordenacao.
+- Eventos ativos compartilham armazenamento quando nenhuma ferramenta esta desabilitada; filtro permanece em memoria ao mudar periodo.
+
+Validacao e pendencias: [relatorio 0.21](docs/VALIDACAO_0.21.md).
+
 ## [0.20.0] - 2026-09-07
 
 ### Corrigido

@@ -78,7 +78,7 @@ struct PersistenceTests {
             #expect(throws: (any Error).self) {
                 try UsageCache.save(snapshot, destinations: [bad, good])
             }
-            let decoded = try JSONDecoder().decode(UsageSnapshot.self, from: Data(contentsOf: good))
+            let decoded = try #require(UsageCache.load(sources: [good]))
             #expect(decoded.version == UsageSnapshot.currentVersion)
         }
     }
@@ -146,4 +146,50 @@ struct PersistenceTests {
         }
     }
 
+    @Test func binaryCachePreservesEventsMetadataAndLegacyJSON() throws {
+        try withDatabase { url, _ in
+            let directory = url.deletingLastPathComponent()
+            let binary = directory.appendingPathComponent("cache.plist")
+            let legacy = directory.appendingPathComponent("cache.json")
+            let date = Date(timeIntervalSince1970: 1_700_000_000.125)
+            let events = [
+                TokenEvent(date: date, tool: .codex, model: "modelo-\"\\\n", input: Int.max, output: 0, cache: 7, total: Int.max),
+                TokenEvent(date: date.addingTimeInterval(0.25), tool: .zcode, model: "", input: 1, output: 2, total: 5),
+            ]
+            let stamp = FileStamp(path: "session", size: 1024, mtime: 12.125, walSize: 128, walMtime: 13.25)
+            let snapshot = UsageSnapshot(savedAt: date, stamps: ["session": stamp], events: events,
+                                         failedTools: ["cursor"], statuses: [ToolStatus(tool: .cursor, available: false, eventCount: 0, warning: "falha")],
+                                         cursorSavedAt: date, fileRanges: ["session": 0..<1, "empty": 1..<1])
+            try UsageCache.save(snapshot, destinations: [binary])
+            #expect(try Data(contentsOf: binary).starts(with: Data("bplist00".utf8)))
+            try JSONEncoder().encode(snapshot).write(to: legacy)
+            for source in [binary, legacy] {
+                let restored = try #require(UsageCache.load(sources: [source]))
+                #expect(restored.events == events)
+                #expect(restored.stamps == snapshot.stamps)
+                #expect(restored.fileRanges == snapshot.fileRanges)
+                #expect(restored.hasValidFileRanges)
+                #expect(restored.failedTools == snapshot.failedTools)
+                #expect(restored.statuses?.first?.warning == "falha")
+                #expect(restored.cursorSavedAt == date)
+                #expect(restored.savedAt == date)
+            }
+            try UsageCache.save(UsageSnapshot(savedAt: date, stamps: [:], events: []), destinations: [binary])
+            #expect(UsageCache.load(sources: [binary, legacy])?.events.isEmpty == true)
+        }
+    }
+
+    @Test func invalidBinaryFallsBackToLegacyWithoutOverwritingIt() throws {
+        try withDatabase { url, _ in
+            let binary = url.deletingLastPathComponent().appendingPathComponent("cache.plist")
+            let legacy = url.deletingLastPathComponent().appendingPathComponent("cache.json")
+            let snapshot = UsageSnapshot(savedAt: Date(), stamps: [:], events: [])
+            let data = try JSONEncoder().encode(snapshot)
+            try data.write(to: legacy)
+            try Data("bplist00truncated".utf8).write(to: binary)
+            #expect(UsageCache.load(sources: [binary, legacy])?.savedAt == snapshot.savedAt)
+            #expect(try Data(contentsOf: legacy) == data)
+            #expect(UsageCache.load(sources: [binary]) == nil)
+        }
+    }
 }

@@ -4,6 +4,62 @@ import Testing
 @testable import TokenGraphCore
 
 struct RefreshTests {
+    @Test @MainActor func activeEventsShareStorageAndKeepFilterAcrossPeriodChanges() {
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.events = [event(.codex), event(.claude)]
+        let events = store.events
+        let active = store.activeEvents
+        events.withUnsafeBufferPointer { source in
+            active.withUnsafeBufferPointer { result in
+                #expect(source.baseAddress == result.baseAddress)
+            }
+        }
+        store.settings.disabledTools = ["claude"]
+        let filtered = store.activeEvents
+        #expect(filtered == [event(.codex)])
+        store.applyPreset(.day)
+        store.customFrom = now.addingTimeInterval(-60)
+        store.customTo = now.addingTimeInterval(60)
+        store.settings.enabledTools = ["codex"]
+        let afterPeriod = store.activeEvents
+        filtered.withUnsafeBufferPointer { before in
+            afterPeriod.withUnsafeBufferPointer { after in
+                #expect(before.baseAddress == after.baseAddress)
+            }
+        }
+        #expect(store.periodTotals.total == 2)
+        store.customTo = now.addingTimeInterval(-1)
+        #expect(store.periodTotals.total == 0)
+        store.settings.disabledTools = ["codex"]
+        #expect(store.activeEvents == [event(.claude)])
+        store.events = [event(.cursor)]
+        #expect(store.activeEvents == [event(.cursor)])
+        store.settings.disabledTools = []
+        #expect(store.activeEvents == store.events)
+        store.events = []
+        #expect(store.activeEvents.isEmpty)
+    }
+
+    @Test @MainActor func cachedRefreshKeepsFilteredStorage() async {
+        let old = snapshot()
+        var io = io()
+        io.loadCache = { old }
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.refreshIO = io
+        await store.bootstrap()
+        store.settings.disabledTools = ["claude"]
+        let beforeRefresh = store.activeEvents
+        await store.refreshFromDisk(force: false)
+        let afterRefresh = store.activeEvents
+        #expect(store.loadedFromCache)
+        #expect(beforeRefresh == afterRefresh)
+        beforeRefresh.withUnsafeBufferPointer { before in
+            afterRefresh.withUnsafeBufferPointer { after in
+                #expect(before.baseAddress == after.baseAddress)
+            }
+        }
+    }
+
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     private func event(_ tool: ToolID) -> TokenEvent {

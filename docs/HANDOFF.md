@@ -100,7 +100,7 @@ open TokenGraph.app
 2. Não fazer alterações não solicitadas.
 3. Ao corrigir um bug, varrer o app pelo mesmo padrão.
 4. Não contradizer este handoff: se duas frases parecerem opostas, aplicar a tabela de escalas acima.
-5. Commit/push somente com autorizacao; SSH na branch autorizada. Branch padrao master; rodada 0.20 autorizada em dev. Nunca criar branch ou PR por inferencia.
+5. Commit/push somente com autorizacao; SSH na branch autorizada. Branch padrao master; rodada atual autorizada em dev. Nunca criar branch ou PR por inferencia.
 
 ## Estado da rodada documentada
 
@@ -138,3 +138,11 @@ open TokenGraph.app
 - Qwen CLI mede cliente, inclusive modelos de outros provedores; API prevalece sobre chat da mesma sessao. Grok CLI usa prompt concluido. Kimi CLI e Cursor Agent sem schema reconhecido nao significam consumo zero.
 - OpenCode inclui bancos opencode*.db e storage/message, com IDs para deduplicacao. Raciocinio separado soma ao OUT assinado da fonte; TOTAL explicito preservado.
 - Relatorio: [VALIDACAO_0.20.md](VALIDACAO_0.20.md). Branch de trabalho autorizada permanece dev; sem merge ou PR.
+
+## Estabilizacao 0.21
+
+- Persistencia em usage-cache.plist binario; schema v7 preservado. Procura primeiro as duas copias binarias e depois as duas JSON antigas. JSON nao e apagado automaticamente e entra no tamanho de cache exibido.
+- Falha de decodificacao/versao gera log e tenta a proxima copia. Gravacoes continuam atomicas e falha de qualquer destino continua visivel.
+- activeEvents compartilha o vetor original quando nao ha ferramentas desabilitadas. Seu cache depende de eventos e disabledTools; caches de agregacao continuam invalidados por periodo/selecao.
+- Agregacoes usam filtro preguicoso compartilhado. API publica filtered conserva retorno em array. Totais usam uma passagem; trimLeadingEmpty busca minimo sem ordenar.
+- Relatorio: [VALIDACAO_0.21.md](VALIDACAO_0.21.md). Probes e capturas com dados locais ficam fora do repositorio.
