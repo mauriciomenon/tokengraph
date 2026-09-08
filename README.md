@@ -1,59 +1,56 @@
 # TokenGraph
 
-Aplicativo macOS para acompanhar consumo de tokens: mapa de calor, linhas, barras, acumulado e graficos por ferramenta ou modelo.
+TokenGraph acompanha o consumo de tokens de assistentes de programacao no macOS. Compare ferramentas e modelos, consulte os totais de entrada e saida e visualize como o uso varia ao longo do tempo.
 
-Le historicos locais e consulta autenticada ao Cursor. Interface em portugues do Brasil, periodo inicial de uma semana e totais IN, OUT e TOTAL.
+O aplicativo le os historicos das ferramentas instaladas e consulta os dados de uso do Cursor com a autenticacao existente no computador. A interface esta em portugues do Brasil.
 
-Versao **0.29.0**, build **20**. Correcoes de DST, corte de modelos, importacao Gemini/Qwen e preservacao de edicoes de paineis. Inventario mostra eventos do periodo. [Validacao e revisao](docs/VALIDACAO_0.29.md).
+## Recursos
 
-## Requisitos
-
-- macOS 14 ou superior.
-- Xcode com Swift 6.2 ou superior e componentes SwiftUI/Charts.
-- Swift Package Manager. SwiftLint e ShellCheck para verificacao local.
-
-A validacao desta rodada usa Apple Silicon. Execucao Intel permanece fora do escopo por decisao do usuario. A interface atual nao suporta Windows ou Linux.
+- Graficos de linhas, barras e consumo acumulado.
+- Mapa de calor para identificar dias e horarios de maior uso.
+- Filtros por ferramenta e periodo, com totais IN, OUT e TOTAL.
+- Paineis configuraveis e exportacao de graficos.
+- Indicadores de fontes disponiveis e avisos de leitura.
 
 ## Compilar e executar
 
-Selecione o Xcode instalado por `DEVELOPER_DIR` quando necessario. Neste ambiente, o caminho usado foi `/Applications/Xcode-beta.app/Contents/Developer`.
+Requer macOS 14 ou superior e Xcode com Swift 6.2 ou superior. A compilacao foi validada em Macs com Apple Silicon.
+
+Na raiz do repositorio:
+
+```bash
+ARCHES=arm64 SIGNING_MODE=adhoc Scripts/package_app.sh release
+open TokenGraph.app
+```
+
+O script gera `TokenGraph.app` na raiz do repositorio. Se houver mais de uma instalacao do Xcode, defina `DEVELOPER_DIR` com o caminho da versao desejada.
+
+## Locais dos arquivos
+
+| Arquivo | Conteudo |
+| --- | --- |
+| `~/Library/Application Support/TokenGraph/settings.json` | Preferencias de interface, ferramentas e paineis. |
+| `~/Library/Application Support/TokenGraph/usage-cache.plist` | Cache dos dados de uso, para acelerar a abertura e a atualizacao. |
+| `~/.tokengraph/usage-cache.plist` | Copia adicional do cache. |
+
+`~` representa a pasta pessoal do usuario. Os historicos originais permanecem nos diretorios de cada ferramenta.
+
+## Testes
 
 ```bash
 swift test --build-system native
 swiftlint lint --strict
 shellcheck Scripts/*.sh
-ARCHES=arm64 SIGNING_MODE=adhoc Scripts/package_app.sh release
-open TokenGraph.app
 ```
 
-O bundle fica na raiz do repositorio e nao e versionado. `Scripts/compile_and_run.sh` tambem compila e abre o aplicativo. O motor `native` do SwiftPM esta depreciado no toolchain atual; a limitacao permanece documentada no backlog.
+Os testes verificam a leitura das fontes, os totais, os filtros, o cache e as recargas concorrentes. Usam configuracoes proprias, sem carregar as preferencias pessoais do aplicativo. SwiftLint e ShellCheck precisam estar instalados para as verificacoes de codigo e scripts.
 
-## Comportamento
+## Documentacao
 
-- Heatmap com celulas de tamanho limitado a 24 pt e eixos independentes. Semana possui seis faixas horarias e sete dias de conteudo.
-- Seletores distinguem programas instalados de historicos disponiveis. Desligar uma ferramenta preserva seus dados.
-- Avisos ficam recolhidos, com contagem. Fontes e detalhes completos aparecem sob demanda.
-- Atualizar dados consulta Cursor e rele fontes alteradas. Reler todas as fontes ignora o cache; Redesenhar usa dados em memoria.
-- Totais e graficos respeitam periodo e selecao. Cache do heatmap usa as horas efetivas por coluna, evitando recalculos para larguras equivalentes.
+- [Historico de alteracoes](CHANGELOG.md)
+- [Validacao da versao 0.29](docs/VALIDACAO_0.29.md)
+- [Limitacoes conhecidas](RECOVERY_BACKLOG.md)
 
-Regras completas: [HANDOFF](docs/HANDOFF.md). Limites conhecidos: [RECOVERY_BACKLOG](RECOVERY_BACKLOG.md). Historico: [CHANGELOG](CHANGELOG.md).
+## Licenca
 
-## Organizacao
-
-- `Sources/TokenGraph`: interface, paineis, graficos e exportacao.
-- `Sources/TokenGraphCore`: leitores, persistencia, agregacoes e estado da aplicacao.
-- `Tests/TokenGraphTests`: testes isolados de fontes, cache, concorrencia e agregacoes.
-- `Scripts`: compilacao, empacotamento e icone.
-- `docs`: contratos do produto e relatorios tecnicos de validacao.
-
-## Dados e higiene do repositorio
-
-Settings e cache ficam em `~/Library/Application Support/TokenGraph`; copia portatil em `~/.tokengraph`. Diretorios antigos TokenGrafos/.tokengrafos sao migrados pelo aplicativo.
-
-Testes usam `UsageStore(settings: AppSettings())`, sem ler preferencias reais. Capturas, perfis, conversas e configuracoes locais de assistentes ficam fora do Git. `AGENTS.md` permanece local e ignorado. `.gitignore` preserva os arquivos no disco; nao apaga historico ja publicado.
-
-GitHub e GitLab usam remotos SSH. A branch de desenvolvimento atual e `dev`; a principal permanece `master`. Nenhum merge faz parte desta rodada.
-
-## Versao e licenca
-
-Versionamento permanece `0.x`, sem migracao para 1.0. [GPL-2.0](LICENSE).
+[GPL-2.0](LICENSE).
