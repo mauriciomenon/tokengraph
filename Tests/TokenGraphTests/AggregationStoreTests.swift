@@ -166,17 +166,25 @@ extension AggregationTests {
         #expect(store.sharedTools == [.codex, .piCLI])
     }
 
-    @Test @MainActor func injectedSettingsDoNotWriteUserSettingsFile() {
-        let url = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/TokenGraph/settings.json")
-        let before = try? Data(contentsOf: url)
-        let store = UsageStore(settings: AppSettings())
-        store.statuses = UsageStore.makeStatuses(from: [
-            TokenEvent(date: Date(), tool: .codex, input: 1, output: 0, total: 1)
-        ])
+    @Test @MainActor func injectedSettingsDoNotWriteUserSettingsFile() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("settings-\(UUID()).json")
+        let before = try JSONEncoder().encode(AppSettings())
+        try before.write(to: url)
+        defer {
+            do {
+                try FileManager.default.removeItem(at: url)
+            } catch {
+                Issue.record("Falha ao remover preferencias temporarias: \(error)")
+            }
+        }
+        let store = UsageStore(settings: AppSettings(), installedTools: [.codex, .piCLI])
+        store.settingsDestination = url
         store.setToolEnabled(.codex, enabled: false)
         store.setToolEnabled(.piCLI, enabled: true)
-        let after = try? Data(contentsOf: url)
+        store.saveSettings()
+        #expect(store.settings.disabledTools.contains(ToolID.codex.rawValue))
+        #expect(store.settings.enabledTools.contains(ToolID.piCLI.rawValue))
+        let after = try Data(contentsOf: url)
         #expect(before == after)
     }
 
@@ -215,6 +223,112 @@ extension AggregationTests {
 }
 
 extension AggregationTests {
+    @Test @MainActor func panelEditsSurviveBootstrap() async throws {
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        let id = try #require(store.panels.first?.id)
+        store.editPanel(id, keyPath: \.title, value: "Meu painel")
+        store.editPanel(id, keyPath: \.kind, value: .bar)
+        store.editPanel(id, keyPath: \.logScale, value: true)
+        store.editPanel(id, keyPath: \.isCollapsed, value: true)
+        store.editPanel(id, keyPath: \.scalePreset, value: .custom)
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let end = start.addingTimeInterval(3600)
+        store.editPanel(id, keyPath: \.scaleFrom, value: start)
+        store.editPanel(id, keyPath: \.scaleTo, value: end)
+        store.editPanel(id, keyPath: \.usesCustomScale, value: true)
+        let expected = store.panels
+        let now = Date()
+        let snapshot = UsageSnapshot(savedAt: now, stamps: [:], events: [], statuses: [],
+                                     cursorSavedAt: now, fileRanges: [:])
+        store.refreshIO.loadCache = { snapshot }
+        store.refreshIO.stamps = { [:] }
+        store.refreshIO.size = { 0 }
+        store.refreshIO.save = { _ in Issue.record("Bootstrap com cache fresco nao deve gravar") }
+        store.refreshIO.load = { tool, _, _, _ in
+            Issue.record("Bootstrap com cache fresco nao deve carregar fontes")
+            return UsageLoadResult(events: [], status: ToolStatus(tool: tool, available: false, eventCount: 0),
+                                   fileRanges: [:])
+        }
+        await store.bootstrap()
+        #expect(store.userChangedPanels)
+        #expect(store.panels == expected)
+        #expect(store.lastError == nil)
+        #expect(store.loadedFromCache)
+    }
+
+    @Test @MainActor func globalEditCaptureDoesNotPreventPanelSeeding() {
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        let originalIDs = store.panels.map(\.id)
+        store.captureBeforeEdit()
+        store.applyPreset(.month)
+        #expect(!store.userChangedPanels)
+        store.seedPanelsIfNeeded()
+        #expect(store.panels.map(\.id) != originalIDs)
+        #expect(store.preset == .month)
+    }
+
+    @Test @MainActor func panelTitleUndoGroupsEditsAndIgnoresUnchangedValues() throws {
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        let panel = try #require(store.panels.first)
+        store.editPanel(panel.id, keyPath: \.title, value: panel.title)
+        #expect(!store.userChangedPanels)
+        #expect(!store.canUndo)
+        store.editPanel(panel.id, keyPath: \.title, value: "Meu")
+        store.editPanel(panel.id, keyPath: \.title, value: "Meu painel", captureUndo: false)
+        #expect(store.undoStack.count == 1)
+        store.undo()
+        #expect(store.panels.first == panel)
+    }
+
+    @Test @MainActor func activatingRelativePanelPeriodUsesCurrentDate() throws {
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        let stale = Date(timeIntervalSince1970: 1_700_000_000)
+        let now = stale.addingTimeInterval(86400 * 100)
+        for preset in PeriodPreset.allCases where preset != .custom {
+            let panel = ChartPanel(title: "Periodo", kind: .line, tools: [], colorMode: .brand,
+                                   scalePreset: preset, scaleFrom: stale, scaleTo: stale)
+            store.panels = [panel]
+            store.editPanel(panel.id, keyPath: \.usesCustomScale, value: true, now: now)
+            let edited = try #require(store.panels.first)
+            #expect(edited.scaleTo == now)
+            #expect(edited.scaleFrom == Aggregation.range(preset: preset, from: now, to: now, now: now).lowerBound)
+            #expect(store.resolvedRange(panel: edited) == edited.scaleFrom...now)
+            store.undo()
+            #expect(store.panels == [panel])
+        }
+    }
+
+    @Test @MainActor func panelPresetAndRefreshSlideOnlyActiveRelativeDates() throws {
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        let stale = Date(timeIntervalSince1970: 1_700_000_000)
+        let now = stale.addingTimeInterval(86400 * 100)
+        let relative = ChartPanel(title: "Relativo", kind: .line, tools: [], colorMode: .brand,
+                                  usesCustomScale: true, scaleFrom: stale, scaleTo: stale)
+        let custom = ChartPanel(title: "Custom", kind: .line, tools: [], colorMode: .brand,
+                                scalePreset: .custom, scaleFrom: stale, scaleTo: stale.addingTimeInterval(3600))
+        let inactive = ChartPanel(title: "Global", kind: .line, tools: [], colorMode: .brand,
+                                  scaleFrom: stale, scaleTo: stale)
+        store.panels = [relative, custom, inactive]
+        store.editPanel(relative.id, keyPath: \.scalePreset, value: .month, now: now)
+        #expect(store.panels[0].scaleTo == now)
+        #expect(store.panels[0].scaleFrom == Aggregation.range(preset: .month, from: now, to: now, now: now).lowerBound)
+        store.editPanel(custom.id, keyPath: \.usesCustomScale, value: true, now: now)
+        #expect(store.panels[1].scaleFrom == custom.scaleFrom)
+        #expect(store.panels[1].scaleTo == custom.scaleTo)
+        let later = now.addingTimeInterval(3600)
+        store.slideCustomScalePanels(now: later)
+        #expect(store.panels[0].scaleTo == later)
+        #expect(store.panels[1].scaleFrom == custom.scaleFrom)
+        #expect(store.panels[1].scaleTo == custom.scaleTo)
+        #expect(store.panels[2] == inactive)
+        store.editPanel(custom.id, keyPath: \.usesCustomScale, value: false, now: later)
+        #expect(store.panels[1] == custom)
+        store.editPanel(relative.id, keyPath: \.scalePreset, value: .custom, now: later)
+        let fixed = try #require(store.panels.first)
+        store.slideCustomScalePanels(now: later.addingTimeInterval(3600))
+        #expect(store.panels.first == fixed)
+    }
+
     @Test @MainActor func enablingToolPutsItBackOnEveryPanel() {
         let store = UsageStore(settings: AppSettings())
         store.panels = ChartPanel.defaultLayout(available: [.codex])
@@ -223,4 +337,21 @@ extension AggregationTests {
         store.setToolEnabled(.claude, enabled: true)
         #expect(store.panels.allSatisfy { $0.tools.contains(.claude) })
     }
+    @Test @MainActor func collectivePanelEditsPreventBootstrapReplacement() throws {
+        for operation in 0..<4 {
+            let store = UsageStore(settings: AppSettings(), installedTools: [])
+            let first = try #require(store.panels.first)
+            switch operation {
+            case 0: store.setToolsOnAllPanels([.claude])
+            case 1: store.setPanelsCollapsed(true)
+            case 2: store.setPanelCollapsed(first.id, collapsed: true)
+            default: store.replacePanels([first])
+            }
+            let expected = store.panels
+            store.seedPanelsIfNeeded()
+            #expect(store.userChangedPanels)
+            #expect(store.panels == expected)
+        }
+    }
+
 }

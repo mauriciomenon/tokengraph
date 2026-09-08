@@ -59,6 +59,7 @@ public final class UsageStore {
     @ObservationIgnored var diskSnapshot: UsageSnapshot?
     @ObservationIgnored var didLoadSnapshot = false
     private let persistSettings: Bool
+    @ObservationIgnored var settingsDestination: URL?
 
     /// Intervalo estável: para presets não-custom usa as datas travadas em applyPreset
     /// (deslizadas a cada refresh), para não derivar a cada frame e manter o cache válido.
@@ -214,7 +215,7 @@ public final class UsageStore {
     public func saveSettings() {
         guard persistSettings else { return }
         do {
-            try SettingsStore.save(settings)
+            try SettingsStore.save(settings, to: settingsDestination)
         } catch {
             lastError = "Falha ao gravar preferencias: \(error.localizedDescription)"
         }
@@ -229,9 +230,9 @@ public final class UsageStore {
         saveSettings()
     }
 
-    func slideCustomScalePanels() {
-        let now = Date()
+    func slideCustomScalePanels(only panelID: UUID? = nil, now: Date = Date()) {
         for index in panels.indices {
+            if let panelID, panels[index].id != panelID { continue }
             guard panels[index].usesCustomScale, panels[index].scalePreset != .custom else { continue }
             panels[index].scaleTo = now
             panels[index].scaleFrom = Aggregation.range(
@@ -286,4 +287,20 @@ public final class UsageStore {
         [String: HeatmapResult] = [:]
     @ObservationIgnored var insightsCache: [String: HeatmapInsights] = [:]
     @ObservationIgnored var resolvedCache: [String: ClosedRange<Date>] = [:]
+}
+
+extension UsageStore {
+    public func editPanel<Value: Equatable>(
+        _ id: UUID, keyPath: WritableKeyPath<ChartPanel, Value>, value: Value,
+        captureUndo: Bool = true, now: Date = Date()
+    ) {
+        guard let index = panels.firstIndex(where: { $0.id == id }),
+              panels[index][keyPath: keyPath] != value else { return }
+        userChangedPanels = true
+        if captureUndo { captureBeforeEdit() }
+        panels[index][keyPath: keyPath] = value
+        if keyPath == \ChartPanel.usesCustomScale || keyPath == \ChartPanel.scalePreset {
+            slideCustomScalePanels(only: id, now: now)
+        }
+    }
 }

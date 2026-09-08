@@ -2,6 +2,8 @@ import Foundation
 
 extension UsageStore {
     public func setToolsOnAllPanels(_ tools: Set<ToolID>) {
+        guard panels.contains(where: { $0.tools != tools }) else { return }
+        userChangedPanels = true
         for index in panels.indices {
             panels[index].tools = tools
         }
@@ -44,28 +46,20 @@ extension UsageStore {
         pushUndo()
         var panel = closedPanels.remove(at: index)
         if !panels.isEmpty { panel.tools = sharedTools }
-        if panel.usesCustomScale, panel.scalePreset != .custom {
-            let now = Date()
-            panel.scaleTo = now
-            panel.scaleFrom = Aggregation.range(
-                preset: panel.scalePreset, from: now, to: now, now: now
-            ).lowerBound
-        }
         panels.append(panel)
+        slideCustomScalePanels(only: id)
         lastAddedPanelID = id
     }
 
     public func setPanelsCollapsed(_ collapsed: Bool) {
         guard panels.contains(where: { $0.isCollapsed != collapsed }) else { return }
+        userChangedPanels = true
         pushUndo()
         for index in panels.indices { panels[index].isCollapsed = collapsed }
     }
 
     public func setPanelCollapsed(_ id: UUID, collapsed: Bool) {
-        guard let index = panels.firstIndex(where: { $0.id == id }),
-              panels[index].isCollapsed != collapsed else { return }
-        pushUndo()
-        panels[index].isCollapsed = collapsed
+        editPanel(id, keyPath: \.isCollapsed, value: collapsed)
     }
 
     public func removePanel(_ id: UUID) {
@@ -77,6 +71,7 @@ extension UsageStore {
     }
 
     public func replacePanels(_ newPanels: [ChartPanel]) {
+        userChangedPanels = true
         pushUndo()
         panels = newPanels
     }

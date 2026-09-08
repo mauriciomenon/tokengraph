@@ -303,4 +303,17 @@ extension AggregationTests {
         #expect(marks.count > 1)
         #expect(zip(marks, marks.dropFirst()).allSatisfy { $1.column - $0.column >= 2 })
     }
+    @Test func longHeatmapHeadingsKeepDayMonth() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+        let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 6, day: 1)))
+        let grid = Aggregation.heatmapCells(
+            events: [], range: start...start.addingTimeInterval(120 * 86400), tools: [.codex], calendar: calendar)
+        #expect(grid.rows == 7)
+        let marks = Aggregation.headingMarks(
+            cells: grid.cells, columns: grid.columns, rows: grid.rows, calendar: calendar)
+        #expect(!marks.isEmpty)
+        #expect(marks.allSatisfy { $0.text.count == 5 && $0.text.contains("/") })
+    }
+
 }

@@ -171,7 +171,7 @@ struct SettingsView: View {
                         if invalidHex.contains(tool) {
                             Text("Cor invalida. Use 6 caracteres HEX (0-9, A-F).")
                                 .font(.caption)
-                                .foregroundStyle(.red)
+                                .foregroundStyle(store.settings.theme.errorColor)
                         }
                     }
                     .opacity(present ? 1 : 0.5)

@@ -44,6 +44,11 @@ public enum AppTheme: String, CaseIterable, Identifiable, Codable, Equatable, Se
         }
     }
 
+    public var errorColor: Color {
+        if self == .system { return .red }
+        return colorScheme == .light ? Color(hex: 0xB42318) : Color(hex: 0xFF8A80)
+    }
+
     public var background: Color {
         switch self {
         case .system: Color(nsColor: .windowBackgroundColor)

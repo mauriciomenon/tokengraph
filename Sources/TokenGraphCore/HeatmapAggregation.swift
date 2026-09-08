@@ -139,15 +139,8 @@ extension Aggregation {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "pt_BR")
         formatter.timeZone = calendar.timeZone
-        // Ano (7 linhas Seg–Dom): mês. Faixa horária (1 linha): hora se cabe, senão dd/MM.
-        // Demais grades dia×hora: sempre dd/MM (nunca "Ago." numa semana).
-        if rows == 7 {
-            formatter.dateFormat = "MMM"
-        } else if rows <= 1 {
-            formatter.dateFormat = columns > 24 ? "dd/MM" : "HH:mm"
-        } else {
-            formatter.dateFormat = "dd/MM"
-        }
+        // Grades multidia usam datas; a grade de um dia mantem as horas.
+        formatter.dateFormat = rows <= 1 && columns <= 24 ? "HH:mm" : "dd/MM"
         guard columns > 0 else { return [] }
 
         func label(for column: Int) -> String? {

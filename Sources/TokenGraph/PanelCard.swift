@@ -13,7 +13,7 @@ struct PanelCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 Button {
-                    store.setPanelCollapsed(panel.id, collapsed: !panel.isCollapsed)
+                    edit(\.isCollapsed).wrappedValue = !panel.isCollapsed
                 } label: {
                     Image(systemName: panel.isCollapsed ? "chevron.right" : "chevron.down")
                 }
@@ -23,11 +23,8 @@ struct PanelCard: View {
                     get: { panel.title },
                     set: { value in
                         guard value != panel.title else { return }
-                        if !titleEditCaptured {
-                            store.captureBeforeEdit()
-                            titleEditCaptured = true
-                        }
-                        panel.title = value
+                        store.editPanel(panel.id, keyPath: \.title, value: value, captureUndo: !titleEditCaptured)
+                        titleEditCaptured = true
                     }
                 ))
                 .focused($titleFocused)
@@ -105,8 +102,7 @@ struct PanelCard: View {
         Binding(get: { panel[keyPath: keyPath] }, set: { value in
             guard panel[keyPath: keyPath] != value else { return }
             titleEditCaptured = false
-            store.captureBeforeEdit()
-            panel[keyPath: keyPath] = value
+            store.editPanel(panel.id, keyPath: keyPath, value: value)
         })
     }
 
@@ -165,20 +161,7 @@ struct PanelCard: View {
     }
 
     @ViewBuilder private var scaleControls: some View {
-        Picker("Periodo", selection: Binding(
-            get: { panel.scalePreset },
-            set: { preset in
-                guard preset != panel.scalePreset else { return }
-                titleEditCaptured = false
-                store.captureBeforeEdit()
-                panel.scalePreset = preset
-                if preset != .custom {
-                    let now = Date()
-                    panel.scaleTo = now
-                    panel.scaleFrom = Aggregation.range(preset: preset, from: now, to: now, now: now).lowerBound
-                }
-            }
-        )) {
+        Picker("Periodo", selection: edit(\.scalePreset)) {
             ForEach(PeriodPreset.allCases) { preset in
                 Text(preset.title).tag(preset)
             }

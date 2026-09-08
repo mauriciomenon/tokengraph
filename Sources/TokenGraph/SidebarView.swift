@@ -276,12 +276,15 @@ struct SidebarToolsSection: View {
                         .font(.subheadline.monospacedDigit().weight(.medium))
                         .fixedSize()
                 }
+                Text("\(period.eventCount.formatted(.number)) eventos")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
                 Text("IN \(compact(period.input))  |  OUT \(compact(period.output))")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
         }
-        .opacity(enabled ? 1 : 0.45)
+        .opacity(enabled && store.isToolInstalled(tool) && period.total > 0 ? 1 : 0.45)
         .help("\(eventCount.formatted(.number)) eventos no disco")
     }
 }
