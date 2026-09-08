@@ -100,7 +100,10 @@ enum JSONValue {
 
 enum FileWalker {
     static func filesChecked(
-        in directory: URL, extensions: Set<String>, excludingDirectories: Set<String> = []
+        in directory: URL, extensions: Set<String>, excludingDirectories: Set<String> = [],
+        readResources: (URL, Set<URLResourceKey>) throws -> URLResourceValues = {
+            try $0.resourceValues(forKeys: $1)
+        }
     ) throws -> [URL] {
         do {
             _ = try directory.resourceValues(forKeys: [.isDirectoryKey])
@@ -112,20 +115,28 @@ enum FileWalker {
             at: directory,
             includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey],
             options: [.skipsHiddenFiles],
-            errorHandler: { _, error in failure = error; return false }
+            errorHandler: { _, error in
+                if (error as? CocoaError)?.code == .fileReadNoSuchFile { return true }
+                failure = error
+                return false
+            }
         ) else {
             throw LoaderError.message("Nao foi possivel enumerar fontes em \(directory.path).")
         }
         var result: [URL] = []
         while let url = enumerator.nextObject() as? URL {
-            if excludingDirectories.contains(url.lastPathComponent),
-               try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true {
-                enumerator.skipDescendants()
+            do {
+                if excludingDirectories.contains(url.lastPathComponent),
+                   try readResources(url, [.isDirectoryKey]).isDirectory == true {
+                    enumerator.skipDescendants()
+                    continue
+                }
+                if extensions.contains(url.pathExtension.lowercased()),
+                   try readResources(url, [.isRegularFileKey]).isRegularFile == true {
+                    result.append(url)
+                }
+            } catch CocoaError.fileReadNoSuchFile {
                 continue
-            }
-            if extensions.contains(url.pathExtension.lowercased()),
-               try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true {
-                result.append(url)
             }
         }
         if let failure { throw failure }

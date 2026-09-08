@@ -3,6 +3,76 @@ import Testing
 @testable import TokenGraphCore
 
 struct SourceSelectionTests {
+    private func withSourceDirectory(_ body: (URL) throws -> Void) throws {
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try manager.createDirectory(at: root, withIntermediateDirectories: true)
+        defer {
+            do { try manager.removeItem(at: root) } catch { Issue.record(error) }
+        }
+        try body(root.resolvingSymlinksInPath())
+    }
+
+    @Test(arguments: [false, true])
+    func removedEntriesDoNotAbortEnumeration(excludedDirectory: Bool) throws {
+        let manager = FileManager.default
+        try withSourceDirectory { root in
+            let removed = root.appendingPathComponent(excludedDirectory ? "plugins" : "removed.jsonl")
+            let healthy = root.appendingPathComponent("healthy.jsonl")
+            if excludedDirectory {
+                try manager.createDirectory(at: removed, withIntermediateDirectories: true)
+            } else {
+                try Data("{}".utf8).write(to: removed)
+            }
+            try Data("{}".utf8).write(to: healthy)
+            var removedCount = 0
+            let files = try FileWalker.filesChecked(
+                in: root, extensions: ["jsonl"], excludingDirectories: ["plugins"], readResources: { url, keys in
+                    if url.lastPathComponent == removed.lastPathComponent {
+                        try manager.removeItem(at: url)
+                        removedCount += 1
+                    }
+                    return try URL(fileURLWithPath: url.path).resourceValues(forKeys: keys)
+                }
+            )
+            #expect(removedCount == 1)
+            #expect(files.map { $0.resolvingSymlinksInPath().path } == [healthy.resolvingSymlinksInPath().path])
+        }
+    }
+
+    @Test func directoryRemovedBeforeDescentDoesNotAbortEnumeration() throws {
+        let manager = FileManager.default
+        try withSourceDirectory { root in
+            let removed = root.appendingPathComponent("removed.jsonl")
+            try manager.createDirectory(at: removed, withIntermediateDirectories: true)
+            let healthy = root.appendingPathComponent("healthy.jsonl")
+            try Data("{}".utf8).write(to: healthy)
+            try Data("{}".utf8).write(to: removed.appendingPathComponent("child.jsonl"))
+            var removedCount = 0
+            let files = try FileWalker.filesChecked(in: root, extensions: ["jsonl"], readResources: { url, keys in
+                let values = try url.resourceValues(forKeys: keys)
+                if url.lastPathComponent == removed.lastPathComponent {
+                    try manager.removeItem(at: url)
+                    removedCount += 1
+                }
+                return values
+            })
+            #expect(removedCount == 1)
+            #expect(files.map { $0.resolvingSymlinksInPath().path } == [healthy.resolvingSymlinksInPath().path])
+        }
+    }
+
+    @Test func enumerationPreservesRealMetadataErrors() throws {
+        try withSourceDirectory { root in
+            try Data("{}".utf8).write(to: root.appendingPathComponent("usage.jsonl"))
+            #expect(throws: CocoaError(.fileReadNoPermission)) {
+                try FileWalker.filesChecked(in: root, extensions: ["jsonl"], readResources: { _, _ in
+                    throw CocoaError(.fileReadNoPermission)
+                })
+            }
+        }
+    }
+
     private func withBlockedDirectory(
         _ name: String, body: (URL, URL) throws -> Void
     ) throws {
