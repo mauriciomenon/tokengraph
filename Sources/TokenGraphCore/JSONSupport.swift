@@ -99,7 +99,9 @@ enum JSONValue {
 }
 
 enum FileWalker {
-    static func filesChecked(in directory: URL, extensions: Set<String>) throws -> [URL] {
+    static func filesChecked(
+        in directory: URL, extensions: Set<String>, excludingDirectories: Set<String> = []
+    ) throws -> [URL] {
         do {
             _ = try directory.resourceValues(forKeys: [.isDirectoryKey])
         } catch CocoaError.fileReadNoSuchFile {
@@ -116,6 +118,11 @@ enum FileWalker {
         }
         var result: [URL] = []
         while let url = enumerator.nextObject() as? URL {
+            if excludingDirectories.contains(url.lastPathComponent),
+               try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true {
+                enumerator.skipDescendants()
+                continue
+            }
             if extensions.contains(url.pathExtension.lowercased()),
                try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true {
                 result.append(url)

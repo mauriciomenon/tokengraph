@@ -89,6 +89,9 @@ struct PersistenceTests {
             #expect(decoded.version == UsageSnapshot.currentVersion)
         }
     }
+}
+
+extension PersistenceTests {
     @Test func stampDoesNotReuseURLResourceValues() throws {
         try withDatabase { url, _ in
             let file = url.deletingLastPathComponent().appendingPathComponent("session.jsonl")
@@ -101,6 +104,59 @@ struct PersistenceTests {
             let after = try #require(UsageCache.stamp(for: enumerated))
             #expect(before.size != after.size)
             #expect(after.size == 14)
+        }
+    }
+
+    @Test func stampsSkipSourceRemovedAfterEnumeration() throws {
+        try withDatabase { database, _ in
+            let root = database.deletingLastPathComponent().resolvingSymlinksInPath()
+            let removed = root.appendingPathComponent("removed.jsonl")
+            let kept = root.appendingPathComponent("kept.jsonl")
+            try Data("removed".utf8).write(to: removed)
+            try Data("kept".utf8).write(to: kept)
+            var reads = 0
+            let stamps = try UsageCache.currentStamps(roots: { $0 == .codex ? [root] : [] }, readStamp: { file in
+                reads += 1
+                if file.lastPathComponent == removed.lastPathComponent {
+                    try FileManager.default.removeItem(at: file)
+                }
+                return try UsageCache.checkedStamp(for: file)
+            })
+            #expect(reads == 2)
+            #expect(Set(stamps.keys.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path })
+                == [kept.resolvingSymlinksInPath().path])
+            #expect(stamps.values.first?.size == 4)
+            #expect(UsageCache.stamp(for: removed) == nil)
+        }
+    }
+
+    @Test(.enabled(if: geteuid() != 0, "Requer usuario sem privilegios de root."))
+    func stampsPropagateRealPermissionFailureAfterEnumeration() throws {
+        try withDatabase { database, _ in
+            let root = database.deletingLastPathComponent().appendingPathComponent("restricted")
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            defer {
+                do {
+                    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path)
+                } catch { Issue.record(error) }
+            }
+            let file = root.appendingPathComponent("session.jsonl")
+            try Data("test".utf8).write(to: file)
+            var reads = 0
+            do {
+                _ = try UsageCache.currentStamps(roots: { $0 == .codex ? [root] : [] }, readStamp: { source in
+                    reads += 1
+                    try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: root.path)
+                    return try UsageCache.checkedStamp(for: source)
+                })
+                Issue.record("Permissao negada deve propagar erro de leitura")
+            } catch {
+                let failure = error as NSError
+                #expect(failure.domain == NSCocoaErrorDomain)
+                #expect(failure.code == CocoaError.fileReadNoPermission.rawValue)
+            }
+            #expect(reads == 1)
+            #expect(UsageCache.stamp(for: file) == nil)
         }
     }
 

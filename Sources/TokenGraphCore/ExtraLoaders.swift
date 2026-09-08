@@ -18,15 +18,18 @@ enum ExtraJSONLLoader {
         try loadWithCoverage(tool).events
     }
 
-    static func loadWithCoverage(_ tool: ToolID) throws -> LoadResult {
+    static func loadWithCoverage(_ tool: ToolID, roots: [URL]? = nil) throws -> LoadResult {
         var result = LoadResult()
         var undated = 0
-        for root in tool.sessionRoots {
+        for root in roots ?? tool.sessionRoots {
             if root.pathExtension == "jsonl" {
                 try collect(file: root, tool: tool, into: &result.events, onUndated: { undated += 1 })
                 continue
             }
-            for file in try FileWalker.filesChecked(in: root, extensions: ["jsonl", "json"]) {
+            for file in try FileWalker.filesChecked(
+                in: root, extensions: ["jsonl", "json"],
+                excludingDirectories: UsageSources.excludedDirectories(for: tool)
+            ) {
                 guard UsageSources.accepts(file, tool: tool, in: root) else { continue }
                 try collect(file: file, tool: tool, into: &result.events, onUndated: { undated += 1 })
             }
@@ -35,7 +38,7 @@ enum ExtraJSONLLoader {
         return result
     }
 
-    private static let excludedDirectories: Set<String> = [
+    static let excludedDirectories: Set<String> = [
         "node_modules", "extensions", "skills", "plugins", "installed-plugins",
         "marketplace-cache", "pkg", "hooks", "mcp-oauth-config", "tweakcc", "todos"
     ]

@@ -182,10 +182,12 @@ enum UsageCache {
     }
 
     static func stamp(for url: URL) -> FileStamp? {
+        try? checkedStamp(for: url)
+    }
+
+    static func checkedStamp(for url: URL) throws -> FileStamp {
         let url = URL(fileURLWithPath: url.path)
-        guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]) else {
-            return nil
-        }
+        let values = try url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
         let wal = URL(fileURLWithPath: url.path + "-wal")
         let walValues = ["db", "sqlite", "vscdb"].contains(url.pathExtension.lowercased())
             ? try? wal.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]) : nil
@@ -198,27 +200,35 @@ enum UsageCache {
         )
     }
 
-    static func currentStamps(roots: (ToolID) -> [URL] = { tool in
-        tool == .cursor
+    static func currentStamps(
+        roots: (ToolID) -> [URL] = { tool in
+            tool == .cursor
                 ? [
                     FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
                         "Library/Application Support/Cursor/User/globalStorage/state.vscdb")
                 ]
-            : tool.sessionRoots
-    }) throws -> [String: FileStamp] {
+                : tool.sessionRoots
+        },
+        readStamp: (URL) throws -> FileStamp = { try checkedStamp(for: $0) }
+    ) throws -> [String: FileStamp] {
         var stamps: [String: FileStamp] = [:]
         for tool in ToolID.allCases {
             for root in roots(tool) where FileManager.default.fileExists(atPath: root.path) {
                 var isDir: ObjCBool = false
                 FileManager.default.fileExists(atPath: root.path, isDirectory: &isDir)
                 let files = isDir.boolValue
-                    ? try FileWalker.filesChecked(in: root, extensions: ["json", "jsonl", "db", "sqlite", "vscdb"])
+                    ? try FileWalker.filesChecked(
+                        in: root, extensions: ["json", "jsonl", "db", "sqlite", "vscdb"],
+                        excludingDirectories: UsageSources.excludedDirectories(for: tool)
+                    )
                     : [root]
                 for file in files where UsageSources.accepts(file, tool: tool, in: root) {
-                    guard let stamp = stamp(for: file) else {
-                        throw LoaderError.message("Nao foi possivel obter metadados de fonte de consumo.")
+                    do {
+                        stamps[file.path] = try readStamp(file)
+                    } catch CocoaError.fileReadNoSuchFile {
+                        // A fonte pode desaparecer depois da enumeracao.
+                        continue
                     }
-                    stamps[file.path] = stamp
                 }
             }
         }

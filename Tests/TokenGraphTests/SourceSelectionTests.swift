@@ -3,6 +3,90 @@ import Testing
 @testable import TokenGraphCore
 
 struct SourceSelectionTests {
+    private func withBlockedDirectory(
+        _ name: String, body: (URL, URL) throws -> Void
+    ) throws {
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        let source = root.appendingPathComponent("agy")
+        let healthy = root.appendingPathComponent("omp")
+        let blocked = source.appendingPathComponent(name)
+        try manager.createDirectory(at: blocked, withIntermediateDirectories: true)
+        defer {
+            do {
+                try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: blocked.path)
+                try manager.removeItem(at: root)
+            } catch { Issue.record(error, "Falha ao limpar fixture de permissoes") }
+        }
+        try manager.createDirectory(at: healthy, withIntermediateDirectories: true)
+        let usage = Data("""
+        {"timestamp":"2026-09-01T12:00:00Z","input_tokens":10,"output_tokens":2,"total_tokens":12}
+        """.utf8)
+        for directory in [source, healthy, blocked] {
+            try usage.write(to: directory.appendingPathComponent("session.jsonl"))
+        }
+        try manager.setAttributes([.posixPermissions: 0], ofItemAtPath: blocked.path)
+        try body(source, healthy)
+    }
+
+    @Test(.enabled(if: geteuid() != 0, "Requer usuario sem privilegios de root."),
+          arguments: ["plugins", "node_modules"])
+    func excludedUnreadableDirectoriesDoNotBlockHealthySources(directory: String) throws {
+        try withBlockedDirectory(directory) { source, healthy in
+            let blocked = source.appendingPathComponent(directory)
+            #expect(throws: (any Error).self) {
+                try FileManager.default.contentsOfDirectory(atPath: blocked.path)
+            }
+            let stamps = try UsageCache.currentStamps(roots: { tool in
+                switch tool {
+                case .agy: [source]
+                case .omp: [healthy]
+                default: []
+                }
+            })
+            let actualPaths = stamps.keys.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }
+            let expectedPaths = [source, healthy].map {
+                $0.appendingPathComponent("session.jsonl").resolvingSymlinksInPath().path
+            }
+            #expect(Set(actualPaths) == Set(expectedPaths))
+            for (tool, root) in [(ToolID.agy, source), (.omp, healthy)] {
+                let loaded = try ExtraJSONLLoader.loadWithCoverage(tool, roots: [root])
+                #expect(loaded.events.count == 1)
+                #expect(loaded.events.first?.tool == tool)
+                #expect(loaded.events.first?.total == 12)
+                #expect(loaded.undatedEventCount == 0)
+            }
+        }
+    }
+
+    @Test(.enabled(if: geteuid() != 0, "Requer usuario sem privilegios de root."))
+    func unreadableUsageDirectoriesStillFail() throws {
+        try withBlockedDirectory("sessions") { source, _ in
+            #expect(throws: (any Error).self) {
+                try UsageCache.currentStamps(roots: { $0 == .agy ? [source] : [] })
+            }
+            #expect(throws: (any Error).self) {
+                try ExtraJSONLLoader.loadWithCoverage(.agy, roots: [source])
+            }
+        }
+    }
+
+    @Test(.enabled(if: geteuid() != 0, "Requer usuario sem privilegios de root."))
+    func codexKeepsDirectoriesExcludedOnlyByGenericLoaders() throws {
+        try withBlockedDirectory("plugins") { source, _ in
+            #expect(throws: (any Error).self) {
+                try UsageCache.currentStamps(roots: { $0 == .codex ? [source] : [] })
+            }
+            try FileManager.default.setAttributes(
+                [.posixPermissions: 0o700], ofItemAtPath: source.appendingPathComponent("plugins").path
+            )
+            let files = try FileWalker.filesChecked(in: source, extensions: ["jsonl"])
+            let stamps = try UsageCache.currentStamps(roots: { $0 == .codex ? [source] : [] })
+            #expect(files.count == 2)
+            #expect(Set(files.map(\.path)) == Set(stamps.keys))
+        }
+    }
+
     private struct SourceCase {
         let tool: ToolID
         let directory: String

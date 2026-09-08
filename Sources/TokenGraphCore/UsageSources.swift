@@ -2,6 +2,15 @@ import Foundation
 
 // Compartilhado pelos carregadores e pelos stamps do cache.
 enum UsageSources {
+    static func excludedDirectories(for tool: ToolID) -> Set<String> {
+        switch tool {
+        case .claude, .codex, .piCLI, .qwen, .grok, .gemini, .zcode, .hermes, .opencode, .cursor:
+            []
+        default:
+            ExtraJSONLLoader.excludedDirectories
+        }
+    }
+
     static func extensions(for tool: ToolID) -> Set<String> {
         switch tool {
         case .claude, .codex, .piCLI, .qwen, .grok: ["jsonl"]
