@@ -3,6 +3,37 @@ import Testing
 @testable import TokenGraphCore
 
 extension AggregationTests {
+    @Test(arguments: ["UTC", "America/New_York"])
+    func dailyHeatmapPreservesPartialFirstDay(timeZone: String) throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: timeZone))
+        let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 1, day: 2, hour: 10)))
+        let nextDay = try #require(calendar.date(byAdding: .day, value: 1, to: start))
+        let end = try #require(calendar.date(byAdding: .day, value: 100, to: start))
+        let events = [
+            TokenEvent(date: start.addingTimeInterval(60), tool: .codex, input: 10, output: 0, total: 10),
+            TokenEvent(date: nextDay, tool: .codex, input: 20, output: 0, total: 20),
+            TokenEvent(date: start.addingTimeInterval(-60), tool: .codex, input: 100, output: 0, total: 100),
+            TokenEvent(date: end.addingTimeInterval(60), tool: .codex, input: 200, output: 0, total: 200),
+            TokenEvent(date: start, tool: .claude, input: 400, output: 0, total: 400)
+        ]
+        let range = start...end
+        let grid = Aggregation.heatmapCells(events: events, range: range, tools: [.codex], calendar: calendar)
+        let total = Aggregation.totals(events: events, range: range, tools: [.codex]).total
+        let firstDate = calendar.startOfDay(for: start)
+        let nextDate = calendar.startOfDay(for: nextDay)
+        #expect(grid.rows == 7)
+        #expect(grid.cells.first { $0.date == firstDate }?.tokens == 10)
+        #expect(grid.cells.first { $0.date == nextDate }?.tokens == 20)
+        #expect(grid.max == 20)
+        #expect(total == 30)
+        #expect(grid.cells.reduce(0) { $0 + max(0, $1.tokens) } == total)
+        let buckets = Aggregation.buckets(events: events, range: range, tools: [.codex], calendar: calendar)
+        #expect(buckets.first?.date == start)
+    }
+}
+
+extension AggregationTests {
     @Test func heatmapUsesSquareCells() {
         let wide = HeatmapLayout.cell(availableWidth: 1800, availableHeight: 320, columns: 53, rows: 7)
         #expect(wide.width == wide.height)
