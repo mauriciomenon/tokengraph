@@ -266,9 +266,15 @@ extension StoreIntegrityTests {
         let encoded = try JSONEncoder().encode(old)
         let legacy = try JSONDecoder().decode(UsageSnapshot.self, from: encoded)
         var refreshIO = UsageRefreshIO()
-        refreshIO.loadCache = { legacy }
+        refreshIO.loadCache = {
+            dispatchPrecondition(condition: .notOnQueue(.main))
+            return legacy
+        }
         refreshIO.size = { 0 }
-        refreshIO.stamps = { throw CocoaError(.fileReadNoPermission) }
+        refreshIO.stamps = {
+            dispatchPrecondition(condition: .notOnQueue(.main))
+            throw CocoaError(.fileReadNoPermission)
+        }
         refreshIO.save = { _ in Issue.record("Falha de stamps nao deve gravar cache legado") }
         refreshIO.load = { tool, _, _, _ in
             Issue.record("Falha de stamps nao deve carregar fontes")
@@ -280,6 +286,8 @@ extension StoreIntegrityTests {
         await store.bootstrap()
         #expect(store.events == old.events)
         #expect(store.statuses.count == ToolID.allCases.count)
+        #expect(store.diskSnapshot?.statuses != nil)
+        #expect(store.diskSnapshot?.version == old.version)
         let status = try #require(store.statuses.first { $0.tool == .codex })
         #expect(status.available)
         #expect(status.eventCount == 1)
@@ -288,6 +296,33 @@ extension StoreIntegrityTests {
         #expect(status.total == 19)
         #expect(store.loadedFromCache)
         #expect(store.lastDiskRead == old.savedAt)
+        #expect(!store.isRefreshingDisk)
+        #expect(store.lastError?.contains("verificar fontes") == true)
+    }
+
+    @Test @MainActor func stampFailureWithoutCachePreparesEmptyStatuses() async throws {
+        var refreshIO = UsageRefreshIO()
+        refreshIO.loadCache = { nil }
+        refreshIO.size = { 0 }
+        refreshIO.stamps = {
+            dispatchPrecondition(condition: .notOnQueue(.main))
+            throw CocoaError(.fileReadNoPermission)
+        }
+        refreshIO.save = { _ in Issue.record("Falha de stamps nao deve gravar cache") }
+        refreshIO.load = { tool, _, _, _ in
+            Issue.record("Falha de stamps nao deve carregar fontes")
+            return UsageLoadResult(events: [], status: ToolStatus(tool: tool, available: false, eventCount: 0),
+                                   fileRanges: [:])
+        }
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.refreshIO = refreshIO
+        await store.bootstrap()
+        let prepared = try #require(store.diskSnapshot?.statuses)
+        #expect(prepared.count == ToolID.allCases.count)
+        #expect(prepared.allSatisfy { $0.eventCount == 0 && $0.input == 0 && $0.output == 0 && $0.total == 0 })
+        #expect(store.statuses.count == prepared.count)
+        #expect(store.events.isEmpty)
+        #expect(store.loadedFromCache)
         #expect(!store.isRefreshingDisk)
         #expect(store.lastError?.contains("verificar fontes") == true)
     }

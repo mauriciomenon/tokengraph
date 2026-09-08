@@ -8,7 +8,7 @@ extension UsageStore {
         await loadSnapshotIfNeeded()
         if let cache = diskSnapshot {
             events = cache.events
-            statuses = cache.statuses ?? UsageStore.makeStatuses(from: cache.events)
+            statuses = cache.statuses ?? []
             loadedFromCache = true
             lastDiskRead = cache.savedAt
             seedPanelsIfNeeded()
@@ -19,7 +19,14 @@ extension UsageStore {
     private func loadSnapshotIfNeeded() async {
         guard !didLoadSnapshot else { return }
         let refresh = refreshIO
-        diskSnapshot = await Task.detached(priority: .userInitiated) { refresh.loadCache() }.value
+        diskSnapshot = await Task.detached(priority: .userInitiated) {
+            guard var snapshot = refresh.loadCache() else { return nil as UsageSnapshot? }
+            if snapshot.statuses == nil {
+                dispatchPrecondition(condition: .notOnQueue(.main))
+                snapshot.statuses = UsageStore.makeStatuses(from: snapshot.events)
+            }
+            return snapshot
+        }.value
         didLoadSnapshot = true
     }
 
@@ -37,13 +44,19 @@ extension UsageStore {
         let previous = diskSnapshot
         let refresh = refreshIO
         let outcome = await Task.detached(priority: .userInitiated) {
+            var result: RefreshOutcome
             do {
-                return UsageRefresh.run(previous: previous, stamps: try refresh.stamps(), force: force,
+                result = UsageRefresh.run(previous: previous, stamps: try refresh.stamps(), force: force,
                                         refreshRemote: refreshRemote, now: started, io: refresh)
             } catch {
-                return RefreshOutcome(snapshot: previous ?? UsageSnapshot(savedAt: started, stamps: [:], events: []),
+                result = RefreshOutcome(snapshot: previous ?? UsageSnapshot(savedAt: started, stamps: [:], events: []),
                     fromCache: true, cacheError: "Falha ao verificar fontes: \(error.localizedDescription)")
             }
+            if result.snapshot.statuses == nil {
+                dispatchPrecondition(condition: .notOnQueue(.main))
+                result.snapshot.statuses = UsageStore.makeStatuses(from: result.snapshot.events)
+            }
+            return result
         }.value
         diskSnapshot = outcome.snapshot
         if preset != .custom {
@@ -58,7 +71,7 @@ extension UsageStore {
             clearAggregationCaches()
         }
         lastError = outcome.cacheError
-        statuses = outcome.snapshot.statuses ?? UsageStore.makeStatuses(from: outcome.snapshot.events)
+        statuses = outcome.snapshot.statuses ?? []
         loadedFromCache = outcome.fromCache
         lastDiskRead = outcome.snapshot.savedAt
         seedPanelsIfNeeded()
