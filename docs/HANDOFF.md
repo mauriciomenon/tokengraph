@@ -2,6 +2,14 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.29
+
+- 0.29.0, build 20: correcoes de DST, corte de modelos, fontes Gemini/Qwen e edicoes durante bootstrap. Relatorio: [VALIDACAO_0.29.md](VALIDACAO_0.29.md).
+- Eventos do periodo aparecem no inventario; eventos no disco permanecem no tooltip. Contagem e totais compartilham o passe memoizado.
+- Preservar acesso explicito ao historico de nao instaladas e permitir desligar ferramentas sem consumo. Aparencia esmaecida nao implica bloqueio do historico.
+- Bootstrap Cursor conserva TTL de 300s da 0.20; refreshRemote=false nao proibe carregamento quando o cache expirou. Nao aplicar a sugestao dos bots que muda esse contrato.
+- Usuario autorizou commits locais desta rodada, mas proibiu push ate nova autorizacao. Nenhum merge autorizado.
+
 ## O que é
 
 App macOS (SwiftUI / SPM) para visualizar uso de tokens. Le historicos locais e consulta a API autenticada do Cursor. Mostra heatmap, linhas, barras, acumulado e modelos.

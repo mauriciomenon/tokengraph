@@ -3,6 +3,20 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.29.0] - 2026-09-08
+
+### Corrigido
+
+- Series densas nao repetem o limite inferior na hora de outono; eixo conserva inicio parcial na primavera.
+- Corte de 1% por modelo considera TOTAL das ferramentas e periodo, inclusive eventos sem modelo.
+- Gemini aceita somente arquivos de sessao diretamente em chats; Qwen preserva precedencia API com zero e informa sessao invalida.
+- Edicoes individuais e coletivas de paineis sobrevivem ao bootstrap; ativacao do periodo proprio recalcula datas relativas.
+- Inventario mostra eventos do periodo pelo mesmo passe dos totais e esmaece ferramentas nao instaladas ou sem consumo.
+- Heatmap multidia conserva dd/MM; erros de cores em Settings usam AppTheme.
+- Teste de persistencia usa destino temporario; cobertura inclui transicoes DST, limites de periodo e fontes invalidas.
+
+Validacao: [relatorio 0.29](docs/VALIDACAO_0.29.md). Commits locais, sem push nesta rodada.
+
 ## [0.28.0] - 2026-09-08
 
 ### Corrigido

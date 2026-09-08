@@ -4,7 +4,7 @@ Aplicativo macOS para acompanhar consumo de tokens: mapa de calor, linhas, barra
 
 Le historicos locais e consulta autenticada ao Cursor. Interface em portugues do Brasil, periodo inicial de uma semana e totais IN, OUT e TOTAL.
 
-Versao **0.28.0**, build **19**. Enumeracao tolera fontes removidas; indicadores de caches legados sao preparados em segundo plano. Deteccao de zcode e agrupamento preservados. [Validacao e revisao](docs/VALIDACAO_0.28.md).
+Versao **0.29.0**, build **20**. Correcoes de DST, corte de modelos, importacao Gemini/Qwen e preservacao de edicoes de paineis. Inventario mostra eventos do periodo. [Validacao e revisao](docs/VALIDACAO_0.29.md).
 
 ## Requisitos
 

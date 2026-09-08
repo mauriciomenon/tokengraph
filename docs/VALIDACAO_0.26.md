@@ -4,7 +4,7 @@
 
 ## Solicitacao original
 
-Corrigir os problemas encontrados na revisao preparatoria e repetir o levantamento do PR com evidencia suficiente para avaliar estabilidade. Concluir a correcao de autoria autorizada no GitLab do repositorio SSA Qt.
+Corrigir os problemas encontrados na revisao preparatoria e repetir o levantamento do PR com evidencia suficiente para avaliar estabilidade.
 
 ## Implementacao
 
@@ -48,6 +48,5 @@ Status: correcoes entregues e validacao local aprovada dentro do escopo exercita
 - Concluir verificacao visual do bundle final apos desbloqueio do Mac.
 - Repetir CodeRabbit quando a conexao do servico estiver disponivel e triar qualquer achado novo antes de aprovar o PR.
 - Nao ha workflow de CI versionado; testes locais nao equivalem a CI remoto aprovado. Intel permanece fora do escopo por pedido do usuario; Windows/Linux nao sao suportados pela interface atual.
-- A autoria das quatro referencias do repositorio SSA Qt foi restaurada no GitLab por SSH, com hashes iguais aos do GitHub. A permissao temporaria de force push foi removida e a protecao persistida foi conferida. A lista Contributors do GitHub ainda pode depender da atualizacao do cache do servico.
 
 Pendencias permanentes: [RECOVERY_BACKLOG.md](../RECOVERY_BACKLOG.md).
