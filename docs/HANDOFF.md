@@ -200,3 +200,10 @@ open TokenGraph.app
 - Historico e consumo continuam separados da deteccao do programa. A ausencia de tokens no periodo nao remove um programa instalado do seu grupo.
 - Correspondencias de bundles devem respeitar a identidade da ferramenta; nao inferir instalacao de CLI apenas pelo nome parecido de outro aplicativo.
 - Relatorio: [VALIDACAO_0.27.md](VALIDACAO_0.27.md).
+
+## Recarga e revisao final 0.28
+
+- Tolerancia a fonte removida cobre tanto a enumeracao quanto a coleta posterior de stamps. Omitir somente inexistencia comprovada; erros reais continuam propagados.
+- Snapshots sem status devem ser normalizados na tarefa de fundo, antes de chegar ao MainActor. Nao voltar a percorrer eventos ou consultar presenca em disco no fallback da interface.
+- Testes de remocao usam operacoes reais em diretorios temporarios, com ponto de leitura injetado para evitar corridas aleatorias.
+- Relatorio: [VALIDACAO_0.28.md](VALIDACAO_0.28.md).

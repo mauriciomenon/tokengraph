@@ -3,6 +3,16 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.28.0] - 2026-09-08
+
+### Corrigido
+
+- Enumeracao ignora somente arquivos ou diretorios comprovadamente removidos durante o percurso, preservando erros reais de permissao e IO.
+- Indicadores de snapshots legados e de falhas de recarga sao preparados na tarefa de fundo antes de atualizar a interface.
+- Testes reproduzem remocoes nas duas etapas da enumeracao, preservacao de fontes saudaveis e falha de leitura sem cache.
+
+Validacao e parecer preparatorio do PR: [relatorio 0.28](docs/VALIDACAO_0.28.md).
+
 ## [0.27.0] - 2026-09-08
 
 ### Corrigido
