@@ -22,6 +22,7 @@ App macOS (SwiftUI / SPM) para visualizar uso de tokens. Le historicos locais e 
 
 ## Remotes e publicação
 
+- Todo pedido de push abrange GitHub e GitLab por SSH, salvo excecao explicita. Conferir o hash da branch nos dois remotos antes de concluir.
 - GitHub: `git@github.com:mauriciomenon/tokengraph.git` (remoto `github`)
 - GitLab: `git@gitlab.com:mauricio.menon/tokengrafos.git` (remoto `gitlab`)
 - Push e tags **só por SSH**. Não usar `gh` nem `glab`. OAuth só como último recurso.
