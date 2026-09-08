@@ -93,9 +93,10 @@ private struct RefreshState {
             || (tool == .codex
                 && (invalidIndex || cache?.fileRanges == nil
             || cache?.failedTools.contains(ToolID.codex.rawValue) == true))
-        let reuse = !toolForce && cache.map {
+        let deferRemoteCursor = tool == .cursor && !refreshRemote && !force
+        let reuse = deferRemoteCursor || (!toolForce && cache.map {
             UsageCache.canReuseTool(tool, snapshot: $0, stamps: stamps, now: now)
-        } == true && oldStatus != nil
+        } == true && oldStatus != nil)
         let loaded = reuse ? nil : storage.load(tool, cache, stamps, toolForce)
         var status = loaded?.status ?? oldStatus!
         let preserve = reuse || status.warning != nil
