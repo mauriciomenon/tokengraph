@@ -128,6 +128,13 @@ public enum AppTheme: String, CaseIterable, Identifiable, Codable, Equatable, Se
         }
     }
 
+    public var errorColor: Color {
+        switch self {
+        case .light, .gruvboxLight, .githubLight, .solarizedLight, .catppuccinLatte: return Color(hex: 0xB91C1C)
+        default: return Color(hex: 0xF87171)
+        }
+    }
+
     /// Rampa do heatmap quando o painel está em "Cores das ferramentas" com várias ferramentas.
     public func heatmapSteps(for scheme: ColorScheme) -> [Color] {
         if self == .system {
