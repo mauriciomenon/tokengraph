@@ -3,6 +3,16 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.27.0] - 2026-09-08
+
+### Corrigido
+
+- ZCode.app passa a ser reconhecido como programa instalado, mantendo zcode no grupo de instaladas mesmo sem comando zcode no PATH.
+- OpenCode.app, Devin.app e MiniMax Code.app, com identidade local confirmada, tambem passam a ser reconhecidos pelo inventario.
+- Testes cobrem deteccao do bundle, agrupamento com e sem consumo e historico disponivel sem programa instalado.
+
+Validacao e limites: [relatorio 0.27](docs/VALIDACAO_0.27.md).
+
 ## [0.26.0] - 2026-09-08
 
 ### Corrigido

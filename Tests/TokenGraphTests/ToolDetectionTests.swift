@@ -3,6 +3,73 @@ import Testing
 @testable import TokenGraphCore
 
 struct ToolDetectionTests {
+    @Test @MainActor func desktopApplicationsKeepDistinctToolIdentity() async {
+        let directory = URL(fileURLWithPath: "/fixture/Applications")
+        let applications: [ToolID: String] = [
+            .opencode: "OpenCode.app", .devin: "Devin.app", .minimax: "MiniMax Code.app"
+        ]
+        let existing = Set(applications.values.map {
+            directory.appendingPathComponent($0 + "/Contents/Info.plist").path
+        })
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        await store.refreshToolDetection {
+            ToolDetection.scan(
+                roots: [:], executableDirectories: [], applicationDirectories: [directory],
+                exists: { existing.contains($0) }, executable: { _ in false }
+            )
+        }
+        #expect(Set(store.toolGroups(range: store.range).installed) == Set(applications.keys))
+        #expect(!store.isToolInstalled(.windsurf))
+        for (tool, name) in applications {
+            #expect(store.toolDetections.first { $0.tool == tool }?.programPaths
+                    == [directory.appendingPathComponent(name).path])
+        }
+    }
+
+    @Test(arguments: ["/Applications", "/fixture/Applications"])
+    @MainActor func zcodeApplicationBelongsToInstalledGroup(directory: String) async throws {
+        let application = directory + "/ZCode.app"
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.events = [TokenEvent(date: store.range.lowerBound, tool: .zcode, input: 12, output: 7, total: 19)]
+        await store.refreshToolDetection {
+            ToolDetection.scan(
+                roots: [:], executableDirectories: [],
+                applicationDirectories: [URL(fileURLWithPath: directory)],
+                exists: { $0 == application + "/Contents/Info.plist" }, executable: { _ in false }
+            )
+        }
+        let detection = try #require(store.toolDetections.first { $0.tool == .zcode })
+        #expect(detection.programPaths == [application])
+        #expect(detection.dataPaths.isEmpty)
+        #expect(store.isToolInstalled(.zcode))
+        #expect(store.isToolEnabled(.zcode))
+        #expect(store.toolGroups(range: store.range).installed == [.zcode])
+        #expect(!store.toolGroups(range: store.range).other.contains(.zcode))
+        #expect(store.periodInventoryByTool[.zcode]?.total == 19)
+        store.events = []
+        #expect(store.isToolInstalled(.zcode))
+        #expect(store.toolGroups(range: store.range).installed == [.zcode])
+        #expect(!store.isToolEnabled(.zcode))
+    }
+
+    @Test @MainActor func zcodeHistoryWithoutApplicationRemainsAvailable() async {
+        let root = "/fixture/.zcode/cli/agents"
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.events = [TokenEvent(date: store.range.lowerBound, tool: .zcode, input: 12, output: 7, total: 19)]
+        await store.refreshToolDetection {
+            ToolDetection.scan(
+                roots: [.zcode: [URL(fileURLWithPath: root)]], executableDirectories: [],
+                applicationDirectories: [URL(fileURLWithPath: "/fixture/Applications")],
+                exists: { $0 == root }, executable: { _ in false }
+            )
+        }
+        #expect(!store.isToolInstalled(.zcode))
+        #expect(store.isToolEnabled(.zcode))
+        #expect(store.toolGroups(range: store.range).installed.isEmpty)
+        #expect(store.toolGroups(range: store.range).other.contains(.zcode))
+        #expect(store.periodInventoryByTool[.zcode]?.total == 19)
+    }
+
     @Test func dataDoesNotImplyInstalledProgram() throws {
         let path = "/fixture/.codex/sessions"
         let results = ToolDetection.scan(

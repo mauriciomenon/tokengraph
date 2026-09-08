@@ -4,7 +4,7 @@ Aplicativo macOS para acompanhar consumo de tokens: mapa de calor, linhas, barra
 
 Le historicos locais e consulta autenticada ao Cursor. Interface em portugues do Brasil, periodo inicial de uma semana e totais IN, OUT e TOTAL.
 
-Versao **0.26.0**, build **17**. Recarga preserva indicadores de caches antigos, tolera fontes removidas e evita diretorios excluidos. Heatmap diario conserva os tokens do primeiro dia parcial. [Validacao e revisao do PR](docs/VALIDACAO_0.26.md).
+Versao **0.27.0**, build **18**. ZCode.app reconhecido como instalado, com zcode no grupo correto das ferramentas. [Validacao da deteccao](docs/VALIDACAO_0.27.md).
 
 ## Requisitos
 

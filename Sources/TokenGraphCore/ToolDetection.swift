@@ -41,7 +41,7 @@ public struct ToolDetection: Identifiable, Sendable {
                 commandNames(for: tool).map { directory.appendingPathComponent($0).path }
             }.filter(executable)
             let applications = applicationDirectories.flatMap { directory in
-                applicationNames(for: tool).map { directory.appendingPathComponent($0) }
+                (applicationNames[tool] ?? []).map { directory.appendingPathComponent($0) }
             }.filter { exists($0.appendingPathComponent("Contents/Info.plist").path) }.map(\.path)
             return ToolDetection(tool: tool, dataPaths: Array(Set(data)).sorted(),
                                  programPaths: Array(Set(commands + applications)).sorted())
@@ -62,15 +62,16 @@ public struct ToolDetection: Identifiable, Sendable {
         }
     }
 
-    private static func applicationNames(for tool: ToolID) -> [String] {
-        switch tool {
-        case .codex: ["Codex.app"]
-        case .cursor: ["Cursor.app"]
-        case .vscode: ["Visual Studio Code.app"]
-        case .windsurf: ["Windsurf.app"]
-        case .kiro: ["Kiro.app"]
-        case .ccswitch: ["CC Switch.app", "CCSwitch.app"]
-        default: []
-        }
-    }
+    private static let applicationNames: [ToolID: [String]] = [
+        .codex: ["Codex.app"],
+        .opencode: ["OpenCode.app"],
+        .devin: ["Devin.app"],
+        .minimax: ["MiniMax Code.app"],
+        .cursor: ["Cursor.app"],
+        .vscode: ["Visual Studio Code.app"],
+        .windsurf: ["Windsurf.app"],
+        .kiro: ["Kiro.app"],
+        .ccswitch: ["CC Switch.app", "CCSwitch.app"],
+        .zcode: ["ZCode.app"]
+    ]
 }
