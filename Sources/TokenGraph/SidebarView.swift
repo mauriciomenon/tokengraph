@@ -228,7 +228,7 @@ struct SidebarToolsSection: View {
                 Text("Outras ferramentas")
                     .foregroundStyle(.secondary)
                 ForEach(groups.other) { tool in
-                    toolRow(tool, eventCount: counts[tool] ?? 0)
+                    toolRow(tool, eventCount: counts[tool] ?? 0, isInstalled: false)
                 }
             }
             if expansion == .compact, groups.installed.count > 4 {
@@ -254,7 +254,7 @@ struct SidebarToolsSection: View {
         }
     }
 
-    private func toolRow(_ tool: ToolID, eventCount: Int) -> some View {
+    private func toolRow(_ tool: ToolID, eventCount: Int, isInstalled: Bool = true) -> some View {
         let enabled = store.isToolEnabled(tool)
         let color = Palette.color(for: tool, settings: store.settings)
         let period = store.periodInventoryByTool[tool] ?? TokenTotals()
@@ -267,7 +267,7 @@ struct SidebarToolsSection: View {
             .toggleStyle(.switch)
             .controlSize(.mini)
             .tint(color)
-            .disabled(!store.isToolAvailable(tool))
+            .disabled(!isInstalled || period.total <= 0)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(tool.title).lineLimit(1)
@@ -277,6 +277,9 @@ struct SidebarToolsSection: View {
                         .fixedSize()
                 }
                 Text("IN \(compact(period.input))  |  OUT \(compact(period.output))")
+                  Text("\(eventCount.formatted(.number)) eventos")
+                      .font(.caption)
+                      .foregroundStyle(.secondary)
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
             }

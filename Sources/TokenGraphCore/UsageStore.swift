@@ -151,7 +151,7 @@ public final class UsageStore {
     }
 
     public func setToolEnabled(_ tool: ToolID, enabled: Bool) {
-        guard isToolAvailable(tool) else { return }
+        guard isToolAvailable(tool), (inventoryByTool(range: range)[tool]?.total ?? 0) > 0 else { return }
         pushUndo()
         settings.disabledTools.removeAll { $0 == tool.rawValue }
         settings.enabledTools.removeAll { $0 == tool.rawValue }
