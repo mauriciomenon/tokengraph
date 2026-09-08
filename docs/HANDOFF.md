@@ -182,3 +182,12 @@ open TokenGraph.app
 - Views de graficos separadas em HeatmapView, TimeCharts, ModelCharts e ChartSupport. Preservar controles e identidade dos paineis.
 - AGENTS.md e configuracoes de assistentes sao locais, ignorados; contratos do produto e validacoes continuam em docs.
 - Validacao Intel excluida por pedido do usuario. Relatorio: [VALIDACAO_0.25.md](VALIDACAO_0.25.md).
+
+## Correcao de recarga 0.26
+
+- A coleta de stamps omite somente fontes comprovadamente removidas apos a enumeracao. Falhas reais de metadados continuam visiveis e preservam o snapshot anterior.
+- Quando um snapshot legado nao possui status, bootstrap e resultado da recarga derivam contagens e totais dos eventos preservados.
+- Poda de diretorios deve usar a mesma politica de selecao nos stamps e carregadores genericos, sem excluir diretorios aceitos por carregadores dedicados.
+- Heatmap diario associa buckets ao inicio do dia no calendario usado. Buckets dos outros graficos continuam recortados ao inicio efetivo do periodo.
+- Novos testes devem continuar isolando cache, preferencias e fontes reais. Nao ocultar erros para tolerar rotacao de arquivos.
+- Parecer do PR deve considerar todo o diff de `master` para `dev`, alem dos testes do ultimo patch. Relatorio: [VALIDACAO_0.26.md](VALIDACAO_0.26.md).

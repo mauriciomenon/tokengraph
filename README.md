@@ -4,7 +4,7 @@ Aplicativo macOS para acompanhar consumo de tokens: mapa de calor, linhas, barra
 
 Le historicos locais e consulta autenticada ao Cursor. Interface em portugues do Brasil, periodo inicial de uma semana e totais IN, OUT e TOTAL.
 
-Versao **0.25.0**, build **16**. SwiftLint sem erros ou avisos; cache do heatmap reutilizado entre larguras com a mesma grade. [Validacao e desempenho](docs/VALIDACAO_0.25.md).
+Versao **0.26.0**, build **17**. Recarga preserva indicadores de caches antigos, tolera fontes removidas e evita diretorios excluidos. Heatmap diario conserva os tokens do primeiro dia parcial. [Validacao e revisao do PR](docs/VALIDACAO_0.26.md).
 
 ## Requisitos
 
@@ -12,7 +12,7 @@ Versao **0.25.0**, build **16**. SwiftLint sem erros ou avisos; cache do heatmap
 - Xcode com Swift 6.2 ou superior e componentes SwiftUI/Charts.
 - Swift Package Manager. SwiftLint e ShellCheck para verificacao local.
 
-A rodada 0.25 foi validada em Apple Silicon. Execucao Intel ficou fora do escopo por decisao do usuario. A interface atual nao suporta Windows ou Linux.
+A validacao desta rodada usa Apple Silicon. Execucao Intel permanece fora do escopo por decisao do usuario. A interface atual nao suporta Windows ou Linux.
 
 ## Compilar e executar
 

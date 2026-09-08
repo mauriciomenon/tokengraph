@@ -3,6 +3,18 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.26.0] - 2026-09-08
+
+### Corrigido
+
+- Fonte removida entre enumeracao e leitura de metadados deixa de abortar a recarga inteira. Erros reais de leitura continuam sendo propagados.
+- Cache legado sem status preserva contagens e totais do inventario quando a verificacao das fontes falha.
+- Diretorios excluidos das fontes genericas deixam de ser percorridos; falhas nesses diretorios nao bloqueiam a recarga de fontes validas.
+- Heatmap diario conserva os tokens do primeiro dia quando o periodo comeca depois de meia-noite, sem alterar o recorte dos outros graficos.
+- Testes de regressao cobrem desaparecimento de arquivo, permissao negada e recuperacao dos indicadores do cache legado.
+
+Validacao, revisao do diff completo e limites: [relatorio 0.26](docs/VALIDACAO_0.26.md).
+
 ## [0.25.0] - 2026-09-07
 
 ### Corrigido
