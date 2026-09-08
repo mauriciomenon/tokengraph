@@ -199,6 +199,35 @@ struct SourceSelectionTests {
         }
     }
 
+    @Test(arguments: [false, true])
+    func geminiSelecionaSomenteSessoesDiretasEmChats(rootIsTmp: Bool) throws {
+        try withSourceDirectory { root in
+            let source = rootIsTmp ? root.appendingPathComponent("tmp") : root
+            let prefix = rootIsTmp ? "p/chats/" : "tmp/p/chats/"
+            let valid = source.appendingPathComponent(prefix + "session-valid.json")
+            let rejected = ["session-dir/metadata.json", "session-dir/session-nested.json",
+                            "other.json", "session-wrong.jsonl"]
+            for path in rejected {
+                let file = source.appendingPathComponent(prefix + path)
+                try FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
+                                                        withIntermediateDirectories: true)
+                try Data("[]".utf8).write(to: file)
+                #expect(!UsageSources.accepts(file, tool: .gemini, in: source))
+            }
+            let object: [String: Any] = ["sessionId": "valid", "messages": [
+                ["id": "one", "type": "gemini", "timestamp": "2026-09-01T12:00:00Z",
+                 "tokens": ["input": 10, "output": 2, "total": 12]]
+            ]]
+            try JSONSerialization.data(withJSONObject: object).write(to: valid)
+            #expect(UsageSources.accepts(valid, tool: .gemini, in: source))
+            let stamps = try UsageCache.currentStamps(roots: { $0 == .gemini ? [source] : [] })
+            let paths = Set(stamps.keys.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path })
+            #expect(paths == [valid.resolvingSymlinksInPath().path])
+            let events = try GeminiLoader.load(root: source)
+            #expect(events.map(\.total) == [12])
+        }
+    }
+
     @Test func directDatabasesAndOutsideRoots() {
         for (tool, path) in [
             (ToolID.zcode, "/source-selection/db.sqlite"), (.hermes, "/source-selection/state.db"),

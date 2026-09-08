@@ -44,7 +44,8 @@ enum UsageSources {
             return root.lastPathComponent == "sessions" && file.lastPathComponent == "updates.jsonl"
         case .gemini:
             return (root.lastPathComponent == "tmp" || relative.first == "tmp")
-                && ("/" + relative.joined(separator: "/")).contains("/chats/session-")
+                && file.deletingLastPathComponent().lastPathComponent == "chats"
+                && file.lastPathComponent.hasPrefix("session-")
         case .opencode:
             return (ext == "db" && relative.count == 1 && file.lastPathComponent.hasPrefix("opencode"))
                 || (ext == "json" && relative.starts(with: ["storage", "message"]))

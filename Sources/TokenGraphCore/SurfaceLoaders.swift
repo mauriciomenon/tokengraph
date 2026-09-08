@@ -12,6 +12,8 @@ private enum SurfaceRecords {
                 let value = try JSONSerialization.jsonObject(with: Data(line.utf8))
                 if let object = JSONValue.object(value) { try body(object) }
             }
+        } catch let error as LoaderError {
+            throw LoaderError.message("\(file.path): \(error.localizedDescription)")
         } catch {
             throw ExtraJSONLLoader.FileError(file: file, underlying: error)
         }
@@ -34,7 +36,9 @@ enum QwenLoader {
         for file in files.sorted(by: { $0.path < $1.path }) {
             guard UsageSources.accepts(file, tool: .qwen, in: root) else { continue }
             try SurfaceRecords.read(file) { object in
-                guard let session = JSONValue.string(object["sessionId"]) else { return }
+                guard let session = JSONValue.string(object["sessionId"]) else {
+                    throw LoaderError.message("Qwen: registro API sem sessionId valido.")
+                }
                 guard JSONValue.int(object["schemaVersion"]) == 1,
                       let id = JSONValue.string(object["id"]) else {
                     incompleteSessions.insert(session)
@@ -45,13 +49,18 @@ enum QwenLoader {
                       let total = JSONValue.int(object["totalTokens"]), total >= 0 else {
                     throw LoaderError.message("Qwen: contagem de tokens invalida.")
                 }
-                guard total > 0 else { return }
-                guard let event = TokenExtractor.event(tool: .qwen, object: object) else {
+                guard total > 0 || (input == 0 && output == 0) else {
+                    throw LoaderError.message("Qwen: TOTAL zero com IN/OUT positivos.")
+                }
+                let event = TokenExtractor.event(tool: .qwen, object: object)
+                guard event != nil || (total == 0 && TokenExtractor.date(from: object) != nil) else {
                     incompleteSessions.insert(session)
                     return
                 }
                 usageSessions.insert(session)
-                if seen.insert(SurfaceRecordID(session: session, record: id)).inserted { events.append(event) }
+                if let event, seen.insert(SurfaceRecordID(session: session, record: id)).inserted {
+                    events.append(event)
+                }
             }
         }
         guard usageSessions.isDisjoint(with: incompleteSessions) else {
