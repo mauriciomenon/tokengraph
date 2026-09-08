@@ -1,0 +1,97 @@
+import Foundation
+
+extension UsageStore {
+    public func bootstrap() async {
+        guard !isRefreshingDisk else { return }
+        isRefreshingDisk = true
+        defer { isRefreshingDisk = false }
+        await loadSnapshotIfNeeded()
+        if let cache = diskSnapshot {
+            events = cache.events
+            statuses = cache.statuses ?? UsageStore.makeStatuses(from: cache.events)
+            loadedFromCache = true
+            lastDiskRead = cache.savedAt
+            seedPanelsIfNeeded()
+        }
+        await performRefresh(force: false, refreshRemote: false)
+    }
+
+    private func loadSnapshotIfNeeded() async {
+        guard !didLoadSnapshot else { return }
+        let refresh = refreshIO
+        diskSnapshot = await Task.detached(priority: .userInitiated) { refresh.loadCache() }.value
+        didLoadSnapshot = true
+    }
+
+    public func refreshFromDisk(force: Bool, refreshRemote: Bool = false) async {
+        guard !isRefreshingDisk else { return }
+        isRefreshingDisk = true
+        defer { isRefreshingDisk = false }
+        await loadSnapshotIfNeeded()
+        await performRefresh(force: force, refreshRemote: refreshRemote)
+    }
+
+    private func performRefresh(force: Bool, refreshRemote: Bool) async {
+        lastError = nil
+        let started = Date()
+        let previous = diskSnapshot
+        let refresh = refreshIO
+        let outcome = await Task.detached(priority: .userInitiated) {
+            do {
+                return UsageRefresh.run(previous: previous, stamps: try refresh.stamps(), force: force,
+                                        refreshRemote: refreshRemote, now: started, io: refresh)
+            } catch {
+                return RefreshOutcome(snapshot: previous ?? UsageSnapshot(savedAt: started, stamps: [:], events: []),
+                    fromCache: true, cacheError: "Falha ao verificar fontes: \(error.localizedDescription)")
+            }
+        }.value
+        diskSnapshot = outcome.snapshot
+        if preset != .custom {
+            let now = Date()
+            customTo = now
+            customFrom = Aggregation.range(preset: preset, from: now, to: now, now: now).lowerBound
+        }
+        slideCustomScalePanels()
+        if !outcome.fromCache || events.isEmpty {
+            events = outcome.snapshot.events
+        } else {
+            clearAggregationCaches()
+        }
+        lastError = outcome.cacheError
+        statuses = outcome.snapshot.statuses ?? []
+        loadedFromCache = outcome.fromCache
+        lastDiskRead = outcome.snapshot.savedAt
+        seedPanelsIfNeeded()
+        recordScan(started: started, usedCache: outcome.fromCache)
+        redraw()
+    }
+
+    private func recordScan(started: Date, usedCache: Bool) {
+        lastScanDuration = Date().timeIntervalSince(started)
+        lastScanUsedCache = usedCache
+        cacheByteCount = refreshIO.size()
+    }
+
+    nonisolated static func makeStatuses(from events: [TokenEvent]) -> [ToolStatus] {
+        var byTool: [ToolID: ToolStatus] = [:]
+        for event in events {
+            var current = byTool[event.tool] ?? ToolStatus(tool: event.tool, available: true, eventCount: 0)
+            current.eventCount += 1
+            current.input += event.input
+            current.output += event.output
+            current.total += event.total
+            byTool[event.tool] = current
+        }
+        return ToolID.allCases.map { tool in
+            let aggregate = byTool[tool] ?? ToolStatus(tool: tool, available: false, eventCount: 0)
+            return ToolStatus(
+                tool: tool,
+                available: aggregate.eventCount > 0 || tool.isPresentOnDisk,
+                eventCount: aggregate.eventCount,
+                input: aggregate.input,
+                output: aggregate.output,
+                total: aggregate.total
+            )
+        }
+    }
+}

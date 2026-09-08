@@ -37,7 +37,7 @@ struct ToolPicker: View {
     }
 
     private func collapsedRow(
-        tools: [ToolID], hasOther: Bool, totals: [ToolID: (input: Int, output: Int, total: Int)]
+        tools: [ToolID], hasOther: Bool, totals: [ToolID: TokenTotals]
     ) -> some View {
         let count = min(tools.count, max(1, Int(max(0, rowWidth - 130) / 220)))
         let hidden = tools.count - count
@@ -60,7 +60,7 @@ struct ToolPicker: View {
     }
 
     private func expandedCard(
-        installed: [ToolID], other: [ToolID], totals: [ToolID: (input: Int, output: Int, total: Int)]
+        installed: [ToolID], other: [ToolID], totals: [ToolID: TokenTotals]
     ) -> some View {
         let tools = expansion == .all ? installed + other : installed
         let columns = max(1, Int((rowWidth - 12) / 218))
@@ -105,17 +105,17 @@ struct ToolPicker: View {
         .background(store.settings.theme.card, in: RoundedRectangle(cornerRadius: 12))
     }
 
-    private func toolChip(_ tool: ToolID, totals: [ToolID: (input: Int, output: Int, total: Int)]) -> some View {
-        let on = selected.contains(tool)
+    private func toolChip(_ tool: ToolID, totals: [ToolID: TokenTotals]) -> some View {
+        let isSelected = selected.contains(tool)
         let available = store.isToolAvailable(tool)
         let globallyOff = !store.isToolEnabled(tool, range: range)
         let usable = available && !globallyOff
         let hasData = (totals[tool]?.total ?? 0) > 0
-        let toolTotals = totals[tool] ?? (0, 0, 0)
+        let toolTotals = totals[tool] ?? TokenTotals(input: 0, output: 0, total: 0)
         let color = Palette.color(for: tool, settings: store.settings)
         return HStack(alignment: .center, spacing: 8) {
             Toggle("Selecionar \(tool.title)", isOn: Binding(
-                get: { on },
+                get: { isSelected },
                 set: { enabled in
                     store.beginChipEdit()
                     if enabled {
@@ -146,7 +146,7 @@ struct ToolPicker: View {
         .padding(.vertical, 5)
         .background(
             RoundedRectangle(cornerRadius: 8)
-                .fill(color.opacity(on ? 0.20 : 0.10))
+                .fill(color.opacity(isSelected ? 0.20 : 0.10))
         )
         .opacity(usable && hasData ? 1 : 0.45)
         .help(chipHelp(tool, available: available, globallyOff: globallyOff))

@@ -8,8 +8,7 @@ struct PersistenceTests {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer {
-            do { try FileManager.default.removeItem(at: directory) }
-            catch { Issue.record(error) }
+            do { try FileManager.default.removeItem(at: directory) } catch { Issue.record(error) }
         }
         let url = directory.appendingPathComponent("usage.db")
         var connection: OpaquePointer?
@@ -21,7 +20,11 @@ struct PersistenceTests {
 
     @Test func walCommitInvalidatesCacheWithoutChangingMainDatabase() throws {
         try withDatabase { url, database in
-            #expect(sqlite3_exec(database, "PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0; CREATE TABLE usage(tokens INTEGER);", nil, nil, nil) == SQLITE_OK)
+            #expect(
+                sqlite3_exec(
+                    database,
+                    "PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0; CREATE TABLE usage(tokens INTEGER);", nil,
+                    nil, nil) == SQLITE_OK)
             let before = try #require(UsageCache.stamp(for: url))
             #expect(sqlite3_exec(database, "INSERT INTO usage VALUES(100);", nil, nil, nil) == SQLITE_OK)
             let after = try #require(UsageCache.stamp(for: url))
@@ -37,7 +40,10 @@ struct PersistenceTests {
 
     @Test func backupStopsOnPersistentLockAndWorksAfterUnlock() throws {
         try withDatabase { url, database in
-            #expect(sqlite3_exec(database, "CREATE TABLE usage(tokens INTEGER); INSERT INTO usage VALUES(100); BEGIN EXCLUSIVE;", nil, nil, nil) == SQLITE_OK)
+            #expect(
+                sqlite3_exec(
+                    database, "CREATE TABLE usage(tokens INTEGER); INSERT INTO usage VALUES(100); BEGIN EXCLUSIVE;",
+                    nil, nil, nil) == SQLITE_OK)
             let start = ContinuousClock.now
             do {
                 _ = try SQLite.onlineBackup(of: url, timeout: .milliseconds(100))
@@ -49,8 +55,9 @@ struct PersistenceTests {
             #expect(sqlite3_exec(database, "ROLLBACK;", nil, nil, nil) == SQLITE_OK)
             let backup = try SQLite.onlineBackup(of: url)
             defer {
-                do { try FileManager.default.removeItem(at: backup.deletingLastPathComponent()) }
-                catch { Issue.record(error) }
+                do { try FileManager.default.removeItem(at: backup.deletingLastPathComponent()) } catch {
+                    Issue.record(error)
+                }
             }
             #expect(try SQLite.query(backup, sql: "SELECT tokens FROM usage").first?["tokens"] == "100")
         }
@@ -86,7 +93,8 @@ struct PersistenceTests {
         try withDatabase { url, _ in
             let file = url.deletingLastPathComponent().appendingPathComponent("session.jsonl")
             try Data("one".utf8).write(to: file)
-            let enumerated = try #require(FileWalker.filesChecked(in: file.deletingLastPathComponent(), extensions: ["jsonl"]).first)
+            let enumerated = try #require(
+                FileWalker.filesChecked(in: file.deletingLastPathComponent(), extensions: ["jsonl"]).first)
             _ = try enumerated.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
             let before = try #require(UsageCache.stamp(for: enumerated))
             try Data("longer content".utf8).write(to: file)
@@ -99,13 +107,22 @@ struct PersistenceTests {
     @Test func stampsExcludeUnconsumedFilesAndIncludeDatabaseWAL() throws {
         try withDatabase { database, _ in
             let root = database.deletingLastPathComponent().resolvingSymlinksInPath()
-            for name in ["session.jsonl", "settings.json", "opencode-main.db", "other.db", "state.db", "state.db-wal", "db.sqlite", "db.sqlite-wal"] {
+            for name in [
+                "session.jsonl", "settings.json", "opencode-main.db", "other.db", "state.db", "state.db-wal",
+                "db.sqlite", "db.sqlite-wal"
+            ] {
                 try Data("test".utf8).write(to: root.appendingPathComponent(name))
             }
             let codex = try UsageCache.currentStamps { $0 == .codex ? [root] : [] }
-            #expect(Set(codex.keys.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }) == [root.appendingPathComponent("session.jsonl").path])
+            #expect(
+                Set(codex.keys.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }) == [
+                    root.appendingPathComponent("session.jsonl").path
+                ])
             let open = try UsageCache.currentStamps { $0 == .opencode ? [root] : [] }
-            #expect(Set(open.keys.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }) == [root.appendingPathComponent("opencode-main.db").path])
+            #expect(
+                Set(open.keys.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }) == [
+                    root.appendingPathComponent("opencode-main.db").path
+                ])
             let hermes = try UsageCache.currentStamps { $0 == .hermes ? [root.appendingPathComponent("state.db")] : [] }
             #expect(hermes.count == 1)
             #expect(hermes.values.first?.walSize == 4)
@@ -113,7 +130,10 @@ struct PersistenceTests {
             #expect(zcode.count == 1)
             #expect(zcode.values.first?.walSize == 4)
             let extra = try UsageCache.currentStamps { $0 == .agy ? [root] : [] }
-            #expect(Set(extra.keys.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }) == [root.appendingPathComponent("session.jsonl").path])
+            #expect(
+                Set(extra.keys.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }) == [
+                    root.appendingPathComponent("session.jsonl").path
+                ])
         }
     }
 
@@ -125,11 +145,12 @@ struct PersistenceTests {
                 "qwen/projects/p/chats/a.jsonl", "qwen/projects/p/ignored.jsonl",
                 "qwen/other/chats/a.jsonl", "qwen/settings.json",
                 "grok/sessions/s/updates.jsonl", "grok/sessions/s/history.jsonl",
-                "grok/memtrace/s/updates.jsonl",
+                "grok/memtrace/s/updates.jsonl"
             ]
             for name in names {
                 let file = root.appendingPathComponent(name)
-                try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try FileManager.default.createDirectory(
+                    at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try Data("test".utf8).write(to: file)
             }
             let stamps = try UsageCache.currentStamps { tool in
@@ -141,7 +162,7 @@ struct PersistenceTests {
             }
             #expect(Set(stamps.keys.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }) == Set([
                 "qwen/usage/token-usage-a.jsonl", "qwen/projects/p/chats/a.jsonl",
-                "grok/sessions/s/updates.jsonl",
+                "grok/sessions/s/updates.jsonl"
             ].map { root.appendingPathComponent($0).path }))
         }
     }
@@ -153,12 +174,15 @@ struct PersistenceTests {
             let legacy = directory.appendingPathComponent("cache.json")
             let date = Date(timeIntervalSince1970: 1_700_000_000.125)
             let events = [
-                TokenEvent(date: date, tool: .codex, model: "modelo-\"\\\n", input: Int.max, output: 0, cache: 7, total: Int.max),
-                TokenEvent(date: date.addingTimeInterval(0.25), tool: .zcode, model: "", input: 1, output: 2, total: 5),
+                TokenEvent(
+                    date: date, tool: .codex, model: "modelo-\"\\\n", input: Int.max, output: 0, cache: 7,
+                    total: Int.max),
+                TokenEvent(date: date.addingTimeInterval(0.25), tool: .zcode, model: "", input: 1, output: 2, total: 5)
             ]
             let stamp = FileStamp(path: "session", size: 1024, mtime: 12.125, walSize: 128, walMtime: 13.25)
             let snapshot = UsageSnapshot(savedAt: date, stamps: ["session": stamp], events: events,
-                                         failedTools: ["cursor"], statuses: [ToolStatus(tool: .cursor, available: false, eventCount: 0, warning: "falha")],
+                failedTools: ["cursor"],
+                statuses: [ToolStatus(tool: .cursor, available: false, eventCount: 0, warning: "falha")],
                                          cursorSavedAt: date, fileRanges: ["session": 0..<1, "empty": 1..<1])
             try UsageCache.save(snapshot, destinations: [binary])
             #expect(try Data(contentsOf: binary).starts(with: Data("bplist00".utf8)))

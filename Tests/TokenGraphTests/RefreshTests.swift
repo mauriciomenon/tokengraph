@@ -7,7 +7,7 @@ struct RefreshTests {
     @Test @MainActor func preferenciasSobrevivemInicializacaoPeloCache() async {
         let settings = AppSettings(defaultColorMode: .ice, defaultBestFit: true, hideZeroTools: false)
         let store = UsageStore(settings: settings, installedTools: [])
-        var injected = io()
+        var injected = refreshIO()
         let cached = snapshot()
         injected.loadCache = { cached }
         store.refreshIO = injected
@@ -59,10 +59,10 @@ struct RefreshTests {
 
     @Test @MainActor func cachedRefreshKeepsFilteredStorage() async {
         let old = snapshot()
-        var io = io()
-        io.loadCache = { old }
+        var refreshIO = refreshIO()
+        refreshIO.loadCache = { old }
         let store = UsageStore(settings: AppSettings(), installedTools: [])
-        store.refreshIO = io
+        store.refreshIO = refreshIO
         await store.bootstrap()
         store.settings.disabledTools = ["claude"]
         let beforeRefresh = store.activeEvents
@@ -87,27 +87,35 @@ struct RefreshTests {
         let events = [event(.claude), event(.codex), event(.codex), event(.cursor)]
         return UsageSnapshot(savedAt: now, stamps: [:], events: events,
                              statuses: ToolID.allCases.map { tool in
-                                 ToolStatus(tool: tool, available: true, eventCount: events.filter { $0.tool == tool }.count)
+                ToolStatus(tool: tool, available: true, eventCount: events.filter { $0.tool == tool }.count)
                              }, cursorSavedAt: now, fileRanges: ["a": 1..<2, "b": 2..<3, "empty": 3..<3])
     }
 
-    private func io() -> UsageRefreshIO {
+    private func refreshIO() -> UsageRefreshIO {
         UsageRefreshIO(loadCache: { nil }, stamps: { [:] }, save: { _ in }, size: { 0 },
                        load: { tool, _, _, _ in
-                           ([], ToolStatus(tool: tool, available: false, eventCount: 0), [:])
+                           UsageLoadResult(
+                               events: [],
+                               status: ToolStatus(tool: tool, available: false, eventCount: 0),
+                               fileRanges: [:]
+                           )
                        })
     }
 
     @Test func remoteRefreshLoadsOnlyCursorAndKeepsIndex() {
         let calls = OSAllocatedUnfairLock(initialState: [ToolID]())
-        var io = io()
-        io.load = { tool, _, _, force in
+        var refreshIO = refreshIO()
+        refreshIO.load = { tool, _, _, force in
             calls.withLock { $0.append(tool) }
             #expect(force)
-            return ([], ToolStatus(tool: tool, available: true, eventCount: 0), [:])
+            return UsageLoadResult(
+                events: [],
+                status: ToolStatus(tool: tool, available: true, eventCount: 0),
+                fileRanges: [:]
+            )
         }
         let result = UsageRefresh.run(previous: snapshot(), stamps: [:], force: false,
-                                      refreshRemote: true, now: now, io: io)
+                                      refreshRemote: true, now: now, io: refreshIO)
         #expect(calls.withLock { $0 } == [.cursor])
         #expect(result.snapshot.fileRanges == snapshot().fileRanges)
         #expect(result.snapshot.events.count == 3)
@@ -118,15 +126,23 @@ struct RefreshTests {
             var old = snapshot()
             old.failedTools = fails ? ["claude", "codex"] : ["claude"]
             let replacement = [event(.claude), event(.claude)]
-            var io = io()
-            io.load = { tool, _, _, _ in
+            var refreshIO = refreshIO()
+            refreshIO.load = { tool, _, _, _ in
                 if tool == .claude {
-                    return (replacement, ToolStatus(tool: tool, available: true, eventCount: 2), [:])
+                    return UsageLoadResult(
+                        events: replacement,
+                        status: ToolStatus(tool: tool, available: true, eventCount: 2),
+                        fileRanges: [:]
+                    )
                 }
-                return ([], ToolStatus(tool: tool, available: false, eventCount: 0, warning: "falha teste"), [:])
+                return UsageLoadResult(
+                    events: [],
+                    status: ToolStatus(tool: tool, available: false, eventCount: 0, warning: "falha teste"),
+                    fileRanges: [:]
+                )
             }
             let result = UsageRefresh.run(previous: old, stamps: [:], force: false,
-                                          refreshRemote: false, now: now, io: io)
+                                          refreshRemote: false, now: now, io: refreshIO)
             #expect(result.snapshot.fileRanges == ["a": 2..<3, "b": 3..<4, "empty": 4..<4])
             #expect(result.snapshot.hasValidFileRanges)
             #expect(result.snapshot.events.count == 5)
@@ -136,16 +152,24 @@ struct RefreshTests {
 
     @Test func relativeRangesShiftAndRemoteFailureDoesNotRenewTTL() {
         let codex = [event(.codex)]
-        var io = io()
-        io.load = { tool, _, _, _ in
+        var refreshIO = refreshIO()
+        refreshIO.load = { tool, _, _, _ in
             if tool == .codex {
-                return (codex, ToolStatus(tool: tool, available: true, eventCount: 1), ["new": 0..<1])
+                return UsageLoadResult(
+                    events: codex,
+                    status: ToolStatus(tool: tool, available: true, eventCount: 1),
+                    fileRanges: ["new": 0..<1]
+                )
             }
-            return ([], ToolStatus(tool: tool, available: false, eventCount: 0, warning: "falha"), [:])
+            return UsageLoadResult(
+                events: [],
+                status: ToolStatus(tool: tool, available: false, eventCount: 0, warning: "falha"),
+                fileRanges: [:]
+            )
         }
         let old = snapshot()
         let result = UsageRefresh.run(previous: old, stamps: [:], force: true,
-                                      refreshRemote: true, now: now.addingTimeInterval(10), io: io)
+                                      refreshRemote: true, now: now.addingTimeInterval(10), io: refreshIO)
         #expect(result.snapshot.fileRanges == ["new": 1..<2])
         #expect(result.snapshot.cursorSavedAt == old.cursorSavedAt)
         #expect(result.snapshot.events.last?.tool == .cursor)
@@ -156,38 +180,55 @@ struct RefreshTests {
         var old = snapshot()
         old.fileRanges = ["bad": 0..<100]
         let calls = OSAllocatedUnfairLock(initialState: [ToolID]())
-        var io = io()
-        io.load = { tool, previous, _, force in
+        var refreshIO = refreshIO()
+        refreshIO.load = { tool, previous, _, force in
             calls.withLock { $0.append(tool) }
             #expect(previous?.fileRanges == nil)
             #expect(force)
-            return ([], ToolStatus(tool: tool, available: true, eventCount: 0), [:])
+            return UsageLoadResult(
+                events: [],
+                status: ToolStatus(tool: tool, available: true, eventCount: 0),
+                fileRanges: [:]
+            )
         }
         let result = UsageRefresh.run(previous: old, stamps: [:], force: false,
-                                      refreshRemote: false, now: now, io: io)
+                                      refreshRemote: false, now: now, io: refreshIO)
         #expect(calls.withLock { $0 } == [.codex])
         #expect(result.cacheError?.contains("invalido") == true)
         #expect(result.snapshot.hasValidFileRanges)
     }
 
+}
+
+extension RefreshTests {
     @Test @MainActor func bootstrapDecodesOnceAndKeepsMemoryAfterSaveFailure() async {
         enum Failure: Error { case save }
         let reads = OSAllocatedUnfairLock(initialState: 0)
         let calls = OSAllocatedUnfairLock(initialState: 0)
         let old = snapshot()
         let fresh = [event(.codex)]
-        var io = io()
-        io.loadCache = { reads.withLock { $0 += 1 }; return old }
-        io.save = { _ in throw Failure.save }
-        io.load = { tool, _, _, _ in
+        var refreshIO = refreshIO()
+        refreshIO.loadCache = { reads.withLock { $0 += 1 }; return old }
+        refreshIO.save = { _ in throw Failure.save }
+        refreshIO.load = { tool, _, _, _ in
             if tool == .codex {
                 let count = calls.withLock { $0 += 1; return $0 }
-                if count == 1 { return (fresh, ToolStatus(tool: tool, available: true, eventCount: 1), ["fresh": 0..<1]) }
+                if count == 1 {
+                    return UsageLoadResult(
+                        events: fresh,
+                        status: ToolStatus(tool: tool, available: true, eventCount: 1),
+                        fileRanges: ["fresh": 0..<1]
+                    )
+                }
             }
-            return ([], ToolStatus(tool: tool, available: false, eventCount: 0, warning: "falha"), [:])
+            return UsageLoadResult(
+                events: [],
+                status: ToolStatus(tool: tool, available: false, eventCount: 0, warning: "falha"),
+                fileRanges: [:]
+            )
         }
         let store = UsageStore(settings: AppSettings(), installedTools: [])
-        store.refreshIO = io
+        store.refreshIO = refreshIO
         await store.bootstrap()
         await store.refreshFromDisk(force: true)
         #expect(store.lastError != nil)
@@ -214,14 +255,18 @@ struct RefreshTests {
         var old = snapshot()
         old.fileRanges = nil
         let calls = OSAllocatedUnfairLock(initialState: [ToolID]())
-        var io = io()
-        io.load = { tool, _, _, force in
+        var refreshIO = refreshIO()
+        refreshIO.load = { tool, _, _, force in
             calls.withLock { $0.append(tool) }
             #expect(force)
-            return ([], ToolStatus(tool: tool, available: false, eventCount: 0), [:])
+            return UsageLoadResult(
+                events: [],
+                status: ToolStatus(tool: tool, available: false, eventCount: 0),
+                fileRanges: [:]
+            )
         }
         let result = UsageRefresh.run(previous: old, stamps: [:], force: false,
-                                      refreshRemote: false, now: now, io: io)
+                                      refreshRemote: false, now: now, io: refreshIO)
         #expect(calls.withLock { $0 } == [.codex])
         #expect(result.snapshot.fileRanges == [:])
     }
@@ -231,15 +276,15 @@ struct RefreshTests {
         let release = DispatchSemaphore(value: 0)
         let reads = OSAllocatedUnfairLock(initialState: 0)
         let old = snapshot()
-        var io = io()
-        io.loadCache = {
+        var refreshIO = refreshIO()
+        refreshIO.loadCache = {
             reads.withLock { $0 += 1 }
             entered.signal()
             #expect(release.wait(timeout: .now() + 5) == .success)
             return old
         }
         let store = UsageStore(settings: AppSettings(), installedTools: [])
-        store.refreshIO = io
+        store.refreshIO = refreshIO
         let task = Task { await store.bootstrap() }
         let started = await withCheckedContinuation { continuation in
             DispatchQueue.global().async {
@@ -258,16 +303,20 @@ struct RefreshTests {
     @Test @MainActor func stampFailurePreservesMemoryAndDoesNotSave() async {
         enum Failure: Error { case scan }
         let old = snapshot()
-        var io = io()
-        io.loadCache = { old }
-        io.stamps = { throw Failure.scan }
-        io.save = { _ in Issue.record("Falha de scan nao deve gravar cache") }
-        io.load = { tool, _, _, _ in
+        var refreshIO = refreshIO()
+        refreshIO.loadCache = { old }
+        refreshIO.stamps = { throw Failure.scan }
+        refreshIO.save = { _ in Issue.record("Falha de scan nao deve gravar cache") }
+        refreshIO.load = { tool, _, _, _ in
             Issue.record("Falha de scan nao deve carregar fontes")
-            return ([], ToolStatus(tool: tool, available: false, eventCount: 0), [:])
+            return UsageLoadResult(
+                events: [],
+                status: ToolStatus(tool: tool, available: false, eventCount: 0),
+                fileRanges: [:]
+            )
         }
         let store = UsageStore(settings: AppSettings(), installedTools: [])
-        store.refreshIO = io
+        store.refreshIO = refreshIO
         await store.bootstrap()
         #expect(store.events == old.events)
         #expect(store.lastError?.contains("verificar fontes") == true)
@@ -277,28 +326,40 @@ struct RefreshTests {
         let old = snapshot()
         let attempts = OSAllocatedUnfairLock(initialState: 0)
         let replacement = [event(.codex)]
-        var io = io()
-        io.load = { tool, _, _, force in
+        var refreshIO = refreshIO()
+        refreshIO.load = { tool, _, _, force in
             if tool == .codex {
                 #expect(force)
                 let attempt = attempts.withLock { $0 += 1; return $0 }
                 if attempt < 3 {
-                    return ([], ToolStatus(tool: tool, available: false, eventCount: 0, warning: "fonte indisponivel"), [:])
+                    return UsageLoadResult(
+                        events: [],
+                        status: ToolStatus(tool: tool, available: false, eventCount: 0, warning: "fonte indisponivel"),
+                        fileRanges: [:]
+                    )
                 }
-                return (replacement, ToolStatus(tool: tool, available: true, eventCount: 1), ["new": 0..<1])
+                return UsageLoadResult(
+                    events: replacement,
+                    status: ToolStatus(tool: tool, available: true, eventCount: 1),
+                    fileRanges: ["new": 0..<1]
+                )
             }
-            return ([], ToolStatus(tool: tool, available: false, eventCount: 0), [:])
+            return UsageLoadResult(
+                events: [],
+                status: ToolStatus(tool: tool, available: false, eventCount: 0),
+                fileRanges: [:]
+            )
         }
         let first = UsageRefresh.run(previous: old, stamps: old.stamps, force: true,
-                                     refreshRemote: false, now: now, io: io)
+                                     refreshRemote: false, now: now, io: refreshIO)
         let second = UsageRefresh.run(previous: first.snapshot, stamps: old.stamps, force: false,
-                                      refreshRemote: false, now: now, io: io)
+                                      refreshRemote: false, now: now, io: refreshIO)
         #expect(second.snapshot.events == old.events.filter { $0.tool == .codex })
         #expect(second.snapshot.hasValidFileRanges)
         #expect(second.snapshot.failedTools == ["codex"])
         #expect(second.snapshot.statuses?.first { $0.tool == .codex }?.warning != nil)
         let third = UsageRefresh.run(previous: second.snapshot, stamps: old.stamps, force: false,
-                                     refreshRemote: false, now: now, io: io)
+                                     refreshRemote: false, now: now, io: refreshIO)
         #expect(attempts.withLock { $0 } == 3)
         #expect(third.snapshot.events == replacement)
         #expect(third.snapshot.failedTools.isEmpty)
@@ -309,22 +370,26 @@ struct RefreshTests {
         var old = snapshot()
         old.version = UsageSnapshot.currentVersion - 1
         let attempts = OSAllocatedUnfairLock(initialState: 0)
-        var io = io()
-        io.load = { tool, previous, _, force in
+        var refreshIO = refreshIO()
+        refreshIO.load = { tool, previous, _, force in
             if tool == .codex {
                 #expect(force)
                 #expect(previous?.fileRanges == nil)
                 attempts.withLock { $0 += 1 }
             }
-            return ([], ToolStatus(tool: tool, available: false, eventCount: 0, warning: "falha"), [:])
+            return UsageLoadResult(
+                events: [],
+                status: ToolStatus(tool: tool, available: false, eventCount: 0, warning: "falha"),
+                fileRanges: [:]
+            )
         }
         let first = UsageRefresh.run(previous: old, stamps: old.stamps, force: false,
-                                     refreshRemote: false, now: now, io: io)
+                                     refreshRemote: false, now: now, io: refreshIO)
         #expect(first.snapshot.events == old.events)
         #expect(first.snapshot.version == UsageSnapshot.currentVersion)
         #expect(first.snapshot.fileRanges == nil)
         let second = UsageRefresh.run(previous: first.snapshot, stamps: old.stamps, force: false,
-                                      refreshRemote: false, now: now, io: io)
+                                      refreshRemote: false, now: now, io: refreshIO)
         #expect(second.snapshot.events == old.events)
         #expect(second.snapshot.fileRanges == nil)
         #expect(second.snapshot.failedTools.contains("codex"))

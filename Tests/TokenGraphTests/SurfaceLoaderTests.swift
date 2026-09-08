@@ -10,8 +10,7 @@ struct SurfaceLoaderTests {
         let root = base.appendingPathComponent("sessions")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer {
-            do { try FileManager.default.removeItem(at: base) }
-            catch { Issue.record(error) }
+            do { try FileManager.default.removeItem(at: base) } catch { Issue.record(error) }
         }
         try body(root)
     }
@@ -53,7 +52,9 @@ struct SurfaceLoaderTests {
         try withRoot { root in
             var chat = qwenChat("nova", id: "chat")
             chat["timestamp"] = "2026-09-01T12:00:00.026Z"
-            try write([chat, qwenChat("antiga", id: "historico")], to: root.appendingPathComponent("projects/p/chats/chat.jsonl"))
+            try write(
+                [chat, qwenChat("antiga", id: "historico")],
+                to: root.appendingPathComponent("projects/p/chats/chat.jsonl"))
             // Duas chamadas reais na mesma sessao, com IDs distintos, mesmo que
             // data/modelo/contadores sejam iguais. O chat nao cobre a auxiliar.
             try write([qwenUsage("nova", id: "api-1"), qwenUsage("nova", id: "api-2")],
@@ -133,12 +134,15 @@ struct SurfaceLoaderTests {
         }
     }
 
+}
+
+extension SurfaceLoaderTests {
     @Test func grokContaSnapshotPorPromptSemSubtrairPromptsDistintos() throws {
         try withRoot { root in
             let updates = [
                 grokUpdate("p1", usage: grokUsage(100, 20)),
                 grokUpdate("p1", usage: grokUsage(200, 40), timestamp: "2026-09-02T12:00:00Z"),
-                grokUpdate("p2", usage: grokUsage(10, 2), timestamp: "2026-09-03T12:00:00Z"),
+                grokUpdate("p2", usage: grokUsage(10, 2), timestamp: "2026-09-03T12:00:00Z")
             ]
             try write(updates, to: root.appendingPathComponent("s/updates.jsonl"))
             // Copia antiga nao substitui revisao datada mais nova do mesmo ID.
@@ -146,7 +150,9 @@ struct SurfaceLoaderTests {
             let events = try GrokLoader.load(root: root)
             #expect(events.count == 2)
             #expect(events.map(\.total) == [240, 12])
-            #expect(events.map(\.date) == [JSONValue.date("2026-09-02T12:00:00Z")!, JSONValue.date("2026-09-03T12:00:00Z")!])
+            #expect(
+                events.map(\.date) == [JSONValue.date("2026-09-02T12:00:00Z")!, JSONValue.date("2026-09-03T12:00:00Z")!]
+            )
         }
     }
 
@@ -201,7 +207,7 @@ struct SurfaceLoaderTests {
     @Test func genericRejeitaTotalAdministrativoSemOcultarFilhos() throws {
         let value: [String: Any] = ["total": 42, "timestamp": stamp, "model": "pai", "messages": [
             ["usage": ["input_tokens": 10, "output_tokens": 2]],
-            ["timestamp": "2026-09-02T12:00:00Z", "model": "filho", "usage": ["input_tokens": 20]],
+            ["timestamp": "2026-09-02T12:00:00Z", "model": "filho", "usage": ["input_tokens": 20]]
         ]]
         #expect(ExtraJSONLLoader.eventsFromValue(["total": 42, "timestamp": stamp], tool: .kimi).isEmpty)
         let events = ExtraJSONLLoader.eventsFromValue(value, tool: .omp)
@@ -213,7 +219,7 @@ struct SurfaceLoaderTests {
 
     @Test func genericMantemOMPReadWriteEHerdaModeloDaMensagem() throws {
         let value: [String: Any] = ["timestamp": stamp, "model": "pai", "message": [
-            "model": "omp", "usage": ["input": 10, "output": 2, "cacheRead": 30, "cacheWrite": 4],
+            "model": "omp", "usage": ["input": 10, "output": 2, "cacheRead": 30, "cacheWrite": 4]
         ]]
         let event = try #require(ExtraJSONLLoader.eventsFromValue(value, tool: .omp).first)
         #expect(event.input == 44 && event.output == 2 && event.cache == 34 && event.total == 46)
@@ -228,7 +234,7 @@ struct SurfaceLoaderTests {
                 let file = root.appendingPathComponent("events.\(suffix)")
                 let objects: [[String: Any]] = [
                     ["message": ["usage": ["input": 7]]],
-                    ["usage": ["input": 99], "messages": [["timestamp": stamp, "usage": ["input": 11]]]],
+                    ["usage": ["input": 99], "messages": [["timestamp": stamp, "usage": ["input": 11]]]]
                 ]
                 if suffix == "json" {
                     try JSONSerialization.data(withJSONObject: objects).write(to: file)

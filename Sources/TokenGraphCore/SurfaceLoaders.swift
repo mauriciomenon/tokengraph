@@ -30,7 +30,8 @@ enum QwenLoader {
         var incompleteSessions = Set<String>()
         var seen = Set<SurfaceRecordID>()
         let usageRoot = root.appendingPathComponent("usage")
-        for file in try FileWalker.filesChecked(in: usageRoot, extensions: ["jsonl"]).sorted(by: { $0.path < $1.path }) {
+        let files = try FileWalker.filesChecked(in: usageRoot, extensions: ["jsonl"])
+        for file in files.sorted(by: { $0.path < $1.path }) {
             guard UsageSources.accepts(file, tool: .qwen, in: root) else { continue }
             try SurfaceRecords.read(file) { object in
                 guard let session = JSONValue.string(object["sessionId"]) else { return }
@@ -54,8 +55,18 @@ enum QwenLoader {
             }
         }
         guard usageSessions.isDisjoint(with: incompleteSessions) else {
-            throw LoaderError.message("Qwen: cobertura API parcial por sessao; registros sem data, ID ou schema suportado. Importacao interrompida antes de suprimir chats, sem mesclar fontes.")
+            throw LoaderError.message(
+                "Qwen: cobertura API parcial por sessao; registros sem data, ID ou schema suportado. "
+                    + "Importacao interrompida antes de suprimir chats, sem mesclar fontes."
+            )
         }
+        try readChats(root, usageSessions: usageSessions, seen: &seen, events: &events)
+        return events.sorted { $0.date < $1.date }
+    }
+
+    private static func readChats(
+        _ root: URL, usageSessions: Set<String>, seen: inout Set<SurfaceRecordID>, events: inout [TokenEvent]
+    ) throws {
         seen.removeAll(keepingCapacity: true)
         let projects = root.appendingPathComponent("projects")
         for file in try FileWalker.filesChecked(in: projects, extensions: ["jsonl"]).sorted(by: { $0.path < $1.path }) {
@@ -69,8 +80,8 @@ enum QwenLoader {
                 if seen.insert(SurfaceRecordID(session: session, record: id)).inserted { events.append(event) }
             }
         }
-        return events.sorted { $0.date < $1.date }
     }
+
 }
 
 enum GrokLoader {
@@ -130,7 +141,9 @@ enum GrokLoader {
         }
         // Breakdown ausente/incompleto nao autoriza atribuir o total ao ultimo
         // modelo nem somar novamente a linha agregada.
-        guard totals == (aggregate.input, aggregate.output, aggregate.cache, aggregate.total) else { return [aggregate] }
+        guard totals == (aggregate.input, aggregate.output, aggregate.cache, aggregate.total) else {
+            return [aggregate]
+        }
         return events
     }
 

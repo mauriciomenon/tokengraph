@@ -2,10 +2,11 @@
 
 - Validacao visual 0.23 encerrada na 0.24 por renderizacao nativa das views nas larguras minima/larga, incluindo caminhos longos e seletor expandido. Arraste real de janela continua sem evidencia por limitacao da automacao; nao foi contado como aprovado. Ver docs/VALIDACAO_0.24.md.
 
-- Perfil 0.22: Instruments Allocations falhou ao anexar; trace sem coleta nao vale como validacao. leaks apontou 19.936 bytes na abertura e 31.984 apos interacoes. Ensaio separado com MallocStackLogging localizou ciclos NSXPCConnection em AppIntents/LinkServices e NSAccessibilityCustomAction em NSToolbarItemViewer do AppKit, no macOS 27 beta. Reproduzir em macOS estavel e medir sessao prolongada; nao remover acessibilidade nem ocultar achados. Footprint apos releitura completa: 361,8 MiB, pico 552,8 MiB; amostras nao provam ausencia de outros vazamentos.
+- Perfil de memoria executado na 0.25: 1.000 ciclos de agregacao com 500 mil eventos e amostragem do app. Cache de largura do heatmap corrigido. leaks ainda aponta ciclos NSXPCConnection/AppKit no macOS 27 beta: 35.872 bytes na abertura e 48.592 apos interacoes. Restricoes do processo limitam inspecao; nao afirmar ausencia de vazamentos nem atribuir todos ao app. Confirmacao em macOS estavel depende de ambiente disponivel; nao remover acessibilidade para esconder o achado. Ver docs/VALIDACAO_0.25.md.
+
 - Deteccao de instalacao 0.22 cobre executaveis e aplicativos nos locais conhecidos. Extensoes de editores, comandos com outros nomes e diretorios externos precisam cobertura dedicada; ausencia no inventario nao prova desinstalacao. Historicos continuam disponiveis no segundo nivel.
 
-- Pico de persistencia reduzido na 0.21 com plist binario e agregacoes sem vetores temporarios; evidencias em docs/VALIDACAO_0.21.md. Perfil prolongado de alocacoes/vazamentos continua pendente. Primeira leitura do JSON legado ainda tem custo elevado; arquivos antigos permanecem como alternativa e ocupam disco.
+- Pico de persistencia reduzido na 0.21 com plist binario e agregacoes sem vetores temporarios; evidencias em docs/VALIDACAO_0.21.md. Ensaio repetido executado na 0.25; limite de inspecao dos ciclos do sistema descrito acima. Primeira leitura do JSON legado ainda tem custo elevado; arquivos antigos permanecem como alternativa e ocupam disco.
 - Fontes locais alem do Codex reutilizam cache por ferramenta; um banco SQLite alterado ainda exige sua releitura. Inicializacao precisa decodificar o snapshot persistido uma vez.
 - Zcode sem IDs comuns usa maior TOTAL por sessao, informando divergencias. Uniao exata de fontes complementares exige identidade confiavel fornecida pelo produtor.
 - Hermes e Grok possuem agregados por sessao/prompt, sem horarios de chamadas individuais. Nao inferir distribuicao diaria ausente na fonte.
@@ -13,6 +14,6 @@
 - Pi usa as raizes padrao; diretorios externos configurados por variaveis do CLI precisam selecao explicita de fonte no app. Gemini JSONL de versoes mais recentes ainda nao tem leitor dedicado; formato JSON existente corrigido na 0.20.
 - Redesenho semantico dos eixos do heatmap depende de proposta visual aprovada. Grade completa preserva a distribuicao temporal atual, inclusive celulas sem intersecao horaria.
 - Gravacao de settings corrigida e testada. Falhas de leitura/migracao ainda precisam tratamento explicito em rodada especifica.
-- SwiftLint tem divida de estilo, incluindo tamanho de arquivos/testes e complexidade; nao esta limpo. Semgrep teve parsing parcial das macros de testes.
+- SwiftLint zerado na 0.25. Semgrep continua com parsing parcial de macros de testes; nao contar linhas nao analisadas como verificadas.
 - Empacotamento seleciona motor native do SwiftPM com scratch separado por arquitetura em .build/package-ARCH. Esse motor esta depreciado no toolchain atual; migrar para produtos isolados do swiftbuild antes de sua remocao.
-- Execucao validada em macOS arm64; build x86_64 verificado, execucao Intel pendente. Windows/Linux nao suportados pela interface SwiftUI atual.
+- Execucao e build 0.25 validados em macOS arm64. Intel fora do escopo por pedido do usuario; Windows/Linux nao suportados pela interface SwiftUI atual.

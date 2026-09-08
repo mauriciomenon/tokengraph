@@ -2,7 +2,8 @@ import Foundation
 import SQLite3
 
 enum SQLite {
-    static func forEachRow(_ path: URL, sql: String, bind: [String] = [], _ body: ([String: String]) throws -> Void) throws {
+    static func forEachRow(_ path: URL, sql: String, bind: [String] = [], _ body: ([String: String]) throws -> Void)
+        throws {
         try withDatabase(path) { database in
             var statement: OpaquePointer?
             guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK, let statement else {
@@ -11,7 +12,8 @@ enum SQLite {
             defer { sqlite3_finalize(statement) }
 
             for (index, value) in bind.enumerated() {
-                sqlite3_bind_text(statement, Int32(index + 1), value, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                sqlite3_bind_text(
+                    statement, Int32(index + 1), value, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
             }
 
             while true {
@@ -93,8 +95,9 @@ enum SQLite {
         var completed = false
         defer {
             if !completed {
-                do { try FileManager.default.removeItem(at: temp) }
-                catch { NSLog("Falha ao remover backup temporario: %@", error.localizedDescription) }
+                do { try FileManager.default.removeItem(at: temp) } catch {
+                    NSLog("Falha ao remover backup temporario: %@", error.localizedDescription)
+                }
             }
         }
 
@@ -114,6 +117,19 @@ enum SQLite {
         }
         defer { sqlite3_close(destination) }
 
+        try copyPages(source: source, destination: destination, deadline: deadline, name: path.lastPathComponent)
+        // A copia herda WAL, mas nao seus arquivos auxiliares. Normalizar apenas
+        // o destino permite reabertura readonly/query_only sem modificar a fonte.
+        guard sqlite3_exec(destination, "PRAGMA journal_mode=DELETE", nil, nil, nil) == SQLITE_OK else {
+            throw SQLiteError.prepare(String(cString: sqlite3_errmsg(destination)))
+        }
+        completed = true
+        return copy
+    }
+
+    private static func copyPages(
+        source: OpaquePointer, destination: OpaquePointer, deadline: ContinuousClock.Instant, name: String
+    ) throws {
         guard let backup = sqlite3_backup_init(destination, "main", source, "main") else {
             throw SQLiteError.prepare(String(cString: sqlite3_errmsg(destination)))
         }
@@ -121,7 +137,7 @@ enum SQLite {
         defer { if !backupFinished { sqlite3_backup_finish(backup) } }
 
         while true {
-            guard ContinuousClock.now < deadline else { throw SQLiteError.busy(path.lastPathComponent) }
+            guard ContinuousClock.now < deadline else { throw SQLiteError.busy(name) }
             let step = sqlite3_backup_step(backup, 256)
             if step == SQLITE_DONE {
                 break
@@ -139,14 +155,8 @@ enum SQLite {
         guard finish == SQLITE_OK else {
             throw SQLiteError.prepare(String(cString: sqlite3_errmsg(destination)))
         }
-        // A copia herda WAL, mas nao seus arquivos auxiliares. Normalizar apenas
-        // o destino permite reabertura readonly/query_only sem modificar a fonte.
-        guard sqlite3_exec(destination, "PRAGMA journal_mode=DELETE", nil, nil, nil) == SQLITE_OK else {
-            throw SQLiteError.prepare(String(cString: sqlite3_errmsg(destination)))
-        }
-        completed = true
-        return copy
     }
+
 }
 
 enum SQLiteError: LocalizedError {

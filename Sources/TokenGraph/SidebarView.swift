@@ -257,7 +257,7 @@ struct SidebarToolsSection: View {
     private func toolRow(_ tool: ToolID, eventCount: Int) -> some View {
         let enabled = store.isToolEnabled(tool)
         let color = Palette.color(for: tool, settings: store.settings)
-        let period = store.periodInventoryByTool[tool] ?? (0, 0, 0)
+        let period = store.periodInventoryByTool[tool] ?? TokenTotals()
         return HStack(alignment: .center, spacing: 8) {
             Toggle("Ligar \(tool.title)", isOn: Binding(
                 get: { enabled },

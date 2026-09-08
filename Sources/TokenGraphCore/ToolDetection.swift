@@ -26,7 +26,7 @@ public struct ToolDetection: Identifiable, Sendable {
         executableDirectories: [URL] = ToolDetection.executableDirectories,
         applicationDirectories: [URL] = [
             URL(fileURLWithPath: "/Applications"),
-            FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications"),
+            FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications")
         ],
         exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) },
         executable: (String) -> Bool = {

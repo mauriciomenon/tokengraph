@@ -4,10 +4,10 @@ import PackageDescription
 let package = Package(
     name: "TokenGraph",
     platforms: [
-        .macOS(.v14),
+        .macOS(.v14)
     ],
     products: [
-        .executable(name: "TokenGraph", targets: ["TokenGraph"]),
+        .executable(name: "TokenGraph", targets: ["TokenGraph"])
     ],
     targets: [
         .target(
@@ -18,12 +18,12 @@ let package = Package(
             dependencies: ["TokenGraphCore"],
             path: "Sources/TokenGraph",
             resources: [
-                .process("Resources"),
+                .process("Resources")
             ]
         ),
         .testTarget(
             name: "TokenGraphTests",
             dependencies: ["TokenGraphCore"]
-        ),
+        )
     ]
 )

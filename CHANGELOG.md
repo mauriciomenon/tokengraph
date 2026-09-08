@@ -3,6 +3,18 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.25.0] - 2026-09-07
+
+### Corrigido
+
+- SwiftLint zerado, sem desativar regras. Codigo gerado excluido; fontes, testes, scripts Swift e manifesto incluidos.
+- Agregacoes, graficos e testes separados por responsabilidade. Resultados nomeados substituem tuplas extensas; Pi conserva identificador persistido `pi`.
+- Cache do heatmap usa horas efetivas por coluna. Larguras equivalentes compartilham celulas e evitam novas varreduras; dados e selecao continuam invalidando o cache.
+- Instrucoes locais de IA retiradas do indice preservando disco. Ignore cobre assistentes, editores e ambientes; nenhuma conversa exportada rastreada foi encontrada.
+- README atualizado com versao, comandos, organizacao e limites reais de validacao.
+
+Validacao: 220 testes, SwiftLint estrito, build arm64 e ensaios de memoria/desempenho. [Relatorio 0.25](docs/VALIDACAO_0.25.md). Intel fora do escopo desta rodada.
+
 ## [0.24.0] - 2026-09-07
 
 ### Corrigido

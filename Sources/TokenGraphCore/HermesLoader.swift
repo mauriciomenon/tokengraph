@@ -7,28 +7,46 @@ enum HermesLoader {
         guard FileManager.default.fileExists(atPath: database.path) else { return ([], "Banco Hermes ausente.") }
         let snapshot = try SQLite.onlineBackup(of: database)
         defer {
-            do { try FileManager.default.removeItem(at: snapshot.deletingLastPathComponent()) }
-            catch { NSLog("Hermes: falha ao remover snapshot temporario.") }
+            do { try FileManager.default.removeItem(at: snapshot.deletingLastPathComponent()) } catch {
+                NSLog("Hermes: falha ao remover snapshot temporario.")
+            }
         }
         let columns = try DatabaseUsage.columns(snapshot, table: "sessions")
         guard columns.isSuperset(of: ["id", "started_at", "input_tokens", "output_tokens"]) else {
             throw LoaderError.message("Hermes: schema de sessions nao suportado.")
         }
-        let names = ["id", "model", "started_at", "ended_at", "input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens"]
+        let names = [
+            "id", "model", "started_at", "ended_at", "input_tokens", "output_tokens", "cache_read_tokens",
+            "cache_write_tokens"
+        ]
         let selection = names.map { columns.contains($0) ? $0 : "NULL AS \($0)" }.joined(separator: ",")
         let sessions = try SQLite.query(snapshot, sql: "SELECT \(selection) FROM sessions")
+        let modelRows = try readModelRows(snapshot)
+        return try reconcile(sessions, modelRows: modelRows)
+    }
+
+    private static func readModelRows(_ snapshot: URL) throws -> [String: [[String: String]]] {
         let modelColumns = try DatabaseUsage.columns(snapshot, table: "session_model_usage")
         var modelRows: [String: [[String: String]]] = [:]
         if !modelColumns.isEmpty {
             guard modelColumns.isSuperset(of: ["session_id", "model", "input_tokens", "output_tokens"]) else {
                 throw LoaderError.message("Hermes: schema de session_model_usage nao suportado.")
             }
-            let fields = ["session_id", "model", "task", "input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens"]
+            let fields = [
+                "session_id", "model", "task", "input_tokens", "output_tokens", "cache_read_tokens",
+                "cache_write_tokens"
+            ]
             let select = fields.map { modelColumns.contains($0) ? $0 : "NULL AS \($0)" }.joined(separator: ",")
             for row in try SQLite.query(snapshot, sql: "SELECT \(select) FROM session_model_usage") {
                 modelRows[row["session_id"] ?? "", default: []].append(row)
             }
         }
+        return modelRows
+    }
+
+    private static func reconcile(
+        _ sessions: [[String: String]], modelRows: [String: [[String: String]]]
+    ) throws -> (events: [TokenEvent], detail: String) {
         var events: [TokenEvent] = []
         var open = 0
         var undated = 0
@@ -59,7 +77,8 @@ enum HermesLoader {
         let detail = "Totais por sessao, atribuidos ao encerramento; horarios de chamadas indisponiveis. "
             + "Sem encerramento, usado o inicio: \(open)/\(sessions.count) sessoes (podem estar ativas). "
             + "Sem data valida: \(undated) sessoes omitidas. Agregados multidiarios ficam concentrados nesta data. "
-            + "Ocorrencias de contadores por modelo acima do saldo principal: \(excess); valores da fonte preservados, sem criar delta para o excesso."
+            + "Ocorrencias de contadores por modelo acima do saldo principal: \(excess); "
+            + "valores da fonte preservados, sem criar delta para o excesso."
         return (events, detail)
     }
 

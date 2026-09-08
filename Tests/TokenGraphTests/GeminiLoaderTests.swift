@@ -13,13 +13,15 @@ struct GeminiLoaderTests {
     }
 
     @Test func mensagensSemIDNaMesmaDataNaoColidem() throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("gemini-tests-\(UUID().uuidString)")
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "gemini-tests-\(UUID().uuidString)")
         let root = directory.appendingPathComponent("tmp")
         let chats = root.appendingPathComponent("project/chats")
         try FileManager.default.createDirectory(at: chats, withIntermediateDirectories: true)
         defer {
-            do { try FileManager.default.removeItem(at: directory) }
-            catch { Issue.record(error, "Falha ao remover fixture Gemini.") }
+            do { try FileManager.default.removeItem(at: directory) } catch {
+                Issue.record(error, "Falha ao remover fixture Gemini.")
+            }
         }
         let message: [String: Any] = ["type": "gemini", "timestamp": "2026-09-01T12:00:00Z", "tokens": ["input": 10]]
         var identified = message
@@ -36,7 +38,7 @@ struct GeminiLoaderTests {
     @Test func cacheInclusivoERaciocinioSemDuplicarEntradaOuToolUse() throws {
         let message: [String: Any] = [
             "type": "gemini", "timestamp": "2026-09-01T12:00:00Z", "model": "gemini-test",
-            "tokens": ["input": 100, "output": 20, "thoughts": 10, "cached": 80, "tool": 5, "total": 130],
+            "tokens": ["input": 100, "output": 20, "thoughts": 10, "cached": 80, "tool": 5, "total": 130]
         ]
         let event = try #require(try GeminiLoader.event(message))
         #expect(event.input == 100)
@@ -49,7 +51,7 @@ struct GeminiLoaderTests {
         for total: Any in [NSNull(), 135] {
             let message: [String: Any] = [
                 "type": "gemini", "timestamp": "2026-09-01T12:00:00Z",
-                "tokens": ["input": 100, "output": 20, "thoughts": 10, "cached": 80, "total": total],
+                "tokens": ["input": 100, "output": 20, "thoughts": 10, "cached": 80, "total": total]
             ]
             let event = try #require(try GeminiLoader.event(message))
             #expect(event.total == (total is NSNull ? 130 : 135))

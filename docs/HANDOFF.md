@@ -172,3 +172,13 @@ open TokenGraph.app
 - Sidebar com botoes em ate duas linhas; seletor expandido com fundo opaco do tema e camada compacta oculta, sem interceptar cliques ou duplicar acessibilidade.
 - Renderizacao nativa: Settings em 640/900 pt; seletores em 640/1120 pt; paineis em 1100/1600 pt; sidebar em 300 pt. Caminhos longos completos com quebra.
 - Relatorio: [VALIDACAO_0.24.md](VALIDACAO_0.24.md). Ensaio de layout encerrado; arraste da janela pelo sistema nao foi validado pela automacao.
+
+## Estabilizacao 0.25
+
+- SwiftLint estrito deve permanecer sem erros ou avisos. `.swiftlint.yml` inclui codigo do projeto e exclui gerados; nao usar supressoes para ocultar divida.
+- Aggregation, HeatmapAggregation, ModelAggregation e AxisAggregation separam calculos. UsageStore conserva estado observado; extensoes separam agregacoes memoizadas, paineis e leitura assincrona.
+- TokenTotals e HeatmapResult mantem campos nomeados dos retornos anteriores. UsageLoadResult transporta eventos, status e intervalos Codex. ToolID.piCLI continua codificando como `pi`.
+- Chave do heatmap usa heatmapColumnHours no modo horario e uma constante no diario. Nao voltar a usar maxColumns bruto: capacidades diferentes podem produzir a mesma grade.
+- Views de graficos separadas em HeatmapView, TimeCharts, ModelCharts e ChartSupport. Preservar controles e identidade dos paineis.
+- AGENTS.md e configuracoes de assistentes sao locais, ignorados; contratos do produto e validacoes continuam em docs.
+- Validacao Intel excluida por pedido do usuario. Relatorio: [VALIDACAO_0.25.md](VALIDACAO_0.25.md).

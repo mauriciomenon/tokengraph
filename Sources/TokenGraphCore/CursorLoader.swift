@@ -5,16 +5,20 @@ enum CursorLoader {
         var events: [TokenEvent]
         var missingTokens: Int
         var detail: String? {
-            missingTokens > 0 ? "Exportacao Cursor: \(missingTokens) registros sem tokens informados; total contabiliza apenas valores fornecidos." : nil
+            missingTokens > 0
+                ? "Exportacao Cursor: \(missingTokens) registros sem tokens informados; "
+                    + "total contabiliza apenas valores fornecidos."
+                : nil
         }
     }
 
     static func load() throws -> Export {
-        let db = FileManager.default.homeDirectoryForCurrentUser
+        let database = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/Cursor/User/globalStorage/state.vscdb")
-        guard FileManager.default.fileExists(atPath: db.path) else { return Export(events: [], missingTokens: 0) }
-        let rows = try SQLite.withSnapshot(of: db) { path in
-            try SQLite.query(path, sql: "SELECT value FROM ItemTable WHERE key = ? LIMIT 1", bind: ["cursorAuth/accessToken"])
+        guard FileManager.default.fileExists(atPath: database.path) else { return Export(events: [], missingTokens: 0) }
+        let rows = try SQLite.withSnapshot(of: database) { path in
+            try SQLite.query(
+                path, sql: "SELECT value FROM ItemTable WHERE key = ? LIMIT 1", bind: ["cursorAuth/accessToken"])
         }
         guard let token = rows.first?["value"], !token.isEmpty else {
             throw LoaderError.message("Cursor autenticado nao encontrado em state.vscdb")
@@ -89,13 +93,16 @@ enum CursorLoader {
     static func parseCSV(_ text: String) throws -> Export {
         let rows = try csvRows(text.hasPrefix("\u{feff}") ? String(text.dropFirst()) : text)
         guard let first = rows.first else { throw LoaderError.message("CSV Cursor vazio, sem cabecalho") }
-        let headers = first.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\u{feff}", with: "") }
+        let headers = first.map {
+            $0.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\u{feff}", with: "")
+        }
         guard let dateColumn = headers.firstIndex(of: "Date"),
               let totalColumn = headers.firstIndex(of: "Total Tokens") ?? headers.firstIndex(of: "Tokens"),
               let modelColumn = headers.firstIndex(of: "Model") else {
             throw LoaderError.message("CSV Cursor sem colunas Date, Model e Total Tokens")
         }
-        let inputColumns = ["Input (w/ Cache Write)", "Input (w/o Cache Write)", "Cache Read"].compactMap { headers.firstIndex(of: $0) }
+        let inputNames = ["Input (w/ Cache Write)", "Input (w/o Cache Write)", "Cache Read"]
+        let inputColumns = inputNames.compactMap { headers.firstIndex(of: $0) }
         let outputColumn = headers.firstIndex(of: "Output Tokens")
         let cacheColumn = headers.firstIndex(of: "Cache Read")
         var events: [TokenEvent] = []
@@ -137,28 +144,28 @@ enum CursorLoader {
     }
 
     private static func csvRows(_ text: String) throws -> [[String]] {
+        var parser = CSVParser()
+        for byte in text.utf8 { try parser.consume(byte) }
+        return try parser.finish()
+    }
+
+    private struct CSVParser {
         var rows: [[String]] = []
         var row: [String] = []
         var field: [UInt8] = []
         var quoted = false
         var afterQuote = false
         var previousCR = false
-        for byte in text.utf8 {
-            if previousCR && byte == 10 { previousCR = false; continue }
+
+        mutating func consume(_ byte: UInt8) throws {
+            if previousCR && byte == 10 { previousCR = false; return }
             previousCR = false
             if quoted {
-                if byte == 34 { quoted = false; afterQuote = true }
-                else { field.append(byte) }
+                if byte == 34 { quoted = false; afterQuote = true } else { field.append(byte) }
             } else if afterQuote && byte == 34 {
                 field.append(34); quoted = true; afterQuote = false
             } else if byte == 44 || byte == 10 || byte == 13 {
-                row.append(String(decoding: field, as: UTF8.self)); field.removeAll(keepingCapacity: true)
-                afterQuote = false
-                if byte != 44 {
-                    if row != [""] { rows.append(row) }
-                    row.removeAll(keepingCapacity: true)
-                    previousCR = byte == 13
-                }
+                finishField(separator: byte)
             } else if byte == 34 && field.isEmpty && !afterQuote {
                 quoted = true
             } else {
@@ -166,14 +173,26 @@ enum CursorLoader {
                 field.append(byte)
             }
         }
-        guard !quoted else { throw LoaderError.message("CSV Cursor: campo entre aspas incompleto") }
-        if !field.isEmpty || !row.isEmpty || afterQuote {
-            row.append(String(decoding: field, as: UTF8.self)); rows.append(row)
+
+        mutating func finishField(separator: UInt8) {
+            row.append(String(bytes: field, encoding: .utf8)!); field.removeAll(keepingCapacity: true)
+            afterQuote = false
+            if separator != 44 {
+                if row != [""] { rows.append(row) }
+                row.removeAll(keepingCapacity: true)
+                previousCR = separator == 13
+            }
         }
-        return rows
+
+        mutating func finish() throws -> [[String]] {
+            guard !quoted else { throw LoaderError.message("CSV Cursor: campo entre aspas incompleto") }
+            if !field.isEmpty || !row.isEmpty || afterQuote {
+                row.append(String(bytes: field, encoding: .utf8)!); rows.append(row)
+            }
+            return rows
+        }
     }
 }
-
 
 private final class FetchBox: @unchecked Sendable {
     var data: Data?

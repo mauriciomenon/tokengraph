@@ -49,13 +49,17 @@ enum JSONValue {
             let interval = Double(number > 1_000_000_000_000 ? number / 1000 : number)
             return date(Date(timeIntervalSince1970: interval))
         }
-        guard let text = string(value) else {
-            return nil
-        }
+        guard let text = string(value) else { return nil }
+        return parseDate(text)
+    }
+
+    private static func parseDate(_ text: String) -> Date? {
         if let parsed = try? Date(text, strategy: .iso8601) {
             return date(parsed)
         }
-        if let parsed = try? Date(text, strategy: .iso8601.year().month().day().time(includingFractionalSeconds: true)) {
+        if let parsed = try? Date(
+            text, strategy: .iso8601.year().month().day().time(includingFractionalSeconds: true)
+        ) {
             return date(parsed)
         }
         if let parsed = try? Date(text, strategy: .iso8601.year().month().day().dateTimeSeparator(.space)) {
@@ -146,14 +150,37 @@ enum FileWalker {
         guard maxBytes > 0 else { throw JSONLError.invalidLimit }
         let handle = try FileHandle(forReadingFrom: file)
         defer {
-            do { try handle.close() }
-            catch { NSLog("Falha ao fechar %@: %@", file.path, error.localizedDescription) }
+            do { try handle.close() } catch { NSLog("Falha ao fechar %@: %@", file.path, error.localizedDescription) }
         }
+        var reader = JSONLReader(file: file, maxBytes: maxBytes)
+        while try autoreleasepool(invoking: {
+            guard let chunk = try handle.read(upToCount: 256 * 1024), !chunk.isEmpty else {
+                return false
+            }
+            try chunk.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
+                var start = 0
+                for index in bytes.indices where bytes[index] == 0x0A {
+                    try reader.append(bytes, from: start, to: index, skipRecord: skipRecord)
+                    try reader.emitLine(body)
+                    start = index + 1
+                }
+                try reader.append(bytes, from: start, to: bytes.count, skipRecord: skipRecord)
+            }
+            return true
+        }) {}
+        if !reader.leftover.isEmpty { try reader.emitLine(body) }
+    }
+
+    private struct JSONLReader {
+        let file: URL
+        let maxBytes: Int
         var leftover = Data()
         var lineNumber = 1
         var skipping = false
         var prefixChecked = false
-        func append(_ bytes: UnsafeRawBufferPointer, from start: Int, to end: Int) throws {
+        mutating func append(
+            _ bytes: UnsafeRawBufferPointer, from start: Int, to end: Int, skipRecord: ((Data) -> Bool)?
+        ) throws {
             guard !skipping else { return }
             var start = start
             if let skipRecord, !prefixChecked {
@@ -170,7 +197,7 @@ enum FileWalker {
             }
             leftover.append(contentsOf: bytes[start..<end])
         }
-        func emitLine() throws {
+        mutating func emitLine(_ body: (String) throws -> Void) throws {
             if !skipping {
                 guard let line = String(data: leftover, encoding: .utf8) else {
                     throw JSONLError.invalidUTF8(file, lineNumber)
@@ -183,21 +210,6 @@ enum FileWalker {
             prefixChecked = false
             lineNumber += 1
         }
-        while try autoreleasepool(invoking: {
-            guard let chunk = try handle.read(upToCount: 256 * 1024), !chunk.isEmpty else {
-                return false
-            }
-            try chunk.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
-                var start = 0
-                for index in bytes.indices where bytes[index] == 0x0A {
-                    try append(bytes, from: start, to: index)
-                    try emitLine()
-                    start = index + 1
-                }
-                try append(bytes, from: start, to: bytes.count)
-            }
-            return true
-        }) {}
-        if !leftover.isEmpty { try emitLine() }
     }
+
 }

@@ -3,10 +3,14 @@ import Testing
 @testable import TokenGraphCore
 
 struct CursorLoaderTests {
-    private let header = "Date,Model,Input (w/ Cache Write),Input (w/o Cache Write),Cache Read,Output Tokens,Total Tokens"
+    private let header =
+        "Date,Model,Input (w/ Cache Write),Input (w/o Cache Write),Cache Read,Output Tokens,Total Tokens"
 
     @Test func csvCountsCachedInputAndReportsMissingTokens() throws {
-        let csv = header + "\n2026-09-06T10:00:00Z,auto,10,20,30,4,64\n2026-09-06T11:00:00Z,auto,,,,,\n2026-09-06T12:00:00Z,auto,0,0,0,0,0"
+        let csv =
+            header
+            + "\n2026-09-06T10:00:00Z,auto,10,20,30,4,64"
+            + "\n2026-09-06T11:00:00Z,auto,,,,,\n2026-09-06T12:00:00Z,auto,0,0,0,0,0"
         let export = try CursorLoader.parseCSV(csv)
         #expect(export.events.count == 1)
         #expect(export.events.first?.input == 60)
@@ -30,8 +34,7 @@ struct CursorLoaderTests {
     @Test func oldCacheIsReadableForFailureRecoveryButCannotBeReused() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("tg-cache-\(UUID().uuidString).json")
         defer {
-            do { try FileManager.default.removeItem(at: url) }
-            catch { Issue.record(error) }
+            do { try FileManager.default.removeItem(at: url) } catch { Issue.record(error) }
         }
         let now = Date()
         var snapshot = UsageSnapshot(savedAt: now, stamps: [:], events: [
@@ -43,13 +46,16 @@ struct CursorLoaderTests {
         #expect(restored.events == snapshot.events)
         #expect(!UsageCache.canReuse(restored, stamps: [:], now: now))
         #expect(!UsageCache.canReuseTool(.codex, snapshot: restored, stamps: [:], now: now))
-        #expect(UsageCache.mergePreservingFailedTools(loaded: [], previous: restored.events, failed: [.cursor]) == snapshot.events)
+        #expect(
+            UsageCache.mergePreservingFailedTools(loaded: [], previous: restored.events, failed: [.cursor])
+                == snapshot.events)
     }
 
     @Test func invalidResponsesNeverBecomeSuccessfulEmptyExports() throws {
         let url = URL(string: "https://cursor.com/export")!
         for mime in ["text/html", "application/json"] {
-            let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": mime])
+            let response = HTTPURLResponse(
+                url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": mime])
             #expect(throws: (any Error).self) {
                 try CursorLoader.validatedExport(data: Data("<html>login</html>".utf8), response: response)
             }

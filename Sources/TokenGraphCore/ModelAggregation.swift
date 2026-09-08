@@ -1,0 +1,221 @@
+import Foundation
+
+extension Aggregation {
+    public static func insights(
+        events: [TokenEvent],
+        range: ClosedRange<Date>,
+        tools: Set<ToolID>,
+        now: Date = Date(),
+        calendar: Calendar = .current
+    ) -> HeatmapInsights {
+        let selected = filtered(events, range: range, tools: tools)
+        let rangeDays = heatmapContentDays(for: range, calendar: calendar)
+        let recentWindowDays = min(30, rangeDays)
+        let anchor = min(now, range.upperBound)
+        let recentStart = max(
+            range.lowerBound, calendar.date(byAdding: .day, value: -recentWindowDays, to: anchor) ?? anchor)
+        let recentSelected = selected.filter { $0.date >= recentStart }
+        var dayCache: [Int: Date] = [:]
+        var daySet = Set<Date>()
+        for event in selected where event.total > 0 {
+            let dayOffset = Double(calendar.timeZone.secondsFromGMT(for: event.date))
+            let slot = Int((event.date.timeIntervalSince1970 + dayOffset) / 86400)
+            let day: Date
+            if let cached = dayCache[slot] {
+                day = cached
+            } else {
+                day = calendar.startOfDay(for: event.date)
+                dayCache[slot] = day
+            }
+            daySet.insert(day)
+        }
+        let days = daySet.sorted()
+        return HeatmapInsights(
+            topModels: topModels(in: selected, limit: 4),
+            recentModels: topModels(in: recentSelected, limit: 4),
+            recentWindowDays: recentWindowDays,
+            longestStreak: longestStreak(days: days, calendar: calendar),
+            currentStreak: currentStreak(
+                days: days, end: calendar.startOfDay(for: min(now, range.upperBound)), calendar: calendar)
+        )
+    }
+
+    private static let modelProviderPrefixes: Set<String> = [
+        "zai-org", "z-ai", "zai", "opencode-go", "xai", "tencent", "cohere",
+        "nvidia", "minimaxai", "google", "anthropic", "openai", "meta-llama",
+        "meta", "deepseek", "mistralai", "mistral", "qwen", "amazon",
+        "microsoft", "moonshotai", "kimi", "openrouter"
+    ]
+
+    private static let modelGenericRemainders: Set<String> = ["free", "auto", "router", "latest", ""]
+
+    static func normalizedModel(_ name: String) -> String {
+        var text = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let slash = text.firstIndex(of: "/") {
+            let prefix = text[..<slash].lowercased()
+            let remainder = text[text.index(after: slash)...].lowercased()
+            if modelProviderPrefixes.contains(prefix), !modelGenericRemainders.contains(remainder) {
+                text = String(text[text.index(after: slash)...])
+            }
+        }
+        if let colon = text.firstIndex(of: ":") {
+            let suffix = text[colon...].lowercased()
+            if suffix == ":free" || suffix == ":beta" {
+                text = String(text[..<colon])
+            }
+        }
+        text = text.lowercased()
+        if text.count > 9 {
+            let suffix = text.suffix(9)
+            if suffix.first == "-", suffix.dropFirst().allSatisfy(\.isNumber) {
+                text = String(text.dropLast(9))
+            }
+        }
+        return text
+    }
+
+    private static func topModels(in events: [TokenEvent], limit: Int) -> [ModelStat] {
+        var totals: [String: Int] = [:]
+        var normCache: [String: String] = [:]
+        for event in events {
+            let name = cachedNormalizedModel(event.model, cache: &normCache)
+            guard !name.isEmpty else { continue }
+            totals[name, default: 0] += event.total
+        }
+        return totals
+            .filter { $0.value > 0 }
+            .map { ModelStat(name: $0.key, tokens: $0.value) }
+            .sorted {
+                if $0.tokens != $1.tokens { return $0.tokens > $1.tokens }
+                return $0.name < $1.name
+            }
+            .prefix(max(limit, 0))
+            .map { $0 }
+    }
+
+    private static func topModel(in events: [TokenEvent]) -> ModelStat? {
+        topModels(in: events, limit: 1).first
+    }
+
+    private static func cachedNormalizedModel(_ raw: String, cache: inout [String: String]) -> String {
+        if let cached = cache[raw] { return cached }
+        let normalized = normalizedModel(raw)
+        cache[raw] = normalized
+        return normalized
+    }
+
+    private static func longestStreak(days: [Date], calendar: Calendar) -> Int {
+        guard let first = days.first else { return 0 }
+        var longest = 1
+        var running = 1
+        var previous = first
+        for day in days.dropFirst() {
+            if let next = calendar.date(byAdding: .day, value: 1, to: previous), next == day {
+                running += 1
+                longest = max(longest, running)
+            } else {
+                running = 1
+            }
+            previous = day
+        }
+        return longest
+    }
+
+    private static func currentStreak(days: [Date], end: Date, calendar: Calendar) -> Int {
+        guard let last = days.last else { return 0 }
+        if last != end, calendar.date(byAdding: .day, value: 1, to: last) != end {
+            return 0
+        }
+        var current = 1
+        var cursor = last
+        for day in days.dropLast().reversed() {
+            guard calendar.date(byAdding: .day, value: 1, to: day) == cursor else { break }
+            current += 1
+            cursor = day
+        }
+        return current
+    }
+
+    public static func modelGrandTotal(
+        events: [TokenEvent],
+        range: ClosedRange<Date>,
+        tools: Set<ToolID>
+    ) -> Int {
+        var normCache: [String: String] = [:]
+        var sum = 0
+        for event in lazyFiltered(events, range: range, tools: tools)
+        where !cachedNormalizedModel(event.model, cache: &normCache).isEmpty {
+            sum += event.total
+        }
+        return sum
+    }
+
+    public static func modelBars(
+        events: [TokenEvent],
+        range: ClosedRange<Date>,
+        tools: Set<ToolID>,
+        limit: Int = 12
+    ) -> [ModelStat] {
+        var totals: [String: Int] = [:]
+        var normCache: [String: String] = [:]
+        for event in lazyFiltered(events, range: range, tools: tools) {
+            let name = cachedNormalizedModel(event.model, cache: &normCache)
+            guard !name.isEmpty else { continue }
+            totals[name, default: 0] += event.total
+        }
+        let rows = totals
+            .map { ModelStat(name: $0.key, tokens: $0.value) }
+            .sorted { lhs, rhs in
+                if lhs.tokens != rhs.tokens {
+                    return lhs.tokens > rhs.tokens
+                }
+                return lhs.name.localizedCompare(rhs.name) == .orderedAscending
+            }
+        let grand = rows.reduce(0) { $0 + $1.tokens }
+        guard grand > 0 else { return [] }
+        let significant = rows.filter { Double($0.tokens) / Double(grand) >= 0.01 }
+        return Array(significant.prefix(max(1, limit)))
+    }
+
+    public static func modelBuckets(
+        events: [TokenEvent],
+        range: ClosedRange<Date>,
+        tools: Set<ToolID>,
+        topModels: Set<String>,
+        calendar: Calendar = .current
+    ) -> [ModelPoint] {
+        guard !topModels.isEmpty else { return [] }
+        let granularity = granularity(for: range)
+        let divisor: Double = granularity == .hour ? 3600 : 86400
+        var floorCache: [Int: Date] = [:]
+        var normCache: [String: String] = [:]
+        var totals: [ModelBucketKey: Int] = [:]
+        for event in lazyFiltered(events, range: range, tools: tools) {
+            let name = cachedNormalizedModel(event.model, cache: &normCache)
+            guard topModels.contains(name) else { continue }
+            let offset = Double(calendar.timeZone.secondsFromGMT(for: event.date))
+            let slot = Int((event.date.timeIntervalSince1970 + offset) / divisor)
+            let floored: Date
+            if let cached = floorCache[slot] {
+                floored = cached
+            } else {
+                floored = floor(event.date, granularity: granularity, calendar: calendar)
+                floorCache[slot] = floored
+            }
+            totals[ModelBucketKey(date: floored, model: name), default: 0] += event.total
+        }
+        return totals
+            .map { ModelPoint(date: max($0.key.date, range.lowerBound), model: $0.key.model, tokens: $0.value) }
+            .sorted { lhs, rhs in
+                if lhs.date != rhs.date {
+                    return lhs.date < rhs.date
+                }
+                return lhs.model < rhs.model
+            }
+    }
+}
+
+private struct ModelBucketKey: Hashable {
+    var date: Date
+    var model: String
+}

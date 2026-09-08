@@ -39,7 +39,10 @@ struct PanelCard: View {
                 if panel.kind != .heatmap {
                     ViewThatFits(in: .horizontal) {
                         headerMetrics
-                        headerMetric("TOTAL", store.totals(range: panelRange, tools: store.plottedTools(in: panel, range: panelRange)).total)
+                        headerMetric(
+                            "TOTAL",
+                            store.totals(range: panelRange, tools: store.plottedTools(in: panel, range: panelRange))
+                                .total)
                     }
                 }
                 Menu {
@@ -82,7 +85,12 @@ struct PanelCard: View {
                     Text(Aggregation.granularity(for: panelRange) == .hour ? "Tokens por hora" : "Tokens por dia")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                        .help("Pontos marcam intervalos com consumo registrado. Intervalos sem registros aparecem como zero.")
+                        .help(
+                            """
+                                Pontos marcam intervalos com consumo registrado. Intervalos sem \
+                                registros aparecem como zero.
+                                """
+                        )
                 }
                 chart
                     .frame(maxWidth: .infinity)
@@ -219,7 +227,9 @@ struct PanelCard: View {
     private var chart: some View {
         switch panel.kind {
         case .heatmap:
-            HeatmapView(store: store, range: panelRange, tools: store.plottedTools(in: panel, range: panelRange), colorMode: panel.colorMode, settings: store.settings)
+            HeatmapView(
+                store: store, range: panelRange, tools: store.plottedTools(in: panel, range: panelRange),
+                colorMode: panel.colorMode, settings: store.settings)
         case .line:
             SeriesChart(store: store, panel: panel, range: panelRange, mark: .line)
         case .bar:

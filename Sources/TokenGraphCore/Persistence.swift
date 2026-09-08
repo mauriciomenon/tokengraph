@@ -30,22 +30,22 @@ enum AppPaths {
         [
             cacheFile, portableCache,
             support.appendingPathComponent("usage-cache.json"),
-            portable.appendingPathComponent("usage-cache.json"),
+            portable.appendingPathComponent("usage-cache.json")
         ]
     }
 
     private static func migrate(from old: URL, to neu: URL) {
-        let fm = FileManager.default
-        guard fm.fileExists(atPath: old.path) else { return }
-        if !fm.fileExists(atPath: neu.path) {
-            try? fm.moveItem(at: old, to: neu)
+        let fileManager = FileManager.default
+        guard fileManager.fileExists(atPath: old.path) else { return }
+        if !fileManager.fileExists(atPath: neu.path) {
+            try? fileManager.moveItem(at: old, to: neu)
             return
         }
         for name in ["settings.json", "usage-cache.plist", "usage-cache.json"] {
             let destination = neu.appendingPathComponent(name)
             let source = old.appendingPathComponent(name)
-            if !fm.fileExists(atPath: destination.path), fm.fileExists(atPath: source.path) {
-                try? fm.copyItem(at: source, to: destination)
+            if !fileManager.fileExists(atPath: destination.path), fileManager.fileExists(atPath: source.path) {
+                try? fileManager.copyItem(at: source, to: destination)
             }
         }
     }
@@ -130,7 +130,8 @@ enum UsageCache {
     }
 
     static func canReuse(_ snapshot: UsageSnapshot, stamps: [String: FileStamp], now: Date = Date()) -> Bool {
-        snapshot.version == UsageSnapshot.currentVersion && snapshot.failedTools.isEmpty && snapshot.stamps == stamps && cursorIsFresh(snapshot, now: now)
+        snapshot.version == UsageSnapshot.currentVersion && snapshot.failedTools.isEmpty && snapshot.stamps == stamps
+            && cursorIsFresh(snapshot, now: now)
     }
 
     static func cursorIsFresh(_ snapshot: UsageSnapshot, now: Date) -> Bool {
@@ -140,10 +141,16 @@ enum UsageCache {
     }
 
     static func canReuseTool(_ tool: ToolID, snapshot: UsageSnapshot, stamps: [String: FileStamp], now: Date) -> Bool {
-        guard snapshot.version == UsageSnapshot.currentVersion, !snapshot.failedTools.contains(tool.rawValue) else { return false }
+        guard snapshot.version == UsageSnapshot.currentVersion, !snapshot.failedTools.contains(tool.rawValue) else {
+            return false
+        }
         if tool == .cursor && !cursorIsFresh(snapshot, now: now) { return false }
         let roots = tool == .cursor
-            ? [FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Cursor/User/globalStorage/state.vscdb").path]
+            ? [
+                FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
+                    "Library/Application Support/Cursor/User/globalStorage/state.vscdb"
+                ).path
+            ]
             : tool.sessionRoots.map(\.path)
         func belongs(_ path: String) -> Bool {
             roots.contains { path == $0 || path.hasPrefix($0 + "/") }
@@ -193,7 +200,10 @@ enum UsageCache {
 
     static func currentStamps(roots: (ToolID) -> [URL] = { tool in
         tool == .cursor
-            ? [FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Cursor/User/globalStorage/state.vscdb")]
+                ? [
+                    FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
+                        "Library/Application Support/Cursor/User/globalStorage/state.vscdb")
+                ]
             : tool.sessionRoots
     }) throws -> [String: FileStamp] {
         var stamps: [String: FileStamp] = [:]
@@ -202,7 +212,8 @@ enum UsageCache {
                 var isDir: ObjCBool = false
                 FileManager.default.fileExists(atPath: root.path, isDirectory: &isDir)
                 let files = isDir.boolValue
-                    ? try FileWalker.filesChecked(in: root, extensions: ["json", "jsonl", "db", "sqlite", "vscdb"]) : [root]
+                    ? try FileWalker.filesChecked(in: root, extensions: ["json", "jsonl", "db", "sqlite", "vscdb"])
+                    : [root]
                 for file in files where UsageSources.accepts(file, tool: tool, in: root) {
                     guard let stamp = stamp(for: file) else {
                         throw LoaderError.message("Nao foi possivel obter metadados de fonte de consumo.")

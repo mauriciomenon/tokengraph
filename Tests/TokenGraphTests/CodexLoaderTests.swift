@@ -7,8 +7,7 @@ struct CodexLoaderTests {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer {
-            do { try FileManager.default.removeItem(at: folder) }
-            catch { Issue.record(error) }
+            do { try FileManager.default.removeItem(at: folder) } catch { Issue.record(error) }
         }
         let files = ["a.jsonl", "b.jsonl", "empty.jsonl"].map { folder.appendingPathComponent($0) }
         try record(total: 10).write(to: files[0], atomically: true, encoding: .utf8)
@@ -19,7 +18,8 @@ struct CodexLoaderTests {
 
     private func record(total: Int) -> String {
         """
-        {"timestamp":"2026-09-01T12:00:00Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":\(total),"output_tokens":0,"total_tokens":\(total)}}}}
+        {"timestamp":"2026-09-01T12:00:00Z","type":"event_msg","payload":{"type":"token_count",\
+        "info":{"total_token_usage":{"input_tokens":\(total),"output_tokens":0,"total_tokens":\(total)}}}}
 
         """
     }
@@ -123,7 +123,9 @@ struct CodexLoaderTests {
     @Test func ultimoUsoZeroNaoRecontaJanelaDeContexto() throws {
         try withFiles { files in
             let reset = """
-            {"timestamp":"2026-09-01T12:01:00Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":0,"output_tokens":0,"total_tokens":121600},"last_token_usage":{"input_tokens":0,"output_tokens":0,"total_tokens":0}}}}
+            {"timestamp":"2026-09-01T12:01:00Z","type":"event_msg","payload":{"type":"token_count",\
+            "info":{"total_token_usage":{"input_tokens":0,"output_tokens":0,"total_tokens":121600},\
+            "last_token_usage":{"input_tokens":0,"output_tokens":0,"total_tokens":0}}}}
 
             """
             try (record(total: 716701825) + reset).write(to: files[0], atomically: true, encoding: .utf8)
@@ -135,8 +137,12 @@ struct CodexLoaderTests {
     @Test func totalZeradoComUltimoUsoPositivoPreservaContagemDaFonte() throws {
         try withFiles { files in
             let records = """
-            {"timestamp":"2026-09-01T12:01:00Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":0,"output_tokens":0,"total_tokens":0},"last_token_usage":{"input_tokens":0,"output_tokens":0,"total_tokens":31211}}}}
-            {"timestamp":"2026-09-01T12:02:00Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":72000,"output_tokens":316,"total_tokens":72316},"last_token_usage":{"input_tokens":72000,"output_tokens":316,"total_tokens":72316}}}}
+            {"timestamp":"2026-09-01T12:01:00Z","type":"event_msg","payload":{"type":"token_count",\
+            "info":{"total_token_usage":{"input_tokens":0,"output_tokens":0,"total_tokens":0},\
+            "last_token_usage":{"input_tokens":0,"output_tokens":0,"total_tokens":31211}}}}
+            {"timestamp":"2026-09-01T12:02:00Z","type":"event_msg","payload":{"type":"token_count",\
+            "info":{"total_token_usage":{"input_tokens":72000,"output_tokens":316,"total_tokens":72316},\
+            "last_token_usage":{"input_tokens":72000,"output_tokens":316,"total_tokens":72316}}}}
 
             """
             try records.write(to: files[0], atomically: true, encoding: .utf8)
@@ -162,10 +168,13 @@ struct CodexLoaderTests {
 
     @Test func modeloPersisteAposRegistroGiganteDescartado() throws {
         try withFiles { files in
-            let context = #"{"timestamp":"2026-09-01T12:00:00Z","type":"turn_context","payload":{"model":"modelo-fixture"}}"# + "\n"
+            let context =
+                #"{"timestamp":"2026-09-01T12:00:00Z","type":"turn_context","payload":{"model":"modelo-fixture"}}"#
+                + "\n"
             let body = String(repeating: "x", count: 17 * 1024 * 1024)
             for type in ["response_item", "compacted"] {
-                let skipped = "{\"timestamp\":\"2026-09-01T12:00:01Z\",\"type\":\"\(type)\",\"payload\":{\"text\":\"\(body)\"}}\n"
+                let skipped =
+                    "{\"timestamp\":\"2026-09-01T12:00:01Z\",\"type\":\"\(type)\",\"payload\":{\"text\":\"\(body)\"}}\n"
                 try (context + record(total: 10) + skipped + record(total: 25))
                     .write(to: files[0], atomically: true, encoding: .utf8)
                 let events = try CodexLoader.events(in: files[0])
@@ -177,8 +186,21 @@ struct CodexLoaderTests {
 
     @Test func rollbackUsaUltimoUsoPositivoEAtualizaBase() throws {
         try withFiles { files in
-            let reset = #"{"timestamp":"2026-09-01T12:01:00Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":40,"output_tokens":5,"total_tokens":45},"last_token_usage":{"input_tokens":7,"output_tokens":2,"total_tokens":9}}}}"# + "\n"
-            let next = #"{"timestamp":"2026-09-01T12:02:00Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":50,"output_tokens":8,"total_tokens":58}}}}"# + "\n"
+            let reset =
+                #"""
+                {"timestamp":"2026-09-01T12:01:00Z","type":"event_msg",\#
+                "payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":40,\#
+                "output_tokens":5,"total_tokens":45},"last_token_usage":{"input_tokens":7,\#
+                "output_tokens":2,"total_tokens":9}}}}
+                """#
+                + "\n"
+            let next =
+                #"""
+                {"timestamp":"2026-09-01T12:02:00Z","type":"event_msg",\#
+                "payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":50,\#
+                "output_tokens":8,"total_tokens":58}}}}
+                """#
+                + "\n"
             try (record(total: 100) + reset + next).write(to: files[0], atomically: true, encoding: .utf8)
             let events = try CodexLoader.events(in: files[0])
             #expect(events.map(\.total) == [100, 9, 13])
@@ -191,9 +213,16 @@ struct CodexLoaderTests {
         try withFiles { files in
             // Fixa o comportamento existente: queda de cache usa LAST mesmo com TOTAL crescente.
             let records = """
-            {"timestamp":"2026-09-01T12:00:00Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":100,"cached_input_tokens":80,"output_tokens":10,"total_tokens":110}}}}
-            {"timestamp":"2026-09-01T12:01:00Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":120,"cached_input_tokens":20,"output_tokens":15,"total_tokens":135},"last_token_usage":{"input_tokens":7,"cached_input_tokens":3,"output_tokens":2,"total_tokens":9}}}}
-            {"timestamp":"2026-09-01T12:02:00Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":130,"cached_input_tokens":25,"output_tokens":18,"total_tokens":148}}}}
+            {"timestamp":"2026-09-01T12:00:00Z","type":"event_msg","payload":{"type":"token_count",\
+            "info":{"total_token_usage":{"input_tokens":100,"cached_input_tokens":80,"output_tokens":10,\
+            "total_tokens":110}}}}
+            {"timestamp":"2026-09-01T12:01:00Z","type":"event_msg","payload":{"type":"token_count",\
+            "info":{"total_token_usage":{"input_tokens":120,"cached_input_tokens":20,"output_tokens":15,\
+            "total_tokens":135},"last_token_usage":{"input_tokens":7,"cached_input_tokens":3,\
+            "output_tokens":2,"total_tokens":9}}}}
+            {"timestamp":"2026-09-01T12:02:00Z","type":"event_msg","payload":{"type":"token_count",\
+            "info":{"total_token_usage":{"input_tokens":130,"cached_input_tokens":25,"output_tokens":18,\
+            "total_tokens":148}}}}
 
             """
             try records.write(to: files[0], atomically: true, encoding: .utf8)

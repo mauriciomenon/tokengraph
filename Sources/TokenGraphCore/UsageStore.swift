@@ -16,7 +16,7 @@ public final class UsageStore {
     }
     private var eventTools: Set<ToolID> = []
     private var statusTools: Set<ToolID> = []
-    private var diskTools: Set<ToolID> = []
+    private(set) var diskTools: Set<ToolID> = []
     private var programTools: Set<ToolID> = []
     public private(set) var toolDetections: [ToolDetection] = []
     public var isRefreshingDisk = false
@@ -51,13 +51,13 @@ public final class UsageStore {
     public var lastAddedPanelID: UUID?
     public var isRedrawing = false
     private var didSeedPanels = false
-    private var userChangedPanels = false
+    var userChangedPanels = false
     private var knownAvailableTools: Set<ToolID> = []
-    private var chipUndoOpen = false
-    private var undoStack: [UISnapshot] = []
+    var chipUndoOpen = false
+    var undoStack: [UISnapshot] = []
     @ObservationIgnored var refreshIO = UsageRefreshIO()
-    @ObservationIgnored private var diskSnapshot: UsageSnapshot?
-    @ObservationIgnored private var didLoadSnapshot = false
+    @ObservationIgnored var diskSnapshot: UsageSnapshot?
+    @ObservationIgnored var didLoadSnapshot = false
     private let persistSettings: Bool
 
     /// Intervalo estável: para presets não-custom usa as datas travadas em applyPreset
@@ -75,10 +75,11 @@ public final class UsageStore {
 
     /// Eventos das ferramentas ligadas na barra lateral. Toda agregação usa isto.
     @ObservationIgnored private var enabledEventsCache: [TokenEvent]?
-    @ObservationIgnored private var periodToolsCache: (range: ClosedRange<Date>, totals: [ToolID: (input: Int, output: Int, total: Int)])?
+    @ObservationIgnored var periodToolsCache:
+        (range: ClosedRange<Date>, totals: [ToolID: TokenTotals])?
 
     /// Totais do período global, sem filtro de ferramenta ligada. Inventário da sidebar.
-    public var periodInventoryByTool: [ToolID: (input: Int, output: Int, total: Int)] {
+    public var periodInventoryByTool: [ToolID: TokenTotals] {
         let current = range
         if let periodToolsCache, periodToolsCache.range == current {
             return periodToolsCache.totals
@@ -149,12 +150,6 @@ public final class UsageStore {
         panels.first?.tools ?? []
     }
 
-    public func setToolsOnAllPanels(_ tools: Set<ToolID>) {
-        for index in panels.indices {
-            panels[index].tools = tools
-        }
-    }
-
     public func setToolEnabled(_ tool: ToolID, enabled: Bool) {
         guard isToolAvailable(tool) else { return }
         pushUndo()
@@ -175,7 +170,7 @@ public final class UsageStore {
 
     public var canUndo: Bool { !undoStack.isEmpty }
 
-    public var periodTotals: (input: Int, output: Int, total: Int) {
+    public var periodTotals: TokenTotals {
         totals(range: range, tools: Set(ToolID.allCases))
     }
 
@@ -193,28 +188,6 @@ public final class UsageStore {
         let now = Date()
         customTo = now
         customFrom = Aggregation.range(preset: .week, from: now, to: now, now: now).lowerBound
-    }
-
-    public func bootstrap() async {
-        guard !isRefreshingDisk else { return }
-        isRefreshingDisk = true
-        defer { isRefreshingDisk = false }
-        await loadSnapshotIfNeeded()
-        if let cache = diskSnapshot {
-            events = cache.events
-            statuses = cache.statuses ?? UsageStore.makeStatuses(from: cache.events)
-            loadedFromCache = true
-            lastDiskRead = cache.savedAt
-            seedPanelsIfNeeded()
-        }
-        await performRefresh(force: false, refreshRemote: false)
-    }
-
-    private func loadSnapshotIfNeeded() async {
-        guard !didLoadSnapshot else { return }
-        let io = refreshIO
-        diskSnapshot = await Task.detached(priority: .userInitiated) { io.loadCache() }.value
-        didLoadSnapshot = true
     }
 
     public func applyPreset(_ preset: PeriodPreset) {
@@ -238,148 +211,6 @@ public final class UsageStore {
         }
     }
 
-    public func refreshFromDisk(force: Bool, refreshRemote: Bool = false) async {
-        guard !isRefreshingDisk else { return }
-        isRefreshingDisk = true
-        defer { isRefreshingDisk = false }
-        await loadSnapshotIfNeeded()
-        await performRefresh(force: force, refreshRemote: refreshRemote)
-    }
-
-    private func performRefresh(force: Bool, refreshRemote: Bool) async {
-        lastError = nil
-        let started = Date()
-        let previous = diskSnapshot
-        let io = refreshIO
-        let outcome = await Task.detached(priority: .userInitiated) {
-            do {
-                return UsageRefresh.run(previous: previous, stamps: try io.stamps(), force: force,
-                                        refreshRemote: refreshRemote, now: started, io: io)
-            } catch {
-                return RefreshOutcome(snapshot: previous ?? UsageSnapshot(savedAt: started, stamps: [:], events: []),
-                                      fromCache: true, cacheError: "Falha ao verificar fontes: \(error.localizedDescription)")
-            }
-        }.value
-        diskSnapshot = outcome.snapshot
-        if preset != .custom {
-            let now = Date()
-            customTo = now
-            customFrom = Aggregation.range(preset: preset, from: now, to: now, now: now).lowerBound
-        }
-        slideCustomScalePanels()
-        if !outcome.fromCache || events.isEmpty {
-            events = outcome.snapshot.events
-        } else {
-            clearAggregationCaches()
-        }
-        lastError = outcome.cacheError
-        statuses = outcome.snapshot.statuses ?? []
-        loadedFromCache = outcome.fromCache
-        lastDiskRead = outcome.snapshot.savedAt
-        seedPanelsIfNeeded()
-        recordScan(started: started, usedCache: outcome.fromCache)
-        redraw()
-    }
-
-    public func addPanel(kind: ChartKind? = nil) {
-        userChangedPanels = true
-        pushUndo()
-        let resolvedKind = kind ?? settings.defaultChartKind
-        let tools: Set<ToolID>
-        if let shared = panels.first?.tools {
-            tools = shared
-        } else if availableTools.isEmpty {
-            tools = diskTools
-        } else {
-            tools = availableTools
-        }
-        let panel = ChartPanel(
-            title: resolvedKind.title,
-            kind: resolvedKind,
-            tools: tools,
-            colorMode: settings.defaultColorMode,
-            bestFit: settings.defaultBestFit,
-            hideZeroTools: settings.hideZeroTools
-        )
-        panels.append(panel)
-        lastAddedPanelID = panel.id
-    }
-
-    public func closePanel(_ id: UUID) {
-        guard let index = panels.firstIndex(where: { $0.id == id }) else { return }
-        userChangedPanels = true
-        pushUndo()
-        closedPanels.append(panels.remove(at: index))
-    }
-
-    public func reopenPanel(_ id: UUID) {
-        guard let index = closedPanels.firstIndex(where: { $0.id == id }) else { return }
-        userChangedPanels = true
-        pushUndo()
-        var panel = closedPanels.remove(at: index)
-        if !panels.isEmpty { panel.tools = sharedTools }
-        if panel.usesCustomScale, panel.scalePreset != .custom {
-            let now = Date()
-            panel.scaleTo = now
-            panel.scaleFrom = Aggregation.range(
-                preset: panel.scalePreset, from: now, to: now, now: now
-            ).lowerBound
-        }
-        panels.append(panel)
-        lastAddedPanelID = id
-    }
-
-    public func setPanelsCollapsed(_ collapsed: Bool) {
-        guard panels.contains(where: { $0.isCollapsed != collapsed }) else { return }
-        pushUndo()
-        for index in panels.indices { panels[index].isCollapsed = collapsed }
-    }
-
-    public func setPanelCollapsed(_ id: UUID, collapsed: Bool) {
-        guard let index = panels.firstIndex(where: { $0.id == id }),
-              panels[index].isCollapsed != collapsed else { return }
-        pushUndo()
-        panels[index].isCollapsed = collapsed
-    }
-
-    public func removePanel(_ id: UUID) {
-        guard panels.contains(where: { $0.id == id }) || closedPanels.contains(where: { $0.id == id }) else { return }
-        userChangedPanels = true
-        pushUndo()
-        panels.removeAll { $0.id == id }
-        closedPanels.removeAll { $0.id == id }
-    }
-
-    public func replacePanels(_ newPanels: [ChartPanel]) {
-        pushUndo()
-        panels = newPanels
-    }
-
-    public func captureBeforeEdit() {
-        chipUndoOpen = false
-        pushUndo()
-    }
-
-    public func beginChipEdit() {
-        guard !chipUndoOpen else { return }
-        pushUndo()
-        chipUndoOpen = true
-    }
-
-    public func undo() {
-        guard let snapshot = undoStack.popLast() else { return }
-        panels = snapshot.panels
-        closedPanels = snapshot.closedPanels
-        settings.enabledTools = snapshot.enabledTools
-        settings.disabledTools = snapshot.disabledTools
-        saveSettings()
-        preset = snapshot.preset
-        customFrom = snapshot.customFrom
-        customTo = snapshot.customTo
-        chipUndoOpen = false
-        clearAggregationCaches()
-    }
-
     public func saveSettings() {
         guard persistSettings else { return }
         do {
@@ -398,13 +229,7 @@ public final class UsageStore {
         saveSettings()
     }
 
-    private func recordScan(started: Date, usedCache: Bool) {
-        lastScanDuration = Date().timeIntervalSince(started)
-        lastScanUsedCache = usedCache
-        cacheByteCount = refreshIO.size()
-    }
-
-    private func slideCustomScalePanels() {
+    func slideCustomScalePanels() {
         let now = Date()
         for index in panels.indices {
             guard panels[index].usesCustomScale, panels[index].scalePreset != .custom else { continue }
@@ -418,7 +243,7 @@ public final class UsageStore {
         }
     }
 
-    private func seedPanelsIfNeeded() {
+    func seedPanelsIfNeeded() {
         if !didSeedPanels && !userChangedPanels {
             panels = ChartPanel.defaultLayout(available: availableTools, settings: settings)
             didSeedPanels = true
@@ -433,7 +258,7 @@ public final class UsageStore {
         }
     }
 
-    private func pushUndo() {
+    func pushUndo() {
         chipUndoOpen = false
         undoStack.append(UISnapshot(
             closedPanels: closedPanels,
@@ -451,174 +276,14 @@ public final class UsageStore {
 
     // MARK: - Agregações memoizadas (invalidadas quando events muda)
 
-    @ObservationIgnored private var totalsCache: [String: (input: Int, output: Int, total: Int)] = [:]
-    @ObservationIgnored private var byToolCache: [String: [ToolID: (input: Int, output: Int, total: Int)]] = [:]
-    @ObservationIgnored private var bucketsCache: [String: [TimeBucket]] = [:]
-    @ObservationIgnored private var modelsCache: [String: [ModelStat]] = [:]
-    @ObservationIgnored private var modelTotalCache: [String: Int] = [:]
-    @ObservationIgnored private var modelBucketsCache: [String: [ModelPoint]] = [:]
-    @ObservationIgnored private var heatmapCache: [String: (cells: [HeatmapCell], max: Int, rows: Int, columns: Int, rowLabels: [String])] = [:]
-    @ObservationIgnored private var insightsCache: [String: HeatmapInsights] = [:]
-    @ObservationIgnored private var resolvedCache: [String: ClosedRange<Date>] = [:]
-
-    private func clearAggregationCaches() {
-        periodToolsCache = nil
-        totalsCache.removeAll()
-        byToolCache.removeAll()
-        bucketsCache.removeAll()
-        modelsCache.removeAll()
-        modelTotalCache.removeAll()
-        modelBucketsCache.removeAll()
-        heatmapCache.removeAll()
-        insightsCache.removeAll()
-        resolvedCache.removeAll()
-    }
-
-    private func aggKey(_ kind: String, _ range: ClosedRange<Date>, _ tools: Set<ToolID>, _ extra: String = "") -> String {
-        let toolKey = tools.map(\.rawValue).sorted().joined(separator: ",")
-        return "\(kind)|\(range.lowerBound.timeIntervalSince1970)|\(range.upperBound.timeIntervalSince1970)|\(toolKey)|\(extra)"
-    }
-
-    public func totals(range: ClosedRange<Date>, tools: Set<ToolID>) -> (input: Int, output: Int, total: Int) {
-        let key = aggKey("totals", range, tools)
-        if let cached = totalsCache[key] { return cached }
-        let value = Aggregation.totals(events: activeEvents, range: range, tools: tools)
-        totalsCache[key] = value
-        return value
-    }
-
-    public func totalsByTool(range: ClosedRange<Date>) -> [ToolID: (input: Int, output: Int, total: Int)] {
-        let key = aggKey("byTool", range, [])
-        if let cached = byToolCache[key] { return cached }
-        let value = Aggregation.totalsByTool(events: activeEvents, range: range)
-        byToolCache[key] = value
-        return value
-    }
-
-    public func inventoryByTool(range: ClosedRange<Date>) -> [ToolID: (input: Int, output: Int, total: Int)] {
-        if range == self.range { return periodInventoryByTool }
-        let key = aggKey("inventory", range, [])
-        if let cached = byToolCache[key] { return cached }
-        let value = Aggregation.totalsByTool(events: events, range: range)
-        byToolCache[key] = value
-        return value
-    }
-
-    public func plottedTools(in panel: ChartPanel, range: ClosedRange<Date>) -> Set<ToolID> {
-        let selected = Set((panels.isEmpty ? panel.tools : sharedTools).filter { isToolEnabled($0, range: range) })
-        guard panel.hideZeroTools else { return selected }
-        let totals = totalsByTool(range: range)
-        return Set(selected.filter { (totals[$0]?.total ?? 0) > 0 })
-    }
-
-    public func buckets(range: ClosedRange<Date>, tools: Set<ToolID>) -> [TimeBucket] {
-        let key = aggKey("buckets", range, tools)
-        if let cached = bucketsCache[key] { return cached }
-        let value = Aggregation.buckets(events: activeEvents, range: range, tools: tools)
-        bucketsCache[key] = value
-        return value
-    }
-
-    public func modelBars(range: ClosedRange<Date>, tools: Set<ToolID>, limit: Int) -> [ModelStat] {
-        let key = aggKey("models", range, tools, "\(limit)")
-        if let cached = modelsCache[key] { return cached }
-        let value = Aggregation.modelBars(events: activeEvents, range: range, tools: tools, limit: limit)
-        modelsCache[key] = value
-        return value
-    }
-
-    public func modelBuckets(range: ClosedRange<Date>, tools: Set<ToolID>, limit: Int) -> [ModelPoint] {
-        let key = aggKey("modelBuckets", range, tools, "\(limit)")
-        if let cached = modelBucketsCache[key] { return cached }
-        let topModels = Set(modelBars(range: range, tools: tools, limit: limit).map(\.name))
-        let value = Aggregation.modelBuckets(events: activeEvents, range: range, tools: tools, topModels: topModels)
-        modelBucketsCache[key] = value
-        return value
-    }
-
-    public func denseBuckets(range: ClosedRange<Date>, tools: Set<ToolID>) -> [TimeBucket] {
-        let key = aggKey("denseBuckets", range, tools)
-        if let cached = bucketsCache[key] { return cached }
-        let value = Aggregation.denseBuckets(from: buckets(range: range, tools: tools), range: range, tools: tools)
-        bucketsCache[key] = value
-        return value
-    }
-
-    public func denseModelBuckets(range: ClosedRange<Date>, tools: Set<ToolID>, limit: Int) -> [ModelPoint] {
-        let key = aggKey("denseModelBuckets", range, tools, "\(limit)")
-        if let cached = modelBucketsCache[key] { return cached }
-        let points = modelBuckets(range: range, tools: tools, limit: limit)
-        let value = Aggregation.denseModelPoints(from: points, range: range, models: Set(points.map(\.model)))
-        modelBucketsCache[key] = value
-        return value
-    }
-
-    public func modelGrandTotal(range: ClosedRange<Date>, tools: Set<ToolID>) -> Int {
-        let key = aggKey("modelTotal", range, tools)
-        if let cached = modelTotalCache[key] { return cached }
-        let value = Aggregation.modelGrandTotal(events: activeEvents, range: range, tools: tools)
-        modelTotalCache[key] = value
-        return value
-    }
-
-    public func heatmapCells(
-        range: ClosedRange<Date>,
-        tools: Set<ToolID>,
-        maxColumns: Int = 52
-    ) -> (cells: [HeatmapCell], max: Int, rows: Int, columns: Int, rowLabels: [String]) {
-        let key = aggKey("heatmap", range, tools, "\(maxColumns)")
-        if let cached = heatmapCache[key] { return cached }
-        let value = Aggregation.heatmapCells(
-            events: activeEvents,
-            range: range,
-            tools: tools,
-            maxColumns: maxColumns
-        )
-        heatmapCache[key] = value
-        return value
-    }
-
-    public func insights(range: ClosedRange<Date>, tools: Set<ToolID>) -> HeatmapInsights {
-        let dayStamp = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970
-        let key = aggKey("insights", range, tools, "\(dayStamp)")
-        if let cached = insightsCache[key] { return cached }
-        let value = Aggregation.insights(events: activeEvents, range: range, tools: tools)
-        insightsCache[key] = value
-        return value
-    }
-
-    public func resolvedRange(panel: ChartPanel) -> ClosedRange<Date> {
-        let global = range
-        let extra = "\(panel.id.uuidString)|\(panel.usesCustomScale)|\(panel.scalePreset.rawValue)|\(panel.scaleFrom.timeIntervalSince1970)|\(panel.scaleTo.timeIntervalSince1970)|\(panel.bestFit)"
-        var selectedPanel = panel
-        selectedPanel.tools = panels.isEmpty ? panel.tools : sharedTools
-        let key = aggKey("resolved", global, selectedPanel.tools, extra)
-        if let cached = resolvedCache[key] { return cached }
-        let value = Aggregation.resolvedRange(global: global, panel: selectedPanel, events: activeEvents)
-        resolvedCache[key] = value
-        return value
-    }
-
-    nonisolated static func makeStatuses(from events: [TokenEvent]) -> [ToolStatus] {
-        var byTool: [ToolID: (count: Int, input: Int, output: Int, total: Int)] = [:]
-        for event in events {
-            var current = byTool[event.tool] ?? (0, 0, 0, 0)
-            current.count += 1
-            current.input += event.input
-            current.output += event.output
-            current.total += event.total
-            byTool[event.tool] = current
-        }
-        return ToolID.allCases.map { tool in
-            let aggregate = byTool[tool] ?? (0, 0, 0, 0)
-            return ToolStatus(
-                tool: tool,
-                available: aggregate.count > 0 || tool.isPresentOnDisk,
-                eventCount: aggregate.count,
-                input: aggregate.input,
-                output: aggregate.output,
-                total: aggregate.total
-            )
-        }
-    }
+    @ObservationIgnored var totalsCache: [String: TokenTotals] = [:]
+    @ObservationIgnored var byToolCache: [String: [ToolID: TokenTotals]] = [:]
+    @ObservationIgnored var bucketsCache: [String: [TimeBucket]] = [:]
+    @ObservationIgnored var modelsCache: [String: [ModelStat]] = [:]
+    @ObservationIgnored var modelTotalCache: [String: Int] = [:]
+    @ObservationIgnored var modelBucketsCache: [String: [ModelPoint]] = [:]
+    @ObservationIgnored var heatmapCache:
+        [String: HeatmapResult] = [:]
+    @ObservationIgnored var insightsCache: [String: HeatmapInsights] = [:]
+    @ObservationIgnored var resolvedCache: [String: ClosedRange<Date>] = [:]
 }

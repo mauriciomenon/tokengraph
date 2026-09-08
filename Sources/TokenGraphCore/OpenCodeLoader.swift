@@ -40,68 +40,115 @@ enum OpenCodeLoader {
                 let right = $1.lastPathComponent
                 return (left == "opencode.db" ? 0 : 1, left) < (right == "opencode.db" ? 0 : 1, right)
             }
-        var events: [TokenEvent] = []
-        var seen = Set<String>()
-        var covered = Set<String>()
-        var aggregates: [String: [String: String]] = [:]
+        var collected = CollectedUsage()
         for database in databases {
             do {
                 let snapshot = try SQLite.onlineBackup(of: database)
                 defer {
-                    do { try FileManager.default.removeItem(at: snapshot.deletingLastPathComponent()) }
-                    catch { NSLog("OpenCode: falha ao remover snapshot temporario.") }
-                }
-                let columns = try DatabaseUsage.columns(snapshot, table: "message")
-                if !columns.isEmpty {
-                    guard columns.isSuperset(of: ["id", "session_id", "data"]) else {
-                        throw LoaderError.message("Schema de message nao suportado.")
-                    }
-                    try SQLite.forEachRow(snapshot, sql: "SELECT id,session_id,data FROM message") { row in
-                        guard let raw = row["data"], let data = raw.data(using: .utf8),
-                              let object = JSONValue.object(JSONValue.parse(data)) else {
-                            throw LoaderError.message("Mensagem OpenCode com JSON invalido.")
-                        }
-                        guard let event = try event(object) else { return }
-                        covered.insert(row["session_id"] ?? "")
-                        if seen.insert(row["id"] ?? "").inserted { events.append(event) }
+                    do {
+                        try FileManager.default.removeItem(at: snapshot.deletingLastPathComponent())
+                    } catch {
+                        NSLog("OpenCode: falha ao remover snapshot temporario.")
                     }
                 }
-                let sessionColumns = try DatabaseUsage.columns(snapshot, table: "session")
-                if sessionColumns.isSuperset(of: ["id", "tokens_input", "tokens_output", "time_updated"]) {
-                    let fields = ["id", "model", "time_updated", "tokens_input", "tokens_output", "tokens_reasoning", "tokens_cache_read", "tokens_cache_write"]
-                    let select = fields.map { sessionColumns.contains($0) ? $0 : "NULL AS \($0)" }.joined(separator: ",")
-                    for row in try SQLite.query(snapshot, sql: "SELECT \(select) FROM session") {
-                        if aggregates[row["id"] ?? ""] == nil { aggregates[row["id"] ?? ""] = row }
-                    }
-                } else if columns.isEmpty {
-                    throw LoaderError.message("Schema OpenCode nao suportado.")
-                }
+                try collected.readDatabase(snapshot)
             } catch {
                 // O contrato publico nao informa sucesso parcial; a falha deve ser explicita.
-                throw LoaderError.message("OpenCode: falha na fonte \(database.lastPathComponent); importacao incompleta. \(error.localizedDescription)")
+                throw LoaderError.message(
+                    "OpenCode: falha na fonte \(database.lastPathComponent); importacao incompleta. "
+                        + error.localizedDescription
+                )
             }
         }
-        for file in try FileWalker.filesChecked(in: root.appendingPathComponent("storage/message"), extensions: ["json"]) {
-            guard UsageSources.accepts(file, tool: .opencode, in: root) else { continue }
-            let object = try JSONSerialization.jsonObject(with: Data(contentsOf: file))
-            guard let message = JSONValue.object(object) else { throw LoaderError.message("Mensagem legada OpenCode invalida.") }
-            guard let event = try event(message) else { continue }
-            covered.insert(JSONValue.string(message["sessionID"]) ?? "")
-            if seen.insert(JSONValue.string(message["id"]) ?? file.lastPathComponent).inserted { events.append(event) }
+        try collected.readLegacy(root)
+        return try collected.reconcile()
+    }
+
+    private struct CollectedUsage {
+        var events: [TokenEvent] = []
+        var seen = Set<String>()
+        var covered = Set<String>()
+        var aggregates: [String: [String: String]] = [:]
+
+        mutating func readDatabase(_ snapshot: URL) throws {
+            let columns = try DatabaseUsage.columns(snapshot, table: "message")
+            if !columns.isEmpty {
+                guard columns.isSuperset(of: ["id", "session_id", "data"]) else {
+                    throw LoaderError.message("Schema de message nao suportado.")
+                }
+                try readMessages(snapshot)
+            }
+            let sessionColumns = try DatabaseUsage.columns(snapshot, table: "session")
+            if sessionColumns.isSuperset(of: ["id", "tokens_input", "tokens_output", "time_updated"]) {
+                let fields = [
+                    "id", "model", "time_updated", "tokens_input", "tokens_output", "tokens_reasoning",
+                    "tokens_cache_read", "tokens_cache_write"
+                ]
+                let select = fields.map { sessionColumns.contains($0) ? $0 : "NULL AS \($0)" }.joined(
+                    separator: ",")
+                for row in try SQLite.query(snapshot, sql: "SELECT \(select) FROM session")
+                    where aggregates[row["id"] ?? ""] == nil {
+                    aggregates[row["id"] ?? ""] = row
+                }
+            } else if columns.isEmpty {
+                throw LoaderError.message("Schema OpenCode nao suportado.")
+            }
         }
-        var count = 0
-        for (id, row) in aggregates where !covered.contains(id) {
-            let cache = try DatabaseUsage.sum([DatabaseUsage.count(row["tokens_cache_read"]), DatabaseUsage.count(row["tokens_cache_write"])])
-            let input = try DatabaseUsage.sum([DatabaseUsage.count(row["tokens_input"]), cache])
-            let output = try completion(row["tokens_output"], reasoning: row["tokens_reasoning"])
-            let total = try DatabaseUsage.sum([input, output])
-            guard total > 0 else { continue }
-            guard let date = DatabaseUsage.date(row["time_updated"]) else { throw LoaderError.message("Agregado OpenCode sem data valida.") }
-            events.append(TokenEvent(date: date, tool: .opencode, model: row["model"] ?? "", input: input, output: output, cache: cache, total: total))
-            count += 1
+
+        mutating func readMessages(_ snapshot: URL) throws {
+            try SQLite.forEachRow(snapshot, sql: "SELECT id,session_id,data FROM message") { row in
+                guard let raw = row["data"], let data = raw.data(using: .utf8),
+                      let object = JSONValue.object(JSONValue.parse(data)) else {
+                    throw LoaderError.message("Mensagem OpenCode com JSON invalido.")
+                }
+                guard let event = try event(object) else { return }
+                covered.insert(row["session_id"] ?? "")
+                if seen.insert(row["id"] ?? "").inserted { events.append(event) }
+            }
         }
-        if count > 0 { NSLog("OpenCode: %d agregados por sessao atribuidos a time_updated; horarios de chamadas indisponiveis.", count) }
-        return events
+
+        mutating func readLegacy(_ root: URL) throws {
+            for file in try FileWalker.filesChecked(
+                in: root.appendingPathComponent("storage/message"), extensions: ["json"]) {
+                guard UsageSources.accepts(file, tool: .opencode, in: root) else { continue }
+                let object = try JSONSerialization.jsonObject(with: Data(contentsOf: file))
+                guard let message = JSONValue.object(object) else {
+                    throw LoaderError.message("Mensagem legada OpenCode invalida.")
+                }
+                guard let event = try event(message) else { continue }
+                covered.insert(JSONValue.string(message["sessionID"]) ?? "")
+                if seen.insert(JSONValue.string(message["id"]) ?? file.lastPathComponent).inserted {
+                    events.append(event)
+                }
+            }
+        }
+
+        mutating func reconcile() throws -> [TokenEvent] {
+            var count = 0
+            for (id, row) in aggregates where !covered.contains(id) {
+                let cache = try DatabaseUsage.sum([
+                    DatabaseUsage.count(row["tokens_cache_read"]), DatabaseUsage.count(row["tokens_cache_write"])
+                ])
+                let input = try DatabaseUsage.sum([DatabaseUsage.count(row["tokens_input"]), cache])
+                let output = try completion(row["tokens_output"], reasoning: row["tokens_reasoning"])
+                let total = try DatabaseUsage.sum([input, output])
+                guard total > 0 else { continue }
+                guard let date = DatabaseUsage.date(row["time_updated"]) else {
+                    throw LoaderError.message("Agregado OpenCode sem data valida.")
+                }
+                events.append(
+                    TokenEvent(
+                        date: date, tool: .opencode, model: row["model"] ?? "",
+                        input: input, output: output, cache: cache, total: total))
+                count += 1
+            }
+            if count > 0 {
+                NSLog(
+                    "OpenCode: %d agregados por sessao atribuidos a time_updated; horarios de chamadas indisponiveis.",
+                    count)
+            }
+            return events
+        }
     }
 
     static func event(_ object: [String: Any]) throws -> TokenEvent? {

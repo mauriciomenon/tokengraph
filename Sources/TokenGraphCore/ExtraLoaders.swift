@@ -10,7 +10,7 @@ enum ExtraJSONLLoader {
         _ value: Any, tool: ToolID, fallback: Date? = nil, onUndated: (() -> Void)? = nil
     ) -> [TokenEvent] {
         var events: [TokenEvent] = []
-        collectValue(value, tool: tool, fallback: fallback, model: "", onUndated: onUndated, into: &events)
+        collectValue(value, tool: tool, context: (fallback, ""), onUndated: onUndated, into: &events)
         return events
     }
 
@@ -37,11 +37,11 @@ enum ExtraJSONLLoader {
 
     private static let excludedDirectories: Set<String> = [
         "node_modules", "extensions", "skills", "plugins", "installed-plugins",
-        "marketplace-cache", "pkg", "hooks", "mcp-oauth-config", "tweakcc", "todos",
+        "marketplace-cache", "pkg", "hooks", "mcp-oauth-config", "tweakcc", "todos"
     ]
     private static let excludedFiles: Set<String> = [
         "argv.json", "config.json", "settings.json", "mcp-config.json", "tsconfig.json",
-        "package.json", "package-lock.json", "variant.json",
+        "package.json", "package-lock.json", "variant.json"
     ]
 
     // Configuracoes e codigo de plugins nao sao fontes de consumo.
@@ -72,12 +72,12 @@ enum ExtraJSONLLoader {
             if file.pathExtension.lowercased() == "json" {
                 let data = try Data(contentsOf: file)
                 let parsed = try JSONSerialization.jsonObject(with: data)
-                collectValue(parsed, tool: tool, fallback: nil, model: "", onUndated: onUndated, into: &events)
+                collectValue(parsed, tool: tool, context: (nil, ""), onUndated: onUndated, into: &events)
                 return
             }
             try FileWalker.forEachJSONL(in: file) { line in
                 let parsed = try JSONSerialization.jsonObject(with: Data(line.utf8))
-                collectValue(parsed, tool: tool, fallback: nil, model: "", onUndated: onUndated, into: &events)
+                collectValue(parsed, tool: tool, context: (nil, ""), onUndated: onUndated, into: &events)
             }
         } catch {
             throw FileError(file: file, underlying: error)
@@ -85,12 +85,12 @@ enum ExtraJSONLLoader {
     }
 
     private static func collectValue(
-        _ value: Any, tool: ToolID, fallback: Date?, model: String,
+        _ value: Any, tool: ToolID, context: (date: Date?, model: String),
         onUndated: (() -> Void)?, into events: inout [TokenEvent]
     ) {
         if let object = JSONValue.object(value) {
-            let date = TokenExtractor.date(from: object) ?? fallback
-            let model = TokenExtractor.model(from: object) ?? model
+            let date = TokenExtractor.date(from: object) ?? context.date
+            let model = TokenExtractor.model(from: object) ?? context.model
             let extracted = TokenExtractor.event(
                 tool: tool, object: object, fallbackDate: date, fallbackModel: model,
                 includeMessageUsage: false, onUndated: onUndated
@@ -101,17 +101,17 @@ enum ExtraJSONLLoader {
             }
             for key in ["messages", "items", "entries", "turns", "history", "conversations", "chats"] {
                 if let nested = object[key] {
-                    collectValue(nested, tool: tool, fallback: date, model: model, onUndated: onUndated, into: &events)
+                    collectValue(nested, tool: tool, context: (date, model), onUndated: onUndated, into: &events)
                 }
             }
             if let message = object["message"] {
-                collectValue(message, tool: tool, fallback: date, model: model, onUndated: onUndated, into: &events)
+                collectValue(message, tool: tool, context: (date, model), onUndated: onUndated, into: &events)
             }
             return
         }
         if let array = value as? [Any] {
             for item in array {
-                collectValue(item, tool: tool, fallback: fallback, model: model, onUndated: onUndated, into: &events)
+                collectValue(item, tool: tool, context: context, onUndated: onUndated, into: &events)
             }
         }
     }
@@ -120,25 +120,26 @@ enum ExtraJSONLLoader {
 enum TokenExtractor {
     private static let inputKeys = [
         "input_tokens", "inputTokens", "input", "prompt_tokens", "promptTokens",
-        "prompt_token_count", "promptTokenCount", "num_input_tokens",
+        "prompt_token_count", "promptTokenCount", "num_input_tokens"
     ]
     private static let outputKeys = [
         "output_tokens", "outputTokens", "output", "completion_tokens", "completionTokens",
-        "candidates_token_count", "candidatesTokenCount", "num_output_tokens",
+        "candidates_token_count", "candidatesTokenCount", "num_output_tokens"
     ]
     private static let cacheKeys = [
-        "cached", "cached_tokens", "cachedTokens", "cache_tokens", "cachedContentTokenCount", "cached_content_token_count",
+        "cached", "cached_tokens", "cachedTokens", "cache_tokens", "cachedContentTokenCount",
+        "cached_content_token_count"
     ]
     private static let totalKeys = [
-        "total_tokens", "totalTokens", "totalTokenCount", "total_token_count", "total", "token_count",
+        "total_tokens", "totalTokens", "totalTokenCount", "total_token_count", "total", "token_count"
     ]
     private static let labelledTotalKeys = totalKeys.filter { $0 != "total" }
     private static let rawTokenKeys = inputKeys + outputKeys + labelledTotalKeys + [
-        "cache_read_input_tokens", "cache_creation_input_tokens", "cacheRead", "cacheWrite",
+        "cache_read_input_tokens", "cache_creation_input_tokens", "cacheRead", "cacheWrite"
     ]
     private static let dateKeys = [
         "timestamp", "time", "created_at", "createdAt", "updated_at", "started_at",
-        "startedAt", "date", "datetime",
+        "startedAt", "date", "datetime"
     ]
 
     static func event(
@@ -179,18 +180,7 @@ enum TokenExtractor {
             guard !sum.overflow else { return nil }
             total = sum.partialValue
         }
-        // Qwen tambem usa nomes Google para respostas OpenAI, cujo OUT ja
-        // inclui raciocinio. So classificar pensamentos separados quando o
-        // TOTAL informado confirma essa decomposicao, sem estimar consumo.
-        if JSONValue.firstInt(usage, keys: ["candidatesTokenCount", "candidates_token_count"]) != nil,
-           let thoughts = JSONValue.firstInt(usage, keys: ["thoughtsTokenCount", "thoughts_token_count"]),
-           thoughts > 0 {
-            let combined = output.addingReportingOverflow(thoughts)
-            let expected = input.addingReportingOverflow(combined.partialValue)
-            if !combined.overflow, !expected.overflow, total == expected.partialValue {
-                output = combined.partialValue
-            }
-        }
+        output = classifiedOutput(output, input: input, total: total, usage: usage)
         guard total > 0 else { return nil }
         guard let date = date(from: object) ?? JSONValue.date(fallbackDate) else {
             onUndated?()
@@ -206,6 +196,23 @@ enum TokenExtractor {
             cache: cache,
             total: total
         )
+    }
+
+    private static func classifiedOutput(_ output: Int, input: Int, total: Int, usage: [String: Any]) -> Int {
+        var output = output
+        // Qwen tambem usa nomes Google para respostas OpenAI, cujo OUT ja
+        // inclui raciocinio. So classificar pensamentos separados quando o
+        // TOTAL informado confirma essa decomposicao, sem estimar consumo.
+        if JSONValue.firstInt(usage, keys: ["candidatesTokenCount", "candidates_token_count"]) != nil,
+           let thoughts = JSONValue.firstInt(usage, keys: ["thoughtsTokenCount", "thoughts_token_count"]),
+           thoughts > 0 {
+            let combined = output.addingReportingOverflow(thoughts)
+            let expected = input.addingReportingOverflow(combined.partialValue)
+            if !combined.overflow, !expected.overflow, total == expected.partialValue {
+                output = combined.partialValue
+            }
+        }
+        return output
     }
 
     static func date(from object: [String: Any]) -> Date? {

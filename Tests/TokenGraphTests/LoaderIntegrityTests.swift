@@ -17,7 +17,7 @@ struct LoaderIntegrityTests {
         #expect(throws: LoaderError.self) {
             try OpenCodeLoader.event([
                 "role": "assistant", "time": ["created": 1e30],
-                "tokens": ["input": 100, "output": 20],
+                "tokens": ["input": 100, "output": 20]
             ])
         }
     }
@@ -27,8 +27,7 @@ struct LoaderIntegrityTests {
             .appendingPathComponent("tokengraph-integridade-\(UUID().uuidString).\(suffix)")
         try data.write(to: file)
         defer {
-            do { try FileManager.default.removeItem(at: file) }
-            catch { Issue.record(error) }
+            do { try FileManager.default.removeItem(at: file) } catch { Issue.record(error) }
         }
         try body(file)
     }
@@ -143,6 +142,9 @@ struct LoaderIntegrityTests {
         }
     }
 
+}
+
+extension LoaderIntegrityTests {
     @Test func todosItensApos4000SaoColetados() {
         let items = (1...4_123).map { ["input_tokens": $0] }
         for value: Any in [items, ["messages": items]] {
@@ -157,7 +159,7 @@ struct LoaderIntegrityTests {
         let value: [Any] = [
             [["messages": [["input_tokens": 11]]]],
             ["history": ["turns": [["message": ["input_tokens": 22]]]]],
-            ["entries": [["items": [["output_tokens": 33]]]]],
+            ["entries": [["items": [["output_tokens": 33]]]]]
         ]
         let events = ExtraJSONLLoader.eventsFromValue(value, tool: .omp, fallback: fallback)
         #expect(events.map(\.total) == [11, 22, 33])
@@ -295,7 +297,7 @@ struct LoaderIntegrityTests {
             ["input_tokens": 100, "output_tokens": 20, "cached_tokens": 30],
             ["prompt_tokens": 100, "completion_tokens": 20, "prompt_tokens_details": ["cached_tokens": 30]],
             ["input_tokens": 100, "output_tokens": 20, "input_tokens_details": ["cached_tokens": 30]],
-            ["promptTokenCount": 100, "candidatesTokenCount": 20, "cachedContentTokenCount": 30],
+            ["promptTokenCount": 100, "candidatesTokenCount": 20, "cachedContentTokenCount": 30]
         ]
         for usage in usages {
             for explicitTotal in [false, true] {

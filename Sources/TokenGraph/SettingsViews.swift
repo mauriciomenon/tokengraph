@@ -60,7 +60,12 @@ struct SettingsView: View {
                 Toggle("Exibir seletor acima do primeiro gráfico", isOn: $store.settings.showPanelTools)
                 Toggle("Exibir lista na barra lateral", isOn: $store.settings.showSidebarTools)
                 Toggle("Esconder zerados nos painéis novos", isOn: $store.settings.hideZeroTools)
-                Text("Zeradas no período nascem desligadas e aparecem desvanecidas. Desligadas na barra lateral somem de todos os gráficos.")
+                Text(
+                    """
+                        Zeradas no período nascem desligadas e aparecem desvanecidas. Desligadas na \
+                        barra lateral somem de todos os gráficos.
+                        """
+                )
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -112,12 +117,19 @@ struct SettingsView: View {
                 }
                 Toggle("Cortar inicio vazio nos paineis novos", isOn: $store.settings.defaultBestFit)
                     .help("Corta o trecho vazio no começo do período. Cada painel pode mudar o dele.")
-                Text("Padroes aplicados na abertura e em paineis novos. Os paineis abertos mantem seus ajustes. Graficos de modelos usam paleta propria.")
+                Text(
+                    """
+                        Padroes aplicados na abertura e em paineis novos. Os paineis abertos mantem \
+                        seus ajustes. Graficos de modelos usam paleta propria.
+                        """
+                )
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             Section("Gráfico de modelos") {
-                Stepper("Modelos visiveis: \(store.settings.modelBarLimit)", value: $store.settings.modelBarLimit, in: 5...12)
+                Stepper(
+                    "Modelos visiveis: \(store.settings.modelBarLimit)", value: $store.settings.modelBarLimit,
+                    in: 5...12)
                 Text("Modelos abaixo de 1% do total do período nunca aparecem.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -143,7 +155,8 @@ struct SettingsView: View {
                     let present = store.statuses.first { $0.tool == tool }?.available ?? false
                     VStack(alignment: .leading) {
                         HStack {
-                            Circle().fill(Palette.color(for: tool, settings: store.settings)).frame(width: 10, height: 10)
+                            Circle().fill(Palette.color(for: tool, settings: store.settings)).frame(
+                                width: 10, height: 10)
                             Text(tool.title)
                             Spacer()
                             if !present {
@@ -169,13 +182,19 @@ struct SettingsView: View {
         .scrollContentBackground(.hidden)
     }
 
-    private var detectionSettings: some View {
+}
+
+private extension SettingsView {
+    var detectionSettings: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
                 Text("Caminhos detectados, somente leitura. Selecione para copiar.")
                     .foregroundStyle(.secondary)
-                    .help("Programas: PATH, locais comuns e Applications. Dados: raizes conhecidas de historico e configuracao. "
-                          + "Dados encontrados nao comprovam instalacao.")
+                    .help("""
+                        Programas: PATH, locais comuns e Applications. Dados: raizes conhecidas de \
+                        historico e configuracao.
+                        """
+                          + " Dados encontrados nao comprovam instalacao.")
                 if store.toolDetections.isEmpty {
                     ProgressView("Verificando caminhos...")
                 }
@@ -241,7 +260,9 @@ struct SettingsView: View {
         ToolOrder.sorted(
             Array(ToolID.allCases),
             mode: .custom,
-            custom: store.settings.customToolOrder.isEmpty ? ToolID.allCases.map(\.rawValue) : store.settings.customToolOrder,
+            custom: store.settings.customToolOrder.isEmpty
+                ? ToolID.allCases.map(\.rawValue)
+                : store.settings.customToolOrder,
             usage: { _ in 0 }
         )
     }
@@ -275,7 +296,11 @@ struct SettingsView: View {
             invalidHex.insert(tool)
             return
         }
-        guard let index = store.settings.collections.firstIndex(where: { $0.id == store.settings.activeCollectionID }) else { return }
+        guard let index = store.settings.collections.firstIndex(where: {
+            $0.id == store.settings.activeCollectionID
+        }) else {
+            return
+        }
         store.settings.collections[index].hexByTool[tool.rawValue] = hex
         hexDrafts.removeValue(forKey: tool)
         invalidHex.remove(tool)
@@ -283,13 +308,20 @@ struct SettingsView: View {
 }
 
 struct AboutView: View {
+    private var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "desenvolvimento"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("TokenGraph")
                 .font(.title.weight(.semibold))
-            Text("Versao \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "desenvolvimento")")
+            Text("Versao \(version)")
                 .foregroundStyle(.secondary)
-            Text("Gráficos de uso de tokens das ferramentas de código neste Mac. Leitura local, cache em ~/Library/Application Support/TokenGraph e cópia portátil em ~/.tokengraph.")
+            Text("""
+                Gráficos de uso de tokens das ferramentas de código neste Mac. Leitura local, cache em \
+                ~/Library/Application Support/TokenGraph e cópia portátil em ~/.tokengraph.
+                """)
                 .foregroundStyle(.secondary)
             Text("Versionamento 0.x.")
                 .font(.caption)

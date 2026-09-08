@@ -4,7 +4,7 @@ import Foundation
 enum UsageSources {
     static func extensions(for tool: ToolID) -> Set<String> {
         switch tool {
-        case .claude, .codex, .pi, .qwen, .grok: ["jsonl"]
+        case .claude, .codex, .piCLI, .qwen, .grok: ["jsonl"]
         case .gemini: ["json"]
         case .zcode: ["jsonl", "sqlite"]
         case .hermes: ["db"]
@@ -21,6 +21,12 @@ enum UsageSources {
         let root = root.resolvingSymlinksInPath()
         guard file.path == root.path || file.path.hasPrefix(root.path + "/") else { return false }
         let relative = Array(file.pathComponents.dropFirst(root.pathComponents.count))
+        return acceptsSource(file, tool: tool, relative: relative, root: root, ext: ext)
+    }
+
+    private static func acceptsSource(
+        _ file: URL, tool: ToolID, relative: [String], root: URL, ext: String
+    ) -> Bool {
         switch tool {
         case .qwen:
             return (relative.first == "usage" && file.lastPathComponent.hasPrefix("token-usage-"))
@@ -39,7 +45,7 @@ enum UsageSources {
             return ext == "jsonl" || (relative.isEmpty && file.lastPathComponent == "db.sqlite")
         case .cursor:
             return relative.isEmpty && file.lastPathComponent == "state.vscdb"
-        case .claude, .codex, .pi:
+        case .claude, .codex, .piCLI:
             return true
         default:
             return ExtraJSONLLoader.isUsageFile(file, in: root)

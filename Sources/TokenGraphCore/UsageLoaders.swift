@@ -1,5 +1,11 @@
 import Foundation
 
+struct UsageLoadResult: Sendable {
+    var events: [TokenEvent]
+    var status: ToolStatus
+    var fileRanges: [String: Range<Int>] = [:]
+}
+
 enum UsageLoaders {
     static func loadAll() -> (events: [TokenEvent], statuses: [ToolStatus]) {
         var events: [TokenEvent] = []
@@ -15,14 +21,14 @@ enum UsageLoaders {
     static func load(
         _ tool: ToolID, previous: UsageSnapshot? = nil,
         stamps: [String: FileStamp] = [:], force: Bool = true
-    ) -> (events: [TokenEvent], status: ToolStatus, fileRanges: [String: Range<Int>]) {
+    ) -> UsageLoadResult {
         do {
             let events: [TokenEvent]
             var detail: String?
             var fileRanges: [String: Range<Int>] = [:]
             switch tool {
-            case .claude:
-                events = try ClaudeLoader.load()
+            case .claude, .opencode, .piCLI, .gemini:
+                events = try localEvents(tool)
             case .codex:
                 let loaded = try CodexLoader.load(previous: previous, stamps: stamps, force: force)
                 events = loaded.events
@@ -31,12 +37,6 @@ enum UsageLoaders {
                 let export = try CursorLoader.load()
                 events = export.events
                 detail = export.detail
-            case .opencode:
-                events = try OpenCodeLoader.load()
-            case .pi:
-                events = try PiLoader.load()
-            case .gemini:
-                events = try GeminiLoader.load()
             case .zcode:
                 let loaded = try ZcodeLoader.load()
                 events = loaded.events
@@ -47,29 +47,52 @@ enum UsageLoaders {
                 detail = loaded.detail
             case .qwen:
                 events = try QwenLoader.load()
-                detail = "Consumo do cliente Qwen, inclusive modelos de outros provedores. Registros de API prevalecem sobre chats da mesma sessao."
+                detail =
+                    "Consumo do cliente Qwen, inclusive modelos de outros provedores. "
+                    + "Registros de API prevalecem sobre chats da mesma sessao."
             case .grok:
                 events = try GrokLoader.load()
                 detail = "Totais por prompt concluido, incluindo subagentes; atribuidos ao encerramento do prompt."
-            case .omp, .agy, .mimo, .codewhale, .vscode, .cursorAgent, .qcoder, .devin, .minicode, .kimi, .ccswitch, .openclaude, .cline, .continueAgent, .factory, .kiro, .openclaw, .roo, .copilot, .aider, .kilocode, .minimax, .augment, .codeium, .ccMirror, .windsurf, .amp:
-                let loaded = try ExtraJSONLLoader.loadWithCoverage(tool)
+            case .omp, .agy, .mimo, .codewhale, .vscode, .cursorAgent, .qcoder, .devin, .minicode, .kimi, .ccswitch,
+                .openclaude, .cline, .continueAgent, .factory, .kiro, .openclaw, .roo, .copilot, .aider, .kilocode,
+                .minimax, .augment, .codeium, .ccMirror, .windsurf, .amp:
+                let loaded = try extraUsage(tool)
                 events = loaded.events
-                if loaded.undatedEventCount > 0 {
-                    detail = "\(loaded.undatedEventCount) registros com tokens sem data confiavel; fora dos totais por periodo."
-                }
-                if events.isEmpty, tool.isPresentOnDisk, [.kimi, .cursorAgent].contains(tool) {
-                    let coverage = "Uso nao medido na fonte local; nao equivale a consumo zero."
-                    detail = [detail, coverage].compactMap { $0 }.joined(separator: " ")
-                }
+                detail = loaded.detail
             }
-            return (events, try summarize(tool, events: events, detail: detail), fileRanges)
+            return UsageLoadResult(events: events, status: try summarize(tool, events: events, detail: detail),
+                                   fileRanges: fileRanges)
         } catch {
-            return (
-                [],
-                ToolStatus(tool: tool, available: false, eventCount: 0, warning: error.localizedDescription),
-                [:]
+            return UsageLoadResult(
+                events: [],
+                status: ToolStatus(tool: tool, available: false, eventCount: 0, warning: error.localizedDescription)
             )
         }
+    }
+
+    private static func localEvents(_ tool: ToolID) throws -> [TokenEvent] {
+        switch tool {
+        case .claude: try ClaudeLoader.load()
+        case .opencode: try OpenCodeLoader.load()
+        case .piCLI: try PiLoader.load()
+        case .gemini: try GeminiLoader.load()
+        default: preconditionFailure("Fonte local sem carregador.")
+        }
+    }
+
+    private static func extraUsage(_ tool: ToolID) throws -> (events: [TokenEvent], detail: String?) {
+        var detail: String?
+        let loaded = try ExtraJSONLLoader.loadWithCoverage(tool)
+        let events = loaded.events
+        if loaded.undatedEventCount > 0 {
+            detail =
+                "\(loaded.undatedEventCount) registros com tokens sem data confiavel; fora dos totais por periodo."
+        }
+        if events.isEmpty, tool.isPresentOnDisk, [.kimi, .cursorAgent].contains(tool) {
+            let coverage = "Uso nao medido na fonte local; nao equivale a consumo zero."
+            detail = [detail, coverage].compactMap { $0 }.joined(separator: " ")
+        }
+        return (events, detail)
     }
 
     static func summarize(_ tool: ToolID, events: [TokenEvent], detail: String? = nil) throws -> ToolStatus {
@@ -108,7 +131,7 @@ enum ClaudeLoader {
     static func load() throws -> [TokenEvent] {
         let roots = [
             FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/projects"),
-            FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/claude/projects"),
+            FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/claude/projects")
         ]
         var events: [TokenEvent] = []
         var seen = Set<String>()
@@ -125,7 +148,8 @@ enum ClaudeLoader {
                     let output = JSONValue.int(usage["output_tokens"]) ?? 0
                     let total = input + output
                     guard total > 0 else { return }
-                    let key = JSONValue.string(message["id"]) ?? "\(file.lastPathComponent)-\(date.timeIntervalSince1970)"
+                    let key =
+                        JSONValue.string(message["id"]) ?? "\(file.lastPathComponent)-\(date.timeIntervalSince1970)"
                     if seen.insert(key).inserted {
                         events.append(
                             TokenEvent(
@@ -170,7 +194,7 @@ enum PiLoader {
                 events.append(
                     TokenEvent(
                         date: date,
-                        tool: .pi,
+                        tool: .piCLI,
                         model: JSONValue.string(message["model"]) ?? "",
                         input: input,
                         output: output,
@@ -185,7 +209,8 @@ enum PiLoader {
 }
 
 enum GeminiLoader {
-    static func load(root: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".gemini/tmp")) throws -> [TokenEvent] {
+    static func load(root: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".gemini/tmp"))
+        throws -> [TokenEvent] {
         guard FileManager.default.fileExists(atPath: root.path) else { return [] }
         var events: [TokenEvent] = []
         var seen = Set<String>()
@@ -212,7 +237,9 @@ enum GeminiLoader {
         guard JSONValue.string(message["type"]) == "gemini",
               let tokens = JSONValue.object(message["tokens"]) else { return nil }
         let input = try DatabaseUsage.count(tokens["input"])
-        let output = try DatabaseUsage.sum([DatabaseUsage.count(tokens["output"]), DatabaseUsage.count(tokens["thoughts"])])
+        let output = try DatabaseUsage.sum([
+            DatabaseUsage.count(tokens["output"]), DatabaseUsage.count(tokens["thoughts"])
+        ])
         let cache = try DatabaseUsage.count(tokens["cached"])
         // promptTokenCount ja inclui cache. Tool-use nao e saida gerada.
         let reported = tokens["total"] is NSNull ? nil : tokens["total"]

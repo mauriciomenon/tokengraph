@@ -29,7 +29,8 @@ enum CodexLoader {
                 let before = UsageCache.stamp(for: file)
                 let loaded = try parse(file)
                 guard let before, before == UsageCache.stamp(for: file) else {
-                    throw LoaderError.message("Sessao Codex mudou durante a leitura: \(file.lastPathComponent). Atualize novamente.")
+                    throw LoaderError.message(
+                        "Sessao Codex mudou durante a leitura: \(file.lastPathComponent). Atualize novamente.")
                 }
                 events.append(contentsOf: loaded)
             }
@@ -149,7 +150,8 @@ private struct CodexUsage {
             }
         }
         let input = JSONValue.int(object["input_tokens"]) ?? 0
-        let cached = JSONValue.int(object["cached_input_tokens"]) ?? JSONValue.int(object["cache_read_input_tokens"]) ?? 0
+        let cached =
+            JSONValue.int(object["cached_input_tokens"]) ?? JSONValue.int(object["cache_read_input_tokens"]) ?? 0
         let output = JSONValue.int(object["output_tokens"]) ?? 0
         let sum = input.addingReportingOverflow(output)
         guard !sum.overflow else { throw LoaderError.message("Soma Codex fora do limite.") }
