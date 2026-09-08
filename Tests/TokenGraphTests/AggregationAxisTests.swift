@@ -89,4 +89,74 @@ extension AggregationTests {
         #expect(byDate[hour1] == 100)
         #expect(byDate[hour2] == 150)
     }
+    @Test func denseSeriesDoNotRepeatPartialFallbackHour() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+        let iso = ISO8601DateFormatter()
+        let start = try #require(iso.date(from: "2026-11-01T06:30:00Z"))
+        let range = start...start.addingTimeInterval(7200)
+        let events = [TokenEvent(date: start, tool: .codex, model: "gpt", input: 10, output: 0, total: 10)]
+        let sparse = Aggregation.buckets(events: events, range: range, tools: [.codex], calendar: calendar)
+        let dense = Aggregation.denseBuckets(from: sparse, range: range, tools: [.codex], calendar: calendar)
+        let models = Aggregation.modelBuckets(
+            events: events, range: range, tools: [.codex], topModels: ["gpt"], calendar: calendar)
+        let denseModels = Aggregation.denseModelPoints(
+            from: models, range: range, models: ["gpt"], calendar: calendar)
+        let cumulative = Aggregation.denseCumulative(from: sparse, range: range, calendar: calendar)
+        #expect(dense.filter { $0.date == start }.count == 1)
+        #expect(dense.reduce(0) { $0 + $1.tokens } == 10)
+        #expect(denseModels.filter { $0.date == start }.count == 1)
+        #expect(denseModels.reduce(0) { $0 + $1.tokens } == 10)
+        #expect(cumulative.last?.tokens == 10)
+        #expect(Set(cumulative.map(\.date)).count == cumulative.count)
+        #expect(dense.last?.tokens == 0)
+    }
+
+    @Test func springTransitionAxisKeepsPartialLeftEdge() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+        let start = try #require(ISO8601DateFormatter().date(from: "2026-03-08T08:15:00Z"))
+        let range = start...start.addingTimeInterval(12 * 3600)
+        let ticks = Aggregation.axisTicks(for: range, calendar: calendar)
+        #expect(ticks.first == start)
+        #expect(ticks.allSatisfy { range.contains($0) })
+        #expect(zip(ticks, ticks.dropFirst()).allSatisfy { $0 < $1 })
+    }
+
+    @Test func multiDayHourlyAxisUsesDateAtMidnight() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+        let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 9, day: 8)))
+        let range = start...start.addingTimeInterval(4 * 86400)
+        #expect(Aggregation.axisStep(for: range) < 86400)
+        let ticks = Aggregation.axisTicks(for: range, calendar: calendar)
+        let midnight = ticks.filter { calendar.component(.hour, from: $0) == 0 }
+        #expect(midnight.count > 1)
+        #expect(midnight.allSatisfy { Aggregation.axisLabel($0, range: range, calendar: calendar).contains("/") })
+        #expect(Aggregation.axisLabel(start.addingTimeInterval(8 * 3600), range: range, calendar: calendar) == "08:00")
+    }
+
+    @Test(arguments: ["2026-04-04T14:00:00Z", "2026-10-03T14:30:00Z"])
+    func denseSeriesConserveHalfHourDSTTransitions(stamp: String) throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Australia/Lord_Howe"))
+        let start = try #require(ISO8601DateFormatter().date(from: stamp))
+        let range = start...start.addingTimeInterval(5 * 3600)
+        let events = (0..<20).map { index in
+            TokenEvent(date: start.addingTimeInterval(Double(index) * 900), tool: .codex,
+                       model: "gpt", input: index + 1, output: 0, total: index + 1)
+        }
+        let sparse = Aggregation.buckets(events: events, range: range, tools: [.codex], calendar: calendar)
+        let dense = Aggregation.denseBuckets(from: sparse, range: range, tools: [.codex], calendar: calendar)
+        let points = Aggregation.modelBuckets(
+            events: events, range: range, tools: [.codex], topModels: ["gpt"], calendar: calendar)
+        let models = Aggregation.denseModelPoints(from: points, range: range, models: ["gpt"], calendar: calendar)
+        let cumulative = Aggregation.denseCumulative(from: sparse, range: range, calendar: calendar)
+        #expect(dense.reduce(0) { $0 + $1.tokens } == 210)
+        #expect(models.reduce(0) { $0 + $1.tokens } == 210)
+        #expect(cumulative.last?.tokens == 210)
+        #expect(Set(dense.map(\.date)).count == dense.count)
+        #expect(Set(sparse.map(\.date)).isSubset(of: Set(dense.map(\.date))))
+    }
+
 }

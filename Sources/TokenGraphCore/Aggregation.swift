@@ -86,31 +86,19 @@ public enum Aggregation {
         tools: Set<ToolID>,
         calendar: Calendar = .current
     ) -> [TimeBucket] {
-        let granularity = granularity(for: range)
         var byTool: [ToolID: [Date: Int]] = [:]
         for bucket in buckets where tools.contains(bucket.tool) {
             byTool[bucket.tool, default: [:]][max(bucket.date, range.lowerBound), default: 0] += bucket.tokens
         }
         let orderedTools = tools.sorted { $0.rawValue < $1.rawValue }
         guard !orderedTools.isEmpty else { return [] }
-        let start = floor(range.lowerBound, granularity: granularity, calendar: calendar)
-        let end = floor(range.upperBound, granularity: granularity, calendar: calendar)
+        let dates = denseDates(range: range, calendar: calendar)
         var result: [TimeBucket] = []
-        result.reserveCapacity(
-            orderedTools.count * max(1, Int(end.timeIntervalSince(start) / (granularity == .hour ? 3600 : 86400)) + 1))
-        var cursor = start
-        while cursor <= end {
+        result.reserveCapacity(orderedTools.count * dates.count)
+        for date in dates {
             for tool in orderedTools {
-                result.append(
-                    TimeBucket(
-                        date: max(cursor, range.lowerBound), tool: tool,
-                        tokens: byTool[tool]?[max(cursor, range.lowerBound)] ?? 0))
+                result.append(TimeBucket(date: date, tool: tool, tokens: byTool[tool]?[date] ?? 0))
             }
-            let component: Calendar.Component = granularity == .hour ? .hour : .day
-            guard let next = calendar.date(byAdding: component, value: 1, to: cursor), next > cursor else {
-                break
-            }
-            cursor = next
         }
         return result
     }
@@ -122,29 +110,19 @@ public enum Aggregation {
         models: Set<String>,
         calendar: Calendar = .current
     ) -> [ModelPoint] {
-        let granularity = granularity(for: range)
         var byModel: [String: [Date: Int]] = [:]
         for point in points where models.contains(point.model) {
             byModel[point.model, default: [:]][max(point.date, range.lowerBound), default: 0] += point.tokens
         }
         let ordered = models.sorted()
         guard !ordered.isEmpty else { return [] }
-        let start = floor(range.lowerBound, granularity: granularity, calendar: calendar)
-        let end = floor(range.upperBound, granularity: granularity, calendar: calendar)
+        let dates = denseDates(range: range, calendar: calendar)
         var result: [ModelPoint] = []
-        var cursor = start
-        while cursor <= end {
+        result.reserveCapacity(ordered.count * dates.count)
+        for date in dates {
             for model in ordered {
-                result.append(
-                    ModelPoint(
-                        date: max(cursor, range.lowerBound), model: model,
-                        tokens: byModel[model]?[max(cursor, range.lowerBound)] ?? 0))
+                result.append(ModelPoint(date: date, model: model, tokens: byModel[model]?[date] ?? 0))
             }
-            let component: Calendar.Component = granularity == .hour ? .hour : .day
-            guard let next = calendar.date(byAdding: component, value: 1, to: cursor), next > cursor else {
-                break
-            }
-            cursor = next
         }
         return result
     }
@@ -155,26 +133,35 @@ public enum Aggregation {
         range: ClosedRange<Date>,
         calendar: Calendar = .current
     ) -> [(date: Date, tokens: Int)] {
-        let granularity = granularity(for: range)
         var byDate: [Date: Int] = [:]
         for bucket in buckets {
             byDate[max(bucket.date, range.lowerBound), default: 0] += bucket.tokens
         }
-        let start = floor(range.lowerBound, granularity: granularity, calendar: calendar)
-        let end = floor(range.upperBound, granularity: granularity, calendar: calendar)
         var running = 0
-        var result: [(date: Date, tokens: Int)] = []
-        var cursor = start
+        return denseDates(range: range, calendar: calendar).map { date in
+            running += byDate[date] ?? 0
+            return (date, running)
+        }
+    }
+
+    private static func denseDates(range: ClosedRange<Date>, calendar: Calendar) -> [Date] {
+        let granularity = granularity(for: range)
+        var cursor = floor(range.lowerBound, granularity: granularity, calendar: calendar)
+        let end = floor(range.upperBound, granularity: granularity, calendar: calendar)
+        var dates: [Date] = []
         while cursor <= end {
-            running += byDate[max(cursor, range.lowerBound)] ?? 0
-            result.append((max(cursor, range.lowerBound), running))
-            let component: Calendar.Component = granularity == .hour ? .hour : .day
-            guard let next = calendar.date(byAdding: component, value: 1, to: cursor), next > cursor else {
-                break
+            let date = max(cursor, range.lowerBound)
+            if dates.last != date { dates.append(date) }
+            var parts = calendar.dateComponents([.year, .month, .day], from: cursor)
+            if granularity == .hour {
+                parts.hour = calendar.component(.hour, from: cursor) + 1
+            } else {
+                parts.day = calendar.component(.day, from: cursor) + 1
             }
+            guard let next = calendar.date(from: parts), next > cursor else { break }
             cursor = next
         }
-        return result
+        return dates
     }
 
     public static func totalsByTool(
@@ -187,6 +174,7 @@ public enum Aggregation {
             current.input += event.input
             current.output += event.output
             current.total += event.total
+            current.eventCount += 1
             result[event.tool] = current
         }
         return result
@@ -196,12 +184,14 @@ public enum Aggregation {
         var input = 0
         var output = 0
         var total = 0
+        var eventCount = 0
         for event in lazyFiltered(events, range: range, tools: tools) {
             input += event.input
             output += event.output
             total += event.total
+            eventCount += 1
         }
-        return TokenTotals(input: input, output: output, total: total)
+        return TokenTotals(input: input, output: output, total: total, eventCount: eventCount)
     }
 
     public static func resolvedRange(

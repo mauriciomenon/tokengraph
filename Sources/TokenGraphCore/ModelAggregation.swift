@@ -157,8 +157,10 @@ extension Aggregation {
         limit: Int = 12
     ) -> [ModelStat] {
         var totals: [String: Int] = [:]
+        var grand = 0
         var normCache: [String: String] = [:]
         for event in lazyFiltered(events, range: range, tools: tools) {
+            grand += event.total
             let name = cachedNormalizedModel(event.model, cache: &normCache)
             guard !name.isEmpty else { continue }
             totals[name, default: 0] += event.total
@@ -171,7 +173,6 @@ extension Aggregation {
                 }
                 return lhs.name.localizedCompare(rhs.name) == .orderedAscending
             }
-        let grand = rows.reduce(0) { $0 + $1.tokens }
         guard grand > 0 else { return [] }
         let significant = rows.filter { Double($0.tokens) / Double(grand) >= 0.01 }
         return Array(significant.prefix(max(1, limit)))

@@ -142,4 +142,18 @@ extension AggregationTests {
         #expect(byDate[hour1] == 0)
         #expect(byDate[hour2] == 10)
     }
+    @Test func modelCutoffIncludesUnnamedTokensOnlyInSelectedPeriodAndTools() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let events = [
+            TokenEvent(date: start, tool: .codex, model: "", input: 989, output: 0, total: 989),
+            TokenEvent(date: start, tool: .codex, model: "tiny", input: 1, output: 0, total: 1),
+            TokenEvent(date: start, tool: .codex, model: "edge", input: 10, output: 0, total: 10),
+            TokenEvent(date: start, tool: .claude, model: "", input: 99999, output: 0, total: 99999),
+            TokenEvent(date: start.addingTimeInterval(-1), tool: .codex, input: 99999, output: 0, total: 99999)
+        ]
+        let rows = Aggregation.modelBars(events: events, range: start...start, tools: [.codex])
+        #expect(rows.map(\.name) == ["edge"])
+        #expect(rows.first?.tokens == 10)
+    }
+
 }

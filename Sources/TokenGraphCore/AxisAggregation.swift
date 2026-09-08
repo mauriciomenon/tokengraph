@@ -37,8 +37,8 @@ extension Aggregation {
         } else {
             let hours = max(Int((step / 3600).rounded()), 2)
             var cursor = alignToHourStep(range.lowerBound, hours: hours, calendar: calendar)
+            if cursor != range.lowerBound { ticks.append(range.lowerBound) }
             if cursor < range.lowerBound {
-                ticks.append(range.lowerBound)
                 cursor = calendar.date(byAdding: .hour, value: hours, to: cursor) ?? cursor
             }
             while cursor <= range.upperBound {

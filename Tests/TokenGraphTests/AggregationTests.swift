@@ -24,6 +24,7 @@ struct AggregationTests {
         #expect(totals.input == [0, 3, 10][count])
         #expect(totals.output == [0, 2, 6][count])
         #expect(totals.total == expected)
+        #expect(totals.eventCount == count)
         #expect(Aggregation.totals(events: events, range: range, tools: []).total == 0)
         #expect(Aggregation.filtered(events, range: range, tools: [.codex]) == Array(included.reversed()))
         #expect(
@@ -211,4 +212,22 @@ struct AggregationTests {
         let trimmed = Aggregation.trimLeadingEmpty(events: events, range: range, tools: [.cursor])
         #expect(trimmed == range)
     }
+    @Test @MainActor func inventoryCountsPeriodEventsIncludingDisabledToolsAndZeroTokens() {
+        let store = UsageStore(settings: AppSettings(), installedTools: [.codex, .claude])
+        let start = store.range.lowerBound
+        store.events = [
+            TokenEvent(date: start, tool: .codex, input: 10, output: 0, total: 10),
+            TokenEvent(date: store.range.upperBound, tool: .codex, input: 0, output: 0, total: 0),
+            TokenEvent(date: start.addingTimeInterval(-1), tool: .codex, input: 99, output: 0, total: 99),
+            TokenEvent(date: start, tool: .claude, input: 20, output: 0, total: 20)
+        ]
+        store.setToolEnabled(.codex, enabled: false)
+        #expect(store.periodInventoryByTool[.codex]?.eventCount == 2)
+        #expect(store.periodInventoryByTool[.codex]?.total == 10)
+        #expect(store.periodTotals.eventCount == 1)
+        #expect(store.inventoryByTool(range: start...start)[.codex]?.eventCount == 1)
+        store.events.append(TokenEvent(date: start, tool: .codex, input: 0, output: 0, total: 0))
+        #expect(store.periodInventoryByTool[.codex]?.eventCount == 3)
+    }
+
 }
