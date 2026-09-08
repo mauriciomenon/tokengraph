@@ -58,7 +58,7 @@ extension UsageStore {
             clearAggregationCaches()
         }
         lastError = outcome.cacheError
-        statuses = outcome.snapshot.statuses ?? []
+        statuses = outcome.snapshot.statuses ?? UsageStore.makeStatuses(from: outcome.snapshot.events)
         loadedFromCache = outcome.fromCache
         lastDiskRead = outcome.snapshot.savedAt
         seedPanelsIfNeeded()

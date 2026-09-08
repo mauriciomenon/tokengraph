@@ -255,3 +255,40 @@ struct StoreIntegrityTests {
         #expect(restored.warning == nil)
     }
 }
+
+extension StoreIntegrityTests {
+    @Test @MainActor func legacyBootstrapKeepsStatusesWhenStampsFail() async throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let old = UsageSnapshot(
+            version: 4, savedAt: now, stamps: [:],
+            events: [TokenEvent(date: now, tool: .codex, model: "test", input: 12, output: 7, cache: 3, total: 19)],
+            statuses: nil)
+        let encoded = try JSONEncoder().encode(old)
+        let legacy = try JSONDecoder().decode(UsageSnapshot.self, from: encoded)
+        var refreshIO = UsageRefreshIO()
+        refreshIO.loadCache = { legacy }
+        refreshIO.size = { 0 }
+        refreshIO.stamps = { throw CocoaError(.fileReadNoPermission) }
+        refreshIO.save = { _ in Issue.record("Falha de stamps nao deve gravar cache legado") }
+        refreshIO.load = { tool, _, _, _ in
+            Issue.record("Falha de stamps nao deve carregar fontes")
+            return UsageLoadResult(events: [], status: ToolStatus(tool: tool, available: false, eventCount: 0),
+                                   fileRanges: [:])
+        }
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.refreshIO = refreshIO
+        await store.bootstrap()
+        #expect(store.events == old.events)
+        #expect(store.statuses.count == ToolID.allCases.count)
+        let status = try #require(store.statuses.first { $0.tool == .codex })
+        #expect(status.available)
+        #expect(status.eventCount == 1)
+        #expect(status.input == 12)
+        #expect(status.output == 7)
+        #expect(status.total == 19)
+        #expect(store.loadedFromCache)
+        #expect(store.lastDiskRead == old.savedAt)
+        #expect(!store.isRefreshingDisk)
+        #expect(store.lastError?.contains("verificar fontes") == true)
+    }
+}
