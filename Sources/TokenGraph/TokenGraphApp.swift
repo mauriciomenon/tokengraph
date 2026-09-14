@@ -32,9 +32,23 @@ struct TokenGraphApp: App {
                 Button("Novas barras por modelo") { store.addPanel(kind: .models) }
                 Button("Novas linhas por modelo") { store.addPanel(kind: .modelLines) }
                 Divider()
+                Button("Recolher todos os paineis") { store.setPanelsCollapsed(true) }
+                    .disabled(store.panels.isEmpty)
+                Button("Expandir todos os paineis") { store.setPanelsCollapsed(false) }
+                    .disabled(store.panels.isEmpty)
+                Menu("Reabrir painel") {
+                    ForEach(store.closedPanels) { panel in
+                        Button(panel.title) { store.reopenPanel(panel.id) }
+                    }
+                }
+                .disabled(store.closedPanels.isEmpty)
+                Divider()
                 Button("Redesenhar") { store.redraw() }
-                Button("Atualizar dados do disco") {
-                    Task { await store.refreshFromDisk(force: true) }
+                Button("Atualizar dados") {
+                    Task { await store.refreshFromDisk(force: false, refreshRemote: true) }
+                }
+                Button("Reler todas as fontes") {
+                    Task { await store.refreshFromDisk(force: true, refreshRemote: true) }
                 }
             }
         }
@@ -42,6 +56,7 @@ struct TokenGraphApp: App {
         Settings {
             SettingsView(store: store)
         }
+        .windowResizability(.contentMinSize)
 
         Window("Sobre TokenGraph", id: "about") {
             AboutView()

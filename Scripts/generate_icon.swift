@@ -21,14 +21,14 @@ enum IconGenerator {
             NSColor(calibratedRed: 0.13, green: 0.83, blue: 0.93, alpha: 1),
             NSColor(calibratedRed: 0.31, green: 0.27, blue: 0.90, alpha: 1),
             NSColor(calibratedRed: 0.06, green: 0.73, blue: 0.51, alpha: 1),
-            NSColor(calibratedRed: 0.98, green: 0.45, blue: 0.09, alpha: 1),
+            NSColor(calibratedRed: 0.98, green: 0.45, blue: 0.09, alpha: 1)
         ]
         let weights: [CGFloat] = [
             0.18, 0.28, 0.22, 0.55, 0.70, 0.40, 0.20,
             0.25, 0.62, 0.88, 1.00, 0.75, 0.48, 0.30,
             0.20, 0.45, 0.68, 0.82, 0.60, 0.35, 0.18,
             0.15, 0.32, 0.50, 0.64, 0.42, 0.26, 0.14,
-            0.10, 0.18, 0.28, 0.36, 0.22, 0.14, 0.08,
+            0.10, 0.18, 0.28, 0.36, 0.22, 0.14, 0.08
         ]
 
         for row in 0..<rows {
@@ -87,7 +87,7 @@ let specs: [(String, CGFloat)] = [
     ("icon_256x256.png", 256),
     ("icon_256x256@2x.png", 512),
     ("icon_512x512.png", 512),
-    ("icon_512x512@2x.png", 1024),
+    ("icon_512x512@2x.png", 1024)
 ]
 for (name, size) in specs {
     let data = IconGenerator.pngData(IconGenerator.render(size: size))

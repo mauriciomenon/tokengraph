@@ -1,0 +1,247 @@
+import Charts
+import SwiftUI
+import TokenGraphCore
+
+enum SeriesMark {
+    case line
+    case bar
+}
+
+struct SeriesChart: View {
+    var store: UsageStore
+    var panel: ChartPanel
+    var range: ClosedRange<Date>
+    var mark: SeriesMark
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var hoverDate: Date?
+
+    var body: some View {
+        let tools = Array(store.plottedTools(in: panel, range: range)).sorted { $0.title < $1.title }
+        let points = mark == .line
+            ? store.denseBuckets(range: range, tools: Set(tools))
+            : store.buckets(range: range, tools: Set(tools))
+        let pointsByTool = Dictionary(grouping: points, by: \.tool)
+        Chart {
+            ForEach(tools, id: \.self) { tool in
+                ForEach(pointsByTool[tool] ?? []) { point in
+                    switch mark {
+                    case .line:
+                        LineMark(
+                            x: .value("Quando", point.date),
+                            y: .value("Tokens", chartYValue(point.tokens, log: panel.logScale))
+                        )
+                        .foregroundStyle(by: .value("Ferramenta", tool.title))
+                        .interpolationMethod(.linear)
+                        if point.tokens > 0 {
+                            PointMark(
+                                x: .value("Quando", point.date),
+                                y: .value("Tokens", chartYValue(point.tokens, log: panel.logScale))
+                            )
+                            .foregroundStyle(by: .value("Ferramenta", tool.title))
+                            .symbolSize(12)
+                        }
+                    case .bar:
+                        if point.tokens > 0 {
+                            BarMark(
+                                x: .value("Quando", max(point.date, range.lowerBound)),
+                                yStart: .value("Base", panel.logScale ? 1.0 : 0.0),
+                                yEnd: .value("Tokens", Double(point.tokens))
+                            )
+                            .position(by: .value("Ferramenta", tool.title))
+                            .foregroundStyle(by: .value("Ferramenta", tool.title))
+                        }
+                    }
+                }
+            }
+            if let hoverDate {
+                RuleMark(x: .value("Quando", hoverDate))
+                    .foregroundStyle(.secondary)
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+            }
+        }
+        .chartForegroundStyleScale(domain: tools.map(\.title), range: tools.enumerated().map { index, tool in
+            Palette.seriesColor(
+                for: tool, index: index, mode: panel.colorMode,
+                settings: store.settings, scheme: colorScheme
+            )
+        })
+        .chartYScale(
+            domain: chartYDomain((points.map(\.tokens).max() ?? 0), log: panel.logScale),
+            type: panel.logScale ? .log : .linear
+        )
+        .chartXScale(domain: range)
+        .modifier(ChartTimeAxis(range: range))
+        .chartYAxis {
+            AxisMarks(position: .leading) { value in
+                AxisGridLine()
+                AxisTick()
+                AxisValueLabel { peopleAxisText(value) }
+            }
+        }
+        .chartLegend(position: .bottom, alignment: .leading)
+        .chartPlotStyle { plot in
+            plot.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .modifier(TimeHoverOverlay(hoverDate: $hoverDate, dates: Array(Set(points.map(\.date))).sorted()) { date in
+            ToolHoverCard(
+                date: date,
+                points: points,
+                tools: tools,
+                colorMode: panel.colorMode,
+                settings: store.settings,
+                showPercent: mark == .bar,
+                range: range,
+                scheme: colorScheme
+            )
+        })
+    }
+}
+
+struct CumulativeChart: View {
+    var store: UsageStore
+    var panel: ChartPanel
+    var range: ClosedRange<Date>
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var hoverDate: Date?
+
+    var body: some View {
+        let tools = store.plottedTools(in: panel, range: range)
+        let buckets = store.buckets(range: range, tools: tools)
+        let points = Aggregation.denseCumulative(from: buckets, range: range)
+        let orderedTools = tools.sorted { $0.title < $1.title }
+        let colorTool = orderedTools.first { tool in
+            buckets.contains { $0.tool == tool && $0.tokens > 0 }
+        } ?? orderedTools.first ?? .cursor
+        let color = Palette.seriesColor(
+            for: colorTool, index: 0, mode: panel.colorMode,
+            settings: store.settings, scheme: colorScheme
+        )
+        Chart {
+            ForEach(points, id: \.date) { point in
+                AreaMark(
+                    x: .value("Quando", point.date),
+                    yStart: .value("Base", panel.logScale ? 1.0 : 0.0),
+                    yEnd: .value("Acumulado", chartYValue(point.tokens, log: panel.logScale))
+                )
+                .foregroundStyle(color.opacity(0.07))
+                LineMark(
+                    x: .value("Quando", point.date),
+                    y: .value("Acumulado", chartYValue(point.tokens, log: panel.logScale))
+                )
+                .foregroundStyle(color.opacity(0.65))
+                .interpolationMethod(.linear)
+            }
+            if let hoverDate {
+                RuleMark(x: .value("Quando", hoverDate))
+                    .foregroundStyle(.secondary)
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+            }
+        }
+        .chartYScale(
+            domain: chartYDomain(points.last?.tokens ?? 0, log: panel.logScale),
+            type: panel.logScale ? .log : .linear
+        )
+        .chartXScale(domain: range)
+        .modifier(ChartTimeAxis(range: range))
+        .chartYAxis {
+            AxisMarks(position: .leading) { value in
+                AxisGridLine()
+                AxisTick()
+                AxisValueLabel { peopleAxisText(value) }
+            }
+        }
+        .chartPlotStyle { plot in
+            plot.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .modifier(TimeHoverOverlay(hoverDate: $hoverDate, dates: points.map(\.date)) { date in
+            VStack(alignment: .leading, spacing: 3) {
+                Text(Aggregation.hoverLabel(date, range: range))
+                    .font(.caption2.weight(.semibold))
+                if let point = points.first(where: { $0.date == date }) {
+                    Text("Acumulado \(compact(point.tokens))")
+                        .font(.caption2.monospacedDigit())
+                }
+            }
+            .padding(8)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+            .shadow(radius: 2)
+        })
+    }
+}
+
+struct StackedToolChart: View {
+    var store: UsageStore
+    var panel: ChartPanel
+    var range: ClosedRange<Date>
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var hoverDate: Date?
+
+    var body: some View {
+        let tools = Array(store.plottedTools(in: panel, range: range)).sorted { $0.title < $1.title }
+        let points = store.buckets(range: range, tools: Set(tools))
+        Chart {
+            ForEach(points) { point in
+                if point.tokens > 0 {
+                    if panel.logScale {
+                        BarMark(
+                            x: .value("Quando", max(point.date, range.lowerBound)),
+                            yStart: .value("Base", 1.0),
+                            yEnd: .value("Tokens", Double(point.tokens))
+                        )
+                        .position(by: .value("Ferramenta", point.tool.title))
+                        .foregroundStyle(by: .value("Ferramenta", point.tool.title))
+                    } else {
+                        BarMark(
+                            x: .value("Quando", max(point.date, range.lowerBound)),
+                            y: .value("Tokens", point.tokens)
+                        )
+                        .foregroundStyle(by: .value("Ferramenta", point.tool.title))
+                    }
+                }
+            }
+            if let hoverDate {
+                RuleMark(x: .value("Quando", hoverDate))
+                    .foregroundStyle(.secondary)
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+            }
+        }
+        .chartForegroundStyleScale(domain: tools.map(\.title), range: tools.enumerated().map { index, tool in
+            Palette.seriesColor(
+                for: tool, index: index, mode: panel.colorMode,
+                settings: store.settings, scheme: colorScheme
+            )
+        })
+        .chartYScale(
+            domain: chartYDomain(
+                panel.logScale ? (points.map(\.tokens).max() ?? 0) : maxDailySum(points),
+                log: panel.logScale
+            ),
+            type: panel.logScale ? .log : .linear
+        )
+        .chartXScale(domain: range)
+        .modifier(ChartTimeAxis(range: range))
+        .chartYAxis {
+            AxisMarks(position: .leading) { value in
+                AxisGridLine()
+                AxisTick()
+                AxisValueLabel { peopleAxisText(value) }
+            }
+        }
+        .chartLegend(position: .bottom, alignment: .leading)
+        .chartPlotStyle { plot in
+            plot.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .modifier(TimeHoverOverlay(hoverDate: $hoverDate, dates: points.map(\.date)) { date in
+            ToolHoverCard(
+                date: date,
+                points: points,
+                tools: tools,
+                colorMode: panel.colorMode,
+                settings: store.settings,
+                showPercent: true,
+                range: range,
+                scheme: colorScheme
+            )
+        })
+    }
+}

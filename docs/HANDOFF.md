@@ -2,9 +2,17 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.29
+
+- 0.29.0, build 20: correcoes de DST, corte de modelos, fontes Gemini/Qwen e edicoes durante bootstrap. Relatorio: [VALIDACAO_0.29.md](VALIDACAO_0.29.md).
+- Eventos do periodo aparecem no inventario; eventos no disco permanecem no tooltip. Contagem e totais compartilham o passe memoizado.
+- Preservar acesso explicito ao historico de nao instaladas e permitir desligar ferramentas sem consumo. Aparencia esmaecida nao implica bloqueio do historico.
+- Bootstrap Cursor conserva TTL de 300s da 0.20; refreshRemote=false nao proibe carregamento quando o cache expirou. Nao aplicar a sugestao dos bots que muda esse contrato.
+- Usuario autorizou commits locais desta rodada, mas proibiu push ate nova autorizacao. Nenhum merge autorizado.
+
 ## O que é
 
-App macOS (SwiftUI / SPM) que lê uso de tokens das ferramentas de código **neste Mac** e mostra heatmap, linhas, barras, acumulado e gráficos por modelo. Leitura local. Sem nuvem.
+App macOS (SwiftUI / SPM) para visualizar uso de tokens. Le historicos locais e consulta a API autenticada do Cursor. Mostra heatmap, linhas, barras, acumulado e modelos.
 
 - Nome do produto: **TokenGraph**
 - Pasta local do repo: `tokengrafos`
@@ -14,6 +22,7 @@ App macOS (SwiftUI / SPM) que lê uso de tokens das ferramentas de código **nes
 
 ## Remotes e publicação
 
+- Todo pedido de push abrange GitHub e GitLab por SSH, salvo excecao explicita. Conferir o hash da branch nos dois remotos antes de concluir.
 - GitHub: `git@github.com:mauriciomenon/tokengraph.git` (remoto `github`)
 - GitLab: `git@gitlab.com:mauricio.menon/tokengrafos.git` (remoto `gitlab`)
 - Push e tags **só por SSH**. Não usar `gh` nem `glab`. OAuth só como último recurso.
@@ -63,7 +72,7 @@ API relevante: `heatmapContentDays`, `heatmapColumnHours`, `heatmapRowHours`, `h
 
 ## Gráficos (não heatmap)
 
-- Domínio Y `0...max*1.1`; Log por painel; eixo X `chartXScale(domain: range)`.
+- Dominio Y linear `0...max*1.1`; Log por painel usa dominio positivo e barras agrupadas com base 1. Eixo X `chartXScale(domain: range)`.
 - Hover: RuleMark + cartão via `chartOverlay` (nunca annotation).
 - Linhas com interpolação linear; buracos viram 0 (sem diagonal falsa).
 - Modelos: cores neutras/theme.accent; sem nulos; corte 1%; limite 5–12 em Settings.
@@ -100,9 +109,110 @@ open TokenGraph.app
 2. Não fazer alterações não solicitadas.
 3. Ao corrigir um bug, varrer o app pelo mesmo padrão.
 4. Não contradizer este handoff: se duas frases parecerem opostas, aplicar a tabela de escalas acima.
-5. Commit/push só quando o usuário pedir; publicação usa SSH em `master`.
+5. Commit/push somente com autorizacao; SSH na branch autorizada. Branch padrao master; rodada atual autorizada em dev. Nunca criar branch ou PR por inferencia.
 
 ## Estado da rodada documentada
 
 - Heatmap com eixos X/Y independentes, quadrado fixo, 7 dias na semana, insights com janela do período e até 4 modelos.
 - Preferências espelhadas em `AGENTS.md`.
+
+## Estabilizacao 0.18
+
+- Periodos que atravessam dias usam origem no inicio do intervalo para as colunas; as linhas continuam representando horas civis. Horas repetidas no DST compartilham a faixa, sem duplicar tokens.
+- Todos os eventos do intervalo fechado entram uma vez na grade; o limite final entra na ultima coluna.
+- Janela recente: ancora menos N dias civis, limitada pelo inicio selecionado.
+- Carimbos de bancos incluem tamanho/data do WAL; backup tem prazo monotonicamente limitado a 5 segundos.
+- Falhas de gravacao do cache aparecem em lastError; dados lidos continuam na memoria.
+- Pendencias de formato OpenCode e desempenho em RECOVERY_BACKLOG.md.
+
+## Estabilizacao 0.19
+
+- X fecha o painel e conserva sua configuracao durante a sessao; menu permite reabrir. Lixeira remove configuracao, nunca dados de uso. Recolher/expandir e desfazer disponiveis.
+- Ao reabrir, periodo relativo usa o instante atual; intervalo personalizado permanece fixo. Filtros compartilhados atuais prevalecem se houver outro painel aberto. Layouts nao persistem entre execucoes.
+- Sidebar destaca TOTAL do periodo; eventos em disco ficam na ajuda. Modelos horizontais compactos usam denominador total, cobertura desconhecida e corte de 1% explicitos.
+- Heatmap conserva celulas de 24 pt e seis faixas na semana; viewport determina colunas e permite rolagem horizontal. Insights adaptam disposicao.
+- Cursor valida autenticacao, formato e integridade do CSV. Campos ausentes nao viram estimativas; detalhes informam cobertura. Prazo global de rede 30 segundos.
+- Na 0.19, cache v6 por ferramenta; comportamento de atualizacao substituido pela 0.20 abaixo. Falha de fonte preserva dados anteriores com aviso.
+- Leitor JSONL limita registros a 16 MiB e reporta leitura/UTF-8 invalidos. Arrays nao possuem limite arbitrario de 4000 eventos.
+- Disponibilidade instalada e series densas memoizadas; filtros de periodo personalizado nao dependem da disponibilidade no periodo global.
+- Relatorio: [VALIDACAO_0.19.md](VALIDACAO_0.19.md). Pendencias explicitas em RECOVERY_BACKLOG.md.
+
+## Estabilizacao 0.20
+
+- Cache v7 em memoria, com intervalos absolutos por arquivo Codex no vetor unico de eventos. Rebase dos intervalos quando fontes anteriores mudam; sem duplicar eventos na persistencia.
+- Atualizar consulta Cursor e le fontes locais alteradas. Reler todas as fontes ignora cache. Inicializacao respeita TTL Cursor de 300 segundos; falha nao renova TTL nem stamps.
+- Codex inclui sessions e archived_sessions, ignora corpos response_item/compacted durante streaming e rejeita mudanca de arquivo enquanto le.
+- Zcode le db.sqlite, model_usage e transcripts. Com ID explicito, deduplica mensagens preservando subchamadas. Sem ID comum, maior TOTAL por sessao; empate prioriza banco. Pode omitir chamadas complementares: cobertura explicitada.
+- Hermes usa state.db; agregados sao atribuidos ao encerramento da sessao ou inicio quando ausente. Nao equivalem a horarios individuais de chamadas.
+- Qwen CLI mede cliente, inclusive modelos de outros provedores; API prevalece sobre chat da mesma sessao. Grok CLI usa prompt concluido. Kimi CLI e Cursor Agent sem schema reconhecido nao significam consumo zero.
+- OpenCode inclui bancos opencode*.db e storage/message, com IDs para deduplicacao. Raciocinio separado soma ao OUT assinado da fonte; TOTAL explicito preservado.
+- Relatorio: [VALIDACAO_0.20.md](VALIDACAO_0.20.md). Branch de trabalho autorizada permanece dev; sem merge ou PR.
+
+## Estabilizacao 0.21
+
+- Persistencia em usage-cache.plist binario; schema v7 preservado. Procura primeiro as duas copias binarias e depois as duas JSON antigas. JSON nao e apagado automaticamente e entra no tamanho de cache exibido.
+- Falha de decodificacao/versao gera log e tenta a proxima copia. Gravacoes continuam atomicas e falha de qualquer destino continua visivel.
+- activeEvents compartilha o vetor original quando nao ha ferramentas desabilitadas. Seu cache depende de eventos e disabledTools; caches de agregacao continuam invalidados por periodo/selecao.
+- Agregacoes usam filtro preguicoso compartilhado. API publica filtered conserva retorno em array. Totais usam uma passagem; trimLeadingEmpty busca minimo sem ordenar.
+- Relatorio: [VALIDACAO_0.21.md](VALIDACAO_0.21.md). Probes e capturas com dados locais ficam fora do repositorio.
+
+## Estabilizacao 0.22
+
+- isToolInstalled exige executavel/aplicativo; isToolAvailable inclui historico, eventos e status para preservar acesso aos dados sem programa instalado.
+- ToolDetection consulta PATH, locais comuns de executaveis, Applications e raizes conhecidas. Scan fora da thread principal; nao executa ferramentas nem le historicos. Settings usa o mesmo inventario.
+- Sidebar e seletor: compactado, instaladas, todas. Numero de Mais conta somente instaladas recolhidas. Nao restaurar showNotInstalled: foi substituido por expansao local.
+- Defaults de cores/bestFit/hideZeroTools aplicados na abertura e novos paineis; paineis abertos preservam seus ajustes. hideZeroTools padrao true, false persistido respeitado.
+- Cores de modelos usam paleta propria; seu seletor sem efeito removido. Cortar inicio vazio independente de periodo proprio. Selecao compartilhada vazia permitida.
+- Avisos e detalhes ficam na sidebar, recolhidos por padrao; expandir fontes e detalhes sob demanda. Ordem customizada se chama Personalizada. HEX so aplica no Enter apos validacao.
+- Series mantem zeros e interpolacao linear, com pontos positivos e unidade temporal. Nao suavizar agregados de sessao inventando consumo entre horarios.
+- Relatorio: [VALIDACAO_0.22.md](VALIDACAO_0.22.md). Perfil de vazamentos com achados ainda sem origem conclusiva; ver backlog.
+
+## Densidade visual 0.23
+
+- Configuracoes: titulo unico, navegacao segmentada baixa e deteccao em colunas. Nome da ferramenta aparece uma vez; Programa e Dados ficam ao lado de seus caminhos, nunca em blocos verticais separados quando ha largura.
+- Sidebar: nome e TOTAL na primeira linha, IN/OUT na segunda. Preservar contagem do periodo e ajuda com eventos no disco.
+- Seletor expandido usa altura proporcional ao numero de linhas, com limite e rolagem. Nao reservar 300 pt quando o conteudo ocupa menos.
+- Antes de entregar UI, comparar captura com largura usada, duplicacao de rotulos, hierarquia, alinhamento e espaco vazio. Usar skills de SwiftUI/layout; nao basta compilar nem presumir que o componente nativo ficou adequado.
+- Relatorio: [VALIDACAO_0.23.md](VALIDACAO_0.23.md). Capturas confirmam layout largo; automacao nao concluiu redimensionamento nesta rodada.
+
+## Fechamento visual 0.24
+
+- Avisos: uma linha secundaria com contagem, fontes recolhidas e detalhes completos selecionaveis. Falha na leitura permanece identificavel em controle proprio.
+- Sidebar com botoes em ate duas linhas; seletor expandido com fundo opaco do tema e camada compacta oculta, sem interceptar cliques ou duplicar acessibilidade.
+- Renderizacao nativa: Settings em 640/900 pt; seletores em 640/1120 pt; paineis em 1100/1600 pt; sidebar em 300 pt. Caminhos longos completos com quebra.
+- Relatorio: [VALIDACAO_0.24.md](VALIDACAO_0.24.md). Ensaio de layout encerrado; arraste da janela pelo sistema nao foi validado pela automacao.
+
+## Estabilizacao 0.25
+
+- SwiftLint estrito deve permanecer sem erros ou avisos. `.swiftlint.yml` inclui codigo do projeto e exclui gerados; nao usar supressoes para ocultar divida.
+- Aggregation, HeatmapAggregation, ModelAggregation e AxisAggregation separam calculos. UsageStore conserva estado observado; extensoes separam agregacoes memoizadas, paineis e leitura assincrona.
+- TokenTotals e HeatmapResult mantem campos nomeados dos retornos anteriores. UsageLoadResult transporta eventos, status e intervalos Codex. ToolID.piCLI continua codificando como `pi`.
+- Chave do heatmap usa heatmapColumnHours no modo horario e uma constante no diario. Nao voltar a usar maxColumns bruto: capacidades diferentes podem produzir a mesma grade.
+- Views de graficos separadas em HeatmapView, TimeCharts, ModelCharts e ChartSupport. Preservar controles e identidade dos paineis.
+- AGENTS.md e configuracoes de assistentes sao locais, ignorados; contratos do produto e validacoes continuam em docs.
+- Validacao Intel excluida por pedido do usuario. Relatorio: [VALIDACAO_0.25.md](VALIDACAO_0.25.md).
+
+## Correcao de recarga 0.26
+
+- A coleta de stamps omite somente fontes comprovadamente removidas apos a enumeracao. Falhas reais de metadados continuam visiveis e preservam o snapshot anterior.
+- Quando um snapshot legado nao possui status, bootstrap e resultado da recarga derivam contagens e totais dos eventos preservados.
+- Poda de diretorios deve usar a mesma politica de selecao nos stamps e carregadores genericos, sem excluir diretorios aceitos por carregadores dedicados.
+- Heatmap diario associa buckets ao inicio do dia no calendario usado. Buckets dos outros graficos continuam recortados ao inicio efetivo do periodo.
+- Novos testes devem continuar isolando cache, preferencias e fontes reais. Nao ocultar erros para tolerar rotacao de arquivos.
+- Parecer do PR deve considerar todo o diff de `master` para `dev`, alem dos testes do ultimo patch. Relatorio: [VALIDACAO_0.26.md](VALIDACAO_0.26.md).
+
+## Deteccao de aplicativos 0.27
+
+- ZCode.app e evidencia de instalacao de zcode em /Applications ou ~/Applications, mesmo sem comando no PATH.
+- OpenCode.app corresponde a opencode; Devin.app corresponde a devin, apesar do identificador legado de Windsurf no bundle atual.
+- MiniMax Code.app corresponde a minimax; reconhecer instalacao nao implica cobertura adicional dos historicos.
+- Historico e consumo continuam separados da deteccao do programa. A ausencia de tokens no periodo nao remove um programa instalado do seu grupo.
+- Correspondencias de bundles devem respeitar a identidade da ferramenta; nao inferir instalacao de CLI apenas pelo nome parecido de outro aplicativo.
+- Relatorio: [VALIDACAO_0.27.md](VALIDACAO_0.27.md).
+
+## Recarga e revisao final 0.28
+
+- Tolerancia a fonte removida cobre tanto a enumeracao quanto a coleta posterior de stamps. Omitir somente inexistencia comprovada; erros reais continuam propagados.
+- Snapshots sem status devem ser normalizados na tarefa de fundo, antes de chegar ao MainActor. Nao voltar a percorrer eventos ou consultar presenca em disco no fallback da interface.
+- Testes de remocao usam operacoes reais em diretorios temporarios, com ponto de leitura injetado para evitar corridas aleatorias.
+- Relatorio: [VALIDACAO_0.28.md](VALIDACAO_0.28.md).

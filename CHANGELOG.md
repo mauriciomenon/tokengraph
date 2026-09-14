@@ -3,6 +3,161 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.29.0] - 2026-09-08
+
+### Corrigido
+
+- Series densas nao repetem o limite inferior na hora de outono; eixo conserva inicio parcial na primavera.
+- Corte de 1% por modelo considera TOTAL das ferramentas e periodo, inclusive eventos sem modelo.
+- Gemini aceita somente arquivos de sessao diretamente em chats; Qwen preserva precedencia API com zero e informa sessao invalida.
+- Edicoes individuais e coletivas de paineis sobrevivem ao bootstrap; ativacao do periodo proprio recalcula datas relativas.
+- Inventario mostra eventos do periodo pelo mesmo passe dos totais e esmaece ferramentas nao instaladas ou sem consumo.
+- Heatmap multidia conserva dd/MM; erros de cores em Settings usam AppTheme.
+- Teste de persistencia usa destino temporario; cobertura inclui transicoes DST, limites de periodo e fontes invalidas.
+
+Validacao: [relatorio 0.29](docs/VALIDACAO_0.29.md). Commits locais, sem push nesta rodada.
+
+## [0.28.0] - 2026-09-08
+
+### Corrigido
+
+- Enumeracao ignora somente arquivos ou diretorios comprovadamente removidos durante o percurso, preservando erros reais de permissao e IO.
+- Indicadores de snapshots legados e de falhas de recarga sao preparados na tarefa de fundo antes de atualizar a interface.
+- Testes reproduzem remocoes nas duas etapas da enumeracao, preservacao de fontes saudaveis e falha de leitura sem cache.
+
+Validacao e parecer preparatorio do PR: [relatorio 0.28](docs/VALIDACAO_0.28.md).
+
+## [0.27.0] - 2026-09-08
+
+### Corrigido
+
+- ZCode.app passa a ser reconhecido como programa instalado, mantendo zcode no grupo de instaladas mesmo sem comando zcode no PATH.
+- OpenCode.app, Devin.app e MiniMax Code.app, com identidade local confirmada, tambem passam a ser reconhecidos pelo inventario.
+- Testes cobrem deteccao do bundle, agrupamento com e sem consumo e historico disponivel sem programa instalado.
+
+Validacao e limites: [relatorio 0.27](docs/VALIDACAO_0.27.md).
+
+## [0.26.0] - 2026-09-08
+
+### Corrigido
+
+- Fonte removida entre enumeracao e leitura de metadados deixa de abortar a recarga inteira. Erros reais de leitura continuam sendo propagados.
+- Cache legado sem status preserva contagens e totais do inventario quando a verificacao das fontes falha.
+- Diretorios excluidos das fontes genericas deixam de ser percorridos; falhas nesses diretorios nao bloqueiam a recarga de fontes validas.
+- Heatmap diario conserva os tokens do primeiro dia quando o periodo comeca depois de meia-noite, sem alterar o recorte dos outros graficos.
+- Testes de regressao cobrem desaparecimento de arquivo, permissao negada e recuperacao dos indicadores do cache legado.
+
+Validacao, revisao do diff completo e limites: [relatorio 0.26](docs/VALIDACAO_0.26.md).
+
+## [0.25.0] - 2026-09-07
+
+### Corrigido
+
+- SwiftLint zerado, sem desativar regras. Codigo gerado excluido; fontes, testes, scripts Swift e manifesto incluidos.
+- Agregacoes, graficos e testes separados por responsabilidade. Resultados nomeados substituem tuplas extensas; Pi conserva identificador persistido `pi`.
+- Cache do heatmap usa horas efetivas por coluna. Larguras equivalentes compartilham celulas e evitam novas varreduras; dados e selecao continuam invalidando o cache.
+- Instrucoes locais de IA retiradas do indice preservando disco. Ignore cobre assistentes, editores e ambientes; nenhuma conversa exportada rastreada foi encontrada.
+- README atualizado com versao, comandos, organizacao e limites reais de validacao.
+
+Validacao: 220 testes, SwiftLint estrito, build arm64 e ensaios de memoria/desempenho. [Relatorio 0.25](docs/VALIDACAO_0.25.md). Intel fora do escopo desta rodada.
+
+## [0.24.0] - 2026-09-07
+
+### Corrigido
+
+- Avisos recolhidos por padrao em uma linha com contagem; fontes e detalhes completos aparecem sob demanda.
+- Botoes de graficos permitem duas linhas na sidebar estreita.
+- Seletor expandido oculta a camada compacta e usa fundo opaco do tema, evitando sobreposicao visual.
+- Layout de configuracoes e paineis validado por renderizacao nativa em larguras estreitas e largas, incluindo caminhos longos.
+
+Validacao e limites: [relatorio 0.24](docs/VALIDACAO_0.24.md).
+
+## [0.23.0] - 2026-09-07
+
+### Corrigido
+
+- Configuracoes usam seletor segmentado baixo e titulo unico; retiradas abas altas com rotulo repetido.
+- Deteccao alinha ferramenta, tipo e caminho em colunas. Um programa e um diretorio cabem em duas linhas, com caminhos completos e quebra quando necessario.
+- Sidebar usa duas linhas por ferramenta e elimina legenda redundante de ordenacao.
+- Seletor expandido calcula altura pelas linhas, limitado a 300 pt com rolagem. Margens externas e intervalo entre paineis reduzidos.
+
+Validacao e limites: [relatorio 0.23](docs/VALIDACAO_0.23.md).
+
+## [0.22.0] - 2026-09-07
+
+### Corrigido
+
+- Padroes de cores, corte inicial e zerados aplicados nos paineis iniciais. Esconder zerados nasce ligado; preferencias explicitas antigas continuam respeitadas.
+- Ordenacao da sidebar persiste; selecao vazia e permitida. HEX invalido informa erro sem substituir a cor anterior.
+- Cortar inicio vazio fica acessivel em todos os tamanhos. Controles de cores sem efeito nos graficos de modelos foram retirados desses paineis.
+
+### Alterado
+
+- Seletores expandem primeiro programas instalados, depois todo o catalogo. Contagem de Mais considera somente instaladas recolhidas.
+- Aba Deteccao mostra caminhos completos de executaveis, aplicativos e historicos, somente leitura. Historicos isolados nao comprovam instalacao, mas continuam utilizaveis.
+- Avisos em lista com fonte normal, sem detalhes repetidos nas linhas das ferramentas. Ordem personalizada com nome Personalizada.
+- Linhas temporais incluem marcadores positivos e unidade por intervalo; interpolacao linear e zeros preservados.
+- Sidebar, cartao de painel e seletor separados de ContentView; descoberta em segundo plano concomitante com bootstrap.
+
+Validacao e pendencias: [relatorio 0.22](docs/VALIDACAO_0.22.md).
+
+## [0.21.0] - 2026-09-07
+
+### Alterado
+
+- Cache usa plist binario do Foundation, mantendo o schema v7, eventos e metadados. JSON antigo continua legivel como alternativa; falhas de leitura sao registradas.
+- Agregacoes filtram durante a iteracao, totais usam uma passagem e corte do inicio vazio dispensa ordenacao.
+- Eventos ativos compartilham armazenamento quando nenhuma ferramenta esta desabilitada; filtro permanece em memoria ao mudar periodo.
+
+Validacao e pendencias: [relatorio 0.21](docs/VALIDACAO_0.21.md).
+
+## [0.20.0] - 2026-09-07
+
+### Corrigido
+
+- Zcode combina banco, ledger e transcripts; sem identidade comum, escolhe maior TOTAL por sessao e informa a limitacao de cobertura.
+- Hermes importa estado SQLite, consumo por modelo e auxiliar sem duplicar agregados. OpenCode inclui bancos adicionais, WAL e raciocinio separado do OUT.
+- Qwen prioriza registros de API por sessao; Grok usa prompts concluidos. Kimi CLI e Cursor Agent sem contadores reconhecidos informam uso nao medido.
+- Codex inclui sessoes arquivadas e preserva zero de ultima chamada apos reset. Gemini evita duplicar cache inclusivo e inclui raciocinio no OUT.
+- Fontes genericas exigem contadores e datas de uso; data de modificacao do arquivo nao vira consumo.
+
+### Alterado
+
+- Cache v7 guarda intervalos de eventos Codex por arquivo, reutiliza arquivos inalterados e evita decodificar o cache completo em cada atualizacao.
+- Botao Atualizar consulta Cursor e fontes locais alteradas; menu Reler todas as fontes forca reconstrucao. Falhas preservam dados e carimbos anteriores.
+- Selecao de arquivos compartilhada com o cache ignora configuracoes, logs e arquivos sem consumo conhecido.
+
+Validacao e pendencias: [relatorio 0.20](docs/VALIDACAO_0.20.md).
+
+## [0.19.0] - 2026-09-06
+
+### Corrigido
+
+- Cursor autentica com cookie completo, rejeita respostas HTML e valida CSV; falhas preservam o cache anterior e linhas sem tokens aparecem na cobertura.
+- Leitores JSONL reportam falhas e limitam memoria por registro; listas nao perdem eventos apos 4000 itens. Cache de entrada exclusivo entra no IN sem duplicar cache inclusivo.
+- Cache v6 reutiliza fontes locais inalteradas e expira Cursor em 5 minutos; erros de gravacao de ajustes ficam visiveis.
+- Metricas seguem as ferramentas do painel; periodos personalizados mantem dados historicos. Totais invalidos ou com overflow geram erro.
+- Barras agrupadas em escala logaritmica, dominio empilhado, limites dos detalhes e espacamento dos eixos corrigidos.
+
+### Alterado
+
+- X fecha preservando configuracao na sessao; menu reabre, recolhe ou expande paineis. Lixeira exclui somente a configuracao e permite desfazer.
+- Sidebar destaca TOTAL do periodo; modelos usam barras horizontais compactas com cobertura explicita; acumulado tem preenchimento mais discreto.
+- Heatmap adapta largura com rolagem horizontal e insights responsivos, mantendo celulas fixas e faixas horarias.
+- Series densas e disponibilidade de ferramentas ficam em memoria para evitar recomputacao e acesso a disco durante interacao.
+
+Validacao e pendencias: [relatorio 0.19](docs/VALIDACAO_0.19.md).
+
+## [0.18.0] - 2026-09-06
+
+### Corrigido
+
+- Heatmap conserva tokens de todo o intervalo, incluindo bordas parciais; janela recente usa a duracao anunciada.
+- Grade completa e cabecalhos com largura explicita, mantendo celulas de 24 pt e faixas horarias.
+- Cache observa WAL do SQLite e informa falhas de gravacao sem descartar dados carregados.
+- Backup SQLite tem prazo global de 5 segundos e limpeza ao falhar.
+- Empacotamento interpreta ARCHES sem expansao de nomes de arquivo.
+
 ## [0.17.0] - 2026-09-06
 
 ### Alterado

@@ -1,0 +1,100 @@
+import Foundation
+
+extension Aggregation {
+    /// Passo do eixo X: 2h quando o intervalo cabe; senão 1/4, 1/3 ou 1/2 dia; depois dia/semana.
+    public static func axisStep(for range: ClosedRange<Date>) -> TimeInterval {
+        let duration = max(range.upperBound.timeIntervalSince(range.lowerBound), 3600)
+        let twoHours: TimeInterval = 2 * 3600
+        let quarterDay: TimeInterval = 6 * 3600
+        let thirdDay: TimeInterval = 8 * 3600
+        let halfDay: TimeInterval = 12 * 3600
+        let day: TimeInterval = 86400
+        let maxTicks = 12.0
+        if granularity(for: range) == .hour {
+            let candidates: [TimeInterval] = [twoHours, quarterDay, thirdDay, halfDay, day, 2 * day, 7 * day]
+            return candidates.first { duration / $0 <= maxTicks } ?? 14 * day
+        }
+        let candidates: [TimeInterval] = [day, 2 * day, 7 * day, 14 * day]
+        return candidates.first { duration / $0 <= maxTicks } ?? 30 * day
+    }
+
+    public static func axisTicks(for range: ClosedRange<Date>, calendar: Calendar = .current) -> [Date] {
+        let step = axisStep(for: range)
+        var ticks: [Date] = []
+        if step >= 86400 {
+            let days = max(Int((step / 86400).rounded()), 1)
+            var cursor = calendar.startOfDay(for: range.lowerBound)
+            if cursor < range.lowerBound {
+                ticks.append(range.lowerBound)
+                cursor = calendar.date(byAdding: .day, value: days, to: cursor) ?? cursor
+            }
+            while cursor <= range.upperBound {
+                ticks.append(cursor)
+                cursor =
+                    calendar.date(byAdding: .day, value: days, to: cursor) ?? range.upperBound.addingTimeInterval(1)
+                if ticks.count > 20 { break }
+            }
+        } else {
+            let hours = max(Int((step / 3600).rounded()), 2)
+            var cursor = alignToHourStep(range.lowerBound, hours: hours, calendar: calendar)
+            if cursor != range.lowerBound { ticks.append(range.lowerBound) }
+            if cursor < range.lowerBound {
+                cursor = calendar.date(byAdding: .hour, value: hours, to: cursor) ?? cursor
+            }
+            while cursor <= range.upperBound {
+                ticks.append(cursor)
+                cursor =
+                    calendar.date(byAdding: .hour, value: hours, to: cursor) ?? range.upperBound.addingTimeInterval(1)
+                if ticks.count > 20 { break }
+            }
+        }
+        if ticks.isEmpty {
+            ticks = [range.lowerBound]
+        } else if ticks.count > 1, ticks[1].timeIntervalSince(ticks[0]) < step / 2 {
+            ticks.remove(at: 1)
+        }
+        return ticks
+    }
+
+    public static func hoverLabel(_ date: Date, range: ClosedRange<Date>, calendar: Calendar = .current) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "pt_BR")
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = granularity(for: range) == .hour ? "dd/MM HH:mm" : "dd/MM"
+        return formatter.string(from: date)
+    }
+
+    public static func axisLabel(_ date: Date, range: ClosedRange<Date>, calendar: Calendar = .current) -> String {
+        let step = axisStep(for: range)
+        let days = range.upperBound.timeIntervalSince(range.lowerBound) / 86400
+        let dayMonth = dayMonthLabel(date, calendar: calendar)
+        if step >= 86400 {
+            return dayMonth
+        }
+        let hour = calendar.component(.hour, from: date)
+        let minute = calendar.component(.minute, from: date)
+        let time = String(format: "%02d:%02d", hour, minute)
+        if days <= 1 {
+            return time
+        }
+        if hour == 0 && minute == 0 {
+            return dayMonth
+        }
+        return time
+    }
+
+    private static func dayMonthLabel(_ date: Date, calendar: Calendar) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "pt_BR")
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = "dd/MM"
+        return formatter.string(from: date)
+    }
+
+    private static func alignToHourStep(_ date: Date, hours: Int, calendar: Calendar) -> Date {
+        let start = calendar.startOfDay(for: date)
+        let hour = calendar.component(.hour, from: date)
+        let aligned = (hour / hours) * hours
+        return calendar.date(byAdding: .hour, value: aligned, to: start) ?? date
+    }
+}

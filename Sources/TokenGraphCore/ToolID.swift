@@ -1,0 +1,208 @@
+import Foundation
+import SwiftUI
+
+public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hashable {
+    case claude, codex, cursor, opencode
+    case piCLI = "pi"
+    case gemini
+    case omp, agy, hermes, grok, mimo, codewhale
+    case vscode, cursorAgent, qcoder, devin, minicode, kimi
+    case ccswitch, openclaude
+    case cline, continueAgent, factory, kiro, openclaw, qwen, roo, copilot, aider
+    case kilocode, minimax, augment, codeium, ccMirror, windsurf, amp
+    case zcode
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .claude: "Claude Code"
+        case .codex: "Codex"
+        case .cursor: "Cursor"
+        case .opencode: "Open Code"
+        case .piCLI: "Pi"
+        case .gemini: "Gemini CLI"
+        case .omp: "Oh My Pi / OMP"
+        case .agy: "Agy"
+        case .hermes: "Hermes"
+        case .grok: "Grok"
+        case .mimo: "Mimo"
+        case .codewhale: "CodeWhale"
+        case .vscode: "VS Code"
+        case .cursorAgent: "Cursor Agent"
+        case .qcoder: "QCoder"
+        case .devin: "Devin"
+        case .minicode: "MiniCode"
+        case .kimi: "Kimi CLI"
+        case .ccswitch: "CCSwitch"
+        case .openclaude: "OpenClaude"
+        case .cline: "Cline"
+        case .continueAgent: "Continue"
+        case .factory: "Factory"
+        case .kiro: "Kiro"
+        case .openclaw: "OpenClaw"
+        case .qwen: "Qwen CLI"
+        case .roo: "Roo"
+        case .copilot: "Copilot"
+        case .aider: "Aider"
+        case .kilocode: "Kilo Code"
+        case .minimax: "MiniMax"
+        case .augment: "Augment"
+        case .codeium: "Codeium"
+        case .ccMirror: "CC Mirror"
+        case .windsurf: "Windsurf"
+        case .amp: "Amp"
+        case .zcode: "Zcode"
+        }
+    }
+
+    public var defaultHex: UInt32 {
+        switch self {
+        case .claude: 0xD97757
+        case .codex: 0x4F46E5
+        case .cursor: 0xF97316
+        case .opencode: 0x22D3EE
+        case .piCLI: 0x10B981
+        case .gemini: 0x4285F4
+        case .omp: 0xF43F5E
+        case .agy: 0xA855F7
+        case .hermes: 0xEAB308
+        case .grok: 0xA3A3A3
+        case .mimo: 0x14B8A6
+        case .codewhale: 0x0EA5E9
+        case .vscode: 0x007ACC
+        case .cursorAgent: 0xFB923C
+        case .qcoder: 0x84CC16
+        case .devin: 0x6366F1
+        case .minicode: 0xF59E0B
+        case .kimi: 0xF472B6
+        case .ccswitch: 0x94A3B8
+        case .openclaude: 0xEA580C
+        case .cline: 0x38BDF8
+        case .continueAgent: 0x22C55E
+        case .factory: 0x78716C
+        case .kiro: 0xC084FC
+        case .openclaw: 0xFB7185
+        case .qwen: 0x6366F1
+        case .roo: 0xFBBF24
+        case .copilot: 0xA855F7
+        case .aider: 0x2DD4BF
+        case .kilocode: 0xF43F5E
+        case .minimax: 0xEF4444
+        case .augment: 0x8B5CF6
+        case .codeium: 0x06B6D4
+        case .ccMirror: 0x64748B
+        case .windsurf: 0x0EA5E9
+        case .amp: 0xE11D48
+        case .zcode: 0x65A30D
+        }
+    }
+
+    public var sessionRoots: [URL] {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        switch self {
+        case .claude:
+            return [
+                home.appendingPathComponent(".claude/projects"), home.appendingPathComponent(".config/claude/projects")
+            ]
+        case .codex:
+            return [
+                home.appendingPathComponent(".codex/sessions"), home.appendingPathComponent(".codex/archived_sessions")
+            ]
+        case .cursor:
+            return []
+        case .opencode:
+            return [home.appendingPathComponent(".local/share/opencode")]
+        case .piCLI:
+            return [home.appendingPathComponent(".pi/agent/sessions")]
+        case .gemini:
+            return [home.appendingPathComponent(".gemini/tmp")]
+        case .omp:
+            return [home.appendingPathComponent(".omp/agent/sessions")]
+        case .agy:
+            return [home.appendingPathComponent(".agy")]
+        case .hermes:
+            return [home.appendingPathComponent(".hermes/state.db")]
+        case .grok:
+            return [home.appendingPathComponent(".grok/sessions")]
+        case .mimo:
+            return [home.appendingPathComponent(".mimo"), home.appendingPathComponent(".mimocode")]
+        case .codewhale:
+            return [home.appendingPathComponent(".codewhale/sessions")]
+        case .vscode:
+            return [
+                home.appendingPathComponent("Library/Application Support/Code/User/globalStorage/github.copilot-chat")
+            ]
+        case .cursorAgent:
+            return [home.appendingPathComponent(".local/share/cursor-agent")]
+        case .qcoder:
+            return [home.appendingPathComponent(".qcoder")]
+        case .devin:
+            return [home.appendingPathComponent(".devin")]
+        case .minicode:
+            return [home.appendingPathComponent(".minicode")]
+        case .kimi:
+            return [home.appendingPathComponent(".kimi/sessions"), home.appendingPathComponent(".kimi/user-history")]
+        case .ccswitch:
+            return [
+                home.appendingPathComponent(".ccswitch"),
+                home.appendingPathComponent(".cc-switch"),
+                home.appendingPathComponent(".config/ccswitch")
+            ]
+        case .openclaude:
+            return [home.appendingPathComponent(".openclaude"), home.appendingPathComponent(".config/openclaude")]
+        case .cline:
+            return [home.appendingPathComponent(".cline")]
+        case .continueAgent:
+            return [home.appendingPathComponent(".continue")]
+        case .factory:
+            return [home.appendingPathComponent(".factory")]
+        case .kiro:
+            return [home.appendingPathComponent(".kiro")]
+        case .openclaw:
+            return [home.appendingPathComponent(".openclaw")]
+        case .qwen:
+            return [home.appendingPathComponent(".qwen")]
+        case .roo:
+            return [home.appendingPathComponent(".roo")]
+        case .copilot:
+            return [home.appendingPathComponent(".copilot")]
+        case .aider:
+            return [home.appendingPathComponent(".aider-desk"), home.appendingPathComponent(".aider")]
+        case .kilocode:
+            return [home.appendingPathComponent(".kilocode")]
+        case .minimax:
+            return [
+                home.appendingPathComponent(".minimax"),
+                home.appendingPathComponent(".minimax-agent"),
+                home.appendingPathComponent(".minimax-code")
+            ]
+        case .augment:
+            return [home.appendingPathComponent(".augment")]
+        case .codeium:
+            return [home.appendingPathComponent(".codeium")]
+        case .ccMirror:
+            return [home.appendingPathComponent(".cc-mirror")]
+        case .windsurf:
+            return [
+                home.appendingPathComponent(".windsurf"),
+                home.appendingPathComponent("Library/Application Support/Windsurf")
+            ]
+        case .amp:
+            return [home.appendingPathComponent(".amp")]
+        case .zcode:
+            return [
+                home.appendingPathComponent(".zcode/cli/db/db.sqlite"), home.appendingPathComponent(".zcode/cli/agents")
+            ]
+        }
+    }
+
+    public var isPresentOnDisk: Bool {
+        if self == .cursor {
+            let database = FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent("Library/Application Support/Cursor/User/globalStorage/state.vscdb")
+            return FileManager.default.fileExists(atPath: database.path)
+        }
+        return sessionRoots.contains { FileManager.default.fileExists(atPath: $0.path) }
+    }
+}

@@ -8,7 +8,8 @@ public enum Palette {
         return Color(hex: tool.defaultHex)
     }
 
-    public static func heatmapSteps(for tools: Set<ToolID>, mode: ColorMode, settings: AppSettings, scheme: ColorScheme) -> [Color] {
+    public static func heatmapSteps(for tools: Set<ToolID>, mode: ColorMode, settings: AppSettings, scheme: ColorScheme)
+        -> [Color] {
         switch mode {
         case .brand:
             if tools.count == 1, let tool = tools.first {

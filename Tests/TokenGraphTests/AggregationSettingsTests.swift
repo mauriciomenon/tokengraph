@@ -1,0 +1,178 @@
+import Foundation
+import Testing
+@testable import TokenGraphCore
+
+extension AggregationTests {
+    @Test func defaultTitlesDoNotUseTodasOrEmdash() {
+        let panels = ChartPanel.defaultLayout(available: [.cursor, .claude, .codex])
+        #expect(panels.contains { $0.kind == .models })
+        for panel in panels {
+            #expect(!panel.title.lowercased().contains("todas"))
+            #expect(!panel.title.contains("—"))
+            #expect(!panel.title.contains("–"))
+        }
+    }
+
+    @Test func settingsKeepToolVisibilityDefaultsWhenMissing() throws {
+        let json = Data("""
+        {"theme":"system","collections":[],"activeCollectionID":"00000000-0000-0000-0000-000000000001",\
+        "showEmptyTools":true,"hideZeroTools":true}
+        """.utf8)
+        let settings = try JSONDecoder().decode(AppSettings.self, from: json)
+        #expect(settings.showPanelTools)
+        #expect(settings.showSidebarTools)
+        #expect(settings.toolSort == .usage)
+        #expect(settings.hideZeroTools)
+        #expect(settings.disabledTools.isEmpty)
+        #expect(settings.enabledTools.isEmpty)
+        #expect(settings.collections[0].id == settings.activeCollectionID)
+    }
+
+    @Test func peopleFormatUsesDotSuffixNotation() {
+        #expect(TokenFormat.people(0) == "0")
+        #expect(TokenFormat.people(999) == "999")
+        #expect(TokenFormat.people(1_000) == "1.0k")
+        #expect(TokenFormat.people(180_456_000) == "180.5M")
+        #expect(TokenFormat.people(1_000_000) == "1.0M")
+        #expect(TokenFormat.people(85_641_306_879) == "85.6B")
+        #expect(TokenFormat.people(2_000_000_000) == "2.0B")
+        #expect(!TokenFormat.people(7_500_000).contains(","))
+        #expect(!TokenFormat.people(7_500_000).localizedCaseInsensitiveContains("e"))
+    }
+
+    @Test func percentFormatsCoverageWithOneDecimal() {
+        #expect(TokenFormat.percent(37, of: 48) == "77.1%")
+        #expect(TokenFormat.percent(986, of: 1000) == "98.6%")
+        #expect(TokenFormat.people(Int.min) == "-9223372036.9B")
+        #expect(TokenFormat.percent(1, of: 200) == "0.5%")
+        #expect(TokenFormat.percent(0, of: 100) == "0%")
+        #expect(TokenFormat.percent(5, of: 0) == "0%")
+    }
+
+    @Test func zcodeParsesModelCompleteWithTrackedModel() throws {
+        var model = ""
+        let request: [String: Any] = [
+            "type": "model_request",
+            "timestamp": "2026-09-01T10:00:00Z",
+            "payload": ["modelRef": ["modelId": "glm-5.2", "providerId": "zai"]]
+        ]
+        #expect(try ZcodeLoader.process(line: request, currentModel: &model) == nil)
+        #expect(model == "glm-5.2")
+        let complete: [String: Any] = [
+            "type": "model_complete",
+            "timestamp": "2026-09-01T10:00:05Z",
+            "payload": [
+                "usage": [
+                    "inputTokens": 100, "outputTokens": 20, "totalTokens": 120, "cacheReadTokens": 5,
+                    "cacheWriteTokens": 5
+                ]
+            ]
+        ]
+        let event = try ZcodeLoader.process(line: complete, currentModel: &model)
+        #expect(event?.tool == .zcode)
+        #expect(event?.model == "glm-5.2")
+        #expect(event?.input == 100)
+        #expect(event?.output == 20)
+        #expect(event?.cache == 10)
+        #expect(event?.total == 120)
+    }
+
+    @Test func settingsHavePanelDefaults() throws {
+        let json = Data("""
+        {"theme":"system","collections":[],"activeCollectionID":"00000000-0000-0000-0000-000000000001"}
+        """.utf8)
+        let settings = try JSONDecoder().decode(AppSettings.self, from: json)
+        #expect(settings.defaultColorMode == .brand)
+        #expect(!settings.defaultBestFit)
+        #expect(settings.defaultChartKind == .line)
+        #expect(settings.hideZeroTools)
+    }
+
+    @Test func settingsDefaultModelBarLimitIsTwelve() throws {
+        let json = Data("""
+        {"theme":"system","collections":[],"activeCollectionID":"00000000-0000-0000-0000-000000000001"}
+        """.utf8)
+        let settings = try JSONDecoder().decode(AppSettings.self, from: json)
+        #expect(settings.modelBarLimit == 12)
+    }
+
+    @Test func toolOrderFollowsUsageAlphabeticalAndCustom() {
+        let tools: [ToolID] = [.claude, .cursor, .codex]
+        let usage: (ToolID) -> Int = { tool in
+            switch tool {
+            case .cursor: 10
+            case .claude: 30
+            case .codex: 10
+            default: 0
+            }
+        }
+        let byUsage = ToolOrder.sorted(tools, mode: .usage, custom: [], usage: usage)
+        #expect(byUsage.first == .claude)
+        let byName = ToolOrder.sorted(tools, mode: .alphabetical, custom: [], usage: usage)
+        #expect(byName == [.claude, .codex, .cursor])
+        let custom = ToolOrder.sorted(tools, mode: .custom, custom: ["codex", "cursor", "claude"], usage: usage)
+        #expect(custom == [.codex, .cursor, .claude])
+    }
+
+    @Test func extractorReadsPromptTokensAndCreatedAt() {
+        let object: [String: Any] = [
+            "created_at": "2024-01-02T03:04:05Z",
+            "usage": ["prompt_tokens": 10, "completion_tokens": 5],
+            "model": "x"
+        ]
+        let event = TokenExtractor.event(tool: .hermes, object: object)
+        #expect(event?.input == 10)
+        #expect(event?.output == 5)
+        #expect(event?.total == 15)
+        #expect(event?.model == "x")
+    }
+
+    @Test func extraLoaderDoesNotCountParentAndMessageUsageTwice() {
+        let date = Date(timeIntervalSince1970: 1_704_166_645)
+        let object: [String: Any] = [
+            "created_at": "2024-01-02T03:04:05Z",
+            "usage": ["prompt_tokens": 10, "completion_tokens": 5],
+            "message": [
+                "usage": ["prompt_tokens": 10, "completion_tokens": 5]
+            ]
+        ]
+        let events = ExtraJSONLLoader.eventsFromValue(object, tool: .hermes, fallback: date)
+        #expect(events.count == 1)
+        #expect(events.first?.total == 15)
+    }
+
+    @Test func extraLoaderDoesNotRecurseIntoChildArraysWhenParentHasUsage() {
+        let date = Date(timeIntervalSince1970: 1_704_166_645)
+        let object: [String: Any] = [
+            "created_at": "2024-01-02T03:04:05Z",
+            "usage": ["prompt_tokens": 10, "completion_tokens": 5],
+            "messages": [
+                ["created_at": "2024-01-02T03:04:05Z", "usage": ["prompt_tokens": 10, "completion_tokens": 5]]
+            ]
+        ]
+        let events = ExtraJSONLLoader.eventsFromValue(object, tool: .hermes, fallback: date)
+        #expect(events.count == 1)
+        #expect(events.first?.total == 15)
+    }
+
+    @Test func failedLoaderEventsAreKeptFromPreviousCache() {
+        let previous = [TokenEvent(date: Date(), tool: .cursor, input: 8, output: 1, total: 9)]
+        let loaded = [TokenEvent(date: Date(), tool: .codex, input: 2, output: 0, total: 2)]
+        let merged = UsageCache.mergePreservingFailedTools(loaded: loaded, previous: previous, failed: [.cursor])
+        #expect(merged.contains { $0.tool == .cursor && $0.total == 9 })
+        #expect(merged.contains { $0.tool == .codex && $0.total == 2 })
+        let stamps = ["a": FileStamp(path: "a", size: 1, mtime: 1)]
+        let incomplete = UsageSnapshot(savedAt: Date(), stamps: stamps, events: merged, failedTools: ["cursor"])
+        let complete = UsageSnapshot(
+            savedAt: Date(), stamps: stamps, events: merged, failedTools: [], cursorSavedAt: Date())
+        #expect(!UsageCache.canReuse(incomplete, stamps: stamps))
+        #expect(UsageCache.canReuse(complete, stamps: stamps))
+        #expect(!UsageCache.canReuse(complete, stamps: [:]))
+    }
+
+    @Test func sqliteErrorHasReadableDescription() {
+        #expect(SQLiteError.open("opencode.db").errorDescription?.contains("opencode.db") == true)
+        #expect(SQLiteError.busy("opencode.db").errorDescription?.contains("em uso") == true)
+        #expect(SQLiteError.prepare("no such table").errorDescription?.contains("no such table") == true)
+    }
+}

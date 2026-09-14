@@ -1,0 +1,64 @@
+import Foundation
+
+// Compartilhado pelos carregadores e pelos stamps do cache.
+enum UsageSources {
+    static func excludedDirectories(for tool: ToolID) -> Set<String> {
+        switch tool {
+        case .claude, .codex, .piCLI, .qwen, .grok, .gemini, .zcode, .hermes, .opencode, .cursor:
+            []
+        default:
+            ExtraJSONLLoader.excludedDirectories
+        }
+    }
+
+    static func extensions(for tool: ToolID) -> Set<String> {
+        switch tool {
+        case .claude, .codex, .piCLI, .qwen, .grok: ["jsonl"]
+        case .gemini: ["json"]
+        case .zcode: ["jsonl", "sqlite"]
+        case .hermes: ["db"]
+        case .opencode: ["db", "json"]
+        case .cursor: ["vscdb"]
+        default: ["json", "jsonl"]
+        }
+    }
+
+    static func accepts(_ file: URL, tool: ToolID, in root: URL) -> Bool {
+        let ext = file.pathExtension.lowercased()
+        guard extensions(for: tool).contains(ext) else { return false }
+        let file = file.resolvingSymlinksInPath()
+        let root = root.resolvingSymlinksInPath()
+        guard file.path == root.path || file.path.hasPrefix(root.path + "/") else { return false }
+        let relative = Array(file.pathComponents.dropFirst(root.pathComponents.count))
+        return acceptsSource(file, tool: tool, relative: relative, root: root, ext: ext)
+    }
+
+    private static func acceptsSource(
+        _ file: URL, tool: ToolID, relative: [String], root: URL, ext: String
+    ) -> Bool {
+        switch tool {
+        case .qwen:
+            return (relative.first == "usage" && file.lastPathComponent.hasPrefix("token-usage-"))
+                || (relative.first == "projects" && file.deletingLastPathComponent().lastPathComponent == "chats")
+        case .grok:
+            return root.lastPathComponent == "sessions" && file.lastPathComponent == "updates.jsonl"
+        case .gemini:
+            return (root.lastPathComponent == "tmp" || relative.first == "tmp")
+                && file.deletingLastPathComponent().lastPathComponent == "chats"
+                && file.lastPathComponent.hasPrefix("session-")
+        case .opencode:
+            return (ext == "db" && relative.count == 1 && file.lastPathComponent.hasPrefix("opencode"))
+                || (ext == "json" && relative.starts(with: ["storage", "message"]))
+        case .hermes:
+            return file.lastPathComponent == "state.db" && relative.isEmpty
+        case .zcode:
+            return ext == "jsonl" || (relative.isEmpty && file.lastPathComponent == "db.sqlite")
+        case .cursor:
+            return relative.isEmpty && file.lastPathComponent == "state.vscdb"
+        case .claude, .codex, .piCLI:
+            return true
+        default:
+            return ExtraJSONLLoader.isUsageFile(file, in: root)
+        }
+    }
+}

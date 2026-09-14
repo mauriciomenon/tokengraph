@@ -1,0 +1,159 @@
+import Foundation
+import Testing
+@testable import TokenGraphCore
+
+extension AggregationTests {
+    @Test func insightsCountStreaksAndTopModel() {
+        let day = Date(timeIntervalSince1970: 1_800_000_000)
+        let calendar = Calendar(identifier: .gregorian)
+        let start = calendar.startOfDay(for: day)
+        let dayZero = start
+        let dayOne = calendar.date(byAdding: .day, value: 1, to: start) ?? start
+        let dayTwo = calendar.date(byAdding: .day, value: 2, to: start) ?? start
+        let dayFive = calendar.date(byAdding: .day, value: 5, to: start) ?? start
+        let events = [
+            TokenEvent(date: dayZero, tool: .codex, model: "gpt-5.6-sol-20260101", input: 10, output: 1, total: 11),
+            TokenEvent(date: dayOne, tool: .codex, model: "gpt-5.6-sol", input: 20, output: 2, total: 22),
+            TokenEvent(date: dayTwo, tool: .codex, model: "other", input: 1, output: 1, total: 2),
+            TokenEvent(date: dayFive, tool: .codex, model: "gpt-5.6-sol", input: 5, output: 1, total: 6),
+            TokenEvent(date: dayOne, tool: .codex, model: "claude-sonnet", input: 8, output: 1, total: 9),
+            TokenEvent(date: dayTwo, tool: .codex, model: "gemini-pro", input: 7, output: 1, total: 8),
+            TokenEvent(date: dayZero, tool: .codex, model: "qwen", input: 4, output: 1, total: 5)
+        ]
+        let range = dayZero...dayFive
+        let info = Aggregation.insights(events: events, range: range, tools: [.codex], now: dayFive, calendar: calendar)
+        #expect(info.mostUsed?.name == "gpt-5.6-sol")
+        #expect(info.topModels.count == 4)
+        #expect(info.recentWindowDays == 5) // d0...d5 = 5 dias de duração
+        #expect(info.longestStreak == 3)
+        #expect(info.currentStreak == 1)
+        let farFuture = dayFive.addingTimeInterval(86400 * 400)
+        let historical = Aggregation.insights(
+            events: events, range: range, tools: [.codex], now: farFuture, calendar: calendar)
+        #expect(historical.recentUsed?.name == "gpt-5.6-sol")
+        #expect(historical.recentWindowDays == 5)
+    }
+
+    @Test func modelBarsGroupByNameAndSortByTokens() {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let events = [
+            TokenEvent(date: start, tool: .cursor, model: "gpt-5", input: 10, output: 1, total: 11),
+            TokenEvent(date: start, tool: .claude, model: "gpt-5", input: 20, output: 2, total: 22),
+            TokenEvent(date: start, tool: .cursor, model: "sonnet", input: 5, output: 1, total: 6),
+            TokenEvent(date: start, tool: .cursor, model: "  ", input: 1, output: 1, total: 2)
+        ]
+        let rows = Aggregation.modelBars(
+            events: events, range: start...start.addingTimeInterval(60), tools: [.cursor, .claude])
+        #expect(rows.first?.name == "gpt-5")
+        #expect(rows.first?.tokens == 33)
+        #expect(!rows.contains { $0.name == "sem modelo" })
+        #expect(rows.count == 2)
+    }
+
+    @Test func modelBarsNormalizeProvidersAndDropNulls() {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let events = [
+            TokenEvent(date: start, tool: .omp, model: "zai-org/GLM-5.2", input: 10, output: 1, total: 11),
+            TokenEvent(date: start, tool: .omp, model: "glm-5.2", input: 20, output: 2, total: 22),
+            TokenEvent(date: start, tool: .omp, model: "GLM-5.2:free", input: 5, output: 1, total: 6),
+            TokenEvent(date: start, tool: .codex, model: "", input: 100, output: 1, total: 101),
+            TokenEvent(date: start, tool: .cursor, model: "cursor/auto", input: 7, output: 1, total: 8),
+            TokenEvent(date: start, tool: .codex, model: "gpt-5.6-sol-20260101", input: 3, output: 1, total: 4)
+        ]
+        let rows = Aggregation.modelBars(
+            events: events, range: start...start.addingTimeInterval(60), tools: [.omp, .codex, .cursor])
+        #expect(rows.first?.name == "glm-5.2")
+        #expect(rows.first?.tokens == 39)
+        #expect(rows.contains { $0.name == "cursor/auto" && $0.tokens == 8 })
+        #expect(rows.contains { $0.name == "gpt-5.6-sol" && $0.tokens == 4 })
+        #expect(rows.count == 3)
+    }
+
+    @Test func modelBarsExcludeModelsBelowOnePercent() {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        var events = [TokenEvent(date: start, tool: .codex, model: "grande", input: 10_000, output: 0, total: 10_000)]
+        for index in 0..<20 {
+            events.append(
+                TokenEvent(date: start, tool: .codex, model: "nano-\(index)", input: 10, output: 0, total: 10))
+        }
+        let rows = Aggregation.modelBars(events: events, range: start...start.addingTimeInterval(60), tools: [.codex])
+        #expect(rows.count == 1)
+        #expect(rows.first?.name == "grande")
+        #expect(!rows.contains { $0.name == "nano-19" })
+    }
+
+    @Test func modelBucketsTrackTopModelsOverTime() {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let events = [
+            TokenEvent(date: start, tool: .codex, model: "gpt-5", input: 10, output: 1, total: 11),
+            TokenEvent(
+                date: start.addingTimeInterval(86400), tool: .codex, model: "gpt-5", input: 20, output: 2, total: 22),
+            TokenEvent(date: start, tool: .codex, model: "glm-5.2", input: 5, output: 1, total: 6),
+            TokenEvent(date: start, tool: .codex, model: "", input: 100, output: 1, total: 101)
+        ]
+        let topModels = Set(
+            Aggregation.modelBars(
+                events: events, range: start...start.addingTimeInterval(90000), tools: [.codex], limit: 12
+            ).map(\.name))
+        let points = Aggregation.modelBuckets(
+            events: events, range: start...start.addingTimeInterval(90000), tools: [.codex], topModels: topModels)
+        #expect(points.allSatisfy { $0.model == "gpt-5" || $0.model == "glm-5.2" })
+        #expect(points.filter { $0.model == "gpt-5" }.count == 2)
+        #expect(points.contains { $0.model == "glm-5.2" && $0.tokens == 6 })
+    }
+
+    @Test func modelBarsRespectLimit() {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let events = (0..<8).map { index in
+            TokenEvent(date: start, tool: .codex, model: "modelo-\(index)", input: 1_000, output: 0, total: 1_000)
+        }
+        let range = start...start.addingTimeInterval(60)
+        let full = Aggregation.modelBars(events: events, range: range, tools: [.codex])
+        #expect(full.count == 8)
+        let limited = Aggregation.modelBars(events: events, range: range, tools: [.codex], limit: 5)
+        #expect(limited.count == 5)
+    }
+
+    @Test func modelGrandTotalSkipsEmptyModels() {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let events = [
+            TokenEvent(date: start, tool: .codex, model: "gpt-5", input: 10, output: 1, total: 11),
+            TokenEvent(date: start, tool: .codex, model: "", input: 100, output: 1, total: 101)
+        ]
+        let total = Aggregation.modelGrandTotal(
+            events: events, range: start...start.addingTimeInterval(60), tools: [.codex])
+        #expect(total == 11)
+    }
+
+    @Test func denseModelPointsGoToZeroAcrossEmptySlots() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let hour0 = calendar.date(from: DateComponents(year: 2026, month: 7, day: 1, hour: 10))!
+        let hour2 = calendar.date(from: DateComponents(year: 2026, month: 7, day: 1, hour: 12))!
+        let hour1 = calendar.date(from: DateComponents(year: 2026, month: 7, day: 1, hour: 11))!
+        let range = hour0...hour2.addingTimeInterval(3599)
+        let sparse = [
+            ModelPoint(date: hour0, model: "gpt", tokens: 40),
+            ModelPoint(date: hour2, model: "gpt", tokens: 10)
+        ]
+        let dense = Aggregation.denseModelPoints(from: sparse, range: range, models: ["gpt"], calendar: calendar)
+        let byDate = Dictionary(uniqueKeysWithValues: dense.map { ($0.date, $0.tokens) })
+        #expect(byDate[hour0] == 40)
+        #expect(byDate[hour1] == 0)
+        #expect(byDate[hour2] == 10)
+    }
+    @Test func modelCutoffIncludesUnnamedTokensOnlyInSelectedPeriodAndTools() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let events = [
+            TokenEvent(date: start, tool: .codex, model: "", input: 989, output: 0, total: 989),
+            TokenEvent(date: start, tool: .codex, model: "tiny", input: 1, output: 0, total: 1),
+            TokenEvent(date: start, tool: .codex, model: "edge", input: 10, output: 0, total: 10),
+            TokenEvent(date: start, tool: .claude, model: "", input: 99999, output: 0, total: 99999),
+            TokenEvent(date: start.addingTimeInterval(-1), tool: .codex, input: 99999, output: 0, total: 99999)
+        ]
+        let rows = Aggregation.modelBars(events: events, range: start...start, tools: [.codex])
+        #expect(rows.map(\.name) == ["edge"])
+        #expect(rows.first?.tokens == 10)
+    }
+
+}

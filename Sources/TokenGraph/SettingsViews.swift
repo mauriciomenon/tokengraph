@@ -5,8 +5,49 @@ import TokenGraphCore
 struct SettingsView: View {
     @Bindable var store: UsageStore
     @State private var collectionName = "Minha coleção"
+    @State private var hexDrafts: [ToolID: String] = [:]
+    @State private var invalidHex: Set<ToolID> = []
+    @State private var showsDetection = false
 
     var body: some View {
+        VStack(spacing: 0) {
+            Picker("Secao", selection: $showsDetection) {
+                Text("Geral").tag(false)
+                Text("Deteccao").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 260)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            Divider()
+            if showsDetection {
+                detectionSettings
+            } else {
+                generalSettings
+            }
+        }
+        .navigationTitle("Configuracoes")
+        .background(store.settings.theme.background)
+        .preferredColorScheme(store.settings.theme.colorScheme)
+        .frame(minWidth: 640, idealWidth: 860, maxWidth: .infinity,
+               minHeight: 460, idealHeight: 600, maxHeight: .infinity)
+        .onChange(of: store.settings) { _, _ in
+            store.saveSettings()
+        }
+        .onChange(of: store.settings.activeCollectionID) { _, _ in
+            hexDrafts.removeAll()
+            invalidHex.removeAll()
+        }
+        .onChange(of: store.settings.toolSort) { _, mode in
+            if mode == .custom {
+                store.settings.customToolOrder = customTools.map(\.rawValue)
+            }
+        }
+    }
+
+    private var generalSettings: some View {
         Form {
             Section("Tema") {
                 Picker("Aparência", selection: $store.settings.theme) {
@@ -17,11 +58,14 @@ struct SettingsView: View {
             }
             Section("Ferramentas") {
                 Toggle("Exibir seletor acima do primeiro gráfico", isOn: $store.settings.showPanelTools)
-                Toggle("Mostrar ferramentas não instaladas", isOn: $store.settings.showNotInstalled)
-                    .help("Desligado por padrão: quem não está neste Mac some da barra lateral e dos seletores. A lista de cores abaixo sempre mostra todas.")
                 Toggle("Exibir lista na barra lateral", isOn: $store.settings.showSidebarTools)
                 Toggle("Esconder zerados nos painéis novos", isOn: $store.settings.hideZeroTools)
-                Text("Zeradas no período nascem desligadas e aparecem desvanecidas. Desligadas na barra lateral somem de todos os gráficos.")
+                Text(
+                    """
+                        Zeradas no período nascem desligadas e aparecem desvanecidas. Desligadas na \
+                        barra lateral somem de todos os gráficos.
+                        """
+                )
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -71,14 +115,21 @@ struct SettingsView: View {
                         Text(mode.title).tag(mode)
                     }
                 }
-                Toggle("Best fit nos painéis novos", isOn: $store.settings.defaultBestFit)
+                Toggle("Cortar inicio vazio nos paineis novos", isOn: $store.settings.defaultBestFit)
                     .help("Corta o trecho vazio no começo do período. Cada painel pode mudar o dele.")
-                Text("Valem para painéis criados daqui em diante. Cada painel continua podendo mudar tipo, cores e escala no próprio cabeçalho.")
+                Text(
+                    """
+                        Padroes aplicados na abertura e em paineis novos. Os paineis abertos mantem \
+                        seus ajustes. Graficos de modelos usam paleta propria.
+                        """
+                )
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             Section("Gráfico de modelos") {
-                Stepper("Colunas visíveis: \(store.settings.modelBarLimit)", value: $store.settings.modelBarLimit, in: 5...12)
+                Stepper(
+                    "Modelos visiveis: \(store.settings.modelBarLimit)", value: $store.settings.modelBarLimit,
+                    in: 5...12)
                 Text("Modelos abaixo de 1% do total do período nunca aparecem.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -97,19 +148,31 @@ struct SettingsView: View {
                 }
             }
             Section("Cor por ferramenta") {
+                Text("Digite 6 caracteres HEX (0-9, A-F) e pressione Enter para aplicar.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 ForEach(colorOrderedTools) { tool in
                     let present = store.statuses.first { $0.tool == tool }?.available ?? false
-                    HStack {
-                        Circle().fill(Palette.color(for: tool, settings: store.settings)).frame(width: 10, height: 10)
-                        Text(tool.title)
-                        Spacer()
-                        if !present {
-                            Text("não instalada")
-                                .font(.caption2)
-                                .foregroundStyle(.tertiary)
+                    VStack(alignment: .leading) {
+                        HStack {
+                            Circle().fill(Palette.color(for: tool, settings: store.settings)).frame(
+                                width: 10, height: 10)
+                            Text(tool.title)
+                            Spacer()
+                            if !present {
+                                Text("sem dados locais")
+                                    .font(.caption2)
+                                    .foregroundStyle(.tertiary)
+                            }
+                            TextField("HEX", text: hexBinding(for: tool))
+                                .frame(width: 90)
+                                .onSubmit { applyHex(for: tool) }
                         }
-                        TextField("HEX", text: hexBinding(for: tool))
-                            .frame(width: 90)
+                        if invalidHex.contains(tool) {
+                            Text("Cor invalida. Use 6 caracteres HEX (0-9, A-F).")
+                                .font(.caption)
+                                .foregroundStyle(store.settings.theme.errorColor)
+                        }
                     }
                     .opacity(present ? 1 : 0.5)
                 }
@@ -117,17 +180,57 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
-        .background(store.settings.theme.background)
-        .preferredColorScheme(store.settings.theme.colorScheme)
-        .padding(20)
-        .frame(minWidth: 520, minHeight: 420)
-        .onChange(of: store.settings) { _, _ in
-            store.saveSettings()
-        }
-        .onChange(of: store.settings.toolSort) { _, mode in
-            if mode == .custom {
-                store.settings.customToolOrder = customTools.map(\.rawValue)
+    }
+
+}
+
+private extension SettingsView {
+    var detectionSettings: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 12) {
+                Text("Caminhos detectados, somente leitura. Selecione para copiar.")
+                    .foregroundStyle(.secondary)
+                    .help("""
+                        Programas: PATH, locais comuns e Applications. Dados: raizes conhecidas de \
+                        historico e configuracao.
+                        """
+                          + " Dados encontrados nao comprovam instalacao.")
+                if store.toolDetections.isEmpty {
+                    ProgressView("Verificando caminhos...")
+                }
+                ForEach(store.toolDetections) { detection in
+                    HStack(alignment: .top, spacing: 16) {
+                        Text(detection.tool.title)
+                            .fontWeight(.medium)
+                            .frame(width: 130, alignment: .leading)
+                        Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 6) {
+                            GridRow {
+                                Text("Programa").foregroundStyle(.secondary)
+                                Text(verbatim: detection.programPaths.isEmpty
+                                     ? "Nao detectado"
+                                     : detection.programPaths.joined(separator: "\n"))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            GridRow {
+                                Text("Dados").foregroundStyle(.secondary)
+                                Text(verbatim: detection.dataPaths.isEmpty
+                                     ? "Nao detectados"
+                                     : detection.dataPaths.joined(separator: "\n"))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Divider()
+                }
             }
+            .textSelection(.enabled)
+            .lineLimit(nil)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding()
+        }
+        .task {
+            await store.refreshToolDetection()
         }
     }
 
@@ -157,7 +260,9 @@ struct SettingsView: View {
         ToolOrder.sorted(
             Array(ToolID.allCases),
             mode: .custom,
-            custom: store.settings.customToolOrder.isEmpty ? ToolID.allCases.map(\.rawValue) : store.settings.customToolOrder,
+            custom: store.settings.customToolOrder.isEmpty
+                ? ToolID.allCases.map(\.rawValue)
+                : store.settings.customToolOrder,
             usage: { _ in 0 }
         )
     }
@@ -173,30 +278,52 @@ struct SettingsView: View {
     private func hexBinding(for tool: ToolID) -> Binding<String> {
         Binding(
             get: {
-                store.settings.activeCollection.hexByTool[tool.rawValue] ?? String(format: "%06X", tool.defaultHex)
+                hexDrafts[tool] ?? store.settings.activeCollection.hexByTool[tool.rawValue]
+                    ?? String(format: "%06X", tool.defaultHex)
             },
             set: { newValue in
-                guard let index = store.settings.collections.firstIndex(where: { $0.id == store.settings.activeCollectionID }) else { return }
-                var settings = store.settings
-                settings.collections[index].hexByTool[tool.rawValue] = newValue
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-                    .replacingOccurrences(of: "#", with: "")
-                store.settings = settings
+                hexDrafts[tool] = newValue
             }
         )
+    }
+
+    private func applyHex(for tool: ToolID) {
+        let value = hexBinding(for: tool).wrappedValue
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .uppercased()
+        let hex = value.hasPrefix("#") ? String(value.dropFirst()) : value
+        guard hex.utf8.count == 6, hex.utf8.allSatisfy({ (48...57).contains($0) || (65...70).contains($0) }) else {
+            invalidHex.insert(tool)
+            return
+        }
+        guard let index = store.settings.collections.firstIndex(where: {
+            $0.id == store.settings.activeCollectionID
+        }) else {
+            return
+        }
+        store.settings.collections[index].hexByTool[tool.rawValue] = hex
+        hexDrafts.removeValue(forKey: tool)
+        invalidHex.remove(tool)
     }
 }
 
 struct AboutView: View {
+    private var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "desenvolvimento"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("TokenGraph")
                 .font(.title.weight(.semibold))
-            Text("Versão 0.16")
+            Text("Versao \(version)")
                 .foregroundStyle(.secondary)
-            Text("Gráficos de uso de tokens das ferramentas de código neste Mac. Leitura local, cache em ~/Library/Application Support/TokenGraph e cópia portátil em ~/.tokengraph.")
+            Text("""
+                Gráficos de uso de tokens das ferramentas de código neste Mac. Leitura local, cache em \
+                ~/Library/Application Support/TokenGraph e cópia portátil em ~/.tokengraph.
+                """)
                 .foregroundStyle(.secondary)
-            Text("Versionamento 0.x: esta rodada é 0.16. Não vai a 1.0.")
+            Text("Versionamento 0.x.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Spacer()
