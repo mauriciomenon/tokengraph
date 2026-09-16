@@ -126,4 +126,24 @@ struct ToolDetectionTests {
         #expect(roots[.cursor]?.first?.path == FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/Cursor/User/globalStorage/state.vscdb").path)
     }
+
+    @Test func devinNextAplicativoEhReconhecidoComoPrograma() throws {
+        let application = "/fixture/Applications/Devin - Next.app"
+        let results = ToolDetection.scan(
+            roots: [:], executableDirectories: [],
+            applicationDirectories: [URL(fileURLWithPath: "/fixture/Applications")],
+            exists: { $0 == application + "/Contents/Info.plist" }, executable: { _ in false }
+        )
+        let devin = try #require(results.first { $0.tool == .devin })
+        #expect(devin.programPaths == [application])
+    }
+
+    @Test func devinRootsApontamParaOsDadosReaisDeUso() {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let paths = ToolID.devin.sessionRoots.map(\.path)
+        #expect(paths.contains("\(home)/.local/share/devin/cli/sessions.db"))
+        #expect(paths.contains("\(home)/Library/Application Support/Devin/User/globalStorage/state.vscdb"))
+        #expect(paths.contains("\(home)/Library/Application Support/Devin - Next/User/globalStorage/state.vscdb"))
+        #expect(!paths.contains("\(home)/.devin"))
+    }
 }

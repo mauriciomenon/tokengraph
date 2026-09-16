@@ -204,11 +204,19 @@ open TokenGraph.app
 ## Deteccao de aplicativos 0.27
 
 - ZCode.app e evidencia de instalacao de zcode em /Applications ou ~/Applications, mesmo sem comando no PATH.
-- OpenCode.app corresponde a opencode; Devin.app corresponde a devin, apesar do identificador legado de Windsurf no bundle atual.
+- OpenCode.app corresponde a opencode; Devin.app e Devin - Next.app correspondem a devin, apesar do identificador legado de Windsurf no bundle atual.
 - MiniMax Code.app corresponde a minimax; reconhecer instalacao nao implica cobertura adicional dos historicos.
 - Historico e consumo continuam separados da deteccao do programa. A ausencia de tokens no periodo nao remove um programa instalado do seu grupo.
 - Correspondencias de bundles devem respeitar a identidade da ferramenta; nao inferir instalacao de CLI apenas pelo nome parecido de outro aplicativo.
 - Relatorio: [VALIDACAO_0.27.md](VALIDACAO_0.27.md).
+
+## Devin com uso real 0.30
+
+- Roots do devin apontam para os dados que existem de fato: `~/.local/share/devin/cli/sessions.db` e os state.vscdb de Devin e Devin - Next em Application Support. O antigo `~/.devin` so guarda configuracao de extensoes, sem uso.
+- DevinLoader le, por resposta do agente em message_nodes, o JSON de metrics com input_tokens, output_tokens, cache_read_tokens e cache_creation_tokens. Cache entra no IN, conforme a convencao de OMP/Pi e Claude. Data e o created_at da mensagem; modelo vem da sessao correspondente via LEFT JOIN, que preserva contadores de sessao removida.
+- As GUIs Devin.app e Devin - Next.app compartilham o mesmo banco do CLI; os vscdb delas nao guardam tokens.
+- Bancos em escrita sao lidos por snapshot readonly; json_valid isola linhas malformadas sem derrubar a importacao. Schema incompativel falha alto com erro claro.
+- Relatorio: [VALIDACAO_0.30.md](VALIDACAO_0.30.md).
 
 ## Recarga e revisao final 0.28
 

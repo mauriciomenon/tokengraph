@@ -138,7 +138,11 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .qcoder:
             return [home.appendingPathComponent(".qcoder")]
         case .devin:
-            return [home.appendingPathComponent(".devin")]
+            return [
+                home.appendingPathComponent(".local/share/devin/cli/sessions.db"),
+                home.appendingPathComponent("Library/Application Support/Devin/User/globalStorage/state.vscdb"),
+                home.appendingPathComponent("Library/Application Support/Devin - Next/User/globalStorage/state.vscdb")
+            ]
         case .minicode:
             return [home.appendingPathComponent(".minicode")]
         case .kimi:

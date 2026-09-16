@@ -53,7 +53,11 @@ enum UsageLoaders {
             case .grok:
                 events = try GrokLoader.load()
                 detail = "Totais por prompt concluido, incluindo subagentes; atribuidos ao encerramento do prompt."
-            case .omp, .agy, .mimo, .codewhale, .vscode, .cursorAgent, .qcoder, .devin, .minicode, .kimi, .ccswitch,
+            case .devin:
+                let loaded = try DevinLoader.load()
+                events = loaded.events
+                detail = loaded.detail
+            case .omp, .agy, .mimo, .codewhale, .vscode, .cursorAgent, .qcoder, .minicode, .kimi, .ccswitch,
                 .openclaude, .cline, .continueAgent, .factory, .kiro, .openclaw, .roo, .copilot, .aider, .kilocode,
                 .minimax, .augment, .codeium, .ccMirror, .windsurf, .amp:
                 let loaded = try extraUsage(tool)

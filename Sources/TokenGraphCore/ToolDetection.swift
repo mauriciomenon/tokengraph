@@ -65,7 +65,7 @@ public struct ToolDetection: Identifiable, Sendable {
     private static let applicationNames: [ToolID: [String]] = [
         .codex: ["Codex.app"],
         .opencode: ["OpenCode.app"],
-        .devin: ["Devin.app"],
+        .devin: ["Devin.app", "Devin - Next.app"],
         .minimax: ["MiniMax Code.app"],
         .cursor: ["Cursor.app"],
         .vscode: ["Visual Studio Code.app"],
