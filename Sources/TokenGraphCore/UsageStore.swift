@@ -19,6 +19,10 @@ public final class UsageStore {
     private(set) var diskTools: Set<ToolID> = []
     private var programTools: Set<ToolID> = []
     public private(set) var toolDetections: [ToolDetection] = []
+    /// Agentes sem integracao encontrados como programas instalados.
+    public private(set) var unsupportedAgents: [String] = []
+    var detectionScan: @Sendable () -> [ToolDetection] = { ToolDetection.scan() }
+    var unsupportedScan: @Sendable () -> [String] = { ToolDetection.scanUnsupportedAgents() }
     public var isRefreshingDisk = false
     public var loadedFromCache = false
     public var lastDiskRead: Date?
@@ -110,13 +114,17 @@ public final class UsageStore {
     }
 
     public func refreshToolDetection(
-        scan: @escaping @Sendable () -> [ToolDetection] = { ToolDetection.scan() }
+        scan: (@Sendable () -> [ToolDetection])? = nil
     ) async {
-        let detections = await Task.detached(priority: .utility, operation: scan).value
+        if let scan { detectionScan = scan }
+        async let detections = Task.detached(priority: .utility, operation: detectionScan).value
+        async let unsupported = Task.detached(priority: .utility, operation: unsupportedScan).value
+        let (foundDetections, foundUnsupported) = await (detections, unsupported)
         guard !Task.isCancelled else { return }
-        toolDetections = detections
-        programTools = Set(detections.lazy.filter { !$0.programPaths.isEmpty }.map(\.tool))
-        diskTools = Set(detections.lazy.filter { !$0.dataPaths.isEmpty }.map(\.tool))
+        toolDetections = foundDetections
+        unsupportedAgents = foundUnsupported
+        programTools = Set(foundDetections.lazy.filter { !$0.programPaths.isEmpty }.map(\.tool))
+        diskTools = Set(foundDetections.lazy.filter { !$0.dataPaths.isEmpty }.map(\.tool))
     }
 
     public func toolGroups(range: ClosedRange<Date>) -> (installed: [ToolID], other: [ToolID]) {

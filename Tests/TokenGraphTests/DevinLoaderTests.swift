@@ -79,6 +79,33 @@ struct DevinLoaderTests {
         }
     }
 
+    @Test func bancoAbertoEmWALContinuaLegivelDuranteEscrita() throws {
+        try fixture { root in
+            let database = root.appendingPathComponent("sessions.db")
+            var connection: OpaquePointer?
+            let open = sqlite3_open(database.path, &connection)
+            guard open == SQLITE_OK, let connection else {
+                throw LoaderError.message("Falha ao abrir banco de teste")
+            }
+            defer { sqlite3_close(connection) }
+            let setup = """
+                PRAGMA journal_mode=WAL;\
+                CREATE TABLE sessions(id TEXT, model TEXT);\
+                CREATE TABLE message_nodes(row_id INTEGER PRIMARY KEY, session_id TEXT, chat_message TEXT,\
+                created_at INTEGER);\
+                INSERT INTO sessions VALUES('s1','fusion-claude');\
+                INSERT INTO message_nodes VALUES(1,'s1','{"message_id":"m1","role":"assistant",\
+                "metadata":{"metrics":{"input_tokens":200,"output_tokens":50}}}',1789481219);
+                """
+            guard sqlite3_exec(connection, setup, nil, nil, nil) == SQLITE_OK else {
+                throw LoaderError.message("Falha no SQL de teste ao manter banco aberto")
+            }
+            let result = try DevinLoader.load(database: database)
+            #expect(result.events.count == 1)
+            #expect(result.events[0].total == 250)
+        }
+    }
+
     private func fixture(_ body: (URL) throws -> Void) throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(
             "tokengraph-devin-tests-\(UUID().uuidString)")

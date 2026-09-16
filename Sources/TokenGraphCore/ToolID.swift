@@ -209,4 +209,67 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         }
         return sessionRoots.contains { FileManager.default.fileExists(atPath: $0.path) }
     }
+
+    /// Comandos de linha de comando que caracterizam a ferramenta instalada.
+    public var commandNames: [String] {
+        switch self {
+        case .cursorAgent: ["cursor-agent"]
+        case .vscode: ["code"]
+        case .ccswitch: ["ccswitch", "cc-switch"]
+        case .ccMirror: ["cc-mirror"]
+        case .factory: ["droid"]
+        case .kiro: ["kiro", "kiro-cli"]
+        case .continueAgent: ["cn"]
+        case .roo, .kilocode, .augment, .codeium: []
+        default: [rawValue]
+        }
+    }
+
+    /// Bundles de aplicativo que caracterizam a ferramenta instalada.
+    public var applicationNames: [String] {
+        switch self {
+        case .codex: ["Codex.app"]
+        case .opencode: ["OpenCode.app"]
+        case .devin: ["Devin.app", "Devin - Next.app"]
+        case .minimax: ["MiniMax Code.app"]
+        case .cursor: ["Cursor.app"]
+        case .vscode: ["Visual Studio Code.app"]
+        case .windsurf: ["Windsurf.app"]
+        case .kiro: ["Kiro.app"]
+        case .ccswitch: ["CC Switch.app", "CCSwitch.app"]
+        case .zcode: ["ZCode.app"]
+        default: []
+        }
+    }
+
+    /// Nomes de diretorio usados para derivar variantes de descoberta em
+    /// ~/.<alias>, ~/.local/share/<alias> e ~/.config/<alias>.
+    public var directoryAliases: [String] {
+        switch self {
+        case .ccswitch: ["ccswitch", "cc-switch"]
+        case .aider: ["aider", "aider-desk"]
+        case .minimax: ["minimax", "minimax-agent", "minimax-code"]
+        case .mimo: ["mimo", "mimocode"]
+        case .claude, .codex, .cursor, .opencode, .piCLI, .gemini, .omp, .agy, .hermes, .grok,
+             .codewhale, .vscode, .cursorAgent, .qcoder, .devin, .minicode, .kimi, .openclaude,
+             .cline, .continueAgent, .factory, .kiro, .openclaw, .qwen, .roo, .copilot,
+             .kilocode, .augment, .codeium, .ccMirror, .windsurf, .amp, .zcode:
+            [rawValue]
+        }
+    }
+
+    /// Raizes de descoberta: as raizes canonicas de uso mais variantes comuns
+    /// de instalacao. Servem a deteccao e disponibilidade; os leitores e os
+    /// stamps continuam usando sessionRoots.
+    public var discoveryRoots: [URL] {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        var roots = sessionRoots
+        for alias in directoryAliases {
+            roots.append(home.appendingPathComponent(".local/share/\(alias)"))
+            roots.append(home.appendingPathComponent(".config/\(alias)"))
+            roots.append(home.appendingPathComponent(".\(alias)"))
+        }
+        var seen: Set<String> = []
+        return roots.filter { seen.insert($0.path).inserted }
+    }
 }

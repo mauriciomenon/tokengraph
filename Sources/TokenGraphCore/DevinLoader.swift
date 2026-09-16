@@ -7,7 +7,9 @@ enum DevinLoader {
     static func load(database: URL = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent(".local/share/devin/cli/sessions.db")) throws -> (events: [TokenEvent], detail: String) {
         guard FileManager.default.fileExists(atPath: database.path) else { return ([], "Banco Devin ausente.") }
-        return try SQLite.withSnapshot(of: database) { snapshot in
+        // Banco grande e frequentemente vivo: leitura direta primeiro e, em
+        // falha, copia consistente com folga de tempo maior que o padrao.
+        return try SQLite.withSnapshot(of: database, timeout: .seconds(30)) { snapshot in
             let messageColumns = Set(
                 try SQLite.query(snapshot, sql: "PRAGMA table_info(message_nodes)").compactMap { $0["name"] })
             let sessionColumns = Set(

@@ -5,6 +5,7 @@ extension UsageStore {
         guard !isRefreshingDisk else { return }
         isRefreshingDisk = true
         defer { isRefreshingDisk = false }
+        async let detection: Void = refreshToolDetection()
         await loadSnapshotIfNeeded()
         if let cache = diskSnapshot {
             events = cache.events
@@ -14,6 +15,7 @@ extension UsageStore {
             seedPanelsIfNeeded()
         }
         await performRefresh(force: false, refreshRemote: false)
+        await detection
     }
 
     private func loadSnapshotIfNeeded() async {
@@ -34,8 +36,10 @@ extension UsageStore {
         guard !isRefreshingDisk else { return }
         isRefreshingDisk = true
         defer { isRefreshingDisk = false }
+        async let detection: Void = refreshToolDetection()
         await loadSnapshotIfNeeded()
         await performRefresh(force: force, refreshRemote: refreshRemote)
+        await detection
     }
 
     private func performRefresh(force: Bool, refreshRemote: Bool) async {

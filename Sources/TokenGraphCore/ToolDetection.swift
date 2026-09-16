@@ -7,7 +7,7 @@ public struct ToolDetection: Identifiable, Sendable {
     public var id: ToolID { tool }
 
     public static var dataRoots: [ToolID: [URL]] {
-        var roots = Dictionary(uniqueKeysWithValues: ToolID.allCases.map { ($0, $0.sessionRoots) })
+        var roots = Dictionary(uniqueKeysWithValues: ToolID.allCases.map { ($0, $0.discoveryRoots) })
         roots[.cursor] = [FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/Cursor/User/globalStorage/state.vscdb")]
         return roots
@@ -19,6 +19,12 @@ public struct ToolDetection: Identifiable, Sendable {
             + ["/opt/homebrew/bin", "/usr/local/bin", "\(home)/.local/bin", "\(home)/.cargo/bin", "\(home)/.bun/bin"]
         return Array(Set(paths.filter { $0.hasPrefix("/") })).sorted().map { URL(fileURLWithPath: $0) }
     }
+
+    /// Agentes conhecidos sem integracao de leitura no TokenGraph. Aparecem em
+    /// Settings quando encontrados no PATH, sem criar ferramenta ficticia.
+    public static let unsupportedAgents: [String] = [
+        "crush", "goose", "gptme", "openhands", "sweep", "github-copilot-cli"
+    ]
 
     /// Consulta locais conhecidos sem ler historicos nem executar programas.
     public static func scan(
@@ -38,40 +44,31 @@ public struct ToolDetection: Identifiable, Sendable {
         ToolID.allCases.map { tool in
             let data = (roots[tool] ?? []).map(\.path).filter(exists)
             let commands = executableDirectories.flatMap { directory in
-                commandNames(for: tool).map { directory.appendingPathComponent($0).path }
+                tool.commandNames.map { directory.appendingPathComponent($0).path }
             }.filter(executable)
             let applications = applicationDirectories.flatMap { directory in
-                (applicationNames[tool] ?? []).map { directory.appendingPathComponent($0) }
+                tool.applicationNames.map { directory.appendingPathComponent($0) }
             }.filter { exists($0.appendingPathComponent("Contents/Info.plist").path) }.map(\.path)
             return ToolDetection(tool: tool, dataPaths: Array(Set(data)).sorted(),
                                  programPaths: Array(Set(commands + applications)).sorted())
         }.sorted { $0.tool.title.localizedStandardCompare($1.tool.title) == .orderedAscending }
     }
 
-    private static func commandNames(for tool: ToolID) -> [String] {
-        switch tool {
-        case .cursorAgent: ["cursor-agent"]
-        case .vscode: ["code"]
-        case .ccswitch: ["ccswitch", "cc-switch"]
-        case .ccMirror: ["cc-mirror"]
-        case .factory: ["droid"]
-        case .kiro: ["kiro", "kiro-cli"]
-        case .continueAgent: ["cn"]
-        case .roo, .kilocode, .augment, .codeium: []
-        default: [tool.rawValue]
+    /// Agentes sem integracao encontrados como executaveis nos diretorios de comando.
+    public static func scanUnsupportedAgents(
+        names: [String] = ToolDetection.unsupportedAgents,
+        executableDirectories: [URL] = ToolDetection.executableDirectories,
+        executable: (String) -> Bool = {
+            var directory: ObjCBool = false
+            return FileManager.default.fileExists(atPath: $0, isDirectory: &directory)
+                && !directory.boolValue && FileManager.default.isExecutableFile(atPath: $0)
         }
+    ) -> [String] {
+        guard !names.isEmpty else { return [] }
+        let known = Set(ToolID.allCases.flatMap(\.commandNames))
+        return names.filter { candidate in
+            !known.contains(candidate)
+            && executableDirectories.contains { executable($0.appendingPathComponent(candidate).path) }
+        }.sorted()
     }
-
-    private static let applicationNames: [ToolID: [String]] = [
-        .codex: ["Codex.app"],
-        .opencode: ["OpenCode.app"],
-        .devin: ["Devin.app", "Devin - Next.app"],
-        .minimax: ["MiniMax Code.app"],
-        .cursor: ["Cursor.app"],
-        .vscode: ["Visual Studio Code.app"],
-        .windsurf: ["Windsurf.app"],
-        .kiro: ["Kiro.app"],
-        .ccswitch: ["CC Switch.app", "CCSwitch.app"],
-        .zcode: ["ZCode.app"]
-    ]
 }

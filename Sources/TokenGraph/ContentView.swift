@@ -111,9 +111,7 @@ public struct ContentView: View {
             }
         }
         .task {
-            async let detection: Void = store.refreshToolDetection()
             await store.bootstrap()
-            await detection
         }
         .sheet(isPresented: $store.showingAbout) {
             AboutView()

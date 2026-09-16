@@ -210,6 +210,15 @@ open TokenGraph.app
 - Correspondencias de bundles devem respeitar a identidade da ferramenta; nao inferir instalacao de CLI apenas pelo nome parecido de outro aplicativo.
 - Relatorio: [VALIDACAO_0.27.md](VALIDACAO_0.27.md).
 
+## Deteccao e coleta confiaveis 0.31
+
+- Registro unico no ToolID: commandNames, applicationNames e directoryAliases moram junto de sessionRoots. Novas ferramentas se declaram em um lugar; o scan consome o registro e o teste barra colisao de nomes.
+- Deteccao roda junto de bootstrap e refreshFromDisk, alem do botao de Settings. Sem timer; a recarga e o gatilho.
+- discoveryRoots (deteccao e disponibilidade) = sessionRoots mais variantes ~/.<alias>, ~/.local/share/<alias> e ~/.config/<alias>. Leitura e stamps seguem em sessionRoots.
+- Agentes conhecidos sem integracao (lista curada em ToolDetection.unsupportedAgents) aparecem em Settings quando instalados; sem ferramenta ficticia nem totais inventados.
+- withSnapshot aceita timeout; o banco do Devin usa 30 segundos para copia consistente apos tentar leitura direta. Banco aberto em WAL e legivel durante escrita, coberto por teste.
+- Relatorio: [VALIDACAO_0.31.md](VALIDACAO_0.31.md).
+
 ## Devin com uso real 0.30
 
 - Roots do devin apontam para os dados que existem de fato: `~/.local/share/devin/cli/sessions.db` e os state.vscdb de Devin e Devin - Next em Application Support. O antigo `~/.devin` so guarda configuracao de extensoes, sem uso.

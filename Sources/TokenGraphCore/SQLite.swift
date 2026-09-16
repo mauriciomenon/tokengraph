@@ -47,13 +47,13 @@ enum SQLite {
         return rows
     }
 
-    static func withSnapshot<T>(of path: URL, _ body: (URL) throws -> T) throws -> T {
+    static func withSnapshot<T>(of path: URL, timeout: Duration = .seconds(5), _ body: (URL) throws -> T) throws -> T {
         do {
             return try body(path)
         } catch {
             let first = error
             do {
-                let snapshot = try onlineBackup(of: path)
+                let snapshot = try onlineBackup(of: path, timeout: timeout)
                 defer { try? FileManager.default.removeItem(at: snapshot.deletingLastPathComponent()) }
                 return try body(snapshot)
             } catch {

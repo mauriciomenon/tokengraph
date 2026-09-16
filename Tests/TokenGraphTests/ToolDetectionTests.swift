@@ -118,10 +118,12 @@ struct ToolDetectionTests {
         #expect(cursor.programPaths == [application])
     }
 
-    @Test func defaultRootsMatchLoaderCriteriaWithoutReadingSettings() {
+    @Test func defaultRootsDetectamMaisQueLembramSemSairDoHome() {
         let roots = ToolDetection.dataRoots
         for tool in ToolID.allCases where tool != .cursor {
-            #expect(roots[tool] == tool.sessionRoots)
+            #expect(roots[tool] == tool.discoveryRoots)
+            let canonical = Set(tool.sessionRoots.map(\.path))
+            #expect(canonical.isSubset(of: Set(tool.discoveryRoots.map(\.path))))
         }
         #expect(roots[.cursor]?.first?.path == FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/Cursor/User/globalStorage/state.vscdb").path)
@@ -145,5 +147,64 @@ struct ToolDetectionTests {
         #expect(paths.contains("\(home)/Library/Application Support/Devin/User/globalStorage/state.vscdb"))
         #expect(paths.contains("\(home)/Library/Application Support/Devin - Next/User/globalStorage/state.vscdb"))
         #expect(!paths.contains("\(home)/.devin"))
+    }
+
+    @Test func registryNaoReclamaComandoOuAplicativoParaDuasFerramentas() {
+        var commands: Set<String> = []
+        var applications: Set<String> = []
+        for tool in ToolID.allCases {
+            for command in tool.commandNames {
+                #expect(commands.insert(command).inserted, "\(command) repetido em \(tool.rawValue)")
+            }
+            for application in tool.applicationNames {
+                #expect(applications.insert(application).inserted, "\(application) repetido em \(tool.rawValue)")
+            }
+            #expect(!tool.commandNames.isEmpty || !tool.applicationNames.isEmpty || !tool.sessionRoots.isEmpty)
+        }
+    }
+
+    @Test func discoveryRootsIncluemVariantesXDGSemDuplicar() {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let devin = ToolID.devin.discoveryRoots.map(\.path)
+        #expect(devin.contains("\(home)/.local/share/devin"))
+        #expect(devin.contains("\(home)/.config/devin"))
+        #expect(devin.contains("\(home)/.devin"))
+        let ccswitch = ToolID.ccswitch.discoveryRoots.map(\.path)
+        #expect(ccswitch.contains("\(home)/.local/share/cc-switch"))
+        #expect(devin.count == Set(devin).count)
+        #expect(ccswitch.count == Set(ccswitch).count)
+    }
+
+    @Test func agentesSemIntegracaoFiltramComandosJaConhecidos() {
+        let directory = URL(fileURLWithPath: "/fixture/bin")
+        let found = ToolDetection.scanUnsupportedAgents(
+            names: ["crush", "goose", "devin"],
+            executableDirectories: [directory],
+            executable: { $0 == directory.appendingPathComponent("crush").path
+                || $0 == directory.appendingPathComponent("devin").path }
+        )
+        #expect(found == ["crush"])
+    }
+
+    @Test @MainActor func refreshDeDiscoAtualizaDeteccaoEAgentesSemIntegracao() async {
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.refreshIO = UsageRefreshIO(
+            loadCache: { nil }, stamps: { [:] }, save: { _ in }, size: { 0 },
+            load: { _, _, _, _ in
+                UsageLoadResult(events: [], status: ToolStatus(tool: .devin, available: true, eventCount: 0))
+            }
+        )
+        store.detectionScan = { [] }
+        store.unsupportedScan = { ["crush", "goose"] }
+        await store.refreshFromDisk(force: true)
+        #expect(store.toolDetections.isEmpty)
+        #expect(store.unsupportedAgents == ["crush", "goose"])
+        store.detectionScan = {
+            [ToolDetection(tool: .devin, dataPaths: ["/fixture/sessions.db"], programPaths: ["/fixture/bin/devin"])]
+        }
+        store.unsupportedScan = { [] }
+        await store.refreshFromDisk(force: true)
+        #expect(store.isToolInstalled(.devin))
+        #expect(store.unsupportedAgents.isEmpty)
     }
 }

@@ -223,6 +223,19 @@ private extension SettingsView {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Divider()
                 }
+                if !store.unsupportedAgents.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Encontrados sem integracao")
+                            .fontWeight(.medium)
+                        Text(verbatim: store.unsupportedAgents.joined(separator: ", "))
+                            .foregroundStyle(.secondary)
+                        Text("Programas de agente conhecidos, instalados, sem leitura de historico no TokenGraph.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Divider()
+                }
             }
             .textSelection(.enabled)
             .lineLimit(nil)
