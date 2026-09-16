@@ -31,6 +31,10 @@ Analise profunda da logica geral: disparos por acoes minimas, atualizacoes desne
 
 275 testes em 16 suites, incluindo origens (pasta valida, caminho inexistente, pasta vazia, ~, leitura pelo loader, propagacao para stamps e deteccao), selecionaveis, memoizacao do acumulado e debounce do layout.
 
+## Artefatos de distribuicao
+
+Scripts/package_app.sh passou a gerar, alem do app: TokenGraph-0.33.0.zip (app direto), TokenGraph-0.33.0.dmg (com atalho para Applications) e TokenGraph-0.33.0.dmg.zip. MAKE_ARCHIVES=0 desliga os arquivos quando so o bundle interessar. Verificado: CFBundleShortVersionString 0.33.0, CFBundleVersion 24, GitCommit 07816c7, assinatura ad-hoc valida no app, no zip e no conteudo do dmg, binario arm64.
+
 ## Limites
 
 - A janela de ferramentas nao cria ferramentas novas: as origens precisam pertencer a uma ferramenta suportada.

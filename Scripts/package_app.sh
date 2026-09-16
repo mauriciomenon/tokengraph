@@ -237,3 +237,30 @@ codesign "${CODESIGN_ARGS[@]}" \
   "$APP"
 
 echo "Created $APP"
+
+# Artefatos de distribuicao: zip do app, dmg com atalho para Applications e o
+# zip do dmg. Desligue com MAKE_ARCHIVES=0 quando so o bundle interessar.
+if [[ "${MAKE_ARCHIVES:-1}" == "1" ]]; then
+  ARCHIVE_BASE="${APP_NAME}-${MARKETING_VERSION}"
+  ZIP_PATH="$ROOT/${ARCHIVE_BASE}.zip"
+  DMG_PATH="$ROOT/${ARCHIVE_BASE}.dmg"
+  DMG_ZIP_PATH="$ROOT/${ARCHIVE_BASE}.dmg.zip"
+  rm -f "$ZIP_PATH" "$DMG_PATH" "$DMG_ZIP_PATH"
+
+  ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP_PATH"
+
+  STAGE=$(mktemp -d)
+  trap 'rm -rf "$STAGE"' EXIT
+  cp -R "$APP" "$STAGE/"
+  ln -s /Applications "$STAGE/Applications"
+  hdiutil create -volname "${APP_NAME} ${MARKETING_VERSION}" -srcfolder "$STAGE" \
+    -ov -format UDZO "$DMG_PATH" >/dev/null
+  rm -rf "$STAGE"
+  trap - EXIT
+
+  ditto -c -k --sequesterRsrc "$DMG_PATH" "$DMG_ZIP_PATH"
+
+  echo "Created $ZIP_PATH"
+  echo "Created $DMG_PATH"
+  echo "Created $DMG_ZIP_PATH"
+fi

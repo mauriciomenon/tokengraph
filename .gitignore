@@ -31,3 +31,4 @@ xcuserdata/
 # Conversas exportadas e logs locais de assistentes
 *.chatlog
 *.aider.history.md
+*.dmg
