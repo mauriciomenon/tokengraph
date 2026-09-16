@@ -175,6 +175,7 @@ private struct RefreshState {
             diagnostics.append("Indice produzido pelo carregador invalido; reutilizacao por arquivo desativada.")
         }
         do { try storage.save(snapshot) } catch {
+            NSLog("TokenGraph: falha ao gravar cache: %@", error.localizedDescription)
             diagnostics.append("Falha ao gravar cache: \(error.localizedDescription)")
         }
         return RefreshOutcome(snapshot: snapshot, fromCache: false,

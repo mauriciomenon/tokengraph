@@ -264,3 +264,34 @@ if [[ "${MAKE_ARCHIVES:-1}" == "1" ]]; then
   echo "Created $DMG_PATH"
   echo "Created $DMG_ZIP_PATH"
 fi
+
+# Verificacao de abertura: um app que nao abre nao esta entregue. Copia o
+# bundle para um diretorio temporario, abre, confirma que continua vivo e que
+# nenhum relatorio de falha novo apareceu. SMOKE_TEST=0 desliga.
+if [[ "${SMOKE_TEST:-1}" == "1" ]]; then
+  SMOKE_DIR=$(mktemp -d)
+  SMOKE_APP="$SMOKE_DIR/$APP_NAME.app"
+  cp -R "$APP" "$SMOKE_APP"
+  REPORTS="$HOME/Library/Logs/DiagnosticReports"
+  before=0
+  [[ -d "$REPORTS" ]] && before=$(ls "$REPORTS" | grep -ci "$APP_NAME" || true)
+  open -n "$SMOKE_APP"
+  sleep "${SMOKE_SECONDS:-12}"
+  pid=$(pgrep -f "$SMOKE_APP/Contents/MacOS/$APP_NAME" | head -1 || true)
+  after=0
+  [[ -d "$REPORTS" ]] && after=$(ls "$REPORTS" | grep -ci "$APP_NAME" || true)
+  if [[ -z "$pid" ]]; then
+    echo "ERROR: $APP_NAME nao permaneceu aberto; empacotamento reprovado." >&2
+    rm -rf "$SMOKE_DIR"
+    exit 1
+  fi
+  if [[ "$after" -gt "$before" ]]; then
+    echo "ERROR: novo relatorio de falha em $REPORTS; empacotamento reprovado." >&2
+    kill "$pid" 2>/dev/null || true
+    rm -rf "$SMOKE_DIR"
+    exit 1
+  fi
+  kill "$pid" 2>/dev/null || true
+  rm -rf "$SMOKE_DIR"
+  echo "Smoke test: $APP_NAME abriu e permaneceu vivo por ${SMOKE_SECONDS:-12}s"
+fi

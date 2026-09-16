@@ -70,6 +70,8 @@ public final class UsageStore {
     @ObservationIgnored var settingsDestination: URL?
     @ObservationIgnored var panelLayoutDirty = false
     @ObservationIgnored var layoutPersistTask: Task<Void, Never>?
+    /// Cache lido com status repetido: exige releitura completa uma vez.
+    @ObservationIgnored var cacheWasCorrupt = false
     /// Fontes customizadas mudaram: a proxima deteccao roda mesmo em recarga leve.
     var pendingDetectionRefresh = false
 
@@ -232,7 +234,17 @@ public final class UsageStore {
         customTo = now
         customFrom = Aggregation.range(preset: .week, from: now, to: now, now: now).lowerBound
         updateCustomRoots()
+        if !persistSettings {
+            // Modo injetado (testes): nao escrever nem ler o cache real do
+            // usuario. Sem isto, um teste pode corromper o cache da maquina.
+            refreshIO.save = { _ in }
+            refreshIO.loadCache = { nil }
+        }
     }
+
+    /// Falso quando as preferencias vieram injetadas: nenhuma escrita em disco
+    /// do usuario (settings ou cache) e permitida nesse modo.
+    public var persistsUserData: Bool { persistSettings }
 
     /// Agenda a gravacao do layout. Edicoes de texto chegam a cada tecla e nao
     /// podem escrever o settings.json por caractere; a gravacao real acontece

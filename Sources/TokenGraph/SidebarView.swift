@@ -206,7 +206,7 @@ struct SidebarToolsSection: View {
     var body: some View {
         let groups = store.toolGroups(range: store.range)
         let tools = expansion == .compact ? Array(groups.installed.prefix(4)) : groups.installed
-        let counts = Dictionary(uniqueKeysWithValues: store.statuses.map { ($0.tool, $0.eventCount) })
+        let counts = store.statuses.reduce(into: [ToolID: Int]()) { $0[$1.tool] = $1.eventCount }
         Section("Ferramentas neste Mac") {
             Picker("Ordenar", selection: Binding(
                 get: { store.settings.toolSort },

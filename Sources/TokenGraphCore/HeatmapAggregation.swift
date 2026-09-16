@@ -12,9 +12,11 @@ extension Aggregation {
             return hourlyHeatmap(events: events, range: range, tools: tools, calendar: calendar, maxColumns: maxColumns)
         }
         let combined = combinedBuckets(from: buckets(events: events, range: range, tools: tools, calendar: calendar))
-        let byDate = Dictionary(uniqueKeysWithValues: combined.map {
-            (calendar.startOfDay(for: $0.date), $0.tokens)
-        })
+        // Dois buckets podem cair no mesmo dia civil (transicao de horario de
+        // verao); somar em vez de supor chave unica evita derrubar o app.
+        let byDate = combined.reduce(into: [Date: Int]()) { totals, bucket in
+            totals[calendar.startOfDay(for: bucket.date), default: 0] += bucket.tokens
+        }
         var calendar = calendar
         calendar.firstWeekday = 2
         let startDay = calendar.startOfDay(for: range.lowerBound)

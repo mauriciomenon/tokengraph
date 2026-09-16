@@ -9,12 +9,13 @@ extension UsageStore {
         await loadSnapshotIfNeeded()
         if let cache = diskSnapshot {
             events = cache.events
-            statuses = cache.statuses ?? []
+            statuses = (cache.statuses ?? []).uniqueByTool()
             loadedFromCache = true
             lastDiskRead = cache.savedAt
             seedPanelsIfNeeded()
         }
-        await performRefresh(force: false, refreshRemote: false)
+        // Cache corrompido (status repetido) e reparado com releitura completa.
+        await performRefresh(force: cacheWasCorrupt, refreshRemote: false)
         await detection
     }
 
@@ -29,6 +30,16 @@ extension UsageStore {
             }
             return snapshot
         }.value
+        if var snapshot = diskSnapshot {
+            let stored = snapshot.statuses ?? []
+            let unique = stored.uniqueByTool()
+            if unique.count != stored.count {
+                cacheWasCorrupt = true
+                NSLog("TokenGraph: cache com %d status repetidos; releitura completa", stored.count - unique.count)
+            }
+            snapshot.statuses = unique
+            diskSnapshot = snapshot
+        }
         didLoadSnapshot = true
     }
 
@@ -64,6 +75,7 @@ extension UsageStore {
                                           force: force,
                                         refreshRemote: refreshRemote, now: started, io: refresh)
             } catch {
+                NSLog("TokenGraph: falha ao verificar fontes: %@", error.localizedDescription)
                 result = RefreshOutcome(snapshot: previous ?? UsageSnapshot(savedAt: started, stamps: [:], events: []),
                     fromCache: true, cacheError: "Falha ao verificar fontes: \(error.localizedDescription)")
             }
@@ -85,8 +97,11 @@ extension UsageStore {
         } else {
             clearAggregationCaches()
         }
+        if let error = outcome.cacheError {
+            NSLog("TokenGraph: recarga com aviso: %@", error)
+        }
         lastError = outcome.cacheError
-        statuses = outcome.snapshot.statuses ?? []
+        statuses = (outcome.snapshot.statuses ?? []).uniqueByTool()
         loadedFromCache = outcome.fromCache
         lastDiskRead = outcome.snapshot.savedAt
         seedPanelsIfNeeded()

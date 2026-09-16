@@ -299,6 +299,15 @@ public struct PanelLayout: Equatable, Sendable, Codable {
     }
 }
 
+public extension Array where Element == ToolStatus {
+    /// Um status por ferramenta. Cache gravado por versao antiga ou parcial
+    /// pode repetir entradas, e listas repetidas nao podem derrubar a interface.
+    func uniqueByTool() -> [ToolStatus] {
+        var seen: Set<ToolID> = []
+        return filter { seen.insert($0.tool).inserted }
+    }
+}
+
 public extension ChartPanel {
     static func defaultLayout(available: Set<ToolID>, settings: AppSettings = AppSettings()) -> [ChartPanel] {
         let present = available.isEmpty ? Set(ToolID.allCases) : available

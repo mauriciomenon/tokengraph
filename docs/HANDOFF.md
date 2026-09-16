@@ -210,6 +210,14 @@ open TokenGraph.app
 - Correspondencias de bundles devem respeitar a identidade da ferramenta; nao inferir instalacao de CLI apenas pelo nome parecido de outro aplicativo.
 - Relatorio: [VALIDACAO_0.27.md](VALIDACAO_0.27.md).
 
+## Abertura verificada e cache a prova de corrupcao 0.34
+
+- Nenhum dado do usuario em teste: store com preferencias injetadas neutraliza leitura e escrita do cache; `persistsUserData` expoe o modo. Teste compara a data do cache real antes e depois de uma recarga.
+- Listas com chave repetida nao podem derrubar a interface: `uniqueByTool()` sanitiza status na carga e na recarga; sidebar e heatmap usam construcao segura. Cache com status repetido dispara releitura completa e e regravado.
+- Empacotamento passa a verificar a abertura: app copiado para pasta temporaria, aberto, vivo por 12 s e sem relatorio de falha novo; caso contrario o empacotamento falha. SMOKE_TEST=0 desliga.
+- Falha de fontes, falha ao gravar cache e status repetido registram em log do sistema.
+- Relatorio: [VALIDACAO_0.34.md](VALIDACAO_0.34.md).
+
 ## Origens adicionais e disparos 0.33
 
 - Disparos: titulo de painel grava settings com debounce de 400 ms e flush ao sair de cena; ligar ferramenta persiste o layout; denseCumulative e memoizado (hover nao recalcula a serie densa); a varredura de programas roda na abertura, em recarga forcada, ao mudar origens e no botao de Settings, nunca em recarga leve.
