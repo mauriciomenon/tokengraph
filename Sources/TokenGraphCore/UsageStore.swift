@@ -190,13 +190,33 @@ public final class UsageStore {
     public init(settings: AppSettings? = nil, installedTools: Set<ToolID>? = nil) {
         persistSettings = settings == nil
         self.settings = settings ?? SettingsStore.load()
-        panels = ChartPanel.defaultLayout(available: Set(ToolID.allCases), settings: self.settings)
+        if let layout = self.settings.panelLayout {
+            // Layout personalizado persistido: restaura exatamente o que a
+            // sessao anterior deixou, inclusive paineis fechados, e impede a
+            // resemeadura no bootstrap.
+            panels = layout.panels
+            closedPanels = layout.closedPanels
+            knownAvailableTools = layout.knownAvailableTools.isEmpty
+                ? Set(ToolID.allCases) : layout.knownAvailableTools
+            userChangedPanels = true
+            didSeedPanels = true
+        } else {
+            panels = ChartPanel.defaultLayout(available: Set(ToolID.allCases), settings: self.settings)
+        }
         diskTools = installedTools ?? []
         programTools = installedTools ?? []
         preset = .week
         let now = Date()
         customTo = now
         customFrom = Aggregation.range(preset: .week, from: now, to: now, now: now).lowerBound
+    }
+
+    /// Grava o layout atual de paineis para a proxima sessao.
+    func persistPanelLayout() {
+        settings.panelLayout = PanelLayout(
+            panels: panels, closedPanels: closedPanels, knownAvailableTools: knownAvailableTools
+        )
+        saveSettings()
     }
 
     public func applyPreset(_ preset: PeriodPreset) {
@@ -310,5 +330,6 @@ extension UsageStore {
         if keyPath == \ChartPanel.usesCustomScale || keyPath == \ChartPanel.scalePreset {
             slideCustomScalePanels(only: id, now: now)
         }
+        persistPanelLayout()
     }
 }

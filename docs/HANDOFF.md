@@ -210,6 +210,14 @@ open TokenGraph.app
 - Correspondencias de bundles devem respeitar a identidade da ferramenta; nao inferir instalacao de CLI apenas pelo nome parecido de outro aplicativo.
 - Relatorio: [VALIDACAO_0.27.md](VALIDACAO_0.27.md).
 
+## Layout de paineis entre sessoes 0.32
+
+- PanelLayout (panels, closedPanels, knownAvailableTools) persiste em AppSettings; chave opcional, retrocompativel. Nil significa nunca personalizado e o layout padrao volta a ser semeado.
+- O init do UsageStore restaura o layout antes de qualquer semeadura; bootstrap nao ressuscita painel retirado. userChangedPanels e didSeedPanels nascem travados no restore.
+- Toda mutacao de layout chama persistPanelLayout: editPanel, addPanel, closePanel, reopenPanel, removePanel, replacePanels, setToolsOnAllPanels, setPanelsCollapsed e undo.
+- knownAvailableTools viaja no layout; newcomers continuam somando aos paineis restaurados, sem depender da sessao em que apareceram.
+- Relatorio: [VALIDACAO_0.32.md](VALIDACAO_0.32.md).
+
 ## Deteccao e coleta confiaveis 0.31
 
 - Registro unico no ToolID: commandNames, applicationNames e directoryAliases moram junto de sessionRoots. Novas ferramentas se declaram em um lugar; o scan consome o registro e o teste barra colisao de nomes.

@@ -256,6 +256,70 @@ extension AggregationTests {
         #expect(store.loadedFromCache)
     }
 
+    @Test @MainActor func painelRetiradoNaoVoltaNaSessaoSeguinte() async throws {
+        let settings = AppSettings()
+        let first = UsageStore(settings: settings, installedTools: [])
+        let victim = try #require(first.panels.last)
+        first.closePanel(victim.id)
+        let survivor = try #require(first.panels.first)
+        first.editPanel(survivor.id, keyPath: \.title, value: "Painel que ficou")
+        let expectedPanels = first.panels
+        let expectedClosed = first.closedPanels
+
+        let second = UsageStore(settings: first.settings, installedTools: [])
+        #expect(second.panels == expectedPanels)
+        #expect(second.closedPanels == expectedClosed)
+        second.refreshIO.loadCache = { nil }
+        second.refreshIO.stamps = { [:] }
+        second.refreshIO.size = { 0 }
+        second.refreshIO.save = { _ in }
+        second.refreshIO.load = { tool, _, _, _ in
+            UsageLoadResult(events: [], status: ToolStatus(tool: tool, available: false, eventCount: 0))
+        }
+        await second.bootstrap()
+        #expect(second.panels == expectedPanels)
+        #expect(second.closedPanels == expectedClosed)
+        #expect(!second.panels.contains { $0.id == victim.id })
+    }
+
+    @Test @MainActor func semLayoutPersonalizadoSemeiaLayoutPadrao() {
+        let settings = AppSettings()
+        let store = UsageStore(settings: settings, installedTools: [])
+        #expect(settings.panelLayout == nil)
+        #expect(store.panels.count == ChartKind.allCases.count)
+        let next = UsageStore(settings: settings, installedTools: [])
+        #expect(next.panels.count == ChartKind.allCases.count)
+    }
+
+    @Test @MainActor func undoTambemGravaLayoutParaAProximaSessao() throws {
+        let settings = AppSettings()
+        let store = UsageStore(settings: settings, installedTools: [])
+        let victim = try #require(store.panels.last)
+        store.closePanel(victim.id)
+        store.undo()
+        let next = UsageStore(settings: store.settings, installedTools: [])
+        #expect(next.panels.count == ChartKind.allCases.count)
+        #expect(next.closedPanels.isEmpty)
+        #expect(next.panels.contains { $0.id == victim.id })
+    }
+
+    @Test @MainActor func ferramentaNovaEntraNosPaineisRestaurados() {
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        let firstID = store.panels[0].id
+        store.editPanel(firstID, keyPath: \.title, value: "Principal")
+        store.setToolsOnAllPanels([.claude])
+        var nextSettings = store.settings
+        nextSettings.panelLayout?.knownAvailableTools = [.claude]
+        nextSettings.enabledTools = ["codex"]
+
+        let next = UsageStore(settings: nextSettings, installedTools: [])
+        #expect(next.panels.allSatisfy { !$0.tools.contains(.codex) })
+        next.statuses = [ToolStatus(tool: .codex, available: true, eventCount: 3)]
+        next.seedPanelsIfNeeded()
+        #expect(next.panels.allSatisfy { $0.tools.contains(.codex) })
+        #expect(next.panels.first { $0.id == firstID }?.title == "Principal")
+    }
+
     @Test @MainActor func globalEditCaptureDoesNotPreventPanelSeeding() {
         let store = UsageStore(settings: AppSettings(), installedTools: [])
         let originalIDs = store.panels.map(\.id)

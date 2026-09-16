@@ -7,6 +7,7 @@ extension UsageStore {
         for index in panels.indices {
             panels[index].tools = tools
         }
+        persistPanelLayout()
     }
 
     public func addPanel(kind: ChartKind? = nil) {
@@ -31,6 +32,7 @@ extension UsageStore {
         )
         panels.append(panel)
         lastAddedPanelID = panel.id
+        persistPanelLayout()
     }
 
     public func closePanel(_ id: UUID) {
@@ -38,6 +40,7 @@ extension UsageStore {
         userChangedPanels = true
         pushUndo()
         closedPanels.append(panels.remove(at: index))
+        persistPanelLayout()
     }
 
     public func reopenPanel(_ id: UUID) {
@@ -49,6 +52,7 @@ extension UsageStore {
         panels.append(panel)
         slideCustomScalePanels(only: id)
         lastAddedPanelID = id
+        persistPanelLayout()
     }
 
     public func setPanelsCollapsed(_ collapsed: Bool) {
@@ -56,6 +60,7 @@ extension UsageStore {
         userChangedPanels = true
         pushUndo()
         for index in panels.indices { panels[index].isCollapsed = collapsed }
+        persistPanelLayout()
     }
 
     public func setPanelCollapsed(_ id: UUID, collapsed: Bool) {
@@ -68,12 +73,14 @@ extension UsageStore {
         pushUndo()
         panels.removeAll { $0.id == id }
         closedPanels.removeAll { $0.id == id }
+        persistPanelLayout()
     }
 
     public func replacePanels(_ newPanels: [ChartPanel]) {
         userChangedPanels = true
         pushUndo()
         panels = newPanels
+        persistPanelLayout()
     }
 
     public func captureBeforeEdit() {
@@ -93,7 +100,7 @@ extension UsageStore {
         closedPanels = snapshot.closedPanels
         settings.enabledTools = snapshot.enabledTools
         settings.disabledTools = snapshot.disabledTools
-        saveSettings()
+        persistPanelLayout()
         preset = snapshot.preset
         customFrom = snapshot.customFrom
         customTo = snapshot.customTo
