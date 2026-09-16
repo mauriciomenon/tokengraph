@@ -14,9 +14,8 @@ struct ToolPicker: View {
 
     var body: some View {
         let totals = store.inventoryByTool(range: range)
-        let groups = store.toolGroups(range: range)
         let selectable = store.selectableTools(range: range)
-        collapsedRow(tools: groups.installed, more: selectable.count - min(selectable.count, 4), totals: totals)
+        collapsedRow(tools: selectable, more: 0, totals: totals)
             .opacity(expansion == .compact ? 1 : 0)
             .allowsHitTesting(expansion == .compact)
             .accessibilityHidden(expansion != .compact)

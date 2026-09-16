@@ -225,6 +225,8 @@ struct PanelCard: View {
             ModelBarChart(store: store, panel: panel, range: panelRange)
         case .modelLines:
             ModelLineChart(store: store, panel: panel, range: panelRange)
+        case .stackedModels:
+            StackedModelChart(store: store, panel: panel, range: panelRange)
         }
     }
 }

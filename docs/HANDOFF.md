@@ -210,6 +210,12 @@ open TokenGraph.app
 - Correspondencias de bundles devem respeitar a identidade da ferramenta; nao inferir instalacao de CLI apenas pelo nome parecido de outro aplicativo.
 - Relatorio: [VALIDACAO_0.27.md](VALIDACAO_0.27.md).
 
+## Sidebar enxuta e Tokens por modelo 0.35
+
+- Menu da esquerda usa sidebarTools: instaladas e com consumo no periodo. Instaladas sem uso e nao instaladas ficam somente na janela Ferramentas. O seletor de chips (selectableTools) exige consumo; historico com consumo segue selecionavel mesmo sem programa.
+- Novo painel "Tokens por modelo" (ChartKind.stackedModels): barras empilhadas por dia por modelo de topo, com serie "Outros" que fecha a barra no TOTAL do dia. Mesmos controles e forma do Tokens por ferramenta; cores e limite seguem as regras de modelos.
+- Relatorio: [VALIDACAO_0.35.md](VALIDACAO_0.35.md).
+
 ## Abertura verificada e cache a prova de corrupcao 0.34
 
 - Nenhum dado do usuario em teste: store com preferencias injetadas neutraliza leitura e escrita do cache; `persistsUserData` expoe o modo. Teste compara a data do cache real antes e depois de uma recarga.

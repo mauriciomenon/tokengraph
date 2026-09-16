@@ -160,11 +160,21 @@ public final class UsageStore {
         return (installed, other)
     }
 
-    /// Ferramentas uteis em seletores: instaladas mais as que tem historico ou
-    /// uso reconhecido no disco, sem expor ferramentas sem suporte local.
+    /// Ferramentas do menu da esquerda: instaladas e com consumo no periodo.
+    /// Instaladas sem uso e nao instaladas ficam somente na janela de
+    /// ferramentas, sem fila de linhas esmaecidas na sidebar.
+    public func sidebarTools(range: ClosedRange<Date>) -> [ToolID] {
+        let inventory = inventoryByTool(range: range)
+        return toolGroups(range: range).installed.filter { (inventory[$0]?.total ?? 0) > 0 }
+    }
+
+    /// Ferramentas uteis em seletores: com consumo no periodo, entre as
+    /// instaladas e as que tem historico reconhecido no disco.
     public func selectableTools(range: ClosedRange<Date>) -> [ToolID] {
+        let inventory = inventoryByTool(range: range)
         let groups = toolGroups(range: range)
-        return groups.installed + groups.other.filter { isToolAvailable($0) }
+        let withData: (ToolID) -> Bool = { (inventory[$0]?.total ?? 0) > 0 }
+        return groups.installed.filter(withData) + groups.other.filter { withData($0) && isToolAvailable($0) }
     }
 
     /// Padrão: ligada só se tem dados no período. Zerada ou não instalada nasce desligada.

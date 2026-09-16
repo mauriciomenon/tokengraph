@@ -204,9 +204,9 @@ struct SidebarToolsSection: View {
     @State private var expansion = ToolExpansion.compact
 
     var body: some View {
-        let groups = store.toolGroups(range: store.range)
-        let tools = expansion == .compact ? Array(groups.installed.prefix(4)) : groups.installed
-        let counts = store.statuses.reduce(into: [ToolID: Int]()) { $0[$1.tool] = $1.eventCount }
+        let sidebar = store.sidebarTools(range: store.range)
+        let tools = expansion == .compact ? Array(sidebar.prefix(4)) : sidebar
+        let counts = store.statuses.reduce(into: [ToolID: Int]()) { $0[$1.tool] = max($1.eventCount, $0[$1.tool] ?? 0) }
         Section("Ferramentas neste Mac") {
             Picker("Ordenar", selection: Binding(
                 get: { store.settings.toolSort },
@@ -218,19 +218,19 @@ struct SidebarToolsSection: View {
             }
             .help("Ordem por uso considera o TOTAL do periodo selecionado")
             if tools.isEmpty {
-                Text("Nenhuma ferramenta detectada neste Mac.")
+                Text("Nenhuma ferramenta com consumo neste periodo.")
                     .foregroundStyle(.secondary)
             }
             ForEach(tools) { tool in
                 toolRow(tool, eventCount: counts[tool] ?? 0)
             }
-            if expansion == .compact, groups.installed.count > 4 {
+            if expansion == .compact, sidebar.count > 4 {
                 Button {
                     expansion = .installed
                 } label: {
-                    Label("Mais \(groups.installed.count - 4) instaladas", systemImage: "chevron.down")
+                    Label("Mais \(sidebar.count - 4) com consumo", systemImage: "chevron.down")
                 }
-                .help("Mostra as demais ferramentas detectadas neste Mac")
+                .help("Mostra as demais ferramentas com consumo no periodo")
             }
             if expansion == .installed {
                 Button {
@@ -272,7 +272,7 @@ struct SidebarToolsSection: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .opacity(enabled && store.isToolInstalled(tool) && period.total > 0 ? 1 : 0.45)
+        .opacity(enabled && period.total > 0 ? 1 : 0.45)
         .help("\(eventCount.formatted(.number)) eventos no disco")
     }
 }

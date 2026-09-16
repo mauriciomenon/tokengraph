@@ -1,7 +1,7 @@
 import Foundation
 
 public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
-    case heatmap, line, bar, cumulative, stackedTools, models, modelLines
+    case heatmap, line, bar, cumulative, stackedTools, models, modelLines, stackedModels
 
     public var id: String { rawValue }
 
@@ -14,6 +14,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         case .stackedTools: "Barras por ferramenta"
         case .models: "Barras por modelo"
         case .modelLines: "Linhas por modelo"
+        case .stackedModels: "Tokens por modelo"
         }
     }
 
@@ -26,6 +27,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         case .stackedTools: "chart.bar.doc.horizontal"
         case .models: "cpu"
         case .modelLines: "chart.line.flattrend.xyaxis"
+        case .stackedModels: "chart.bar.doc.horizontal.fill"
         }
     }
 }
@@ -313,7 +315,9 @@ public extension ChartPanel {
         let present = available.isEmpty ? Set(ToolID.allCases) : available
         return ChartKind.allCases.map { kind in
             ChartPanel(
-                title: kind == .stackedTools ? "Tokens por ferramenta" : kind.title,
+                title: kind == .stackedTools
+                    ? "Tokens por ferramenta"
+                    : (kind == .stackedModels ? "Tokens por modelo" : kind.title),
                 kind: kind,
                 tools: present,
                 colorMode: settings.defaultColorMode,

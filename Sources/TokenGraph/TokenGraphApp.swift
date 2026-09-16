@@ -32,6 +32,7 @@ struct TokenGraphApp: App {
                 Button("Novas barras por ferramenta") { store.addPanel(kind: .stackedTools) }
                 Button("Novas barras por modelo") { store.addPanel(kind: .models) }
                 Button("Novas linhas por modelo") { store.addPanel(kind: .modelLines) }
+                Button("Novo tokens por modelo") { store.addPanel(kind: .stackedModels) }
                 Divider()
                 Button("Recolher todos os paineis") { store.setPanelsCollapsed(true) }
                     .disabled(store.panels.isEmpty)

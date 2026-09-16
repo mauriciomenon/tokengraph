@@ -143,3 +143,123 @@ struct ModelLineChart: View {
         .shadow(radius: 2)
     }
 }
+
+/// Barras empilhadas por dia, com um segmento por modelo de topo e "Outros"
+/// para o resto do dia. Mesma forma do painel Tokens por ferramenta.
+struct StackedModelChart: View {
+    var store: UsageStore
+    var panel: ChartPanel
+    var range: ClosedRange<Date>
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var hoverDate: Date?
+
+    var body: some View {
+        let tools = store.plottedTools(in: panel, range: range)
+        let limit = store.settings.modelBarLimit
+        let points = stackedPoints(tools: tools, limit: limit)
+        Chart {
+            ForEach(points) { point in
+                if point.tokens > 0 {
+                    if panel.logScale {
+                        BarMark(
+                            x: .value("Quando", max(point.date, range.lowerBound)),
+                            yStart: .value("Base", 1.0),
+                            yEnd: .value("Tokens", Double(point.tokens))
+                        )
+                        .foregroundStyle(by: .value("Modelo", point.model))
+                    } else {
+                        BarMark(
+                            x: .value("Quando", max(point.date, range.lowerBound)),
+                            y: .value("Tokens", point.tokens)
+                        )
+                        .foregroundStyle(by: .value("Modelo", point.model))
+                    }
+                }
+            }
+            if let hoverDate {
+                RuleMark(x: .value("Quando", hoverDate))
+                    .foregroundStyle(.secondary)
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+            }
+        }
+        .chartYScale(
+            domain: chartYDomain(maxDailyModelSum(points), log: panel.logScale),
+            type: panel.logScale ? .log : .linear
+        )
+        .chartXScale(domain: range)
+        .modifier(ChartTimeAxis(range: range))
+        .chartYAxis {
+            AxisMarks(position: .leading) { value in
+                AxisGridLine()
+                AxisTick()
+                AxisValueLabel { peopleAxisText(value) }
+            }
+        }
+        .chartLegend(position: .bottom, alignment: .leading)
+        .chartPlotStyle { plot in
+            plot.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .modifier(TimeHoverOverlay(hoverDate: $hoverDate, dates: Array(Set(points.map(\.date))).sorted()) { date in
+            modelDayCard(date: date, points: points)
+        })
+    }
+
+    /// Serie por dia: modelos de topo mais o resto do dia como "Outros", para
+    /// a barra fechar com o TOTAL do periodo.
+    private func stackedPoints(tools: Set<ToolID>, limit: Int) -> [ModelPoint] {
+        let top = store.modelBuckets(range: range, tools: tools, limit: limit)
+        return top + otherPoints(tools: tools, topPoints: top)
+    }
+
+    private func otherPoints(tools: Set<ToolID>, topPoints: [ModelPoint]) -> [ModelPoint] {
+        var shownByDate = [Date: Int]()
+        for point in topPoints {
+            shownByDate[point.date, default: 0] += point.tokens
+        }
+        var totalByDate = [Date: Int]()
+        for bucket in store.buckets(range: range, tools: tools) {
+            totalByDate[bucket.date, default: 0] += bucket.tokens
+        }
+        var others: [ModelPoint] = []
+        for (date, total) in totalByDate {
+            let rest = total - (shownByDate[date] ?? 0)
+            if rest > 0 { others.append(ModelPoint(date: date, model: "Outros", tokens: rest)) }
+        }
+        return others
+    }
+
+    private func maxDailyModelSum(_ points: [ModelPoint]) -> Int {
+        var byDate = [Date: Int]()
+        for point in points {
+            byDate[point.date, default: 0] += point.tokens
+        }
+        return byDate.values.max() ?? 0
+    }
+
+    private func modelDayCard(date: Date, points: [ModelPoint]) -> some View {
+        let rows = points.filter { $0.date == date && $0.tokens > 0 }.sorted { $0.tokens > $1.tokens }
+        let dayTotal = rows.reduce(0) { $0 + $1.tokens }
+        return VStack(alignment: .leading, spacing: 3) {
+            Text(Aggregation.hoverLabel(date, range: range))
+                .font(.caption2.weight(.semibold))
+            ForEach(rows) { point in
+                HStack(spacing: 6) {
+                    Text(point.model)
+                        .font(.caption2)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer(minLength: 4)
+                    Text(compact(point.tokens))
+                        .font(.caption2.monospacedDigit())
+                }
+            }
+            if rows.count > 1 {
+                Text("TOTAL \(compact(dayTotal))")
+                    .font(.caption2.monospacedDigit().weight(.semibold))
+            }
+        }
+        .padding(8)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+        .shadow(radius: 2)
+    }
+}

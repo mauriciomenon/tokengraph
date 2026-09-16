@@ -86,14 +86,35 @@ struct CustomSourceTests {
         #expect(box.loadByTool[.claude] == [])
     }
 
-    @Test @MainActor func selecionaveisIncluemHistoricoSemPrograma() {
-        let store = UsageStore(settings: AppSettings(), installedTools: [.claude])
-        store.events = [TokenEvent(date: store.range.lowerBound, tool: .zcode, input: 5, output: 1, total: 6)]
+    @Test @MainActor func selecionaveisExigemConsumoNoPeriodo() {
+        let store = UsageStore(settings: AppSettings(), installedTools: [.claude, .agy])
+        store.events = [
+            TokenEvent(date: store.range.lowerBound, tool: .zcode, input: 5, output: 1, total: 6),
+            TokenEvent(date: store.range.lowerBound, tool: .claude, input: 3, output: 1, total: 4)
+        ]
         store.statuses = [ToolStatus(tool: .zcode, available: true, eventCount: 1)]
         let selectable = store.selectableTools(range: store.range)
         #expect(selectable.contains(.claude))
         #expect(selectable.contains(.zcode))
+        #expect(!selectable.contains(.agy), "instalada sem consumo nao entra no seletor")
         #expect(!selectable.contains(.windsurf))
+    }
+
+    @Test @MainActor func sidebarSomenteInstaladasComConsumo() {
+        let store = UsageStore(settings: AppSettings(), installedTools: [.claude, .agy, .ccswitch])
+        store.events = [
+            TokenEvent(date: store.range.lowerBound, tool: .claude, input: 3, output: 1, total: 4),
+            TokenEvent(date: store.range.lowerBound, tool: .zcode, input: 5, output: 1, total: 6)
+        ]
+        let sidebar = store.sidebarTools(range: store.range)
+        #expect(sidebar == [.claude], "sem consumo no periodo nao aparece no menu da esquerda")
+        #expect(!sidebar.contains(.zcode), "historico sem programa instalado fica fora da sidebar")
+    }
+
+    @Test func tipoDeGraficoPorModeloExisteNoConjuntoPadrao() {
+        #expect(ChartKind.allCases.contains(.stackedModels))
+        #expect(ChartKind.stackedModels.title == "Tokens por modelo")
+        #expect(ChartPanel.defaultLayout(available: []).contains { $0.kind == .stackedModels })
     }
 
     @Test @MainActor func acumuladoDensoEhMemoizado() {
