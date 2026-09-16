@@ -112,7 +112,7 @@ struct SidebarView: View {
                         }
                     } label: {
                         HStack {
-                            Text("Avisos")
+                            Text(store.statuses.contains { $0.warning != nil } ? "Avisos" : "Detalhes")
                             Spacer()
                             Text("\(store.warningStatuses.count)")
                                 .monospacedDigit()

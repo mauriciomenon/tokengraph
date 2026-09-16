@@ -168,7 +168,7 @@ enum FileWalker {
         guard maxBytes > 0 else { throw JSONLError.invalidLimit }
         let handle = try FileHandle(forReadingFrom: file)
         defer {
-            do { try handle.close() } catch { NSLog("Falha ao fechar %@: %@", file.path, error.localizedDescription) }
+            do { try handle.close() } catch { AppLog.loader.error("falha ao fechar \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)") }
         }
         var reader = JSONLReader(file: file, maxBytes: maxBytes)
         while try autoreleasepool(invoking: {

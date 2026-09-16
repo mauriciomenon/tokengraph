@@ -96,7 +96,7 @@ enum SQLite {
         defer {
             if !completed {
                 do { try FileManager.default.removeItem(at: temp) } catch {
-                    NSLog("Falha ao remover backup temporario: %@", error.localizedDescription)
+                    AppLog.loader.error("falha ao remover backup temporario: \(error.localizedDescription, privacy: .public)")
                 }
             }
         }

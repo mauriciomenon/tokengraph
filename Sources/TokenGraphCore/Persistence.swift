@@ -110,11 +110,11 @@ enum UsageCache {
                     ? PropertyListDecoder().decode(UsageSnapshot.self, from: data)
                     : JSONDecoder().decode(UsageSnapshot.self, from: data)
                 if (4...UsageSnapshot.currentVersion).contains(snapshot.version) { return snapshot }
-                NSLog("Versao de cache nao suportada em %@: %d", url.path, snapshot.version)
+                AppLog.cache.notice("versao de cache nao suportada em \(url.path, privacy: .public): \(snapshot.version, privacy: .public)")
             } catch CocoaError.fileReadNoSuchFile {
                 continue
             } catch {
-                NSLog("Falha ao ler cache em %@: %@", url.path, error.localizedDescription)
+                AppLog.cache.error("falha ao ler cache em \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
             }
         }
         return nil
@@ -163,7 +163,7 @@ enum UsageCache {
             do {
                 try data.write(to: url, options: .atomic)
             } catch {
-                NSLog("Falha ao gravar cache em %@: %@", url.path, error.localizedDescription)
+                AppLog.cache.error("falha ao gravar cache em \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
                 failure = error
             }
         }

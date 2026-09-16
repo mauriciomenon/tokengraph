@@ -51,7 +51,7 @@ enum ZcodeLoader {
             let snapshot = try SQLite.onlineBackup(of: database)
             defer {
                 do { try FileManager.default.removeItem(at: snapshot.deletingLastPathComponent()) } catch {
-                    NSLog("Zcode: falha ao remover snapshot temporario.")
+                    AppLog.loader.notice("Zcode: falha ao remover snapshot temporario.")
                 }
             }
             let tables = Set(

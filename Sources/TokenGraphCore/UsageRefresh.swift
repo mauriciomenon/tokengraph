@@ -38,7 +38,7 @@ enum UsageRefresh {
             diagnostics.append("Indice de arquivos do cache invalido; Codex sera relido.")
         }
         let invalidIndex = !diagnostics.isEmpty
-        if invalidIndex { NSLog("%@", diagnostics[0]) }
+        if invalidIndex { AppLog.refresh.notice("\(diagnostics[0], privacy: .public)") }
         if !force, !refreshRemote, !invalidIndex, let cache, cache.fileRanges != nil,
            UsageCache.canReuse(cache, stamps: stamps, now: now) {
             var reused = cache
@@ -175,7 +175,7 @@ private struct RefreshState {
             diagnostics.append("Indice produzido pelo carregador invalido; reutilizacao por arquivo desativada.")
         }
         do { try storage.save(snapshot) } catch {
-            NSLog("TokenGraph: falha ao gravar cache: %@", error.localizedDescription)
+            AppLog.cache.error("falha ao gravar cache: \(error.localizedDescription, privacy: .public)")
             diagnostics.append("Falha ao gravar cache: \(error.localizedDescription)")
         }
         return RefreshOutcome(snapshot: snapshot, fromCache: false,

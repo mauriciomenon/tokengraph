@@ -8,7 +8,7 @@ enum HermesLoader {
         let snapshot = try SQLite.onlineBackup(of: database)
         defer {
             do { try FileManager.default.removeItem(at: snapshot.deletingLastPathComponent()) } catch {
-                NSLog("Hermes: falha ao remover snapshot temporario.")
+                AppLog.loader.notice("Hermes: falha ao remover snapshot temporario.")
             }
         }
         let columns = try DatabaseUsage.columns(snapshot, table: "sessions")

@@ -134,7 +134,7 @@ enum GrokLoader {
             do {
                 row = try event(usage: counts, model: model, date: date)
             } catch {
-                NSLog("Grok: contagem por modelo invalida; preservado total do prompt sem modelo.")
+                AppLog.loader.notice("Grok: contagem por modelo invalida; preservado total do prompt sem modelo.")
                 return [aggregate]
             }
             let input = totals.input.addingReportingOverflow(row.input)
@@ -142,7 +142,7 @@ enum GrokLoader {
             let cache = totals.cache.addingReportingOverflow(row.cache)
             let total = totals.total.addingReportingOverflow(row.total)
             guard !input.overflow, !output.overflow, !cache.overflow, !total.overflow else {
-                NSLog("Grok: soma por modelo fora do limite; preservado total do prompt sem modelo.")
+                AppLog.loader.notice("Grok: soma por modelo fora do limite; preservado total do prompt sem modelo.")
                 return [aggregate]
             }
             totals = (input.partialValue, output.partialValue, cache.partialValue, total.partialValue)

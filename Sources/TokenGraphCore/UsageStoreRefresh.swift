@@ -35,7 +35,7 @@ extension UsageStore {
             let unique = stored.uniqueByTool()
             if unique.count != stored.count {
                 cacheWasCorrupt = true
-                NSLog("TokenGraph: cache com %d status repetidos; releitura completa", stored.count - unique.count)
+                AppLog.refresh.warning("cache com \(stored.count - unique.count, privacy: .public) status repetidos; releitura completa")
             }
             snapshot.statuses = unique
             diskSnapshot = snapshot
@@ -75,7 +75,7 @@ extension UsageStore {
                                           force: force,
                                         refreshRemote: refreshRemote, now: started, io: refresh)
             } catch {
-                NSLog("TokenGraph: falha ao verificar fontes: %@", error.localizedDescription)
+                AppLog.refresh.error("falha ao verificar fontes: \(error.localizedDescription, privacy: .public)")
                 result = RefreshOutcome(snapshot: previous ?? UsageSnapshot(savedAt: started, stamps: [:], events: []),
                     fromCache: true, cacheError: "Falha ao verificar fontes: \(error.localizedDescription)")
             }
@@ -98,7 +98,7 @@ extension UsageStore {
             clearAggregationCaches()
         }
         if let error = outcome.cacheError {
-            NSLog("TokenGraph: recarga com aviso: %@", error)
+            AppLog.refresh.notice("recarga com aviso: \(error, privacy: .public)")
         }
         lastError = outcome.cacheError
         statuses = (outcome.snapshot.statuses ?? []).uniqueByTool()
@@ -106,6 +106,9 @@ extension UsageStore {
         lastDiskRead = outcome.snapshot.savedAt
         seedPanelsIfNeeded()
         recordScan(started: started, usedCache: outcome.fromCache)
+        let duracao = String(format: "%.1f", lastScanDuration ?? 0)
+        AppLog.refresh.notice(
+            "recarga concluida: duracao \(duracao, privacy: .public)s, cache=\(outcome.fromCache ? "sim" : "nao", privacy: .public), eventos=\(outcome.snapshot.events.count, privacy: .public)")
         redraw()
     }
 

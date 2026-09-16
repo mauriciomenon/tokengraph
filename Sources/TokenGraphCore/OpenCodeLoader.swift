@@ -48,7 +48,7 @@ enum OpenCodeLoader {
                     do {
                         try FileManager.default.removeItem(at: snapshot.deletingLastPathComponent())
                     } catch {
-                        NSLog("OpenCode: falha ao remover snapshot temporario.")
+                        AppLog.loader.notice("OpenCode: falha ao remover snapshot temporario.")
                     }
                 }
                 try collected.readDatabase(snapshot)
@@ -143,9 +143,8 @@ enum OpenCodeLoader {
                 count += 1
             }
             if count > 0 {
-                NSLog(
-                    "OpenCode: %d agregados por sessao atribuidos a time_updated; horarios de chamadas indisponiveis.",
-                    count)
+                AppLog.loader.notice(
+                    "OpenCode: \(count, privacy: .public) agregados por sessao atribuidos a time_updated; horarios de chamadas indisponiveis.")
             }
             return events
         }
