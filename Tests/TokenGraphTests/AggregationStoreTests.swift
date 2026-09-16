@@ -241,10 +241,10 @@ extension AggregationTests {
         let snapshot = UsageSnapshot(savedAt: now, stamps: [:], events: [], statuses: [],
                                      cursorSavedAt: now, fileRanges: [:])
         store.refreshIO.loadCache = { snapshot }
-        store.refreshIO.stamps = { [:] }
+        store.refreshIO.stamps = { _ in [:] }
         store.refreshIO.size = { 0 }
         store.refreshIO.save = { _ in Issue.record("Bootstrap com cache fresco nao deve gravar") }
-        store.refreshIO.load = { tool, _, _, _ in
+        store.refreshIO.load = { tool, _, _, _, _ in
             Issue.record("Bootstrap com cache fresco nao deve carregar fontes")
             return UsageLoadResult(events: [], status: ToolStatus(tool: tool, available: false, eventCount: 0),
                                    fileRanges: [:])
@@ -265,15 +265,16 @@ extension AggregationTests {
         first.editPanel(survivor.id, keyPath: \.title, value: "Painel que ficou")
         let expectedPanels = first.panels
         let expectedClosed = first.closedPanels
+        first.flushPanelLayout()
 
         let second = UsageStore(settings: first.settings, installedTools: [])
         #expect(second.panels == expectedPanels)
         #expect(second.closedPanels == expectedClosed)
         second.refreshIO.loadCache = { nil }
-        second.refreshIO.stamps = { [:] }
+        second.refreshIO.stamps = { _ in [:] }
         second.refreshIO.size = { 0 }
         second.refreshIO.save = { _ in }
-        second.refreshIO.load = { tool, _, _, _ in
+        second.refreshIO.load = { tool, _, _, _, _ in
             UsageLoadResult(events: [], status: ToolStatus(tool: tool, available: false, eventCount: 0))
         }
         await second.bootstrap()
@@ -297,6 +298,7 @@ extension AggregationTests {
         let victim = try #require(store.panels.last)
         store.closePanel(victim.id)
         store.undo()
+        store.flushPanelLayout()
         let next = UsageStore(settings: store.settings, installedTools: [])
         #expect(next.panels.count == ChartKind.allCases.count)
         #expect(next.closedPanels.isEmpty)
@@ -308,6 +310,7 @@ extension AggregationTests {
         let firstID = store.panels[0].id
         store.editPanel(firstID, keyPath: \.title, value: "Principal")
         store.setToolsOnAllPanels([.claude])
+        store.flushPanelLayout()
         var nextSettings = store.settings
         nextSettings.panelLayout?.knownAvailableTools = [.claude]
         nextSettings.enabledTools = ["codex"]

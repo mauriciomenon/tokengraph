@@ -224,13 +224,6 @@ struct SidebarToolsSection: View {
             ForEach(tools) { tool in
                 toolRow(tool, eventCount: counts[tool] ?? 0)
             }
-            if expansion == .all, !groups.other.isEmpty {
-                Text("Outras ferramentas")
-                    .foregroundStyle(.secondary)
-                ForEach(groups.other) { tool in
-                    toolRow(tool, eventCount: counts[tool] ?? 0)
-                }
-            }
             if expansion == .compact, groups.installed.count > 4 {
                 Button {
                     expansion = .installed
@@ -238,13 +231,8 @@ struct SidebarToolsSection: View {
                     Label("Mais \(groups.installed.count - 4) instaladas", systemImage: "chevron.down")
                 }
                 .help("Mostra as demais ferramentas detectadas neste Mac")
-            } else if expansion != .all, !groups.other.isEmpty {
-                Button("Todas as ferramentas") { expansion = .all }
             }
-            if expansion == .all {
-                Button("Somente instaladas") { expansion = .installed }
-            }
-            if expansion != .compact {
+            if expansion == .installed {
                 Button {
                     expansion = .compact
                 } label: {

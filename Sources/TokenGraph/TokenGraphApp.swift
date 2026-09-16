@@ -4,6 +4,7 @@ import TokenGraphCore
 @main
 struct TokenGraphApp: App {
     @State private var store = UsageStore()
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
         WindowGroup("TokenGraph") {
@@ -50,11 +51,20 @@ struct TokenGraphApp: App {
                 Button("Reler todas as fontes") {
                     Task { await store.refreshFromDisk(force: true, refreshRemote: true) }
                 }
+                Divider()
+                Button("Ferramentas e origens...") {
+                    openWindow(id: "tools")
+                }
             }
         }
 
         Settings {
             SettingsView(store: store)
+        }
+        .windowResizability(.contentMinSize)
+
+        Window("Ferramentas", id: "tools") {
+            ToolsWindow(store: store)
         }
         .windowResizability(.contentMinSize)
 

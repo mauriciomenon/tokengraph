@@ -2,7 +2,7 @@ import SwiftUI
 import TokenGraphCore
 
 enum ToolExpansion {
-    case compact, installed, all
+    case compact, installed
 }
 
 struct ToolPicker: View {
@@ -15,7 +15,8 @@ struct ToolPicker: View {
     var body: some View {
         let totals = store.inventoryByTool(range: range)
         let groups = store.toolGroups(range: range)
-        collapsedRow(tools: groups.installed, hasOther: !groups.other.isEmpty, totals: totals)
+        let selectable = store.selectableTools(range: range)
+        collapsedRow(tools: groups.installed, more: selectable.count - min(selectable.count, 4), totals: totals)
             .opacity(expansion == .compact ? 1 : 0)
             .allowsHitTesting(expansion == .compact)
             .accessibilityHidden(expansion != .compact)
@@ -25,7 +26,7 @@ struct ToolPicker: View {
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
             .overlay(alignment: .top) {
                 if expansion != .compact {
-                    expandedCard(installed: groups.installed, other: groups.other, totals: totals)
+                    expandedCard(tools: selectable, totals: totals)
                 }
             }
             .onGeometryChange(for: CGFloat.self) { proxy in
@@ -37,7 +38,7 @@ struct ToolPicker: View {
     }
 
     private func collapsedRow(
-        tools: [ToolID], hasOther: Bool, totals: [ToolID: TokenTotals]
+        tools: [ToolID], more: Int, totals: [ToolID: TokenTotals]
     ) -> some View {
         let count = min(tools.count, max(1, Int(max(0, rowWidth - 130) / 220)))
         let hidden = tools.count - count
@@ -45,7 +46,7 @@ struct ToolPicker: View {
             ForEach(Array(tools.prefix(count))) { tool in
                 toolChip(tool, totals: totals)
             }
-            if hidden > 0 || hasOther {
+            if hidden > 0 || more > 0 {
                 Button {
                     expansion = .installed
                 } label: {
@@ -60,14 +61,13 @@ struct ToolPicker: View {
     }
 
     private func expandedCard(
-        installed: [ToolID], other: [ToolID], totals: [ToolID: TokenTotals]
+        tools: [ToolID], totals: [ToolID: TokenTotals]
     ) -> some View {
-        let tools = expansion == .all ? installed + other : installed
         let columns = max(1, Int((rowWidth - 12) / 218))
         let rows = (tools.count + columns - 1) / columns
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(expansion == .all ? "Todas as ferramentas" : "Ferramentas instaladas")
+                Text("Ferramentas instaladas")
                 Spacer(minLength: 8)
                 Button {
                     expansion = .compact
@@ -90,15 +90,8 @@ struct ToolPicker: View {
                 }
             }
             .frame(height: CGFloat(min(300, max(0, rows * 52 - 8))))
-            if installed.isEmpty, expansion == .installed {
+            if tools.isEmpty {
                 Text("Nenhuma ferramenta detectada neste Mac.").foregroundStyle(.secondary)
-            }
-            if !other.isEmpty {
-                Button(expansion == .all ? "Somente instaladas" : "Todas as ferramentas") {
-                    expansion = expansion == .all ? .installed : .all
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
             }
         }
         .padding(10)

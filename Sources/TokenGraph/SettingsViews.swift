@@ -4,6 +4,7 @@ import TokenGraphCore
 
 struct SettingsView: View {
     @Bindable var store: UsageStore
+    @Environment(\.openWindow) private var openWindow
     @State private var collectionName = "Minha coleção"
     @State private var hexDrafts: [ToolID: String] = [:]
     @State private var invalidHex: Set<ToolID> = []
@@ -188,13 +189,20 @@ private extension SettingsView {
     var detectionSettings: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
-                Text("Caminhos detectados, somente leitura. Selecione para copiar.")
-                    .foregroundStyle(.secondary)
-                    .help("""
-                        Programas: PATH, locais comuns e Applications. Dados: raizes conhecidas de \
-                        historico e configuracao.
-                        """
-                          + " Dados encontrados nao comprovam instalacao.")
+                HStack {
+                    Text("Caminhos detectados, somente leitura. Selecione para copiar.")
+                        .foregroundStyle(.secondary)
+                        .help("""
+                            Programas: PATH, locais comuns e Applications. Dados: raizes conhecidas de \
+                            historico e configuracao.
+                            """
+                              + " Dados encontrados nao comprovam instalacao.")
+                    Spacer(minLength: 12)
+                    Button("Ferramentas e origens...") {
+                        openWindow(id: "tools")
+                    }
+                    .help("Abre a janela com todas as ferramentas suportadas e as origens adicionais")
+                }
                 if store.toolDetections.isEmpty {
                     ProgressView("Verificando caminhos...")
                 }

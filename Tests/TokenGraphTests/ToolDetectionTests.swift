@@ -189,8 +189,8 @@ struct ToolDetectionTests {
     @Test @MainActor func refreshDeDiscoAtualizaDeteccaoEAgentesSemIntegracao() async {
         let store = UsageStore(settings: AppSettings(), installedTools: [])
         store.refreshIO = UsageRefreshIO(
-            loadCache: { nil }, stamps: { [:] }, save: { _ in }, size: { 0 },
-            load: { _, _, _, _ in
+            loadCache: { nil }, stamps: { _ in [:] }, save: { _ in }, size: { 0 },
+            load: { _, _, _, _, _ in
                 UsageLoadResult(events: [], status: ToolStatus(tool: .devin, available: true, eventCount: 0))
             }
         )

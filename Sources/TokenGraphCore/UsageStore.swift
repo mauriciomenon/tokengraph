@@ -21,8 +21,8 @@ public final class UsageStore {
     public private(set) var toolDetections: [ToolDetection] = []
     /// Agentes sem integracao encontrados como programas instalados.
     public private(set) var unsupportedAgents: [String] = []
-    var detectionScan: @Sendable () -> [ToolDetection] = { ToolDetection.scan() }
-    var unsupportedScan: @Sendable () -> [String] = { ToolDetection.scanUnsupportedAgents() }
+    var detectionScan: (@Sendable () -> [ToolDetection])?
+    var unsupportedScan: (@Sendable () -> [String])?
     public var isRefreshingDisk = false
     public var loadedFromCache = false
     public var lastDiskRead: Date?
@@ -47,6 +47,10 @@ public final class UsageStore {
             if settings.disabledTools != oldValue.disabledTools || settings.enabledTools != oldValue.enabledTools {
                 clearAggregationCaches()
             }
+            if settings.customSources != oldValue.customSources {
+                updateCustomRoots()
+                pendingDetectionRefresh = true
+            }
         }
     }
     public var redrawToken = UUID()
@@ -64,6 +68,10 @@ public final class UsageStore {
     @ObservationIgnored var didLoadSnapshot = false
     private let persistSettings: Bool
     @ObservationIgnored var settingsDestination: URL?
+    @ObservationIgnored var panelLayoutDirty = false
+    @ObservationIgnored var layoutPersistTask: Task<Void, Never>?
+    /// Fontes customizadas mudaram: a proxima deteccao roda mesmo em recarga leve.
+    var pendingDetectionRefresh = false
 
     /// Intervalo estável: para presets não-custom usa as datas travadas em applyPreset
     /// (deslizadas a cada refresh), para não derivar a cada frame e manter o cache válido.
@@ -117,10 +125,16 @@ public final class UsageStore {
         scan: (@Sendable () -> [ToolDetection])? = nil
     ) async {
         if let scan { detectionScan = scan }
-        async let detections = Task.detached(priority: .utility, operation: detectionScan).value
-        async let unsupported = Task.detached(priority: .utility, operation: unsupportedScan).value
+        let custom = customRootsByTool
+        let activeScan: @Sendable () -> [ToolDetection] =
+            detectionScan ?? { ToolDetection.scan(roots: ToolDetection.dataRoots(custom: custom)) }
+        let activeUnsupported: @Sendable () -> [String] =
+            unsupportedScan ?? { ToolDetection.scanUnsupportedAgents() }
+        async let detections = Task.detached(priority: .utility, operation: activeScan).value
+        async let unsupported = Task.detached(priority: .utility, operation: activeUnsupported).value
         let (foundDetections, foundUnsupported) = await (detections, unsupported)
         guard !Task.isCancelled else { return }
+        pendingDetectionRefresh = false
         toolDetections = foundDetections
         unsupportedAgents = foundUnsupported
         programTools = Set(foundDetections.lazy.filter { !$0.programPaths.isEmpty }.map(\.tool))
@@ -142,6 +156,13 @@ public final class UsageStore {
             }
         }
         return (installed, other)
+    }
+
+    /// Ferramentas uteis em seletores: instaladas mais as que tem historico ou
+    /// uso reconhecido no disco, sem expor ferramentas sem suporte local.
+    public func selectableTools(range: ClosedRange<Date>) -> [ToolID] {
+        let groups = toolGroups(range: range)
+        return groups.installed + groups.other.filter { isToolAvailable($0) }
     }
 
     /// Padrão: ligada só se tem dados no período. Zerada ou não instalada nasce desligada.
@@ -173,6 +194,7 @@ public final class UsageStore {
             for index in panels.indices {
                 panels[index].tools.insert(tool)
             }
+            persistPanelLayout()
         }
         saveSettings()
     }
@@ -209,14 +231,46 @@ public final class UsageStore {
         let now = Date()
         customTo = now
         customFrom = Aggregation.range(preset: .week, from: now, to: now, now: now).lowerBound
+        updateCustomRoots()
     }
 
-    /// Grava o layout atual de paineis para a proxima sessao.
+    /// Agenda a gravacao do layout. Edicoes de texto chegam a cada tecla e nao
+    /// podem escrever o settings.json por caractere; a gravacao real acontece
+    /// apos uma pausa curta ou no flush (saida de cena, encerramento).
     func persistPanelLayout() {
-        settings.panelLayout = PanelLayout(
+        panelLayoutDirty = true
+        layoutPersistTask?.cancel()
+        layoutPersistTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            self?.flushPanelLayout()
+        }
+    }
+
+    /// Grava agora o layout pendente, somente quando houve mudanca real.
+    public func flushPanelLayout() {
+        layoutPersistTask?.cancel()
+        layoutPersistTask = nil
+        guard panelLayoutDirty else { return }
+        panelLayoutDirty = false
+        let layout = PanelLayout(
             panels: panels, closedPanels: closedPanels, knownAvailableTools: knownAvailableTools
         )
+        guard settings.panelLayout != layout else { return }
+        settings.panelLayout = layout
         saveSettings()
+    }
+
+    /// Raizes extras por ferramenta, definidas pelo usuario na janela de ferramentas.
+    @ObservationIgnored var customRootsByTool: [ToolID: [URL]] = [:]
+
+    func updateCustomRoots() {
+        var grouped: [ToolID: [URL]] = [:]
+        for source in settings.customSources {
+            let url = URL(fileURLWithPath: SourceScanner.expand(source.path))
+            grouped[source.tool, default: []].append(url)
+        }
+        customRootsByTool = grouped
     }
 
     public func applyPreset(_ preset: PeriodPreset) {
@@ -315,6 +369,7 @@ public final class UsageStore {
         [String: HeatmapResult] = [:]
     @ObservationIgnored var insightsCache: [String: HeatmapInsights] = [:]
     @ObservationIgnored var resolvedCache: [String: ClosedRange<Date>] = [:]
+    @ObservationIgnored var cumulativeCache: [String: [(date: Date, tokens: Int)]] = [:]
 }
 
 extension UsageStore {

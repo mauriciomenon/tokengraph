@@ -2,6 +2,19 @@ import Foundation
 
 // Compartilhado pelos carregadores e pelos stamps do cache.
 enum UsageSources {
+    /// Raizes cobertas por leitura, stamps e reutilizacao de cache.
+    /// Cursor fica restrito ao banco da GUI; as demais somam as fontes
+    /// customizadas definidas na janela de ferramentas.
+    static func stampRoots(for tool: ToolID, custom: [URL] = []) -> [URL] {
+        if tool == .cursor {
+            return [
+                FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
+                    "Library/Application Support/Cursor/User/globalStorage/state.vscdb")
+            ]
+        }
+        return tool.sessionRoots + custom
+    }
+
     static func excludedDirectories(for tool: ToolID) -> Set<String> {
         switch tool {
         case .claude, .codex, .piCLI, .qwen, .grok, .gemini, .zcode, .hermes, .opencode, .cursor:

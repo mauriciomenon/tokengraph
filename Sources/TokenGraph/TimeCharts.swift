@@ -107,7 +107,7 @@ struct CumulativeChart: View {
     var body: some View {
         let tools = store.plottedTools(in: panel, range: range)
         let buckets = store.buckets(range: range, tools: tools)
-        let points = Aggregation.denseCumulative(from: buckets, range: range)
+        let points = store.denseCumulative(range: range, tools: tools)
         let orderedTools = tools.sorted { $0.title < $1.title }
         let colorTool = orderedTools.first { tool in
             buckets.contains { $0.tool == tool && $0.tokens > 0 }

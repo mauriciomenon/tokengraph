@@ -1,0 +1,144 @@
+import Foundation
+import Testing
+@testable import TokenGraphCore
+
+struct CustomSourceTests {
+    @Test func pastaComArquivoReconhecidoEhOrigemValida() throws {
+        try fixture { root in
+            let usage = root.appendingPathComponent("usage/events.jsonl")
+            try FileManager.default.createDirectory(
+                at: usage.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try #"{"input_tokens":10,"output_tokens":2}"#.write(to: usage, atomically: true, encoding: .utf8)
+
+            let result = SourceScanner.validate(root.path, tool: .omp)
+            #expect(result.isValid)
+            #expect(result.usageFileCount == 1)
+            #expect(result.problem == nil)
+        }
+    }
+
+    @Test func caminhoInexistenteESemArquivoDeUsoFalham() throws {
+        let missing = SourceScanner.validate("/caminho/que/nao/existe", tool: .omp)
+        #expect(!missing.isValid)
+        #expect(missing.problem == "Caminho nao encontrado.")
+
+        try fixture { root in
+            try FileManager.default.createDirectory(
+                at: root.appendingPathComponent("vazia"), withIntermediateDirectories: true)
+            let empty = SourceScanner.validate(root.appendingPathComponent("vazia").path, tool: .omp)
+            #expect(!empty.isValid)
+            #expect(empty.problem?.contains("Nenhum arquivo de uso") == true)
+        }
+    }
+
+    @Test func tilExpandeParaAPastaInicial() {
+        #expect(SourceScanner.expand("~") == SourceScanner.homeDirectory.path)
+        #expect(SourceScanner.expand("~/Downloads") == SourceScanner.homeDirectory
+            .appendingPathComponent("Downloads").path)
+        #expect(SourceScanner.expand("  ") == "")
+        #expect(SourceScanner.defaultPath == SourceScanner.homeDirectory.path)
+    }
+
+    @Test func origensAdicionaisChegamAosLoadersEDeteccao() throws {
+        try fixture { root in
+            let file = root.appendingPathComponent("events.jsonl")
+            try #"{"input_tokens":7,"output_tokens":3,"timestamp":1789481219}"#
+                .write(to: file, atomically: true, encoding: .utf8)
+
+            let loaded = try UsageLoaders.load(.qcoder, customRoots: [root])
+            #expect(loaded.events.count == 1)
+            #expect(loaded.events.first?.total == 10)
+
+            let roots = ToolDetection.dataRoots(custom: [.omp: [root]])
+            #expect(roots[.omp]?.contains(root) == true)
+        }
+    }
+
+    @Test @MainActor func fontesSalvasViramRaizesERevalidamDeteccao() {
+        var settings = AppSettings()
+        settings.customSources = [CustomSource(tool: .omp, path: "~/Downloads")]
+        let store = UsageStore(settings: settings, installedTools: [])
+        let expected = URL(fileURLWithPath: SourceScanner.expand("~/Downloads"))
+        #expect(store.customRootsByTool[.omp]?.contains(expected) == true)
+
+        store.settings.customSources.append(CustomSource(tool: .gemini, path: "~/.gemini/tmp"))
+        #expect(store.pendingDetectionRefresh)
+        #expect(store.customRootsByTool[.gemini]?.isEmpty == false)
+    }
+
+    @Test func raizesCustomizadasAcompanhamStampsECarga() throws {
+        let box = RootsBox()
+        let root = URL(fileURLWithPath: "/tmp/fonte-custom")
+        var io = UsageRefreshIO(loadCache: { nil }, save: { _ in }, size: { 0 })
+        io.customRoots = [.omp: [root]]
+        io.stamps = { custom in
+            box.stamps = custom
+            return [:]
+        }
+        io.load = { tool, _, _, _, custom in
+            box.loadByTool[tool] = custom
+            return UsageLoadResult(events: [], status: ToolStatus(tool: tool, available: false, eventCount: 0))
+        }
+        _ = UsageRefresh.run(previous: nil, stamps: try io.stamps(io.customRoots), force: false,
+                             refreshRemote: false, io: io)
+        #expect(box.stamps[.omp] == [root])
+        #expect(box.loadByTool[.omp] == [root])
+        #expect(box.loadByTool[.claude] == [])
+    }
+
+    @Test @MainActor func selecionaveisIncluemHistoricoSemPrograma() {
+        let store = UsageStore(settings: AppSettings(), installedTools: [.claude])
+        store.events = [TokenEvent(date: store.range.lowerBound, tool: .zcode, input: 5, output: 1, total: 6)]
+        store.statuses = [ToolStatus(tool: .zcode, available: true, eventCount: 1)]
+        let selectable = store.selectableTools(range: store.range)
+        #expect(selectable.contains(.claude))
+        #expect(selectable.contains(.zcode))
+        #expect(!selectable.contains(.windsurf))
+    }
+
+    @Test @MainActor func acumuladoDensoEhMemoizado() {
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.events = [TokenEvent(date: store.range.lowerBound.addingTimeInterval(60), tool: .claude,
+                                   input: 10, output: 5, total: 15)]
+        let tools: Set<ToolID> = [.claude]
+        let first = store.denseCumulative(range: store.range, tools: tools)
+        #expect(!store.cumulativeCache.isEmpty)
+        let cached = store.cumulativeCache.values.first
+        #expect(cached?.count == first.count)
+        store.events = []
+        #expect(store.cumulativeCache.isEmpty)
+    }
+
+    @Test @MainActor func layoutNaoEscrevePorTeclaESaiNoFlush() throws {
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.addPanel(kind: .line)
+        let id = try #require(store.panels.last?.id)
+        store.editPanel(id, keyPath: \.title, value: "Digitado")
+        store.editPanel(id, keyPath: \.title, value: "Digitado mais")
+        // O debounce segura a gravacao: nada de escrever settings a cada tecla.
+        #expect(store.settings.panelLayout?.panels.first { $0.id == id }?.title != "Digitado mais")
+        #expect(store.panelLayoutDirty)
+        store.flushPanelLayout()
+        #expect(!store.panelLayoutDirty)
+        #expect(store.settings.panelLayout?.panels.first { $0.id == id }?.title == "Digitado mais")
+        store.flushPanelLayout()
+        #expect(!store.panelLayoutDirty)
+    }
+
+    private final class RootsBox: @unchecked Sendable {
+        var stamps: [ToolID: [URL]] = [:]
+        var loadByTool: [ToolID: [URL]] = [:]
+    }
+
+    private func fixture(_ body: (URL) throws -> Void) throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "tokengrafos-source-tests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer {
+            do { try FileManager.default.removeItem(at: root) } catch {
+                Issue.record("Falha ao remover fixture de origem")
+            }
+        }
+        try body(root)
+    }
+}

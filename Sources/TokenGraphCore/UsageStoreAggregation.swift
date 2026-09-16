@@ -12,6 +12,7 @@ extension UsageStore {
         heatmapCache.removeAll()
         insightsCache.removeAll()
         resolvedCache.removeAll()
+        cumulativeCache.removeAll()
     }
 
     private func aggKey(
@@ -84,6 +85,16 @@ extension UsageStore {
         if let cached = bucketsCache[key] { return cached }
         let value = Aggregation.denseBuckets(from: buckets(range: range, tools: tools), range: range, tools: tools)
         bucketsCache[key] = value
+        return value
+    }
+
+    /// Serie acumulada densa memoizada: o hover do painel cumulativo chama a
+    /// cada movimento e nao pode refazer a enumeracao de datas por frame.
+    public func denseCumulative(range: ClosedRange<Date>, tools: Set<ToolID>) -> [(date: Date, tokens: Int)] {
+        let key = aggKey("denseCumulative", range, tools)
+        if let cached = cumulativeCache[key] { return cached }
+        let value = Aggregation.denseCumulative(from: buckets(range: range, tools: tools), range: range)
+        cumulativeCache[key] = value
         return value
     }
 

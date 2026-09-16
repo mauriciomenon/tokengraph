@@ -210,6 +210,13 @@ open TokenGraph.app
 - Correspondencias de bundles devem respeitar a identidade da ferramenta; nao inferir instalacao de CLI apenas pelo nome parecido de outro aplicativo.
 - Relatorio: [VALIDACAO_0.27.md](VALIDACAO_0.27.md).
 
+## Origens adicionais e disparos 0.33
+
+- Disparos: titulo de painel grava settings com debounce de 400 ms e flush ao sair de cena; ligar ferramenta persiste o layout; denseCumulative e memoizado (hover nao recalcula a serie densa); a varredura de programas roda na abertura, em recarga forcada, ao mudar origens e no botao de Settings, nunca em recarga leve.
+- Origens: CustomSource (ferramenta + caminho) em AppSettings, validado como a varredura (existe, legivel, arquivos reconhecidos) e com a pasta inicial como padrao. UsageSources.stampRoots leva as raizes customizadas a leitura, aos stamps e a reutilizacao de cache. Adicionar ou remover origem relê na hora.
+- Sidebar: somente instaladas. A lista completa vive na janela "Ferramentas" (menu Grafico e Settings), com nao instaladas esmaecidas e o gerenciador de origens. O seletor do painel usa instaladas mais as com historico/uso.
+- Relatorio: [VALIDACAO_0.33.md](VALIDACAO_0.33.md).
+
 ## Layout de paineis entre sessoes 0.32
 
 - PanelLayout (panels, closedPanels, knownAvailableTools) persiste em AppSettings; chave opcional, retrocompativel. Nil significa nunca personalizado e o layout padrao volta a ser semeado.

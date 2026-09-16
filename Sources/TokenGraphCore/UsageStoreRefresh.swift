@@ -36,21 +36,32 @@ extension UsageStore {
         guard !isRefreshingDisk else { return }
         isRefreshingDisk = true
         defer { isRefreshingDisk = false }
-        async let detection: Void = refreshToolDetection()
+        // A varredura de programas custa centenas de stats: roda na abertura,
+        // em recarga forcada, depois de mudar fontes customizadas e no botao de
+        // Settings. Recargas leves reutilizam a ultima deteccao.
+        let shouldDetect = force || pendingDetectionRefresh || toolDetections.isEmpty
+        async let detection: Void = detectIfNeeded(shouldDetect)
         await loadSnapshotIfNeeded()
         await performRefresh(force: force, refreshRemote: refreshRemote)
         await detection
+    }
+
+    private func detectIfNeeded(_ shouldDetect: Bool) async {
+        guard shouldDetect else { return }
+        await refreshToolDetection()
     }
 
     private func performRefresh(force: Bool, refreshRemote: Bool) async {
         lastError = nil
         let started = Date()
         let previous = diskSnapshot
-        let refresh = refreshIO
+        var refresh = refreshIO
+        refresh.customRoots = customRootsByTool
         let outcome = await Task.detached(priority: .userInitiated) {
             var result: RefreshOutcome
             do {
-                result = UsageRefresh.run(previous: previous, stamps: try refresh.stamps(), force: force,
+                result = UsageRefresh.run(previous: previous, stamps: try refresh.stamps(refresh.customRoots),
+                                          force: force,
                                         refreshRemote: refreshRemote, now: started, io: refresh)
             } catch {
                 result = RefreshOutcome(snapshot: previous ?? UsageSnapshot(savedAt: started, stamps: [:], events: []),

@@ -271,12 +271,12 @@ extension StoreIntegrityTests {
             return legacy
         }
         refreshIO.size = { 0 }
-        refreshIO.stamps = {
+        refreshIO.stamps = { _ in
             dispatchPrecondition(condition: .notOnQueue(.main))
             throw CocoaError(.fileReadNoPermission)
         }
         refreshIO.save = { _ in Issue.record("Falha de stamps nao deve gravar cache legado") }
-        refreshIO.load = { tool, _, _, _ in
+        refreshIO.load = { tool, _, _, _, _ in
             Issue.record("Falha de stamps nao deve carregar fontes")
             return UsageLoadResult(events: [], status: ToolStatus(tool: tool, available: false, eventCount: 0),
                                    fileRanges: [:])
@@ -304,12 +304,12 @@ extension StoreIntegrityTests {
         var refreshIO = UsageRefreshIO()
         refreshIO.loadCache = { nil }
         refreshIO.size = { 0 }
-        refreshIO.stamps = {
+        refreshIO.stamps = { _ in
             dispatchPrecondition(condition: .notOnQueue(.main))
             throw CocoaError(.fileReadNoPermission)
         }
         refreshIO.save = { _ in Issue.record("Falha de stamps nao deve gravar cache") }
-        refreshIO.load = { tool, _, _, _ in
+        refreshIO.load = { tool, _, _, _, _ in
             Issue.record("Falha de stamps nao deve carregar fontes")
             return UsageLoadResult(events: [], status: ToolStatus(tool: tool, available: false, eventCount: 0),
                                    fileRanges: [:])

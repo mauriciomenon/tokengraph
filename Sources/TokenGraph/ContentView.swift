@@ -4,6 +4,7 @@ import TokenGraphCore
 
 public struct ContentView: View {
     @Bindable var store: UsageStore
+    @Environment(\.scenePhase) private var scenePhase
 
     public init(store: UsageStore) {
         self.store = store
@@ -112,6 +113,11 @@ public struct ContentView: View {
         }
         .task {
             await store.bootstrap()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Grava o layout pendente antes de a janela perder o primeiro plano,
+            // para o debounce nao perder a ultima edicao ao encerrar.
+            if phase != .active { store.flushPanelLayout() }
         }
         .sheet(isPresented: $store.showingAbout) {
             AboutView()

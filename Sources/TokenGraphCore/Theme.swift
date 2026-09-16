@@ -200,6 +200,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var enabledTools: [String]
     public var hideZeroTools: Bool
     public var panelLayout: PanelLayout?
+    /// Origens extras indicadas pelo usuario na janela de ferramentas.
+    public var customSources: [CustomSource]
 
     public init(
         theme: AppTheme = .system,
@@ -216,7 +218,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         disabledTools: [String] = [],
         enabledTools: [String] = [],
         hideZeroTools: Bool = true,
-        panelLayout: PanelLayout? = nil
+        panelLayout: PanelLayout? = nil,
+        customSources: [CustomSource] = []
     ) {
         self.theme = theme
         self.collections = collections.isEmpty ? [ColorCollection.factoryDefaults()] : collections
@@ -233,6 +236,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.enabledTools = enabledTools
         self.hideZeroTools = hideZeroTools
         self.panelLayout = panelLayout
+        self.customSources = customSources
         if !self.collections.contains(where: { $0.id == self.activeCollectionID }) {
             self.activeCollectionID = self.collections[0].id
         }
@@ -261,6 +265,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         enabledTools = try container.decodeIfPresent([String].self, forKey: .enabledTools) ?? []
         hideZeroTools = try container.decodeIfPresent(Bool.self, forKey: .hideZeroTools) ?? true
         panelLayout = try container.decodeIfPresent(PanelLayout.self, forKey: .panelLayout)
+        customSources = try container.decodeIfPresent([CustomSource].self, forKey: .customSources) ?? []
         if !collections.contains(where: { $0.id == activeCollectionID }) {
             activeCollectionID = collections[0].id
         }

@@ -92,8 +92,8 @@ struct RefreshTests {
     }
 
     private func refreshIO() -> UsageRefreshIO {
-        UsageRefreshIO(loadCache: { nil }, stamps: { [:] }, save: { _ in }, size: { 0 },
-                       load: { tool, _, _, _ in
+        UsageRefreshIO(loadCache: { nil }, stamps: { _ in [:] }, save: { _ in }, size: { 0 },
+                       load: { tool, _, _, _, _ in
                            UsageLoadResult(
                                events: [],
                                status: ToolStatus(tool: tool, available: false, eventCount: 0),
@@ -105,7 +105,7 @@ struct RefreshTests {
     @Test func remoteRefreshLoadsOnlyCursorAndKeepsIndex() {
         let calls = OSAllocatedUnfairLock(initialState: [ToolID]())
         var refreshIO = refreshIO()
-        refreshIO.load = { tool, _, _, force in
+        refreshIO.load = { tool, _, _, force, _ in
             calls.withLock { $0.append(tool) }
             #expect(force)
             return UsageLoadResult(
@@ -127,7 +127,7 @@ struct RefreshTests {
             old.failedTools = fails ? ["claude", "codex"] : ["claude"]
             let replacement = [event(.claude), event(.claude)]
             var refreshIO = refreshIO()
-            refreshIO.load = { tool, _, _, _ in
+            refreshIO.load = { tool, _, _, _, _ in
                 if tool == .claude {
                     return UsageLoadResult(
                         events: replacement,
@@ -153,7 +153,7 @@ struct RefreshTests {
     @Test func relativeRangesShiftAndRemoteFailureDoesNotRenewTTL() {
         let codex = [event(.codex)]
         var refreshIO = refreshIO()
-        refreshIO.load = { tool, _, _, _ in
+        refreshIO.load = { tool, _, _, _, _ in
             if tool == .codex {
                 return UsageLoadResult(
                     events: codex,
@@ -181,7 +181,7 @@ struct RefreshTests {
         old.fileRanges = ["bad": 0..<100]
         let calls = OSAllocatedUnfairLock(initialState: [ToolID]())
         var refreshIO = refreshIO()
-        refreshIO.load = { tool, previous, _, force in
+        refreshIO.load = { tool, previous, _, force, _ in
             calls.withLock { $0.append(tool) }
             #expect(previous?.fileRanges == nil)
             #expect(force)
@@ -210,7 +210,7 @@ extension RefreshTests {
         var refreshIO = refreshIO()
         refreshIO.loadCache = { reads.withLock { $0 += 1 }; return old }
         refreshIO.save = { _ in throw Failure.save }
-        refreshIO.load = { tool, _, _, _ in
+        refreshIO.load = { tool, _, _, _, _ in
             if tool == .codex {
                 let count = calls.withLock { $0 += 1; return $0 }
                 if count == 1 {
@@ -256,7 +256,7 @@ extension RefreshTests {
         old.fileRanges = nil
         let calls = OSAllocatedUnfairLock(initialState: [ToolID]())
         var refreshIO = refreshIO()
-        refreshIO.load = { tool, _, _, force in
+        refreshIO.load = { tool, _, _, force, _ in
             calls.withLock { $0.append(tool) }
             #expect(force)
             return UsageLoadResult(
@@ -305,9 +305,9 @@ extension RefreshTests {
         let old = snapshot()
         var refreshIO = refreshIO()
         refreshIO.loadCache = { old }
-        refreshIO.stamps = { throw Failure.scan }
+        refreshIO.stamps = { _ in throw Failure.scan }
         refreshIO.save = { _ in Issue.record("Falha de scan nao deve gravar cache") }
-        refreshIO.load = { tool, _, _, _ in
+        refreshIO.load = { tool, _, _, _, _ in
             Issue.record("Falha de scan nao deve carregar fontes")
             return UsageLoadResult(
                 events: [],
@@ -327,7 +327,7 @@ extension RefreshTests {
         let attempts = OSAllocatedUnfairLock(initialState: 0)
         let replacement = [event(.codex)]
         var refreshIO = refreshIO()
-        refreshIO.load = { tool, _, _, force in
+        refreshIO.load = { tool, _, _, force, _ in
             if tool == .codex {
                 #expect(force)
                 let attempt = attempts.withLock { $0 += 1; return $0 }
@@ -371,7 +371,7 @@ extension RefreshTests {
         old.version = UsageSnapshot.currentVersion - 1
         let attempts = OSAllocatedUnfairLock(initialState: 0)
         var refreshIO = refreshIO()
-        refreshIO.load = { tool, previous, _, force in
+        refreshIO.load = { tool, previous, _, force, _ in
             if tool == .codex {
                 #expect(force)
                 #expect(previous?.fileRanges == nil)

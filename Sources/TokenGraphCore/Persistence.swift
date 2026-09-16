@@ -140,18 +140,14 @@ enum UsageCache {
         return age >= 0 && age < 300
     }
 
-    static func canReuseTool(_ tool: ToolID, snapshot: UsageSnapshot, stamps: [String: FileStamp], now: Date) -> Bool {
+    static func canReuseTool(
+        _ tool: ToolID, snapshot: UsageSnapshot, stamps: [String: FileStamp], now: Date, customRoots: [URL] = []
+    ) -> Bool {
         guard snapshot.version == UsageSnapshot.currentVersion, !snapshot.failedTools.contains(tool.rawValue) else {
             return false
         }
         if tool == .cursor && !cursorIsFresh(snapshot, now: now) { return false }
-        let roots = tool == .cursor
-            ? [
-                FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
-                    "Library/Application Support/Cursor/User/globalStorage/state.vscdb"
-                ).path
-            ]
-            : tool.sessionRoots.map(\.path)
+        let roots = UsageSources.stampRoots(for: tool, custom: customRoots).map(\.path)
         func belongs(_ path: String) -> Bool {
             roots.contains { path == $0 || path.hasPrefix($0 + "/") }
         }

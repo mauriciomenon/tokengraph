@@ -2,12 +2,20 @@ import Foundation
 
 struct UsageRefreshIO: Sendable {
     var loadCache: @Sendable () -> UsageSnapshot? = { UsageCache.load() }
-    var stamps: @Sendable () throws -> [String: FileStamp] = { try UsageCache.currentStamps() }
+    /// Stamps cobrem as raizes canonicas mais as customizadas: mudanca em
+    /// pasta adicionada pelo usuario precisa invalidar o cache.
+    var stamps: @Sendable ([ToolID: [URL]]) throws -> [String: FileStamp] = { custom in
+        try UsageCache.currentStamps(roots: { tool in
+            UsageSources.stampRoots(for: tool, custom: custom[tool] ?? [])
+        })
+    }
     var save: @Sendable (UsageSnapshot) throws -> Void = { try UsageCache.save($0) }
     var size: @Sendable () -> Int64 = { UsageCache.sizeOnDisk() }
-    var load: @Sendable (ToolID, UsageSnapshot?, [String: FileStamp], Bool)
+    /// Raizes extras por ferramenta definidas na janela de ferramentas.
+    var customRoots: [ToolID: [URL]] = [:]
+    var load: @Sendable (ToolID, UsageSnapshot?, [String: FileStamp], Bool, [URL])
         -> UsageLoadResult = {
-            UsageLoaders.load($0, previous: $1, stamps: $2, force: $3)
+            UsageLoaders.load($0, previous: $1, stamps: $2, force: $3, customRoots: $4)
         }
 }
 
@@ -45,7 +53,6 @@ enum UsageRefresh {
         return refresh.finish(storage: storage)
     }
 }
-
 private struct RefreshState {
     let cache: UsageSnapshot?
     let stamps: [String: FileStamp]
@@ -94,9 +101,11 @@ private struct RefreshState {
                 && (invalidIndex || cache?.fileRanges == nil
             || cache?.failedTools.contains(ToolID.codex.rawValue) == true))
         let reuse = !toolForce && cache.map {
-            UsageCache.canReuseTool(tool, snapshot: $0, stamps: stamps, now: now)
+            UsageCache.canReuseTool(
+                tool, snapshot: $0, stamps: stamps, now: now, customRoots: storage.customRoots[tool] ?? []
+            )
         } == true && oldStatus != nil
-        let loaded = reuse ? nil : storage.load(tool, cache, stamps, toolForce)
+        let loaded = reuse ? nil : storage.load(tool, cache, stamps, toolForce, storage.customRoots[tool] ?? [])
         var status = loaded?.status ?? oldStatus!
         let preserve = reuse || status.warning != nil
         let offset = events.count
@@ -106,7 +115,7 @@ private struct RefreshState {
                 failed.append(tool.rawValue)
                 if let oldStatus, events.count > offset { status = oldStatus }
                 status.warning = "Dados anteriores preservados: " + warning
-                preserveStamps(tool)
+                preserveStamps(tool, customRoots: storage.customRoots[tool] ?? [])
             }
         } else if let loaded {
             appendLoaded(loaded, tool: tool, offset: offset)
@@ -129,15 +138,9 @@ private struct RefreshState {
         }
     }
 
-    mutating func preserveStamps(_ tool: ToolID) {
+    mutating func preserveStamps(_ tool: ToolID, customRoots: [URL] = []) {
         // Stamps devem descrever os dados preservados, nao a tentativa falha.
-        let roots = tool == .cursor
-            ? [
-                FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
-                    "Library/Application Support/Cursor/User/globalStorage/state.vscdb"
-                ).path
-            ]
-            : tool.sessionRoots.map(\.path)
+        let roots = UsageSources.stampRoots(for: tool, custom: customRoots).map(\.path)
         let belongs: (String) -> Bool = { path in
             roots.contains { path == $0 || path.hasPrefix($0 + "/") }
         }

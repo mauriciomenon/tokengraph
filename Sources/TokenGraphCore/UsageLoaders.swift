@@ -20,7 +20,7 @@ enum UsageLoaders {
 
     static func load(
         _ tool: ToolID, previous: UsageSnapshot? = nil,
-        stamps: [String: FileStamp] = [:], force: Bool = true
+        stamps: [String: FileStamp] = [:], force: Bool = true, customRoots: [URL] = []
     ) -> UsageLoadResult {
         do {
             let events: [TokenEvent]
@@ -60,7 +60,7 @@ enum UsageLoaders {
             case .omp, .agy, .mimo, .codewhale, .vscode, .cursorAgent, .qcoder, .minicode, .kimi, .ccswitch,
                 .openclaude, .cline, .continueAgent, .factory, .kiro, .openclaw, .roo, .copilot, .aider, .kilocode,
                 .minimax, .augment, .codeium, .ccMirror, .windsurf, .amp:
-                let loaded = try extraUsage(tool)
+                let loaded = try extraUsage(tool, customRoots: customRoots)
                 events = loaded.events
                 detail = loaded.detail
             }
@@ -84,9 +84,11 @@ enum UsageLoaders {
         }
     }
 
-    private static func extraUsage(_ tool: ToolID) throws -> (events: [TokenEvent], detail: String?) {
+    private static func extraUsage(_ tool: ToolID, customRoots: [URL] = []) throws -> (events: [TokenEvent], detail: String?) {
         var detail: String?
-        let loaded = try ExtraJSONLLoader.loadWithCoverage(tool)
+        let loaded = try ExtraJSONLLoader.loadWithCoverage(
+            tool, roots: UsageSources.stampRoots(for: tool, custom: customRoots)
+        )
         let events = loaded.events
         if loaded.undatedEventCount > 0 {
             detail =
