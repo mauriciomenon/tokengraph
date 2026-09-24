@@ -3,6 +3,15 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.37.0] - 2026-09-24
+
+### Adicionado
+
+- Variantes de esforço do mesmo modelo somam numa linha só nos gráficos de modelo e nos insights: sufixos terminais `low`, `medium`, `high`, `xhigh`, `fast`, `slow`, `max`, `thinking` e `rapido` são removidos de forma iterativa (Cursor com `cursor-grok-4.5-low/high/medium-fast` vira `cursor-grok-4.5`; Devin com `swe-2-high` e `swe-2-max` vira `swe-2`; `claude-opus-5-thinking-high` vira `claude-opus-5`).
+- Modelos distintos da mesma família continuam sempre separados, como `glm-5.3` e `glm-5.3-flash`, `gpt-6-luna`, `gpt-6-sol` e `gpt-6-astra`, `claude-4.5-sonnet`, e versões como `swe-1-6` e `swe-2`.
+
+Validação: [relatorio 0.37](docs/VALIDACAO_0.37.md).
+
 ## [0.36.0] - 2026-09-24
 
 ### Corrigido

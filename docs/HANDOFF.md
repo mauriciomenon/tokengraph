@@ -210,6 +210,13 @@ open TokenGraph.app
 - Correspondencias de bundles devem respeitar a identidade da ferramenta; nao inferir instalacao de CLI apenas pelo nome parecido de outro aplicativo.
 - Relatorio: [VALIDACAO_0.27.md](VALIDACAO_0.27.md).
 
+## Agrupamento de variantes de esforco 0.37
+
+- normalizedModel remove sufixos terminais de esforco em lista fechada (low, medium, high, xhigh, fast, slow, max, thinking, rapido), iterativamente e sem esvaziar o nome: variantes do mesmo modelo base somam numa linha (cursor-grok-4.5, swe-2, kimi-k3, claude-opus-5).
+- Nomes de produto ou modelo distinto da familia NUNCA entram na lista de sufixos: flash, pro, mini, luna, sol, terra, astra, sonnet, opus e versoes (swe-1-6 vs swe-2) seguem separados. Ferramentas diferentes tambem seguem separadas (cursor-grok-4.5 vs grok-4.5).
+- A lista de sufixos e fechada de proposito: nova variante de esforco so entra com evidencia de uso real e teste.
+- Relatorio: [VALIDACAO_0.37.md](VALIDACAO_0.37.md).
+
 ## Periodos correntes e deteccao ampliada 0.36
 
 - Periodos tem duas semanticas explicitas: correntes (Hoje, Mes atual, Ano atual comecam a 0h local) e janelas moveis (Ultimas 24 h fixas em 86400 s, 7, 15, 30, 365 dias, 3 e 6 meses contados a partir de agora). PeriodPreset decodifica valores antigos (day, week, month, year) para os equivalentes novos e loga valor desconhecido; nunca lancar erro em raw desconhecido. Correntes reancoram sozinhos na virada do dia (slideCurrentPeriodIfNeeded, chamado pelo getter de range) e o menu agrupa correntes no fim, antes de Personalizado.

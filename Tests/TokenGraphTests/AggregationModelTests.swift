@@ -194,3 +194,60 @@ extension AggregationTests {
         #expect(rows.map(\.name) == ["gpt-5", "raro"])
     }
 }
+
+extension AggregationTests {
+    @Test func modelBarsAgrupamVariantesDeEsforcoDoMesmoModelo() {
+        // Nomes reais do uso do usuario: Cursor e Devin exploram sufixos de
+        // esforco do mesmo modelo base, inclusive combinados (high-fast).
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let events = [
+            TokenEvent(date: start, tool: .cursor, model: "cursor-grok-4.5-high", input: 99, output: 1, total: 100),
+            TokenEvent(date: start, tool: .cursor, model: "cursor-grok-4.5-low", input: 9, output: 1, total: 10),
+            TokenEvent(date: start, tool: .cursor, model: "cursor-grok-4.5-medium-fast", input: 4, output: 1, total: 5),
+            TokenEvent(date: start, tool: .cursor, model: "cursor-grok-4.6-xhigh", input: 49, output: 1, total: 50),
+            TokenEvent(date: start, tool: .cursor, model: "cursor-grok-4.6", input: 6, output: 1, total: 7),
+            TokenEvent(date: start, tool: .cursor, model: "claude-opus-5-thinking-high", input: 19, output: 1, total: 20),
+            TokenEvent(date: start, tool: .cursor, model: "claude-opus-5", input: 2, output: 1, total: 3),
+            TokenEvent(date: start, tool: .devin, model: "swe-2-max", input: 29, output: 1, total: 30),
+            TokenEvent(date: start, tool: .devin, model: "swe-2-high", input: 8, output: 1, total: 9),
+            TokenEvent(date: start, tool: .cursor, model: "kimi-k3-max", input: 7, output: 1, total: 8),
+            TokenEvent(date: start, tool: .cursor, model: "kimi-k3-high", input: 1, output: 1, total: 2),
+            TokenEvent(date: start, tool: .cursor, model: "gpt-5.3-codex-high", input: 39, output: 1, total: 40)
+        ]
+        let rows = Aggregation.modelBars(
+            events: events, range: start...start.addingTimeInterval(60), tools: [.cursor, .devin]
+        )
+        let byName = Dictionary(uniqueKeysWithValues: rows.map { ($0.name, $0.tokens) })
+        #expect(byName["cursor-grok-4.5"] == 115)
+        #expect(byName["cursor-grok-4.6"] == 57)
+        #expect(byName["claude-opus-5"] == 23)
+        #expect(byName["swe-2"] == 39)
+        #expect(byName["kimi-k3"] == 10)
+        #expect(byName["gpt-5.3-codex"] == 40)
+        #expect(!byName.keys.contains("swe-2-high"))
+        #expect(!byName.keys.contains("cursor-grok-4.5-medium-fast"))
+    }
+
+    @Test func modelBarsMantemModelosDistintosDaMesmaFamiliaSeparados() {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let events = [
+            TokenEvent(date: start, tool: .omp, model: "glm-5.3", input: 99, output: 1, total: 100),
+            TokenEvent(date: start, tool: .omp, model: "glm-5.3-flash", input: 49, output: 1, total: 50),
+            TokenEvent(date: start, tool: .codex, model: "gpt-6-luna", input: 9, output: 1, total: 10),
+            TokenEvent(date: start, tool: .codex, model: "gpt-6-sol", input: 9, output: 1, total: 10),
+            TokenEvent(date: start, tool: .codex, model: "gpt-6-astra", input: 4, output: 1, total: 5),
+            TokenEvent(date: start, tool: .claude, model: "claude-4.5-sonnet", input: 9, output: 1, total: 10),
+            TokenEvent(date: start, tool: .devin, model: "swe-1-6-slow", input: 6, output: 0, total: 6)
+        ]
+        let rows = Aggregation.modelBars(
+            events: events, range: start...start.addingTimeInterval(60), tools: [.omp, .codex, .claude, .devin]
+        )
+        let names = Set(rows.map(\.name))
+        #expect(names.contains("glm-5.3"))
+        #expect(names.contains("glm-5.3-flash"))
+        #expect(names.isSuperset(of: ["gpt-6-luna", "gpt-6-sol", "gpt-6-astra"]))
+        #expect(names.contains("claude-4.5-sonnet"))
+        #expect(names.contains("swe-1-6"))
+        #expect(!names.contains("glm-5.3-"))
+    }
+}

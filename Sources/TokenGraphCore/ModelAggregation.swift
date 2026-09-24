@@ -49,6 +49,14 @@ extension Aggregation {
 
     private static let modelGenericRemainders: Set<String> = ["free", "auto", "router", "latest", ""]
 
+    /// Sufixos terminais de esforco ou velocidade do MESMO modelo: variantes
+    /// como medium/high/xhigh/fast somam no modelo base (Cursor e Devin usam
+    /// isso aos montes). Nomes de produto ou de modelo distinto da familia
+    /// (flash, pro, mini, luna, sol, terra, sonnet, opus) ficam de fora.
+    private static let effortSuffixes: Set<String> = [
+        "low", "medium", "high", "xhigh", "fast", "slow", "max", "thinking", "rapido"
+    ]
+
     static func normalizedModel(_ name: String) -> String {
         var text = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if let slash = text.firstIndex(of: "/") {
@@ -71,7 +79,19 @@ extension Aggregation {
                 text = String(text.dropLast(9))
             }
         }
-        return text
+        return strippingEffortSuffixes(text)
+    }
+
+    /// Remove sufixos de esforco repetidamente (high-fast vira high vira o
+    /// modelo base), sem nunca esvaziar o nome.
+    private static func strippingEffortSuffixes(_ text: String) -> String {
+        var name = text
+        while let hyphen = name.lastIndex(of: "-") {
+            let suffix = String(name[name.index(after: hyphen)...])
+            guard effortSuffixes.contains(suffix), name.count > suffix.count + 1 else { return name }
+            name = String(name[..<hyphen])
+        }
+        return name
     }
 
     private static func topModels(in events: [TokenEvent], limit: Int) -> [ModelStat] {
