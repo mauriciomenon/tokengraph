@@ -3,6 +3,27 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.36.0] - 2026-09-24
+
+### Corrigido
+
+- Devin volta a atualizar: o stamp do `sessions.db` não era coletado (extensão `db` fora da lista do devin) e o cache reusava para sempre os eventos da primeira leitura, parados em 16/09. Stamps agora cobrem `sessions.db` e os `state.vscdb`; raiz-arquivo declarada passou a ser stampável pela extensão, sem depender do catálogo da ferramenta, fechando a classe do bug para qualquer banco futuro. Validado no app rodando, de 13.756 para 23.457 eventos com o último no próprio dia.
+- Preferências e layout salvos migram os períodos antigos (`day`, `week`, `month`, `year`) para os equivalentes novos, sem descartar nada; valor desconhecido deixa rastro no log do sistema.
+- Períodos correntes reancoram sozinhos na virada do dia, mês ou ano com o app aberto; sem isto, Hoje exibiria o dia anterior até uma recarga manual.
+- Últimas 24 h passou a ser janela fixa de 86.400 segundos, não o dia civil que encolhe ou cresce na virada de DST.
+- A varredura manual semeia painéis depois que a detecção termina: ferramenta recém-descoberta entra nos painéis na própria passada, e a varredura não consulta mais a API remota do Cursor.
+- Legendas do heatmap no singular com um dia ("1 dia · 1h", "Uso recente (1 dia)").
+
+### Adicionado
+
+- Períodos em duas semânticas no seletor e na escala própria dos painéis: correntes começando a 0h local (Hoje, Mês atual, Ano atual) e janelas móveis (Últimas 24 h, Últimos 7 dias, 15 dias, Últimos 30 dias, 3 meses, 6 meses, Últimos 365 dias). O range corrente desliza a cada recarga mantendo a 0h do dia.
+- Ferramentas: Antigravity (`~/.gemini/antigravity`), DeepSeek Harness (comando `dsh`, apps DSH Desktop e Open DeepSeek Harness Desktop, `~/.dsh`), CodeAmp e FreeAmp registrados; Qoder reconhece os apps Qoder e Qoder IDE, o comando `qoder` e lê o histórico em `~/.qoder/projects` (nesta máquina o transcript registra uso zerado, então a soma é zero); Mimo reconhece o app Xiaomi MiMo AI.
+- Menu Gráfico: opção Procurar ferramentas instaladas, que varre programas e dados agora e recarrega as fontes por stamps.
+- Painel Barras verticais por modelo: uma coluna por modelo com a mesma agregação do painel horizontal, escala Log e domínio Y do app.
+- Menu Adicionar modelo nos painéis de modelo: fixa no gráfico modelos do levantamento escondidos pelo corte de 1% ou pelo limite de linhas, com opção de soltar qualquer fixado, inclusive o que ficou sem evento no período. Painéis de modelo deixam de mostrar o seletor de Cores, que não tinha efeito neles.
+
+Validação: [relatorio 0.36](docs/VALIDACAO_0.36.md), incluindo revisão externa read-only do diff e correção dos achados. Commits locais, sem push nesta rodada.
+
 ## [0.29.0] - 2026-09-08
 
 ### Corrigido

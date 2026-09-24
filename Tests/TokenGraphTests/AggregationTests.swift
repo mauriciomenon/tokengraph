@@ -103,9 +103,9 @@ struct AggregationTests {
         #expect(cumulative.last?.tokens == 40)
     }
 
-    @Test func yearPresetUsesLastTwelveMonths() {
+    @Test func last365DaysPresetCovers365Days() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        let range = Aggregation.range(preset: .year, from: now, to: now, now: now)
+        let range = Aggregation.range(preset: .last365d, from: now, to: now, now: now)
         #expect(range.upperBound == now)
         let days = range.upperBound.timeIntervalSince(range.lowerBound) / 86400
         #expect(days > 360 && days < 370)

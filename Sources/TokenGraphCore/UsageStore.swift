@@ -14,13 +14,13 @@ public final class UsageStore {
     public var statuses: [ToolStatus] = [] {
         didSet { statusTools = Set(statuses.filter(\.available).map(\.tool)) }
     }
-    private var eventTools: Set<ToolID> = []
-    private var statusTools: Set<ToolID> = []
-    private(set) var diskTools: Set<ToolID> = []
-    private var programTools: Set<ToolID> = []
-    public private(set) var toolDetections: [ToolDetection] = []
+    var eventTools: Set<ToolID> = []
+    var statusTools: Set<ToolID> = []
+    internal(set) var diskTools: Set<ToolID> = []
+    var programTools: Set<ToolID> = []
+    public internal(set) var toolDetections: [ToolDetection] = []
     /// Agentes sem integracao encontrados como programas instalados.
-    public private(set) var unsupportedAgents: [String] = []
+    public internal(set) var unsupportedAgents: [String] = []
     var detectionScan: (@Sendable () -> [ToolDetection])?
     var unsupportedScan: (@Sendable () -> [String])?
     public var isRefreshingDisk = false
@@ -30,7 +30,7 @@ public final class UsageStore {
     public var lastScanDuration: TimeInterval?
     public var lastScanUsedCache = false
     public var cacheByteCount: Int64 = 0
-    public var preset: PeriodPreset = .week
+    public var preset: PeriodPreset = .last7d
     public var customFrom: Date = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date() {
         didSet { clearAggregationCaches() }
     }
@@ -75,15 +75,6 @@ public final class UsageStore {
     /// Fontes customizadas mudaram: a proxima deteccao roda mesmo em recarga leve.
     var pendingDetectionRefresh = false
 
-    /// Intervalo estável: para presets não-custom usa as datas travadas em applyPreset
-    /// (deslizadas a cada refresh), para não derivar a cada frame e manter o cache válido.
-    public var range: ClosedRange<Date> {
-        if preset == .custom {
-            return min(customFrom, customTo)...max(customFrom, customTo)
-        }
-        return customFrom...customTo
-    }
-
     public var availableTools: Set<ToolID> {
         Set(ToolID.allCases.filter(isToolEnabled))
     }
@@ -113,106 +104,6 @@ public final class UsageStore {
         return result
     }
 
-    /// Instalacao exige executavel ou aplicativo detectado.
-    public func isToolInstalled(_ tool: ToolID) -> Bool {
-        programTools.contains(tool)
-    }
-
-    /// Historicos continuam utilizaveis mesmo sem o programa instalado.
-    public func isToolAvailable(_ tool: ToolID) -> Bool {
-        isToolInstalled(tool) || diskTools.contains(tool) || eventTools.contains(tool) || statusTools.contains(tool)
-    }
-
-    public func refreshToolDetection(
-        scan: (@Sendable () -> [ToolDetection])? = nil
-    ) async {
-        if let scan { detectionScan = scan }
-        let custom = customRootsByTool
-        let activeScan: @Sendable () -> [ToolDetection] =
-            detectionScan ?? { ToolDetection.scan(roots: ToolDetection.dataRoots(custom: custom)) }
-        let activeUnsupported: @Sendable () -> [String] =
-            unsupportedScan ?? { ToolDetection.scanUnsupportedAgents() }
-        async let detections = Task.detached(priority: .utility, operation: activeScan).value
-        async let unsupported = Task.detached(priority: .utility, operation: activeUnsupported).value
-        let (foundDetections, foundUnsupported) = await (detections, unsupported)
-        guard !Task.isCancelled else { return }
-        pendingDetectionRefresh = false
-        toolDetections = foundDetections
-        unsupportedAgents = foundUnsupported
-        programTools = Set(foundDetections.lazy.filter { !$0.programPaths.isEmpty }.map(\.tool))
-        diskTools = Set(foundDetections.lazy.filter { !$0.dataPaths.isEmpty }.map(\.tool))
-    }
-
-    public func toolGroups(range: ClosedRange<Date>) -> (installed: [ToolID], other: [ToolID]) {
-        let inventory = inventoryByTool(range: range)
-        let ordered = ToolOrder.sorted(
-            Array(ToolID.allCases), mode: settings.toolSort, custom: settings.customToolOrder
-        ) { inventory[$0]?.total ?? 0 }
-        var installed: [ToolID] = []
-        var other: [ToolID] = []
-        for tool in ordered {
-            if isToolInstalled(tool) {
-                installed.append(tool)
-            } else {
-                other.append(tool)
-            }
-        }
-        return (installed, other)
-    }
-
-    /// Ferramentas do menu da esquerda: instaladas e com consumo no periodo.
-    /// Instaladas sem uso e nao instaladas ficam somente na janela de
-    /// ferramentas, sem fila de linhas esmaecidas na sidebar.
-    public func sidebarTools(range: ClosedRange<Date>) -> [ToolID] {
-        let inventory = inventoryByTool(range: range)
-        return toolGroups(range: range).installed.filter { (inventory[$0]?.total ?? 0) > 0 }
-    }
-
-    /// Ferramentas uteis em seletores: com consumo no periodo, entre as
-    /// instaladas e as que tem historico reconhecido no disco.
-    public func selectableTools(range: ClosedRange<Date>) -> [ToolID] {
-        let inventory = inventoryByTool(range: range)
-        let groups = toolGroups(range: range)
-        let withData: (ToolID) -> Bool = { (inventory[$0]?.total ?? 0) > 0 }
-        return groups.installed.filter(withData) + groups.other.filter { withData($0) && isToolAvailable($0) }
-    }
-
-    /// Padrão: ligada só se tem dados no período. Zerada ou não instalada nasce desligada.
-    public func isToolEnabled(_ tool: ToolID) -> Bool {
-        isToolEnabled(tool, range: range)
-    }
-
-    public func isToolEnabled(_ tool: ToolID, range: ClosedRange<Date>) -> Bool {
-        guard isToolAvailable(tool), !settings.disabledTools.contains(tool.rawValue) else { return false }
-        if settings.enabledTools.contains(tool.rawValue) { return true }
-        return (inventoryByTool(range: range)[tool]?.total ?? 0) > 0
-    }
-
-    public var sharedTools: Set<ToolID> {
-        panels.first?.tools ?? []
-    }
-
-    public func setToolEnabled(_ tool: ToolID, enabled: Bool) {
-        guard isToolAvailable(tool) else { return }
-        pushUndo()
-        settings.disabledTools.removeAll { $0 == tool.rawValue }
-        settings.enabledTools.removeAll { $0 == tool.rawValue }
-        if enabled {
-            settings.enabledTools.append(tool.rawValue)
-        } else {
-            settings.disabledTools.append(tool.rawValue)
-        }
-        if enabled {
-            for index in panels.indices {
-                panels[index].tools.insert(tool)
-            }
-            persistPanelLayout()
-        }
-        saveSettings()
-    }
-
-    public var canUndo: Bool { !undoStack.isEmpty }
-
     public var periodTotals: TokenTotals {
         totals(range: range, tools: Set(ToolID.allCases))
     }
@@ -239,10 +130,10 @@ public final class UsageStore {
         }
         diskTools = installedTools ?? []
         programTools = installedTools ?? []
-        preset = .week
+        preset = .last7d
         let now = Date()
         customTo = now
-        customFrom = Aggregation.range(preset: .week, from: now, to: now, now: now).lowerBound
+        customFrom = Aggregation.range(preset: .last7d, from: now, to: now, now: now).lowerBound
         updateCustomRoots()
         if !persistSettings {
             // Modo injetado (testes): nao escrever nem ler o cache real do
@@ -295,18 +186,6 @@ public final class UsageStore {
         customRootsByTool = grouped
     }
 
-    public func applyPreset(_ preset: PeriodPreset) {
-        chipUndoOpen = false
-        pushUndo()
-        self.preset = preset
-        if preset != .custom {
-            let now = Date()
-            customTo = now
-            customFrom = Aggregation.range(preset: preset, from: now, to: now, now: now).lowerBound
-        }
-        clearAggregationCaches()
-    }
-
     public func redraw() {
         redrawToken = UUID()
         isRedrawing = true
@@ -332,20 +211,6 @@ public final class UsageStore {
         settings.collections.append(collection)
         settings.activeCollectionID = collection.id
         saveSettings()
-    }
-
-    func slideCustomScalePanels(only panelID: UUID? = nil, now: Date = Date()) {
-        for index in panels.indices {
-            if let panelID, panels[index].id != panelID { continue }
-            guard panels[index].usesCustomScale, panels[index].scalePreset != .custom else { continue }
-            panels[index].scaleTo = now
-            panels[index].scaleFrom = Aggregation.range(
-                preset: panels[index].scalePreset,
-                from: now,
-                to: now,
-                now: now
-            ).lowerBound
-        }
     }
 
     func seedPanelsIfNeeded() {

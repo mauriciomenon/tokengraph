@@ -7,6 +7,12 @@ public enum Aggregation {
         if preset == .custom {
             return min(from, end)...max(from, end)
         }
+        if let seconds = preset.fixedSeconds {
+            return now.addingTimeInterval(-seconds)...now
+        }
+        if let anchor = preset.currentStart(now, calendar: calendar) {
+            return anchor...now
+        }
         guard let components = preset.duration, let start = calendar.date(byAdding: components, to: now) else {
             return from...end
         }

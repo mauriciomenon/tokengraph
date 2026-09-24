@@ -8,7 +8,9 @@ struct ModelBarChart: View {
     var range: ClosedRange<Date>
     var body: some View {
         let tools = store.plottedTools(in: panel, range: range)
-        let rows = store.modelBars(range: range, tools: tools, limit: store.settings.modelBarLimit)
+        let rows = store.modelBars(
+            range: range, tools: tools, limit: store.settings.modelBarLimit, pinned: panel.pinnedModels
+        )
         let total = store.totals(range: range, tools: tools).total
         let shown = rows.reduce(0) { $0 + $1.tokens }
         let others = max(0, total - shown)
@@ -62,7 +64,9 @@ struct ModelLineChart: View {
 
     var body: some View {
         let tools = store.plottedTools(in: panel, range: range)
-        let points = store.denseModelBuckets(range: range, tools: tools, limit: store.settings.modelBarLimit)
+        let points = store.denseModelBuckets(
+            range: range, tools: tools, limit: store.settings.modelBarLimit, pinned: panel.pinnedModels
+        )
         if points.isEmpty {
             Text("Nenhum modelo com tokens neste período.")
                 .foregroundStyle(.secondary)
@@ -207,7 +211,7 @@ struct StackedModelChart: View {
     /// Serie por dia: modelos de topo mais o resto do dia como "Outros", para
     /// a barra fechar com o TOTAL do periodo.
     private func stackedPoints(tools: Set<ToolID>, limit: Int) -> [ModelPoint] {
-        let top = store.modelBuckets(range: range, tools: tools, limit: limit)
+        let top = store.modelBuckets(range: range, tools: tools, limit: limit, pinned: panel.pinnedModels)
         return top + otherPoints(tools: tools, topPoints: top)
     }
 
@@ -261,5 +265,66 @@ struct StackedModelChart: View {
         .padding(8)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
         .shadow(radius: 2)
+    }
+}
+
+/// Barras verticais por modelo: uma coluna por modelo do periodo, com a mesma
+/// agregacao do painel horizontal (variantes do mesmo nome somadas, familias
+/// distintas como flash mantidas separadas) e os modelos fixados incluidos.
+struct VerticalModelBarChart: View {
+    var store: UsageStore
+    var panel: ChartPanel
+    var range: ClosedRange<Date>
+
+    var body: some View {
+        let tools = store.plottedTools(in: panel, range: range)
+        let rows = store.modelBars(
+            range: range, tools: tools, limit: store.settings.modelBarLimit, pinned: panel.pinnedModels
+        )
+        if rows.isEmpty {
+            Text("Nenhum modelo identificado atingiu o corte de 1% neste período.")
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 240, alignment: .leading)
+        } else {
+            let maxValue = rows.map(\.tokens).max() ?? 0
+            Chart(rows, id: \.name) { row in
+                if panel.logScale {
+                    BarMark(
+                        x: .value("Modelo", row.name),
+                        yStart: .value("Base", 1.0),
+                        yEnd: .value("Tokens", chartYValue(row.tokens, log: true))
+                    )
+                    .foregroundStyle(store.settings.theme.accent)
+                    .cornerRadius(3)
+                } else {
+                    BarMark(
+                        x: .value("Modelo", row.name),
+                        y: .value("Tokens", row.tokens)
+                    )
+                    .foregroundStyle(store.settings.theme.accent)
+                    .cornerRadius(3)
+                }
+            }
+            .chartYScale(
+                domain: chartYDomain(maxValue, log: panel.logScale),
+                type: panel.logScale ? .log : .linear
+            )
+            .chartYAxis {
+                AxisMarks(position: .leading) { value in
+                    AxisGridLine()
+                    AxisTick()
+                    AxisValueLabel { peopleAxisText(value) }
+                }
+            }
+            .chartXAxis {
+                AxisMarks { _ in
+                    AxisValueLabel()
+                        .font(.caption2)
+                }
+            }
+            .chartPlotStyle { plot in
+                plot.frame(maxWidth: .infinity, minHeight: 260)
+            }
+        }
     }
 }

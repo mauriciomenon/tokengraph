@@ -47,8 +47,7 @@ enum UsageLoaders {
                 detail = loaded.detail
             case .qwen:
                 events = try QwenLoader.load()
-                detail =
-                    "Consumo do cliente Qwen, inclusive modelos de outros provedores. "
+                detail = "Consumo do cliente Qwen, inclusive modelos de outros provedores. "
                     + "Registros de API prevalecem sobre chats da mesma sessao."
             case .grok:
                 events = try GrokLoader.load()
@@ -57,8 +56,9 @@ enum UsageLoaders {
                 let loaded = try DevinLoader.load()
                 events = loaded.events
                 detail = loaded.detail
-            case .omp, .agy, .mimo, .codewhale, .vscode, .cursorAgent, .qcoder, .minicode, .kimi, .ccswitch,
-                .openclaude, .cline, .continueAgent, .factory, .kiro, .openclaw, .roo, .copilot, .aider, .kilocode,
+            case .omp, .agy, .mimo, .codewhale, .antigravity, .dsh, .codeamp, .freeamp, .vscode,
+                .cursorAgent, .qcoder, .minicode, .kimi, .ccswitch, .openclaude, .cline, .continueAgent,
+                .factory, .kiro, .openclaw, .roo, .copilot, .aider, .kilocode,
                 .minimax, .augment, .codeium, .ccMirror, .windsurf, .amp:
                 let loaded = try extraUsage(tool, customRoots: customRoots)
                 events = loaded.events

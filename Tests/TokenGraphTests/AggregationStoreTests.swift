@@ -114,17 +114,17 @@ extension AggregationTests {
     @Test @MainActor func freshStoreHasNoUndoAndWeekRange() {
         let store = UsageStore(settings: AppSettings())
         #expect(!store.canUndo)
-        #expect(store.preset == .week)
+        #expect(store.preset == .last7d)
         let days = store.range.upperBound.timeIntervalSince(store.range.lowerBound) / 86400
         #expect(days > 6 && days < 8)
     }
 
     @Test @MainActor func presetSwitchUpdatesGlobalRangeConsistently() {
         let store = UsageStore(settings: AppSettings())
-        store.applyPreset(.month)
+        store.applyPreset(.last30d)
         let monthDays = store.range.upperBound.timeIntervalSince(store.range.lowerBound) / 86400
         #expect(monthDays > 27 && monthDays < 32)
-        store.applyPreset(.year)
+        store.applyPreset(.last365d)
         let yearDays = store.range.upperBound.timeIntervalSince(store.range.lowerBound) / 86400
         #expect(yearDays > 360 && yearDays < 370)
         store.applyPreset(.custom)
@@ -327,11 +327,11 @@ extension AggregationTests {
         let store = UsageStore(settings: AppSettings(), installedTools: [])
         let originalIDs = store.panels.map(\.id)
         store.captureBeforeEdit()
-        store.applyPreset(.month)
+        store.applyPreset(.last30d)
         #expect(!store.userChangedPanels)
         store.seedPanelsIfNeeded()
         #expect(store.panels.map(\.id) != originalIDs)
-        #expect(store.preset == .month)
+        #expect(store.preset == .last30d)
     }
 
     @Test @MainActor func panelTitleUndoGroupsEditsAndIgnoresUnchangedValues() throws {
@@ -376,9 +376,11 @@ extension AggregationTests {
         let inactive = ChartPanel(title: "Global", kind: .line, tools: [], colorMode: .brand,
                                   scaleFrom: stale, scaleTo: stale)
         store.panels = [relative, custom, inactive]
-        store.editPanel(relative.id, keyPath: \.scalePreset, value: .month, now: now)
+        store.editPanel(relative.id, keyPath: \.scalePreset, value: .last30d, now: now)
         #expect(store.panels[0].scaleTo == now)
-        #expect(store.panels[0].scaleFrom == Aggregation.range(preset: .month, from: now, to: now, now: now).lowerBound)
+        #expect(store.panels[0].scaleFrom == Aggregation.range(
+            preset: .last30d, from: now, to: now, now: now
+        ).lowerBound)
         store.editPanel(custom.id, keyPath: \.usesCustomScale, value: true, now: now)
         #expect(store.panels[1].scaleFrom == custom.scaleFrom)
         #expect(store.panels[1].scaleTo == custom.scaleTo)

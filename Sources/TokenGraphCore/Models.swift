@@ -1,37 +1,5 @@
 import Foundation
 
-public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
-    case heatmap, line, bar, cumulative, stackedTools, models, modelLines, stackedModels
-
-    public var id: String { rawValue }
-
-    public var title: String {
-        switch self {
-        case .heatmap: "Mapa de calor"
-        case .line: "Linha"
-        case .bar: "Barras"
-        case .cumulative: "Acumulado"
-        case .stackedTools: "Barras por ferramenta"
-        case .models: "Barras por modelo"
-        case .modelLines: "Linhas por modelo"
-        case .stackedModels: "Tokens por modelo"
-        }
-    }
-
-    public var symbol: String {
-        switch self {
-        case .heatmap: "square.grid.3x3"
-        case .line: "chart.xyaxis.line"
-        case .bar: "chart.bar"
-        case .cumulative: "chart.line.uptrend.xyaxis"
-        case .stackedTools: "chart.bar.doc.horizontal"
-        case .models: "cpu"
-        case .modelLines: "chart.line.flattrend.xyaxis"
-        case .stackedModels: "chart.bar.doc.horizontal.fill"
-        }
-    }
-}
-
 public enum ColorMode: String, CaseIterable, Identifiable, Codable, Sendable {
     case brand
     case discreteBlue
@@ -56,35 +24,96 @@ public enum ColorMode: String, CaseIterable, Identifiable, Codable, Sendable {
     }
 }
 
+/// Periodos em duas semanticas: correntes (Hoje, Mes atual, Ano atual comecam
+/// a 0h local) e janelas moveis (Ultimas 24 h, 7, 30 ou 365 dias contam para
+/// tras a partir de agora). Os dois sao validos e ficam lado a lado no menu;
+/// correntes agrupam no fim, antes do Personalizado.
 public enum PeriodPreset: String, CaseIterable, Identifiable, Codable, Sendable {
-    case day, week, fifteenDays, month, threeMonths, sixMonths, year, custom
+    case today, last24h, last7d, fifteenDays, last30d, threeMonths, sixMonths, last365d
+    case currentMonth, currentYear, custom
 
     public var id: String { rawValue }
 
     public var title: String {
         switch self {
-        case .day: "1 dia"
-        case .week: "1 semana"
+        case .today: "Hoje"
+        case .last24h: "Últimas 24 h"
+        case .last7d: "Últimos 7 dias"
         case .fifteenDays: "15 dias"
-        case .month: "1 mês"
+        case .last30d: "Últimos 30 dias"
         case .threeMonths: "3 meses"
         case .sixMonths: "6 meses"
-        case .year: "1 ano"
+        case .currentMonth: "Mês atual"
+        case .last365d: "Últimos 365 dias"
+        case .currentYear: "Ano atual"
         case .custom: "Personalizado"
         }
     }
 
+    /// Duracao das janelas moveis, contada para tras a partir de agora.
+    /// Dias e meses seguem o calendario; 24 h e duracao fixa de relogio, nao
+    /// o dia civil que encolhe ou cresce na virada de DST.
     public var duration: DateComponents? {
         switch self {
-        case .day: DateComponents(day: -1)
-        case .week: DateComponents(day: -7)
+        case .last7d: DateComponents(day: -7)
         case .fifteenDays: DateComponents(day: -15)
-        case .month: DateComponents(month: -1)
+        case .last30d: DateComponents(day: -30)
         case .threeMonths: DateComponents(month: -3)
         case .sixMonths: DateComponents(month: -6)
-        case .year: DateComponents(year: -1)
-        case .custom: nil
+        case .last365d: DateComponents(day: -365)
+        case .today, .currentMonth, .currentYear, .custom, .last24h: nil
         }
+    }
+
+    /// Janela movil medida em segundos exatos; hoje so as ultimas 24 h.
+    public var fixedSeconds: TimeInterval? {
+        switch self {
+        case .last24h: 86400
+        default: nil
+        }
+    }
+
+    /// Inicio dos periodos correntes a 0h local: hoje, dia 1 do mes e
+    /// 1 de janeiro. Presets de janela movel e custom nao tem ancora.
+    public func currentStart(_ now: Date = Date(), calendar: Calendar = .current) -> Date? {
+        switch self {
+        case .today:
+            calendar.startOfDay(for: now)
+        case .currentMonth:
+            calendar.date(from: calendar.dateComponents([.year, .month], from: now))
+        case .currentYear:
+            calendar.date(from: calendar.dateComponents([.year], from: now))
+        default:
+            nil
+        }
+    }
+
+    /// Valores gravados por versoes antigas viram o preset equivalente da
+    /// semantica nova, para preferencias e layout salvos continuarem validos.
+    public static func migrated(rawValue: String) -> PeriodPreset {
+        switch rawValue {
+        case "day": .last24h
+        case "week": .last7d
+        case "month": .last30d
+        case "year": .last365d
+        default: PeriodPreset(rawValue: rawValue) ?? .last7d
+        }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let raw = (try? decoder.singleValueContainer().decode(String.self)) ?? ""
+        let preset = Self.migrated(rawValue: raw)
+        if preset == .last7d, raw != "last7d", raw != "week" {
+            // Valor fora do catalogo nao deve passar despercebido: cache ou
+            // layout gravados com problema continuam trazendo o fallback.
+            AppLog.cache.notice("periodo desconhecido \(raw, privacy: .public); usando Ultimos 7 dias")
+        }
+        self = preset
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
     }
 }
 
@@ -122,6 +151,9 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
     public var logScale: Bool
     public var hideZeroTools: Bool
     public var isCollapsed: Bool
+    /// Modelos fixados pelo usuario no menu do painel: entram no grafico mesmo
+    /// abaixo do corte de 1% ou do limite de linhas.
+    public var pinnedModels: Set<String>
 
     public init(
         id: UUID = UUID(),
@@ -130,13 +162,14 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         tools: Set<ToolID>,
         colorMode: ColorMode,
         usesCustomScale: Bool = false,
-        scalePreset: PeriodPreset = .week,
+        scalePreset: PeriodPreset = .last7d,
         scaleFrom: Date = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date(),
         scaleTo: Date = Date(),
         bestFit: Bool = false,
         logScale: Bool = false,
         hideZeroTools: Bool = true,
-        isCollapsed: Bool = false
+        isCollapsed: Bool = false,
+        pinnedModels: Set<String> = []
     ) {
         self.id = id
         self.title = title
@@ -151,6 +184,7 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         self.logScale = logScale
         self.hideZeroTools = hideZeroTools
         self.isCollapsed = isCollapsed
+        self.pinnedModels = pinnedModels
     }
 
     public init(from decoder: Decoder) throws {
@@ -161,7 +195,7 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         tools = try container.decode(Set<ToolID>.self, forKey: .tools)
         colorMode = try container.decode(ColorMode.self, forKey: .colorMode)
         usesCustomScale = try container.decodeIfPresent(Bool.self, forKey: .usesCustomScale) ?? false
-        scalePreset = try container.decodeIfPresent(PeriodPreset.self, forKey: .scalePreset) ?? .week
+        scalePreset = try container.decodeIfPresent(PeriodPreset.self, forKey: .scalePreset) ?? .last7d
         scaleFrom = try container.decodeIfPresent(Date.self, forKey: .scaleFrom)
             ?? Calendar.current.date(byAdding: .day, value: -7, to: Date())
             ?? Date()
@@ -170,6 +204,7 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         logScale = try container.decodeIfPresent(Bool.self, forKey: .logScale) ?? false
         hideZeroTools = try container.decodeIfPresent(Bool.self, forKey: .hideZeroTools) ?? true
         isCollapsed = try container.decodeIfPresent(Bool.self, forKey: .isCollapsed) ?? false
+        pinnedModels = try container.decodeIfPresent(Set<String>.self, forKey: .pinnedModels) ?? []
     }
 }
 

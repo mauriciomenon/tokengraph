@@ -4,8 +4,9 @@ import SwiftUI
 public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hashable {
     case claude, codex, cursor, opencode
     case piCLI = "pi"
-    case gemini
+    case gemini, antigravity
     case omp, agy, hermes, grok, mimo, codewhale
+    case dsh, codeamp, freeamp
     case vscode, cursorAgent, qcoder, devin, minicode, kimi
     case ccswitch, openclaude
     case cline, continueAgent, factory, kiro, openclaw, qwen, roo, copilot, aider
@@ -22,15 +23,19 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .opencode: "Open Code"
         case .piCLI: "Pi"
         case .gemini: "Gemini CLI"
+        case .antigravity: "Antigravity"
         case .omp: "Oh My Pi / OMP"
         case .agy: "Agy"
         case .hermes: "Hermes"
         case .grok: "Grok"
         case .mimo: "Mimo"
         case .codewhale: "CodeWhale"
+        case .dsh: "DeepSeek Harness"
+        case .codeamp: "CodeAmp"
+        case .freeamp: "FreeAmp"
         case .vscode: "VS Code"
         case .cursorAgent: "Cursor Agent"
-        case .qcoder: "QCoder"
+        case .qcoder: "Qoder"
         case .devin: "Devin"
         case .minicode: "MiniCode"
         case .kimi: "Kimi CLI"
@@ -64,12 +69,16 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .opencode: 0x22D3EE
         case .piCLI: 0x10B981
         case .gemini: 0x4285F4
+        case .antigravity: 0x0F9D58
         case .omp: 0xF43F5E
         case .agy: 0xA855F7
         case .hermes: 0xEAB308
         case .grok: 0xA3A3A3
         case .mimo: 0x14B8A6
         case .codewhale: 0x0EA5E9
+        case .dsh: 0x4D6BFE
+        case .codeamp: 0xB45309
+        case .freeamp: 0xDB2777
         case .vscode: 0x007ACC
         case .cursorAgent: 0xFB923C
         case .qcoder: 0x84CC16
@@ -117,6 +126,8 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
             return [home.appendingPathComponent(".pi/agent/sessions")]
         case .gemini:
             return [home.appendingPathComponent(".gemini/tmp")]
+        case .antigravity:
+            return [home.appendingPathComponent(".gemini/antigravity/conversations")]
         case .omp:
             return [home.appendingPathComponent(".omp/agent/sessions")]
         case .agy:
@@ -129,6 +140,12 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
             return [home.appendingPathComponent(".mimo"), home.appendingPathComponent(".mimocode")]
         case .codewhale:
             return [home.appendingPathComponent(".codewhale/sessions")]
+        case .dsh:
+            return [home.appendingPathComponent(".dsh/dsh-usage")]
+        case .codeamp:
+            return [home.appendingPathComponent(".codeamp")]
+        case .freeamp:
+            return [home.appendingPathComponent(".freeamp")]
         case .vscode:
             return [
                 home.appendingPathComponent("Library/Application Support/Code/User/globalStorage/github.copilot-chat")
@@ -136,7 +153,7 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .cursorAgent:
             return [home.appendingPathComponent(".local/share/cursor-agent")]
         case .qcoder:
-            return [home.appendingPathComponent(".qcoder")]
+            return [home.appendingPathComponent(".qcoder"), home.appendingPathComponent(".qoder/projects")]
         case .devin:
             return [
                 home.appendingPathComponent(".local/share/devin/cli/sessions.db"),
@@ -201,15 +218,6 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         }
     }
 
-    public var isPresentOnDisk: Bool {
-        if self == .cursor {
-            let database = FileManager.default.homeDirectoryForCurrentUser
-                .appendingPathComponent("Library/Application Support/Cursor/User/globalStorage/state.vscdb")
-            return FileManager.default.fileExists(atPath: database.path)
-        }
-        return sessionRoots.contains { FileManager.default.fileExists(atPath: $0.path) }
-    }
-
     /// Comandos de linha de comando que caracterizam a ferramenta instalada.
     public var commandNames: [String] {
         switch self {
@@ -217,6 +225,7 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .vscode: ["code"]
         case .ccswitch: ["ccswitch", "cc-switch"]
         case .ccMirror: ["cc-mirror"]
+        case .qcoder: ["qcoder", "qoder"]
         case .factory: ["droid"]
         case .kiro: ["kiro", "kiro-cli"]
         case .continueAgent: ["cn"]
@@ -238,38 +247,10 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .kiro: ["Kiro.app"]
         case .ccswitch: ["CC Switch.app", "CCSwitch.app"]
         case .zcode: ["ZCode.app"]
+        case .mimo: ["Xiaomi MiMo AI.app"]
+        case .qcoder: ["Qoder.app", "Qoder IDE.app"]
+        case .dsh: ["DSH Desktop.app", "Open DeepSeek Harness Desktop.app"]
         default: []
         }
-    }
-
-    /// Nomes de diretorio usados para derivar variantes de descoberta em
-    /// ~/.<alias>, ~/.local/share/<alias> e ~/.config/<alias>.
-    public var directoryAliases: [String] {
-        switch self {
-        case .ccswitch: ["ccswitch", "cc-switch"]
-        case .aider: ["aider", "aider-desk"]
-        case .minimax: ["minimax", "minimax-agent", "minimax-code"]
-        case .mimo: ["mimo", "mimocode"]
-        case .claude, .codex, .cursor, .opencode, .piCLI, .gemini, .omp, .agy, .hermes, .grok,
-             .codewhale, .vscode, .cursorAgent, .qcoder, .devin, .minicode, .kimi, .openclaude,
-             .cline, .continueAgent, .factory, .kiro, .openclaw, .qwen, .roo, .copilot,
-             .kilocode, .augment, .codeium, .ccMirror, .windsurf, .amp, .zcode:
-            [rawValue]
-        }
-    }
-
-    /// Raizes de descoberta: as raizes canonicas de uso mais variantes comuns
-    /// de instalacao. Servem a deteccao e disponibilidade; os leitores e os
-    /// stamps continuam usando sessionRoots.
-    public var discoveryRoots: [URL] {
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        var roots = sessionRoots
-        for alias in directoryAliases {
-            roots.append(home.appendingPathComponent(".local/share/\(alias)"))
-            roots.append(home.appendingPathComponent(".config/\(alias)"))
-            roots.append(home.appendingPathComponent(".\(alias)"))
-        }
-        var seen: Set<String> = []
-        return roots.filter { seen.insert($0.path).inserted }
     }
 }

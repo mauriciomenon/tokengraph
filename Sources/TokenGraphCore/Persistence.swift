@@ -208,17 +208,26 @@ enum UsageCache {
         readStamp: (URL) throws -> FileStamp = { try checkedStamp(for: $0) }
     ) throws -> [String: FileStamp] {
         var stamps: [String: FileStamp] = [:]
+        // Raiz-arquivo e fonte canonica declarada: stampavel pela extensao,
+        // sem depender do catalogo de accepts da ferramenta. Foi exatamente um
+        // arquivo de banco fora do catalogo que congelou o Devin em 0.30-0.35.
+        let stampableExtensions: Set<String> = ["json", "jsonl", "db", "sqlite", "vscdb"]
         for tool in ToolID.allCases {
             for root in roots(tool) where FileManager.default.fileExists(atPath: root.path) {
                 var isDir: ObjCBool = false
                 FileManager.default.fileExists(atPath: root.path, isDirectory: &isDir)
                 let files = isDir.boolValue
                     ? try FileWalker.filesChecked(
-                        in: root, extensions: ["json", "jsonl", "db", "sqlite", "vscdb"],
+                        in: root, extensions: stampableExtensions,
                         excludingDirectories: UsageSources.excludedDirectories(for: tool)
                     )
                     : [root]
-                for file in files where UsageSources.accepts(file, tool: tool, in: root) {
+                for file in files {
+                    let stampable = !isDir.boolValue
+                        ? stampableExtensions.contains(file.pathExtension.lowercased())
+                            || UsageSources.accepts(file, tool: tool, in: root)
+                        : UsageSources.accepts(file, tool: tool, in: root)
+                    guard stampable else { continue }
                     do {
                         stamps[file.path] = try readStamp(file)
                     } catch CocoaError.fileReadNoSuchFile {

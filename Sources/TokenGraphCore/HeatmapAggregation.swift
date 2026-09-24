@@ -185,15 +185,16 @@ extension Aggregation {
             return "\(columns) semanas"
         }
         let days = heatmapContentDays(for: range)
+        let daysText = days == 1 ? "1 dia" : "\(days) dias"
         let columnHours = heatmapColumnHours(for: range, maxColumns: maxColumns)
         if columnHours < 24 {
-            return "\(days) dias · \(columnHours)h"
+            return "\(daysText) · \(columnHours)h"
         }
         let rowHours = heatmapRowHours(for: range)
         if rowHours != 2 {
-            return "\(days) dias · \(rowHours)h"
+            return "\(daysText) · \(rowHours)h"
         }
-        return "\(days) dias"
+        return daysText
     }
 }
 

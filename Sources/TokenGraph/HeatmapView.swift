@@ -138,14 +138,16 @@ struct HeatmapView: View {
     private func modelInsights(_ info: HeatmapInsights) -> some View {
         HStack(alignment: .top, spacing: 24) {
             insightModelsBlock("Mais usados", info.topModels)
-            insightModelsBlock("Uso recente (\(info.recentWindowDays) dias)", info.recentModels)
+            insightModelsBlock(
+                "Uso recente (\(info.recentWindowDays == 1 ? "1 dia" : "\(info.recentWindowDays) dias)")",
+                info.recentModels)
         }
     }
 
     private func streakInsights(_ info: HeatmapInsights) -> some View {
         HStack(alignment: .top, spacing: 24) {
-            insightBlock("Maior sequencia", "\(info.longestStreak) dias")
-            insightBlock("Sequencia atual", "\(info.currentStreak) dias")
+            insightBlock("Maior sequencia", info.longestStreak == 1 ? "1 dia" : "\(info.longestStreak) dias")
+            insightBlock("Sequencia atual", info.currentStreak == 1 ? "1 dia" : "\(info.currentStreak) dias")
         }
     }
 

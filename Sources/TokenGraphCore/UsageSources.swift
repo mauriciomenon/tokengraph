@@ -31,6 +31,7 @@ enum UsageSources {
         case .zcode: ["jsonl", "sqlite"]
         case .hermes: ["db"]
         case .opencode: ["db", "json"]
+        case .devin: ["db", "vscdb"]
         case .cursor: ["vscdb"]
         default: ["json", "jsonl"]
         }
@@ -66,6 +67,12 @@ enum UsageSources {
             return file.lastPathComponent == "state.db" && relative.isEmpty
         case .zcode:
             return ext == "jsonl" || (relative.isEmpty && file.lastPathComponent == "db.sqlite")
+        case .devin:
+            // As raizes sao arquivos: o banco do CLI e os state.vscdb das GUIs.
+            // Sem stamp valido aqui o cache reusa para sempre os eventos antigos.
+            return relative.isEmpty
+                && ((ext == "db" && file.lastPathComponent == "sessions.db")
+                    || (ext == "vscdb" && file.lastPathComponent == "state.vscdb"))
         case .cursor:
             return relative.isEmpty && file.lastPathComponent == "state.vscdb"
         case .claude, .codex, .piCLI:

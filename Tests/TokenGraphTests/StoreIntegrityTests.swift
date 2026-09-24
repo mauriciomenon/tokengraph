@@ -176,9 +176,9 @@ struct StoreIntegrityTests {
         var panel = store.panels[0]
         panel.tools = [.codex]
         panel.usesCustomScale = true
-        panel.scalePreset = .week
+        panel.scalePreset = .last7d
         panel.scaleTo = oldEnd
-        panel.scaleFrom = Aggregation.range(preset: .week, from: oldEnd, to: oldEnd, now: oldEnd).lowerBound
+        panel.scaleFrom = Aggregation.range(preset: .last7d, from: oldEnd, to: oldEnd, now: oldEnd).lowerBound
         store.panels = [panel]
         store.events = [TokenEvent(date: today, tool: .codex, input: 12, output: 3, total: 15)]
         #expect(store.totals(range: store.resolvedRange(panel: panel), tools: [.codex]).total == 0)
@@ -189,7 +189,7 @@ struct StoreIntegrityTests {
         #expect(reopened.scaleTo >= beforeReopen)
         #expect(reopened.scaleTo <= Date())
         #expect(reopened.scaleFrom == Aggregation.range(
-            preset: .week, from: reopened.scaleTo, to: reopened.scaleTo, now: reopened.scaleTo
+            preset: .last7d, from: reopened.scaleTo, to: reopened.scaleTo, now: reopened.scaleTo
         ).lowerBound)
         #expect(store.totals(range: store.resolvedRange(panel: reopened), tools: [.codex]).total == 15)
         var expected = panel
@@ -209,7 +209,7 @@ struct StoreIntegrityTests {
         panel.scaleTo = oldEnd
         for usesCustomScale in [true, false] {
             panel.usesCustomScale = usesCustomScale
-            panel.scalePreset = usesCustomScale ? .custom : .week
+            panel.scalePreset = usesCustomScale ? .custom : .last7d
             store.panels = [panel]
             store.closedPanels = []
             store.closePanel(panel.id)

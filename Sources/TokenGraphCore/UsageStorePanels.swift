@@ -88,6 +88,20 @@ extension UsageStore {
         pushUndo()
     }
 
+    /// Fixa ou solta um modelo neste painel. Fixados aparecem nos graficos de
+    /// modelo mesmo abaixo do corte de importancia ou do limite de linhas.
+    public func togglePinnedModel(_ model: String, in panelID: UUID) {
+        guard let index = panels.firstIndex(where: { $0.id == panelID }),
+              panels[index].kind.usesModels
+        else { return }
+        userChangedPanels = true
+        pushUndo()
+        if !panels[index].pinnedModels.insert(model).inserted {
+            panels[index].pinnedModels.remove(model)
+        }
+        persistPanelLayout()
+    }
+
     public func beginChipEdit() {
         guard !chipUndoOpen else { return }
         pushUndo()

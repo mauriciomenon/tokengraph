@@ -157,3 +157,40 @@ extension AggregationTests {
     }
 
 }
+
+extension AggregationTests {
+    @Test func modelBarsPinnedIncludeModelsBelowCutoffAndLimit() {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let events = [
+            TokenEvent(date: start, tool: .cursor, model: "gpt-5", input: 999, output: 1, total: 1000),
+            TokenEvent(date: start, tool: .cursor, model: "sonnet", input: 19, output: 1, total: 20),
+            TokenEvent(date: start, tool: .cursor, model: "raro", input: 4, output: 1, total: 5)
+        ]
+        let range = start...start.addingTimeInterval(60)
+        let plain = Aggregation.modelBars(events: events, range: range, tools: [.cursor])
+        #expect(plain.map(\.name) == ["gpt-5", "sonnet"])
+
+        let withRare = Aggregation.modelBars(events: events, range: range, tools: [.cursor], pinned: ["raro"])
+        #expect(withRare.map(\.name) == ["gpt-5", "sonnet", "raro"])
+
+        let limited = Aggregation.modelBars(events: events, range: range, tools: [.cursor], limit: 1)
+        #expect(limited.map(\.name) == ["gpt-5"])
+
+        let pinnedBeyondLimit = Aggregation.modelBars(
+            events: events, range: range, tools: [.cursor], limit: 1, pinned: ["sonnet"]
+        )
+        #expect(pinnedBeyondLimit.map(\.name) == ["gpt-5", "sonnet"])
+    }
+
+    @Test func allModelBarsListEveryModelWithoutCutoff() {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let events = [
+            TokenEvent(date: start, tool: .cursor, model: "gpt-5", input: 999, output: 1, total: 1000),
+            TokenEvent(date: start, tool: .cursor, model: "raro", input: 4, output: 1, total: 5)
+        ]
+        let rows = Aggregation.allModelBars(
+            events: events, range: start...start.addingTimeInterval(60), tools: [.cursor]
+        )
+        #expect(rows.map(\.name) == ["gpt-5", "raro"])
+    }
+}

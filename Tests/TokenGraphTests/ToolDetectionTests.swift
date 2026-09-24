@@ -149,6 +149,26 @@ struct ToolDetectionTests {
         #expect(!paths.contains("\(home)/.devin"))
     }
 
+    @Test func ferramentasNovasApontamParaProgramasECaminhosReais() {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        #expect(ToolID.dsh.commandNames == ["dsh"])
+        #expect(ToolID.dsh.applicationNames.contains("DSH Desktop.app"))
+        #expect(ToolID.dsh.applicationNames.contains("Open DeepSeek Harness Desktop.app"))
+        #expect(ToolID.dsh.sessionRoots.map(\.path).contains("\(home)/.dsh/dsh-usage"))
+        #expect(ToolID.dsh.discoveryRoots.map(\.path).contains("\(home)/.dsh"))
+        #expect(ToolID.antigravity.sessionRoots.map(\.path)
+            .contains("\(home)/.gemini/antigravity/conversations"))
+        #expect(ToolID.antigravity.discoveryRoots.map(\.path).contains("\(home)/.gemini/antigravity"))
+        #expect(ToolID.qcoder.directoryAliases.contains("qoder"))
+        #expect(ToolID.qcoder.commandNames.contains("qoder"))
+        #expect(ToolID.qcoder.sessionRoots.map(\.path).contains("\(home)/.qoder/projects"))
+        #expect(ToolID.qcoder.applicationNames.contains("Qoder.app"))
+        #expect(ToolID.qcoder.applicationNames.contains("Qoder IDE.app"))
+        #expect(ToolID.mimo.applicationNames.contains("Xiaomi MiMo AI.app"))
+        #expect(ToolID.codeamp.sessionRoots.map(\.path).contains("\(home)/.codeamp"))
+        #expect(ToolID.freeamp.sessionRoots.map(\.path).contains("\(home)/.freeamp"))
+    }
+
     @Test func registryNaoReclamaComandoOuAplicativoParaDuasFerramentas() {
         var commands: Set<String> = []
         var applications: Set<String> = []

@@ -31,6 +31,7 @@ struct TokenGraphApp: App {
                 Button("Novo acumulado") { store.addPanel(kind: .cumulative) }
                 Button("Novas barras por ferramenta") { store.addPanel(kind: .stackedTools) }
                 Button("Novas barras por modelo") { store.addPanel(kind: .models) }
+                Button("Novas barras verticais por modelo") { store.addPanel(kind: .modelsVertical) }
                 Button("Novas linhas por modelo") { store.addPanel(kind: .modelLines) }
                 Button("Novo tokens por modelo") { store.addPanel(kind: .stackedModels) }
                 Divider()
@@ -51,6 +52,9 @@ struct TokenGraphApp: App {
                 }
                 Button("Reler todas as fontes") {
                     Task { await store.refreshFromDisk(force: true, refreshRemote: true) }
+                }
+                Button("Procurar ferramentas instaladas") {
+                    Task { await store.scanForTools() }
                 }
                 Divider()
                 Button("Ferramentas e origens...") {

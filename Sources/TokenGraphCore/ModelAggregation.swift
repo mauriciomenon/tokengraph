@@ -154,7 +154,8 @@ extension Aggregation {
         events: [TokenEvent],
         range: ClosedRange<Date>,
         tools: Set<ToolID>,
-        limit: Int = 12
+        limit: Int = 12,
+        pinned: Set<String> = []
     ) -> [ModelStat] {
         var totals: [String: Int] = [:]
         var grand = 0
@@ -174,8 +175,37 @@ extension Aggregation {
                 return lhs.name.localizedCompare(rhs.name) == .orderedAscending
             }
         guard grand > 0 else { return [] }
-        let significant = rows.filter { Double($0.tokens) / Double(grand) >= 0.01 }
-        return Array(significant.prefix(max(1, limit)))
+        // Fixados entram mesmo abaixo do corte ou do limite; o ranking continua
+        // sendo por tokens, sem promoção artificial.
+        let significant = rows.filter {
+            Double($0.tokens) / Double(grand) >= 0.01 || pinned.contains($0.name)
+        }
+        let head = significant.prefix(max(1, limit))
+        let missedPinned = significant.dropFirst(max(1, limit)).filter { pinned.contains($0.name) }
+        return Array(head + missedPinned)
+    }
+
+    /// Todas as linhas de modelo do periodo, sem corte de 1% nem limite:
+    /// alimenta o menu de adicionar modelo ao painel.
+    public static func allModelBars(
+        events: [TokenEvent],
+        range: ClosedRange<Date>,
+        tools: Set<ToolID>
+    ) -> [ModelStat] {
+        var totals: [String: Int] = [:]
+        var normCache: [String: String] = [:]
+        for event in lazyFiltered(events, range: range, tools: tools) {
+            let name = cachedNormalizedModel(event.model, cache: &normCache)
+            guard !name.isEmpty else { continue }
+            totals[name, default: 0] += event.total
+        }
+        return totals
+            .filter { $0.value > 0 }
+            .map { ModelStat(name: $0.key, tokens: $0.value) }
+            .sorted {
+                if $0.tokens != $1.tokens { return $0.tokens > $1.tokens }
+                return $0.name.localizedCompare($1.name) == .orderedAscending
+            }
     }
 
     public static func modelBuckets(

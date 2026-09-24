@@ -34,7 +34,7 @@ struct RefreshTests {
         store.settings.disabledTools = ["claude"]
         let filtered = store.activeEvents
         #expect(filtered == [event(.codex)])
-        store.applyPreset(.day)
+        store.applyPreset(.last24h)
         store.customFrom = now.addingTimeInterval(-60)
         store.customTo = now.addingTimeInterval(60)
         store.settings.enabledTools = ["codex"]

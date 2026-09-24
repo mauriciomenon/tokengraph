@@ -63,18 +63,33 @@ extension UsageStore {
         return value
     }
 
-    public func modelBars(range: ClosedRange<Date>, tools: Set<ToolID>, limit: Int) -> [ModelStat] {
-        let key = aggKey("models", range, tools, "\(limit)")
+    public func modelBars(
+        range: ClosedRange<Date>, tools: Set<ToolID>, limit: Int, pinned: Set<String> = []
+    ) -> [ModelStat] {
+        let key = aggKey("models", range, tools, "\(limit)|" + pinned.cacheToken)
         if let cached = modelsCache[key] { return cached }
-        let value = Aggregation.modelBars(events: activeEvents, range: range, tools: tools, limit: limit)
+        let value = Aggregation.modelBars(
+            events: activeEvents, range: range, tools: tools, limit: limit, pinned: pinned
+        )
         modelsCache[key] = value
         return value
     }
 
-    public func modelBuckets(range: ClosedRange<Date>, tools: Set<ToolID>, limit: Int) -> [ModelPoint] {
-        let key = aggKey("modelBuckets", range, tools, "\(limit)")
+    /// Levantamento completo de modelos do periodo, sem corte nem limite.
+    public func allModelStats(range: ClosedRange<Date>, tools: Set<ToolID>) -> [ModelStat] {
+        let key = aggKey("allModels", range, tools)
+        if let cached = modelsCache[key] { return cached }
+        let value = Aggregation.allModelBars(events: activeEvents, range: range, tools: tools)
+        modelsCache[key] = value
+        return value
+    }
+
+    public func modelBuckets(
+        range: ClosedRange<Date>, tools: Set<ToolID>, limit: Int, pinned: Set<String> = []
+    ) -> [ModelPoint] {
+        let key = aggKey("modelBuckets", range, tools, "\(limit)|" + pinned.cacheToken)
         if let cached = modelBucketsCache[key] { return cached }
-        let topModels = Set(modelBars(range: range, tools: tools, limit: limit).map(\.name))
+        let topModels = Set(modelBars(range: range, tools: tools, limit: limit, pinned: pinned).map(\.name))
         let value = Aggregation.modelBuckets(events: activeEvents, range: range, tools: tools, topModels: topModels)
         modelBucketsCache[key] = value
         return value
@@ -98,10 +113,12 @@ extension UsageStore {
         return value
     }
 
-    public func denseModelBuckets(range: ClosedRange<Date>, tools: Set<ToolID>, limit: Int) -> [ModelPoint] {
-        let key = aggKey("denseModelBuckets", range, tools, "\(limit)")
+    public func denseModelBuckets(
+        range: ClosedRange<Date>, tools: Set<ToolID>, limit: Int, pinned: Set<String> = []
+    ) -> [ModelPoint] {
+        let key = aggKey("denseModelBuckets", range, tools, "\(limit)|" + pinned.cacheToken)
         if let cached = modelBucketsCache[key] { return cached }
-        let points = modelBuckets(range: range, tools: tools, limit: limit)
+        let points = modelBuckets(range: range, tools: tools, limit: limit, pinned: pinned)
         let value = Aggregation.denseModelPoints(from: points, range: range, models: Set(points.map(\.model)))
         modelBucketsCache[key] = value
         return value
@@ -156,4 +173,12 @@ extension UsageStore {
         return value
     }
 
+}
+
+extension Set where Element == String {
+    /// Token para chave de cache: separador fora do alfabeto de nomes de
+    /// modelo, para conjuntos como {"a","b"} e {"a,b"} nao colarem.
+    var cacheToken: String {
+        sorted().joined(separator: "\u{1F}")
+    }
 }

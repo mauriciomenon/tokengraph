@@ -111,10 +111,13 @@ struct PanelCard: View {
             Picker("Tipo", selection: edit(\.kind)) {
                 ForEach(ChartKind.allCases) { Text($0.title).tag($0) }
             }
-            if panel.kind != .models, panel.kind != .modelLines {
+            if !panel.kind.usesModels {
                 Picker("Cores", selection: edit(\.colorMode)) {
                     ForEach(ColorMode.allCases) { Text($0.title).tag($0) }
                 }
+            }
+            if panel.kind.usesModels {
+                ModelPinMenu(store: store, panel: panel, range: panelRange)
             }
         }
         .fixedSize(horizontal: true, vertical: false)
@@ -223,6 +226,8 @@ struct PanelCard: View {
             StackedToolChart(store: store, panel: panel, range: panelRange)
         case .models:
             ModelBarChart(store: store, panel: panel, range: panelRange)
+        case .modelsVertical:
+            VerticalModelBarChart(store: store, panel: panel, range: panelRange)
         case .modelLines:
             ModelLineChart(store: store, panel: panel, range: panelRange)
         case .stackedModels:

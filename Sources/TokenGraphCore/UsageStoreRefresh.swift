@@ -17,6 +17,7 @@ extension UsageStore {
         // Cache corrompido (status repetido) e reparado com releitura completa.
         await performRefresh(force: cacheWasCorrupt, refreshRemote: false)
         await detection
+        seedPanelsIfNeeded()
     }
 
     private func loadSnapshotIfNeeded() async {
@@ -55,6 +56,18 @@ extension UsageStore {
         await loadSnapshotIfNeeded()
         await performRefresh(force: force, refreshRemote: refreshRemote)
         await detection
+        // A deteccao roda em paralelo com a recarga e pode terminar depois do
+        // seed de paineis; ferramenta descoberta agora entra nos paineis ainda
+        // nesta passada.
+        seedPanelsIfNeeded()
+    }
+
+    /// Varredura manual de instalacoes: procura programas e pastas de dados
+    /// das ferramentas suportadas agora, mesmo em recarga leve, e recarrega as
+    /// fontes por stamps. Nao consulta API remota: e uma varredura local.
+    public func scanForTools() async {
+        pendingDetectionRefresh = true
+        await refreshFromDisk(force: false, refreshRemote: false)
     }
 
     private func detectIfNeeded(_ shouldDetect: Bool) async {
