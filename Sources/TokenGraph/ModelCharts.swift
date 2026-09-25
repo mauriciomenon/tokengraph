@@ -298,8 +298,8 @@ struct VerticalModelBarChart: View {
                             yEnd: .value("Tokens", chartYValue(row.tokens, log: true))
                         )
                         .foregroundStyle(Palette.modelGradient(for: row.name))
-                        .annotation(position: .overlay, alignment: .top) {
-                            valueLabel(row.tokens)
+                        .annotation(position: .top, alignment: .center) {
+                            valueLabel(row.tokens, model: row.name)
                         }
                         .cornerRadius(3)
                     } else {
@@ -308,8 +308,8 @@ struct VerticalModelBarChart: View {
                             y: .value("Tokens", row.tokens)
                         )
                         .foregroundStyle(Palette.modelGradient(for: row.name))
-                        .annotation(position: .overlay, alignment: .top) {
-                            valueLabel(row.tokens)
+                        .annotation(position: .top, alignment: .center) {
+                            valueLabel(row.tokens, model: row.name)
                         }
                         .cornerRadius(3)
                     }
@@ -354,11 +354,18 @@ struct VerticalModelBarChart: View {
         }
     }
 
-    private func valueLabel(_ tokens: Int) -> some View {
+    /// Valor acima do topo da barra, em chip na cor do modelo: texto branco
+    /// legivel fora da barra, em qualquer tema, sem encostar no eixo quando a
+    /// barra e baixa.
+    private func valueLabel(_ tokens: Int, model: String) -> some View {
         Text(compact(tokens))
-            .font(.caption.monospacedDigit().weight(.semibold))
+            .font(.caption2.monospacedDigit().weight(.semibold))
             .foregroundStyle(.white)
-            .padding(.top, 3)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(
+                Capsule().fill(Palette.modelColor(for: model).opacity(0.9))
+            )
             .help("\(tokens.formatted()) tokens")
     }
 }

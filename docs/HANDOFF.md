@@ -210,6 +210,11 @@ open TokenGraph.app
 - Correspondencias de bundles devem respeitar a identidade da ferramenta; nao inferir instalacao de CLI apenas pelo nome parecido de outro aplicativo.
 - Relatorio: [VALIDACAO_0.27.md](VALIDACAO_0.27.md).
 
+## Valor do modelo acima da barra 0.40
+
+- O valor do painel Barras verticais por modelo fica ACIMA do topo da barra (annotation position .top), em chip na cor do modelo com texto branco; nunca overlay dentro da barra, que em barras baixas colidia com os rotulos do eixo X.
+- Relatorio: [VALIDACAO_0.40.md](VALIDACAO_0.40.md).
+
 ## Degrade, valor e legenda nos graficos de modelo 0.39
 
 - Paleta deterministica por nome de modelo em Palette.modelColor/modelGradient (hash estavel, 12 cores): mesmo modelo, mesma cor em qualquer painel; vertical e horizontal compartilham as cores.

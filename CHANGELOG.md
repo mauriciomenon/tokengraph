@@ -3,6 +3,14 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.40.0] - 2026-09-24
+
+### Corrigido
+
+- Valor do painel Barras verticais por modelo posicionado acima do topo da barra, em chip na cor do modelo com texto branco; antes o número ficava dentro da barra e, em valores baixos, descia e sobrepuña os rótulos do eixo X.
+
+Validação: [relatorio 0.40](docs/VALIDACAO_0.40.md).
+
 ## [0.39.0] - 2026-09-24
 
 ### Adicionado
