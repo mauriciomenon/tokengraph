@@ -3,6 +3,15 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.43.0] - 2026-09-25
+
+### Corrigido
+
+- Devin: o modelo de cada resposta passa a vir do campo efetivo `metadata.generation_model` da própria mensagem, com fallback para o modelo da sessão. Trocar de modelo pelo seletor no meio da conversa não deixa mais o consumo todo rotulado como o modelo com que a sessão nasceu (por exemplo, Claude Opus 5.5 e Gemini 3.8 Flash usados numa sessão criada como SWE-2 passam a aparecer com o próprio nome).
+- Passos auxiliares do próprio Devin (compactor, summarizer) contam no modelo padrão da sessão: são consumo real da conversa, não modelo escolhido.
+
+Validação: [relatório 0.43](docs/VALIDACAO_0.43.md).
+
 ## [0.42.0] - 2026-09-24
 
 ### Adicionado

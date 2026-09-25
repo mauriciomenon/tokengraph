@@ -210,6 +210,14 @@ open TokenGraph.app
 - Correspondencias de bundles devem respeitar a identidade da ferramenta; nao inferir instalacao de CLI apenas pelo nome parecido de outro aplicativo.
 - Relatorio: [VALIDACAO_0.27.md](VALIDACAO_0.27.md).
 
+## Modelo efetivo por resposta do Devin 0.43
+
+- DevinLoader le `metadata.generation_model` de cada mensagem; `sessions.model` e apenas fallback. O seletor do Devin troca o modelo no meio da conversa SEM atualizar sessions.model, e o consumo inteiro ficava rotulado como o modelo de criacao da sessao (swe-2-high na pratica): 2.389 respostas e 456M de tokens re-rotulados no historico do usuario, incluindo claude-opus-5-5-medium e gemini-3-8-flash-medium.
+- Passos auxiliares do Devin (compactor, summarizer; lista fechada em `DevinLoader.auxiliaryGenerators`) contam no modelo padrao da sessao, por decisao do usuario. O detail do loader informa quantas respostas usaram auxiliar.
+- Regra geral para qualquer fonte, valida para futuras ferramentas: modelo efetivo POR REGISTRO vence modelo de sessao/conversa; o da sessao e so fallback quando o registro nao traz o proprio. Codex, Zcode, OpenCode (por mensagem), Hermes (session_model_usage), Cursor (CSV por linha), Grok (modelUsage) e Qwen (registro de API) ja seguem; so o agregado por sessao do OpenCode mantem session.model como fallback residual.
+- Re-rotulagem e automatica e sem migracao: devin e recarregado inteiro a cada varredura.
+- Relatorio: [VALIDACAO_0.43.md](VALIDACAO_0.43.md).
+
 ## Guardas de texto, cores vizinhas distintas e ordem de paineis 0.42
 
 - Barras por modelo (horizontal): o texto `valor | percentual` fica em linha unica (`fixedSize` + `lineLimit(1)`), com guarda (`Spacer(minLength: 12)`) entre nome e valor; o espacamento entre as linhas do bloco NAO muda (spacing 4 preservado por pedido do usuario).

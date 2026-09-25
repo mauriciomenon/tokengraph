@@ -45,6 +45,40 @@ struct DevinLoaderTests {
         }
     }
 
+    @Test func modeloEfetivoPorRespostaVenceOModeloDaSessao() throws {
+        try fixture { root in
+            let database = root.appendingPathComponent("sessions.db")
+            try self.database(database, sql: """
+                CREATE TABLE sessions(id TEXT, model TEXT, created_at INTEGER);\
+                INSERT INTO sessions VALUES('s1','swe-2-high',1789481219);\
+                CREATE TABLE message_nodes(row_id INTEGER PRIMARY KEY, session_id TEXT, chat_message TEXT,\
+                 created_at INTEGER);\
+                INSERT INTO message_nodes VALUES(1,'s1','{"message_id":"m1","role":"assistant","metadata":\
+                {"metrics":{"input_tokens":100,"output_tokens":40},"generation_model":\
+                "claude-opus-5-5-medium"}}',1789481219);\
+                INSERT INTO message_nodes VALUES(2,'s1','{"message_id":"m2","role":"assistant","metadata":\
+                {"metrics":{"input_tokens":200,"output_tokens":60},"generation_model":\
+                "gemini-3-8-flash-medium"}}',1789481220);\
+                INSERT INTO message_nodes VALUES(3,'s1','{"message_id":"m3","role":"assistant","metadata":\
+                {"metrics":{"input_tokens":300,"output_tokens":80},"generation_model":"compactor"}}',1789481221);\
+                INSERT INTO message_nodes VALUES(4,'s1','{"message_id":"m4","role":"assistant","metadata":\
+                {"metrics":{"input_tokens":400,"output_tokens":90}}}',1789481222);\
+                INSERT INTO message_nodes VALUES(5,'s1','{"message_id":"m5","role":"assistant","metadata":\
+                {"metrics":{"input_tokens":500,"output_tokens":70},"generation_model":""}}',1789481223);
+                """)
+            let result = try DevinLoader.load(database: database)
+            #expect(result.events.count == 5)
+            #expect(result.events.map(\.model) == [
+                "claude-opus-5-5-medium",
+                "gemini-3-8-flash-medium",
+                "swe-2-high",
+                "swe-2-high",
+                "swe-2-high",
+            ])
+            #expect(result.detail.contains("passos auxiliares (compactor, summarizer) contam no modelo da sessao: 1"))
+        }
+    }
+
     @Test func mensagemMalformadaOuSemSessaoNaoInterrompeImportacao() throws {
         try fixture { root in
             let database = root.appendingPathComponent("sessions.db")

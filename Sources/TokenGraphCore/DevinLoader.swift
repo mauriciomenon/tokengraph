@@ -25,7 +25,8 @@ enum DevinLoader {
                 json_extract(m.chat_message, '$.metadata.metrics.output_tokens') AS output_tokens,
                 json_extract(m.chat_message, '$.metadata.metrics.cache_read_tokens') AS cache_read_tokens,
                 json_extract(m.chat_message, '$.metadata.metrics.cache_creation_tokens') AS cache_creation_tokens,
-                s.model AS model
+                json_extract(m.chat_message, '$.metadata.generation_model') AS generation_model,
+                s.model AS session_model
                 FROM message_nodes m LEFT JOIN sessions s ON s.id = m.session_id
                 WHERE json_valid(m.chat_message)
                 AND json_extract(m.chat_message, '$.metadata.metrics') IS NOT NULL
@@ -34,10 +35,25 @@ enum DevinLoader {
         }
     }
 
+    /// Geradores auxiliares do proprio Devin (compactacao e resumo de contexto):
+    /// consumo real da conversa, atribuido ao modelo padrao da sessao.
+    private static let auxiliaryGenerators: Set<String> = ["compactor", "summarizer"]
+
+    /// O modelo efetivo e o da resposta (generation_model); sessions.model guarda
+    /// o modelo com que a sessao nasceu e nao muda quando o seletor troca de
+    /// modelo no meio da conversa, por isso serve apenas de fallback.
+    private static func effectiveModel(generation: String?, session: String?) -> String {
+        guard let generation, !generation.isEmpty, !auxiliaryGenerators.contains(generation) else {
+            return session ?? ""
+        }
+        return generation
+    }
+
     private static func events(from rows: [[String: String]]) throws -> (events: [TokenEvent], detail: String) {
         var events: [TokenEvent] = []
         var withoutUse = 0
         var withoutDate = 0
+        var auxiliary = 0
         for row in rows {
             let input = try DatabaseUsage.count(row["input_tokens"])
             let output = try DatabaseUsage.count(row["output_tokens"])
@@ -48,14 +64,19 @@ enum DevinLoader {
             let total = try DatabaseUsage.sum([fullInput, output])
             guard total > 0 else { withoutUse += 1; continue }
             guard let date = DatabaseUsage.date(row["created_at"]) else { withoutDate += 1; continue }
+            let generation = row["generation_model"]
+            if let generation, auxiliaryGenerators.contains(generation) { auxiliary += 1 }
             events.append(TokenEvent(
-                date: date, tool: .devin, model: row["model"] ?? "",
+                date: date, tool: .devin,
+                model: effectiveModel(generation: generation, session: row["session_model"]),
                 input: fullInput, output: output, cache: cache, total: total
             ))
         }
         let detail =
             "Uso por resposta do agente, atribuido ao momento da mensagem, incluindo subagentes. "
             + "As GUIs Devin e Devin - Next compartilham este banco do CLI. "
+            + "Modelo efetivo por resposta (generation_model), com fallback para o modelo da sessao; "
+            + "passos auxiliares (compactor, summarizer) contam no modelo da sessao: \(auxiliary). "
             + "Cache de leitura e de criacao entra no IN, conforme a fonte. "
             + "Respostas sem consumo positivo: \(withoutUse); sem data valida: \(withoutDate)."
         return (events, detail)
