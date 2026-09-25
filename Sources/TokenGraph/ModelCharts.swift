@@ -288,20 +288,23 @@ struct VerticalModelBarChart: View {
         } else {
             let maxValue = rows.map(\.tokens).max() ?? 0
             Chart(rows, id: \.name) { row in
+                // Cor por modelo, mesma mecanica de Linhas por modelo e
+                // Tokens por modelo; rotulo do eixo na fonte padrao dos
+                // demais graficos, sem reduzir.
                 if panel.logScale {
                     BarMark(
                         x: .value("Modelo", row.name),
                         yStart: .value("Base", 1.0),
                         yEnd: .value("Tokens", chartYValue(row.tokens, log: true))
                     )
-                    .foregroundStyle(store.settings.theme.accent)
+                    .foregroundStyle(by: .value("Modelo", row.name))
                     .cornerRadius(3)
                 } else {
                     BarMark(
                         x: .value("Modelo", row.name),
                         y: .value("Tokens", row.tokens)
                     )
-                    .foregroundStyle(store.settings.theme.accent)
+                    .foregroundStyle(by: .value("Modelo", row.name))
                     .cornerRadius(3)
                 }
             }
@@ -319,7 +322,6 @@ struct VerticalModelBarChart: View {
             .chartXAxis {
                 AxisMarks { _ in
                     AxisValueLabel()
-                        .font(.caption2)
                 }
             }
             .chartPlotStyle { plot in

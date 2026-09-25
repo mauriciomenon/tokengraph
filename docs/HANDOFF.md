@@ -210,6 +210,10 @@ open TokenGraph.app
 - Correspondencias de bundles devem respeitar a identidade da ferramenta; nao inferir instalacao de CLI apenas pelo nome parecido de outro aplicativo.
 - Relatorio: [VALIDACAO_0.27.md](VALIDACAO_0.27.md).
 
+## Barras verticais com cor por modelo 0.38
+
+- O painel Barras verticais por modelo usa foregroundStyle(by: Modelo), a mesma mecanica de cor por modelo de Linhas por modelo e Tokens por modelo; rotulo do eixo X na fonte padrao dos demais graficos (nunca reduzir a fonte do rotulo para caber).
+
 ## Agrupamento de variantes de esforco 0.37
 
 - normalizedModel remove sufixos terminais de esforco em lista fechada (low, medium, high, xhigh, fast, slow, max, thinking, rapido), iterativamente e sem esvaziar o nome: variantes do mesmo modelo base somam numa linha (cursor-grok-4.5, swe-2, kimi-k3, claude-opus-5).
@@ -223,7 +227,7 @@ open TokenGraph.app
 - Bug do Devin corrigido em duas camadas: UsageSources.extensions(for: .devin) inclui db/vscdb com accepts de sessions.db e state.vscdb na raiz; e UsageCache.currentStamps trata raiz-arquivo como stampavel pela extensao (json, jsonl, db, sqlite, vscdb), sem depender do catalogo da ferramenta. Regra: raiz-arquivo declarada e fonte canonica, sempre stampavel. Sem stamp o canReuseTool compara vazio com vazio e reusa para sempre (foi o congelamento do Devin).
 - Ferramentas novas: antigravity (raiz ~/.gemini/antigravity, leitura alvo em conversations), dsh (comando dsh, apps DSH Desktop e Open DeepSeek Harness Desktop, dados ~/.dsh, ledger de uso em ~/.dsh/dsh-usage), codeamp e freeamp (raizes convencionais, sem instalacao na maquina). Qoder ganhou apps Qoder/Qoder IDE, comando qoder e leitura real em ~/.qoder/projects (nesta maquina o transcript registra usage zerado: 0 eventos e o valor correto da fonte); mimo ganhou o app Xiaomi MiMo AI. MiMo desktop e Electron sem banco de tokens legivel: deteccao de instalacao apenas.
 - scanForTools no menu Grafico (Procurar ferramentas instaladas): marca pendingDetectionRefresh e recarrega por stamps, sem consulta remota; bootstrap e refreshFromDisk semeiam paineis apos a deteccao completar (seed pos-deteccao), para ferramenta descoberta entrar nos paineis na propria passada.
-- Novo painel Barras verticais por modelo (ChartKind.modelsVertical): mesma agregacao de modelos (variantes do mesmo nome somadas por normalizedModel; familias distintas como flash nunca agrupadas), cor theme.accent, toggle Log.
+- Novo painel Barras verticais por modelo (ChartKind.modelsVertical): mesma agregacao de modelos (variantes do mesmo nome somadas por normalizedModel; familias distintas como flash nunca agrupadas), toggle Log.
 - pinnedModels por painel (ChartPanel, persistido): modelos fixados entram em modelBars/modelBuckets mesmo abaixo do corte de 1% ou do limite; menu Adicionar modelo lista o levantamento completo (allModelStats) com acao Fixar e solta qualquer fixado, inclusive sem evento no periodo. Cache de agregacao inclui os fixados na chave (separador fora do alfabeto de nomes). Painel de modelo nao mostra seletor de Cores (nao tinha efeito).
 - Revisao externa read-only do diff (Devin CLI) em 2026-09-24: 3 achados P2 (reancoragem, leitura do Qoder, corrida deteccao/seed) corrigidos no mesmo round, alem dos P3 aceitos (ordem do menu, 24 h fixas, log de raw desconhecido, plural do heatmap, comandos qoder, guard de usesModels). Relatorio: [VALIDACAO_0.36.md](VALIDACAO_0.36.md).
 

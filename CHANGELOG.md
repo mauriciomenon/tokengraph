@@ -3,6 +3,14 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.38.0] - 2026-09-24
+
+### Corrigido
+
+- Painel Barras verticais por modelo: rótulos do eixo X na fonte padrão dos demais gráficos (antes encolhiam demais, mesmo com espaço de sobra) e cada barra com a sua cor, pela mesma mecânica de cor por modelo de Linhas por modelo e Tokens por modelo.
+
+Validação: [relatorio 0.38](docs/VALIDACAO_0.38.md).
+
 ## [0.37.0] - 2026-09-24
 
 ### Adicionado
