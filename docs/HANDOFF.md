@@ -210,6 +210,13 @@ open TokenGraph.app
 - Correspondencias de bundles devem respeitar a identidade da ferramenta; nao inferir instalacao de CLI apenas pelo nome parecido de outro aplicativo.
 - Relatorio: [VALIDACAO_0.27.md](VALIDACAO_0.27.md).
 
+## Escala cheia e degradê do zero 0.41
+
+- Plot do painel Barras verticais por modelo usa maxHeight infinita: a maior barra preenche a area disponivel, com o respiro do dominio (max*1.1) apenas para o chip do valor.
+- Capsula do painel Barras por modelo e relativa ao maior modelo do periodo (nao ao TOTAL; o percentual do texto segue do TOTAL).
+- Degrade: cor pura na ponta do valor e tom escuro no zero, nos dois sentidos (vertical: topo puro, base escura; horizontal: inicio escuro, ponta pura).
+- Relatorio: [VALIDACAO_0.41.md](VALIDACAO_0.41.md).
+
 ## Valor do modelo acima da barra 0.40
 
 - O valor do painel Barras verticais por modelo fica ACIMA do topo da barra (annotation position .top), em chip na cor do modelo com texto branco; nunca overlay dentro da barra, que em barras baixas colidia com os rotulos do eixo X.

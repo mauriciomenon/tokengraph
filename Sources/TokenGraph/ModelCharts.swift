@@ -36,11 +36,18 @@ struct ModelBarChart: View {
                         }
                         .font(.caption)
                         GeometryReader { geo in
+                            // Capsula relativa ao maior modelo do periodo: a
+                            // linha do topo preenche a largura, sem sobrar
+                            // mais da metade como acontecia com o TOTAL de
+                            // denominador (o percentual do texto segue do TOTAL).
+                            let reference = max(rows.first?.tokens ?? 0, 1)
                             let fraction = panel.logScale
-                                ? log1p(Double(row.tokens)) / log1p(Double(max(total, 1)))
-                                : Double(row.tokens) / Double(max(total, 1))
+                                ? log1p(Double(row.tokens)) / log1p(Double(reference))
+                                : Double(row.tokens) / Double(reference)
                             Capsule().fill(Palette.modelColor(for: row.name).opacity(0.12))
-                            Capsule().fill(Palette.modelGradient(for: row.name, from: .leading, to: .trailing))
+                            // Degradê do tom escuro no zero para a cor pura na
+                            // ponta do valor.
+                            Capsule().fill(Palette.modelGradient(for: row.name, from: .trailing, to: .leading))
                                 .frame(width: geo.size.width * min(1, max(0, fraction)))
                         }
                         .frame(height: 7)
@@ -332,7 +339,7 @@ struct VerticalModelBarChart: View {
                     }
                 }
                 .chartPlotStyle { plot in
-                    plot.frame(maxWidth: .infinity, minHeight: 260)
+                    plot.frame(maxWidth: .infinity, minHeight: 260, maxHeight: .infinity)
                 }
                 // Linha de respiro entre os rotulos do eixo e a legenda; a
                 // legenda manual usa as mesmas cores por modelo das barras.

@@ -3,6 +3,16 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.41.0] - 2026-09-24
+
+### Corrigido
+
+- Barras verticais por modelo: o gráfico ocupa toda a altura disponível do painel; antes o plot tinha altura fixa e a maior barra preenchia menos da metade da área visível.
+- Barras por modelo: a cápsula passa a ser relativa ao maior modelo do período (a linha do topo preenche a largura; antes usava o TOTAL como denominador e ficava em menos da metade). O percentual do texto continua relativo ao TOTAL.
+- Degradê da cápsula horizontal invertido: tom escuro no zero e cor pura na ponta do valor, demarcando a transição; o vertical mantém a cor pura no topo do valor e o escuro no zero.
+
+Validação: [relatorio 0.41](docs/VALIDACAO_0.41.md).
+
 ## [0.40.0] - 2026-09-24
 
 ### Corrigido
