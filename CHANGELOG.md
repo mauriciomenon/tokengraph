@@ -3,6 +3,25 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.42.0] - 2026-09-24
+
+### Adicionado
+
+- Botão de seta para cima ao lado do X no cabeçalho de cada painel: move o gráfico uma posição para cima, com Desfazer; no primeiro painel o botão fica desativado.
+
+### Corrigido
+
+- Cores por modelo: paleta com famílias de matiz bem separadas e desempate de vizinhança; colunas vizinhas não recebem mais tons quase iguais nos gráficos de barras por modelo, e o vertical e o horizontal mantêm as mesmas cores entre si.
+- Cores por ferramenta nos gráficos de séries (Linha, Barras e Barras por ferramenta): ferramentas vizinhas com cores configuradas quase iguais recebem uma variante de luminosidade do próprio tom, preservando o matiz escolhido; o cartão de hover acompanha a cor exibida.
+- Barras por modelo: o texto de valor fica sempre em uma linha, com espaço de guarda entre o nome do modelo e o valor; o espaçamento entre as linhas do bloco permanece o mesmo.
+- Barras verticais por modelo: espaço de guarda no domínio do gráfico para o chip de valor não encostar na linha de seletores, tanto em escala linear quanto logarítmica.
+
+### Alterado
+
+- Barras verticais por modelo passam a abrir com a escala Log marcada por padrão; painéis já existentes recebem a mudança uma única vez e escolhas posteriores do usuário são preservadas.
+
+Validação: [relatório 0.42](docs/VALIDACAO_0.42.md).
+
 ## [0.41.0] - 2026-09-24
 
 ### Corrigido

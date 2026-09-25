@@ -357,6 +357,7 @@ public extension ChartPanel {
                 tools: present,
                 colorMode: settings.defaultColorMode,
                 bestFit: settings.defaultBestFit,
+                logScale: kind == .modelsVertical,
                 hideZeroTools: settings.hideZeroTools
             )
         }

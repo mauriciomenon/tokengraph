@@ -202,6 +202,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var panelLayout: PanelLayout?
     /// Origens extras indicadas pelo usuario na janela de ferramentas.
     public var customSources: [CustomSource]
+    /// Migracao unica da 0.42: liga Log nos paineis verticais ja existentes.
+    public var migratedVerticalLog: Bool
 
     public init(
         theme: AppTheme = .system,
@@ -219,7 +221,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         enabledTools: [String] = [],
         hideZeroTools: Bool = true,
         panelLayout: PanelLayout? = nil,
-        customSources: [CustomSource] = []
+        customSources: [CustomSource] = [],
+        migratedVerticalLog: Bool = false
     ) {
         self.theme = theme
         self.collections = collections.isEmpty ? [ColorCollection.factoryDefaults()] : collections
@@ -237,6 +240,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.hideZeroTools = hideZeroTools
         self.panelLayout = panelLayout
         self.customSources = customSources
+        self.migratedVerticalLog = migratedVerticalLog
         if !self.collections.contains(where: { $0.id == self.activeCollectionID }) {
             self.activeCollectionID = self.collections[0].id
         }
@@ -266,6 +270,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         hideZeroTools = try container.decodeIfPresent(Bool.self, forKey: .hideZeroTools) ?? true
         panelLayout = try container.decodeIfPresent(PanelLayout.self, forKey: .panelLayout)
         customSources = try container.decodeIfPresent([CustomSource].self, forKey: .customSources) ?? []
+        migratedVerticalLog = try container.decodeIfPresent(Bool.self, forKey: .migratedVerticalLog) ?? false
         if !collections.contains(where: { $0.id == activeCollectionID }) {
             activeCollectionID = collections[0].id
         }

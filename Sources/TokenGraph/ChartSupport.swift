@@ -82,19 +82,29 @@ struct ToolHoverCard: View {
     var body: some View {
         let rows = points.filter { $0.date == date && $0.tokens > 0 }
         let dayTotal = rows.reduce(0) { $0 + $1.tokens }
+        // Mesma resolucao de cores do grafico: o circulo acompanha a
+        // variante de luminosidade quando ha desempate de vizinhanca.
+        let resolvedColors = Palette.distinctSeriesColors(
+            for: tools, mode: colorMode, settings: settings, scheme: scheme
+        )
         VStack(alignment: .leading, spacing: 3) {
             Text(Aggregation.hoverLabel(date, range: range))
                 .font(.caption2.weight(.semibold))
             ForEach(rows) { point in
                 HStack(spacing: 6) {
                     Circle()
-                        .fill(Palette.seriesColor(
-                            for: point.tool,
-                            index: tools.firstIndex(of: point.tool) ?? 0,
-                            mode: colorMode,
-                            settings: settings,
-                            scheme: scheme
-                        ))
+                        .fill(
+                            resolvedColors[
+                                tools.firstIndex(of: point.tool).map { min($0, resolvedColors.count - 1) }
+                                    ?? max(0, resolvedColors.count - 1)
+                            ] ?? Palette.seriesColor(
+                                for: point.tool,
+                                index: 0,
+                                mode: colorMode,
+                                settings: settings,
+                                scheme: scheme
+                            )
+                        )
                         .frame(width: 7, height: 7)
                     Text(point.tool.title)
                         .font(.caption2)
@@ -131,6 +141,19 @@ func chartYDomain(_ maxValue: Int, log: Bool) -> ClosedRange<Double> {
 }
 
 /// Em escala log, 0 vira 1 (chão do domínio); em linear permanece 0.
+
+/// Dominio Y do grafico vertical por modelo com guarda para o chip de valor:
+/// a maior barra ocupa no maximo ~87% da altura em linear e em log (na
+/// escala log a folga e resolvida no espaco dos logaritmos, nao
+/// multiplicando o teto).
+func verticalValueDomain(_ maxValue: Int, log isLog: Bool) -> ClosedRange<Double> {
+    let peak = Double(max(maxValue, 1))
+    if isLog {
+        let upper = max(exp(log(peak) / 0.87), peak * 2, 10)
+        return 1...upper
+    }
+    return 0...(peak * 1.15)
+}
 func chartYValue(_ tokens: Int, log: Bool) -> Double {
     log ? Double(max(tokens, 1)) : Double(tokens)
 }

@@ -119,10 +119,21 @@ public final class UsageStore {
             // Layout personalizado persistido: restaura exatamente o que a
             // sessao anterior deixou, inclusive paineis fechados, e impede a
             // resemeadura no bootstrap.
-            panels = layout.panels
-            closedPanels = layout.closedPanels
-            knownAvailableTools = layout.knownAvailableTools.isEmpty
-                ? Set(ToolID.allCases) : layout.knownAvailableTools
+            var restored = layout
+            if !self.settings.migratedVerticalLog {
+                // Migracao unica da 0.42: paineis verticais existentes abrem
+                // com Log ligado; toggles posteriores do usuario persistem.
+                self.settings.migratedVerticalLog = true
+                for index in restored.panels.indices where restored.panels[index].kind == .modelsVertical {
+                    restored.panels[index].logScale = true
+                }
+                self.settings.panelLayout = restored
+                if persistSettings { try? SettingsStore.save(self.settings) }
+            }
+            panels = restored.panels
+            closedPanels = restored.closedPanels
+            knownAvailableTools = restored.knownAvailableTools.isEmpty
+                ? Set(ToolID.allCases) : restored.knownAvailableTools
             userChangedPanels = true
             didSeedPanels = true
         } else {

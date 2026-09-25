@@ -327,3 +327,21 @@ extension StoreIntegrityTests {
         #expect(store.lastError?.contains("verificar fontes") == true)
     }
 }
+
+extension StoreIntegrityTests {
+    @Test @MainActor func moverPainelParaCimaTrocaComAnteriorENaoFazNadaNoPrimeiro() {
+        let store = UsageStore(settings: AppSettings())
+        let original = store.panels.map(\.id)
+        #expect(original.count >= 2)
+        guard original.count >= 2 else { return }
+        store.movePanelUp(original[1])
+        #expect(store.panels.map(\.id) == [original[1], original[0]] + Array(original.dropFirst(2)))
+        store.movePanelUp(original[1])
+        #expect(store.panels.first?.id == original[1])
+        // No primeiro painel a seta nao faz nada.
+        let antesDoPrimeiro = store.panels.map(\.id)
+        store.movePanelUp(original[1])
+        #expect(store.panels.map(\.id) == antesDoPrimeiro)
+        #expect(store.canUndo)
+    }
+}

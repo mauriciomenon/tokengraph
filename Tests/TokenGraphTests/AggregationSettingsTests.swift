@@ -176,3 +176,53 @@ extension AggregationTests {
         #expect(SQLiteError.prepare("no such table").errorDescription?.contains("no such table") == true)
     }
 }
+
+extension AggregationTests {
+    @Test func defaultLayoutTicksLogOnlyOnVerticalModelChart() {
+        let panels = ChartPanel.defaultLayout(available: [.codex])
+        let vertical = panels.first { $0.kind == .modelsVertical }
+        #expect(vertical?.logScale == true)
+        for panel in panels where panel.kind != .modelsVertical {
+            #expect(panel.logScale == false)
+        }
+    }
+
+    @Test @MainActor func addedVerticalPanelStartsWithLogTicked() {
+        let store = UsageStore(settings: AppSettings())
+        store.addPanel(kind: .modelsVertical)
+        let addedID = store.lastAddedPanelID
+        #expect(store.panels.first { $0.id == addedID }?.logScale == true)
+        store.addPanel(kind: .line)
+        let lineID = store.lastAddedPanelID
+        #expect(store.panels.first { $0.id == lineID }?.logScale == false)
+    }
+
+    @Test @MainActor func verticalLogMigrationTicksExistingPanelsOnce() {
+        var settings = AppSettings()
+        settings.panelLayout = PanelLayout(
+            panels: [
+                ChartPanel(title: "Linha", kind: .line, tools: [.codex], colorMode: .brand),
+                ChartPanel(title: "Vertical", kind: .modelsVertical, tools: [.codex], colorMode: .brand)
+            ],
+            closedPanels: [],
+            knownAvailableTools: [.codex]
+        )
+        let store = UsageStore(settings: settings)
+        #expect(store.panels.first { $0.kind == .modelsVertical }?.logScale == true)
+        #expect(store.panels.first { $0.kind == .line }?.logScale == false)
+        #expect(store.settings.migratedVerticalLog == true)
+        #expect(store.settings.panelLayout?.panels.first { $0.kind == .modelsVertical }?.logScale == true)
+
+        // Depois da migracao, o toggle do usuario e respeitado em releituras.
+        var unticked = store.settings
+        var layout = unticked.panelLayout ?? PanelLayout(panels: [], closedPanels: [], knownAvailableTools: [])
+        layout.panels = layout.panels.map { panel in
+            var panel = panel
+            if panel.kind == .modelsVertical { panel.logScale = false }
+            return panel
+        }
+        unticked.panelLayout = layout
+        let reloaded = UsageStore(settings: unticked)
+        #expect(reloaded.panels.first { $0.kind == .modelsVertical }?.logScale == false)
+    }
+}

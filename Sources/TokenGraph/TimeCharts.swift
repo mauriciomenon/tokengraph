@@ -59,12 +59,12 @@ struct SeriesChart: View {
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
             }
         }
-        .chartForegroundStyleScale(domain: tools.map(\.title), range: tools.enumerated().map { index, tool in
-            Palette.seriesColor(
-                for: tool, index: index, mode: panel.colorMode,
-                settings: store.settings, scheme: colorScheme
+        .chartForegroundStyleScale(
+            domain: tools.map(\.title),
+            range: Palette.distinctSeriesColors(
+                for: tools, mode: panel.colorMode, settings: store.settings, scheme: colorScheme
             )
-        })
+        )
         .chartYScale(
             domain: chartYDomain((points.map(\.tokens).max() ?? 0), log: panel.logScale),
             type: panel.logScale ? .log : .linear
@@ -205,12 +205,12 @@ struct StackedToolChart: View {
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
             }
         }
-        .chartForegroundStyleScale(domain: tools.map(\.title), range: tools.enumerated().map { index, tool in
-            Palette.seriesColor(
-                for: tool, index: index, mode: panel.colorMode,
-                settings: store.settings, scheme: colorScheme
+        .chartForegroundStyleScale(
+            domain: tools.map(\.title),
+            range: Palette.distinctSeriesColors(
+                for: tools, mode: panel.colorMode, settings: store.settings, scheme: colorScheme
             )
-        })
+        )
         .chartYScale(
             domain: chartYDomain(
                 panel.logScale ? (points.map(\.tokens).max() ?? 0) : maxDailySum(points),

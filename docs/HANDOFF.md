@@ -210,6 +210,16 @@ open TokenGraph.app
 - Correspondencias de bundles devem respeitar a identidade da ferramenta; nao inferir instalacao de CLI apenas pelo nome parecido de outro aplicativo.
 - Relatorio: [VALIDACAO_0.27.md](VALIDACAO_0.27.md).
 
+## Guardas de texto, cores vizinhas distintas e ordem de paineis 0.42
+
+- Barras por modelo (horizontal): o texto `valor | percentual` fica em linha unica (`fixedSize` + `lineLimit(1)`), com guarda (`Spacer(minLength: 12)`) entre nome e valor; o espacamento entre as linhas do bloco NAO muda (spacing 4 preservado por pedido do usuario).
+- Vertical por modelo: dominio proprio `verticalValueDomain` (ChartSupport.swift); a maior barra ocupa ~87% da altura em linear E em log. Em log a folga tem que ser resolvida no espaco dos logaritmos (`exp(log(pico)/0.87)`); multiplicar o teto nao resolve porque log comprime o ganho relativo.
+- Log default no vertical: `addPanel` e `defaultLayout` criam paineis `.modelsVertical` com `logScale: true`; migracao unica via `settings.migratedVerticalLog` ticka paineis verticais existentes no primeiro carregamento e persiste flag + layout; releituras respeitam o toggle do usuario.
+- Cores por modelo: `modelHexes` refeita com 12 matizes separados (minimo ~53 de distancia RGB entre pares) e `Palette.distinctHexes(for:)` desempata na ordem de exibicao (janela de 3 vizinhos, distancia RGB < 72 gera troca por candidato derivado do nome com sal). Horizontal, vertical, legenda e chip usam o mesmo mapa: mesma ordem de exibicao => mesmas cores nos dois graficos.
+- Cores por ferramenta: `Palette.distinctToolHexes`/`distinctSeriesColors` aplicam variantes de luminosidade (fatores 0.3/-0.3/0.5/-0.5/0.65/-0.65, escolhendo a mais distante dos vizinhos recentes) do tom configurado pelo usuario quando vizinhos ficam a menos de 72; usadas por SeriesChart, StackedToolChart e ToolHoverCard (mesma ordem alfabetica de ferramentas nos tres).
+- Seta para cima ao lado do X no cabecalho: `movePanelUp` com undo e persistencia do layout; no primeiro painel o botao fica desativado e com opacidade 0.3.
+- Relatorio: [VALIDACAO_0.42.md](VALIDACAO_0.42.md).
+
 ## Escala cheia e degradê do zero 0.41
 
 - Plot do painel Barras verticais por modelo usa maxHeight infinita: a maior barra preenche a area disponivel, com o respiro do dominio (max*1.1) apenas para o chip do valor.

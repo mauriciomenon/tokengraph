@@ -28,10 +28,19 @@ extension UsageStore {
             tools: tools,
             colorMode: settings.defaultColorMode,
             bestFit: settings.defaultBestFit,
+            logScale: resolvedKind == .modelsVertical,
             hideZeroTools: settings.hideZeroTools
         )
         panels.append(panel)
         lastAddedPanelID = panel.id
+        persistPanelLayout()
+    }
+
+    public func movePanelUp(_ id: UUID) {
+        guard let index = panels.firstIndex(where: { $0.id == id }), index > 0 else { return }
+        userChangedPanels = true
+        pushUndo()
+        panels.swapAt(index, index - 1)
         persistPanelLayout()
     }
 

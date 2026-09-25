@@ -58,6 +58,15 @@ struct PanelCard: View {
                 .fixedSize()
                 .help("Exportar ou excluir apenas a configuracao do painel")
                 Button {
+                    store.movePanelUp(panel.id)
+                } label: {
+                    Image(systemName: "arrow.up")
+                }
+                .buttonStyle(.borderless)
+                .disabled(store.panels.first?.id == panel.id)
+                .opacity(store.panels.first?.id == panel.id ? 0.3 : 1)
+                .help("Mover grafico para cima")
+                Button {
                     store.closePanel(panel.id)
                 } label: {
                     Image(systemName: "xmark")

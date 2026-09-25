@@ -14,6 +14,7 @@ struct ModelBarChart: View {
         let total = store.totals(range: range, tools: tools).total
         let shown = rows.reduce(0) { $0 + $1.tokens }
         let others = max(0, total - shown)
+        let hexByModel = Palette.distinctHexes(for: rows.map(\.name))
         VStack(alignment: .leading, spacing: 10) {
             Text("""
                 Modelos exibidos: \(TokenFormat.percent(shown, of: total)) do TOTAL | Outros: \
@@ -30,9 +31,11 @@ struct ModelBarChart: View {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
                             Text(row.name).lineLimit(1).truncationMode(.middle)
-                            Spacer(minLength: 8)
+                            Spacer(minLength: 12)
                             Text("\(compact(row.tokens)) | \(TokenFormat.percent(row.tokens, of: total))")
                                 .monospacedDigit()
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
                         .font(.caption)
                         GeometryReader { geo in
@@ -44,10 +47,16 @@ struct ModelBarChart: View {
                             let fraction = panel.logScale
                                 ? log1p(Double(row.tokens)) / log1p(Double(reference))
                                 : Double(row.tokens) / Double(reference)
-                            Capsule().fill(Palette.modelColor(for: row.name).opacity(0.12))
+                            Capsule().fill(Color(hex: hexByModel[row.name] ?? Palette.fallbackModelHex).opacity(0.12))
                             // Degradê do tom escuro no zero para a cor pura na
                             // ponta do valor.
-                            Capsule().fill(Palette.modelGradient(for: row.name, from: .trailing, to: .leading))
+                            Capsule().fill(
+                                Palette.modelGradient(
+                                    hex: hexByModel[row.name] ?? Palette.fallbackModelHex,
+                                    from: .trailing,
+                                    to: .leading
+                                )
+                            )
                                 .frame(width: geo.size.width * min(1, max(0, fraction)))
                         }
                         .frame(height: 7)
@@ -294,6 +303,7 @@ struct VerticalModelBarChart: View {
                 .frame(maxWidth: .infinity, minHeight: 240, alignment: .leading)
         } else {
             let maxValue = rows.map(\.tokens).max() ?? 0
+            let hexByModel = Palette.distinctHexes(for: rows.map(\.name))
             VStack(alignment: .leading, spacing: 14) {
                 Chart(rows, id: \.name) { row in
                     // Degrade do tom base no topo para a versao escurecida em
@@ -304,9 +314,11 @@ struct VerticalModelBarChart: View {
                             yStart: .value("Base", 1.0),
                             yEnd: .value("Tokens", chartYValue(row.tokens, log: true))
                         )
-                        .foregroundStyle(Palette.modelGradient(for: row.name))
+                        .foregroundStyle(
+                            Palette.modelGradient(hex: hexByModel[row.name] ?? Palette.fallbackModelHex)
+                        )
                         .annotation(position: .top, alignment: .center) {
-                            valueLabel(row.tokens, model: row.name)
+                            valueLabel(row.tokens, hex: hexByModel[row.name] ?? Palette.fallbackModelHex)
                         }
                         .cornerRadius(3)
                     } else {
@@ -314,16 +326,18 @@ struct VerticalModelBarChart: View {
                             x: .value("Modelo", row.name),
                             y: .value("Tokens", row.tokens)
                         )
-                        .foregroundStyle(Palette.modelGradient(for: row.name))
+                        .foregroundStyle(
+                            Palette.modelGradient(hex: hexByModel[row.name] ?? Palette.fallbackModelHex)
+                        )
                         .annotation(position: .top, alignment: .center) {
-                            valueLabel(row.tokens, model: row.name)
+                            valueLabel(row.tokens, hex: hexByModel[row.name] ?? Palette.fallbackModelHex)
                         }
                         .cornerRadius(3)
                     }
                 }
                 .chartLegend(.hidden)
                 .chartYScale(
-                    domain: chartYDomain(maxValue, log: panel.logScale),
+                    domain: verticalValueDomain(maxValue, log: panel.logScale),
                     type: panel.logScale ? .log : .linear
                 )
                 .chartYAxis {
@@ -348,7 +362,7 @@ struct VerticalModelBarChart: View {
                         ForEach(rows, id: \.name) { row in
                             HStack(spacing: 5) {
                                 Circle()
-                                    .fill(Palette.modelColor(for: row.name))
+                                    .fill(Color(hex: hexByModel[row.name] ?? Palette.fallbackModelHex))
                                     .frame(width: 9, height: 9)
                                 Text(row.name)
                                     .font(.caption)
@@ -364,14 +378,14 @@ struct VerticalModelBarChart: View {
     /// Valor acima do topo da barra, em chip na cor do modelo: texto branco
     /// legivel fora da barra, em qualquer tema, sem encostar no eixo quando a
     /// barra e baixa.
-    private func valueLabel(_ tokens: Int, model: String) -> some View {
+    private func valueLabel(_ tokens: Int, hex: UInt32) -> some View {
         Text(compact(tokens))
             .font(.caption2.monospacedDigit().weight(.semibold))
             .foregroundStyle(.white)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
             .background(
-                Capsule().fill(Palette.modelColor(for: model).opacity(0.9))
+                Capsule().fill(Color(hex: hex).opacity(0.9))
             )
             .help("\(tokens.formatted()) tokens")
     }
