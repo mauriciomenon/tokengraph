@@ -138,9 +138,11 @@ struct HeatmapView: View {
     private func modelInsights(_ info: HeatmapInsights) -> some View {
         HStack(alignment: .top, spacing: 24) {
             insightModelsBlock("Mais usados", info.topModels)
-            insightModelsBlock(
-                "Uso recente (\(info.recentWindowDays == 1 ? "1 dia" : "\(info.recentWindowDays) dias)")",
-                info.recentModels)
+            if !info.recentIsRedundant {
+                insightModelsBlock(
+                    "Uso recente (\(info.recentWindowDays == 1 ? "1 dia" : "\(info.recentWindowDays) dias)")",
+                    info.recentModels)
+            }
         }
     }
 

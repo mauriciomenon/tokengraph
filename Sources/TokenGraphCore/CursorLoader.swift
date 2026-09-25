@@ -26,6 +26,14 @@ enum CursorLoader {
         return try fetchCSV(token: token)
     }
 
+    /// Sessao sem proxy: conexao direta, imune a travar na resolucao de
+    /// PAC/WPAD do sistema quando o host wpad nao resolve.
+    private static let directSession: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.connectionProxyDictionary = [:]
+        return URLSession(configuration: configuration)
+    }()
+
     private static func fetchCSV(token: String) throws -> Export {
         let url = URL(string: "https://cursor.com/api/dashboard/export-usage-events-csv?strategy=tokens")!
         var attempts: [[String: String]] = []
@@ -34,30 +42,38 @@ enum CursorLoader {
         }
         attempts.append(["Authorization": "Bearer \(token)"])
         attempts.append(["Cookie": "WorkosCursorSessionToken=\(token)"])
-        let deadline = DispatchTime.now() + .seconds(30)
+        // Direta primeiro (caminho comum); a sessao do sistema entra como
+        // fallback para redes que exigem proxy para alcancar o dominio.
+        // Prazo por tentativa de 10s deixa a passada direta consumir no
+        // maximo 30s dos 45s totais, preservando janela para o fallback.
+        let sessions = [directSession, URLSession.shared]
+        let deadline = DispatchTime.now() + .seconds(45)
         var last = "sem resposta"
-        for headers in attempts {
-            guard DispatchTime.now() < deadline else { break }
-            var request = URLRequest(url: url, timeoutInterval: 15)
-            request.setValue("text/csv", forHTTPHeaderField: "Accept")
-            for (key, value) in headers { request.setValue(value, forHTTPHeaderField: key) }
-            let result = FetchBox()
-            let semaphore = DispatchSemaphore(value: 0)
-            let task = URLSession.shared.dataTask(with: request) { body, response, error in
-                result.data = body
-                result.response = response
-                result.error = error
-                semaphore.signal()
+        outer: for session in sessions {
+            for headers in attempts {
+                guard DispatchTime.now() < deadline else { break outer }
+                var request = URLRequest(url: url, timeoutInterval: 10)
+                request.setValue("text/csv", forHTTPHeaderField: "Accept")
+                for (key, value) in headers { request.setValue(value, forHTTPHeaderField: key) }
+                let result = FetchBox()
+                let semaphore = DispatchSemaphore(value: 0)
+                let task = session.dataTask(with: request) { body, response, error in
+                    result.data = body
+                    result.response = response
+                    result.error = error
+                    semaphore.signal()
+                }
+                task.resume()
+                guard semaphore.wait(timeout: deadline) == .success else {
+                    task.cancel()
+                    last = "excedeu o tempo limite"
+                    continue
+                }
+                if let error = result.error { last = error.localizedDescription; continue }
+                do {
+                    return try validatedExport(data: result.data, response: result.response)
+                } catch { last = error.localizedDescription }
             }
-            task.resume()
-            guard semaphore.wait(timeout: deadline) == .success else {
-                task.cancel()
-                throw LoaderError.message("Cursor: exportacao excedeu 30 segundos")
-            }
-            if let error = result.error { last = error.localizedDescription; continue }
-            do {
-                return try validatedExport(data: result.data, response: result.response)
-            } catch { last = error.localizedDescription }
         }
         throw LoaderError.message("Falha ao exportar CSV do Cursor: \(last)")
     }

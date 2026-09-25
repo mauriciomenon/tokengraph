@@ -99,6 +99,15 @@ public enum AppTheme: String, CaseIterable, Identifiable, Codable, Equatable, Se
         }
     }
 
+    /// Borda de cabelo ao redor do card do painel: linha fina de separacao
+    /// que acompanha o tema (branco translucido nos escuros, cinza nos claros).
+    public var cardBorder: Color {
+        switch self {
+        case .system: Color(nsColor: .separatorColor)
+        default: colorScheme == .light ? Color.black.opacity(0.10) : Color.white.opacity(0.14)
+        }
+    }
+
     public var text: Color {
         switch self {
         case .system: .primary

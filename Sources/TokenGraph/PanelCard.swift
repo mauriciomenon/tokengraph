@@ -105,6 +105,7 @@ struct PanelCard: View {
         }
         .padding(16)
         .background(RoundedRectangle(cornerRadius: 16).fill(store.settings.theme.card))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(store.settings.theme.cardBorder, lineWidth: 1))
     }
 
     private func edit<Value: Equatable>(_ keyPath: WritableKeyPath<ChartPanel, Value>) -> Binding<Value> {

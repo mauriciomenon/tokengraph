@@ -3,6 +3,17 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.44.0] - 2026-09-25
+
+### Adicionado
+
+- Borda de cabelo ao redor da unidade completa de cada painel (título, seletores e gráfico), em cinza claro discreto que acompanha o tema: cor de separador do sistema no tema automático, branco translucido nos temas escuros e cinza nos claros.
+
+### Corrigido
+
+- Cursor: a exportação de uso passa a tentar primeiro uma conexão direta, imune a travar na resolução de PAC/WPAD do sistema (host `wpad` sem resposta), com a sessão do sistema como fallback para redes que exigem proxy; prazo total de 45 s e 10 s por tentativa, garantindo janela para o fallback.
+- Insights do heatmap: a seção "Uso recente" fica oculta quando a janela recente cobre o período inteiro (por exemplo, em 1 semana), situação em que ela repetia a lista de "Mais usados" com os mesmos valores.
+
 ## [0.43.0] - 2026-09-25
 
 ### Corrigido

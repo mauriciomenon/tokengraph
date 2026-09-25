@@ -252,6 +252,36 @@ extension AggregationTests {
         }
     }
 
+    @Test func heatmapRecentRedundantQuandoJanelaCobreOPeriodo() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = calendar.date(from: DateComponents(year: 2026, month: 8, day: 30, hour: 12, minute: 15))!
+
+        // Semana: janela recente (7 dias) igual ao periodo inteiro; listas iguais.
+        let weekEnd = calendar.date(byAdding: .day, value: 7, to: start)!
+        let weekEvents = [
+            TokenEvent(date: start, tool: .codex, model: "alpha", input: 100, output: 0, total: 100),
+            TokenEvent(date: weekEnd, tool: .codex, model: "beta", input: 50, output: 0, total: 50),
+        ]
+        let weekInsights = Aggregation.insights(
+            events: weekEvents, range: start...weekEnd, tools: [.codex], now: weekEnd, calendar: calendar)
+        #expect(weekInsights.recentIsRedundant)
+
+        // Periodo longo: janela de 30 dias menor que o periodo; listas divergem.
+        let longEnd = calendar.date(byAdding: .day, value: 60, to: start)!
+        let longEvents = [
+            TokenEvent(date: start, tool: .codex, model: "antigo", input: 1000, output: 0, total: 1000),
+            TokenEvent(
+                date: calendar.date(byAdding: .day, value: 59, to: start)!,
+                tool: .codex, model: "novo", input: 100, output: 0, total: 100),
+        ]
+        let longInsights = Aggregation.insights(
+            events: longEvents, range: start...longEnd, tools: [.codex], now: longEnd, calendar: calendar)
+        #expect(!longInsights.recentIsRedundant)
+        #expect(longInsights.topModels.first?.name == "antigo")
+        #expect(longInsights.recentModels.first?.name == "novo")
+    }
+
     @Test func heatmapCivilColumnDatesStayAlignedAcrossDST() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "America/New_York")!

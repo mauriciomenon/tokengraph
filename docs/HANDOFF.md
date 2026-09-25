@@ -210,6 +210,14 @@ open TokenGraph.app
 - Correspondencias de bundles devem respeitar a identidade da ferramenta; nao inferir instalacao de CLI apenas pelo nome parecido de outro aplicativo.
 - Relatorio: [VALIDACAO_0.27.md](VALIDACAO_0.27.md).
 
+## Borda de cabelo nos paineis e export Cursor direta 0.44
+
+- PanelCard ganha overlay `strokeBorder(theme.cardBorder, lineWidth: 1)` sobre o card inteiro (cabecalho, seletores e grafico), por pedido do usuario: linha branca/cinza fina separando cada unidade.
+- `AppTheme.cardBorder` (Theme.swift) dirige a cor por tema: `separatorColor` do sistema no tema automatico; branco 14% nos temas escuros e preto 10% nos claros. Borda nao entra no PNG exportado (exportBody nao e o card).
+- CursorLoader: exportacao tenta primeiro `directSession` (URLSessionConfiguration.ephemeral com `connectionProxyDictionary = [:]`, conexao direta), depois `URLSession.shared` (proxy do sistema) como fallback; 3 variantes de cabecalho por sessao, 10 s por tentativa e 45 s de prazo total, para a passada direta nunca consumir sozinha o fallback. Motivo: WPAD/PAC ativo com host `wpad` insolvente travava todas as tentativas ate o prazo; direto confirma 200 em ~2 s.
+- Insights do heatmap: `HeatmapInsights.recentIsRedundant` (recentModels == topModels) esconde a secao "Uso recente" quando a janela recente cobre o periodo inteiro (sempre em periodos de ate 30 dias); antes as duas secoes exibiam listas identicas.
+- Relatorio: [VALIDACAO_0.44.md](VALIDACAO_0.44.md).
+
 ## Modelo efetivo por resposta do Devin 0.43
 
 - DevinLoader le `metadata.generation_model` de cada mensagem; `sessions.model` e apenas fallback. O seletor do Devin troca o modelo no meio da conversa SEM atualizar sessions.model, e o consumo inteiro ficava rotulado como o modelo de criacao da sessao (swe-2-high na pratica): 2.389 respostas e 456M de tokens re-rotulados no historico do usuario, incluindo claude-opus-5-5-medium e gemini-3-8-flash-medium.

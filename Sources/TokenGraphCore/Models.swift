@@ -277,6 +277,10 @@ public struct HeatmapInsights: Sendable, Equatable {
     public var mostUsed: ModelStat? { topModels.first }
     public var recentUsed: ModelStat? { recentModels.first }
 
+    /// Janela recente cobrindo o periodo inteiro reproduz a lista de mais
+    /// usados: exibir as duas secoes seria repeticao, nao informacao.
+    public var recentIsRedundant: Bool { recentModels == topModels }
+
     public init(
         topModels: [ModelStat] = [],
         recentModels: [ModelStat] = [],
