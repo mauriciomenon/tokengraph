@@ -3,6 +3,15 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.39.0] - 2026-09-24
+
+### Adicionado
+
+- Barras verticais por modelo: linha extra de respiro entre os rótulos do eixo e a legenda de cores, degradê em cada barra (tom base no topo, versão escurecida na base) e valor do modelo em texto branco no topo da coluna.
+- Paleta determinística por nome de modelo: o mesmo modelo tem a mesma cor em qualquer painel e sessão; o painel horizontal de barras por modelo passa a usar as mesmas cores, com o mesmo degradê no sentido da barra e o trilho da cápsula na cor do modelo.
+
+Validação: [relatorio 0.39](docs/VALIDACAO_0.39.md).
+
 ## [0.38.0] - 2026-09-24
 
 ### Corrigido

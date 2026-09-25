@@ -210,6 +210,13 @@ open TokenGraph.app
 - Correspondencias de bundles devem respeitar a identidade da ferramenta; nao inferir instalacao de CLI apenas pelo nome parecido de outro aplicativo.
 - Relatorio: [VALIDACAO_0.27.md](VALIDACAO_0.27.md).
 
+## Degrade, valor e legenda nos graficos de modelo 0.39
+
+- Paleta deterministica por nome de modelo em Palette.modelColor/modelGradient (hash estavel, 12 cores): mesmo modelo, mesma cor em qualquer painel; vertical e horizontal compartilham as cores.
+- Barra vertical: degrade do tom base no topo para a versao escurecida na base, valor compactado em branco no topo da coluna e legenda manual abaixo com linha extra de respiro entre o eixo e a legenda (legenda automatica desligada).
+- Barra horizontal: capsula com o mesmo degrade no sentido da barra e track na cor do modelo a 12%.
+- Relatorio: [VALIDACAO_0.39.md](VALIDACAO_0.39.md).
+
 ## Barras verticais com cor por modelo 0.38
 
 - O painel Barras verticais por modelo usa foregroundStyle(by: Modelo), a mesma mecanica de cor por modelo de Linhas por modelo e Tokens por modelo; rotulo do eixo X na fonte padrao dos demais graficos (nunca reduzir a fonte do rotulo para caber).

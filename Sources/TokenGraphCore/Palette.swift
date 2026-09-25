@@ -8,6 +8,39 @@ public enum Palette {
         return Color(hex: tool.defaultHex)
     }
 
+    /// Paleta deterministica por nome de modelo: o mesmo modelo recebe a
+    /// mesma cor em qualquer painel e sessao, independentemente da ordem em
+    /// que aparece, para vertical e horizontal baterem.
+    private static let modelHexes: [UInt32] = [
+        0x2563EB, 0xF97316, 0x16A34A, 0xDC2626, 0x9333EA, 0x0891B2,
+        0xCA8A04, 0xDB2777, 0x4F46E5, 0x059669, 0xB45309, 0x7C3AED
+    ]
+
+    private static func modelHex(for model: String) -> UInt32 {
+        var hash: UInt64 = 5381
+        for byte in model.utf8 {
+            hash = (hash << 5) &+ hash &+ UInt64(byte)
+        }
+        return modelHexes[Int(hash % UInt64(modelHexes.count))]
+    }
+
+    public static func modelColor(for model: String) -> Color {
+        Color(hex: modelHex(for: model))
+    }
+
+    /// Degradê da barra de modelo: tom base no comeco e versao escurecida no
+    /// fim; vertical usa top/bottom, a barra horizontal leading/trailing.
+    public static func modelGradient(
+        for model: String, from start: UnitPoint = .top, to end: UnitPoint = .bottom
+    ) -> LinearGradient {
+        let hex = modelHex(for: model)
+        func channel(_ shift: UInt32) -> Double {
+            Double(Int((hex >> shift) & 0xFF) * 55 / 100) / 255
+        }
+        let darker = Color(.sRGB, red: channel(16), green: channel(8), blue: channel(0))
+        return LinearGradient(colors: [Color(hex: hex), darker], startPoint: start, endPoint: end)
+    }
+
     public static func heatmapSteps(for tools: Set<ToolID>, mode: ColorMode, settings: AppSettings, scheme: ColorScheme)
         -> [Color] {
         switch mode {

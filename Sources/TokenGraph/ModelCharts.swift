@@ -39,8 +39,8 @@ struct ModelBarChart: View {
                             let fraction = panel.logScale
                                 ? log1p(Double(row.tokens)) / log1p(Double(max(total, 1)))
                                 : Double(row.tokens) / Double(max(total, 1))
-                            Capsule().fill(store.settings.theme.accent.opacity(0.1))
-                            Capsule().fill(store.settings.theme.accent)
+                            Capsule().fill(Palette.modelColor(for: row.name).opacity(0.12))
+                            Capsule().fill(Palette.modelGradient(for: row.name, from: .leading, to: .trailing))
                                 .frame(width: geo.size.width * min(1, max(0, fraction)))
                         }
                         .frame(height: 7)
@@ -287,46 +287,78 @@ struct VerticalModelBarChart: View {
                 .frame(maxWidth: .infinity, minHeight: 240, alignment: .leading)
         } else {
             let maxValue = rows.map(\.tokens).max() ?? 0
-            Chart(rows, id: \.name) { row in
-                // Cor por modelo, mesma mecanica de Linhas por modelo e
-                // Tokens por modelo; rotulo do eixo na fonte padrao dos
-                // demais graficos, sem reduzir.
-                if panel.logScale {
-                    BarMark(
-                        x: .value("Modelo", row.name),
-                        yStart: .value("Base", 1.0),
-                        yEnd: .value("Tokens", chartYValue(row.tokens, log: true))
-                    )
-                    .foregroundStyle(by: .value("Modelo", row.name))
-                    .cornerRadius(3)
-                } else {
-                    BarMark(
-                        x: .value("Modelo", row.name),
-                        y: .value("Tokens", row.tokens)
-                    )
-                    .foregroundStyle(by: .value("Modelo", row.name))
-                    .cornerRadius(3)
+            VStack(alignment: .leading, spacing: 14) {
+                Chart(rows, id: \.name) { row in
+                    // Degrade do tom base no topo para a versao escurecida em
+                    // baixo; valor do modelo em branco sobre o topo da barra.
+                    if panel.logScale {
+                        BarMark(
+                            x: .value("Modelo", row.name),
+                            yStart: .value("Base", 1.0),
+                            yEnd: .value("Tokens", chartYValue(row.tokens, log: true))
+                        )
+                        .foregroundStyle(Palette.modelGradient(for: row.name))
+                        .annotation(position: .overlay, alignment: .top) {
+                            valueLabel(row.tokens)
+                        }
+                        .cornerRadius(3)
+                    } else {
+                        BarMark(
+                            x: .value("Modelo", row.name),
+                            y: .value("Tokens", row.tokens)
+                        )
+                        .foregroundStyle(Palette.modelGradient(for: row.name))
+                        .annotation(position: .overlay, alignment: .top) {
+                            valueLabel(row.tokens)
+                        }
+                        .cornerRadius(3)
+                    }
                 }
-            }
-            .chartYScale(
-                domain: chartYDomain(maxValue, log: panel.logScale),
-                type: panel.logScale ? .log : .linear
-            )
-            .chartYAxis {
-                AxisMarks(position: .leading) { value in
-                    AxisGridLine()
-                    AxisTick()
-                    AxisValueLabel { peopleAxisText(value) }
+                .chartLegend(.hidden)
+                .chartYScale(
+                    domain: chartYDomain(maxValue, log: panel.logScale),
+                    type: panel.logScale ? .log : .linear
+                )
+                .chartYAxis {
+                    AxisMarks(position: .leading) { value in
+                        AxisGridLine()
+                        AxisTick()
+                        AxisValueLabel { peopleAxisText(value) }
+                    }
                 }
-            }
-            .chartXAxis {
-                AxisMarks { _ in
-                    AxisValueLabel()
+                .chartXAxis {
+                    AxisMarks { _ in
+                        AxisValueLabel()
+                    }
                 }
-            }
-            .chartPlotStyle { plot in
-                plot.frame(maxWidth: .infinity, minHeight: 260)
+                .chartPlotStyle { plot in
+                    plot.frame(maxWidth: .infinity, minHeight: 260)
+                }
+                // Linha de respiro entre os rotulos do eixo e a legenda; a
+                // legenda manual usa as mesmas cores por modelo das barras.
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 14) {
+                        ForEach(rows, id: \.name) { row in
+                            HStack(spacing: 5) {
+                                Circle()
+                                    .fill(Palette.modelColor(for: row.name))
+                                    .frame(width: 9, height: 9)
+                                Text(row.name)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
             }
         }
+    }
+
+    private func valueLabel(_ tokens: Int) -> some View {
+        Text(compact(tokens))
+            .font(.caption.monospacedDigit().weight(.semibold))
+            .foregroundStyle(.white)
+            .padding(.top, 3)
+            .help("\(tokens.formatted()) tokens")
     }
 }
