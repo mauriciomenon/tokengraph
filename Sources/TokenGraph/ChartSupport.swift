@@ -42,6 +42,22 @@ struct TimeHoverOverlay<Card: View>: ViewModifier {
                         let frame = geo[plotAnchor]
                         let width = min(300, geo.size.width)
                         let height = min(cardHeight, geo.size.height)
+                        // Card ao LADO da linha de hover (nunca sobre a barra):
+                        // a direita por padrao; sem espaco, vira para a
+                        // esquerda. Sempre dentro do plot, longe do eixo 0
+                        // (base) e do fim do grafico.
+                        let gap: CGFloat = 10
+                        let lineX = frame.minX + xPos
+                        let fitsRight = lineX + gap + width <= frame.maxX
+                        // A direita da linha por padrao; sem espaco, a
+                        // esquerda, sempre preso dentro do plot.
+                        let xCenter = fitsRight
+                            ? lineX + gap + width / 2
+                            : max(lineX - gap - width / 2, frame.minX + width / 2)
+                        let yCenter = min(
+                            frame.minY + gap + height / 2,
+                            geo.size.height - height / 2
+                        )
                         ScrollView {
                             card(hoverDate)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -49,10 +65,7 @@ struct TimeHoverOverlay<Card: View>: ViewModifier {
                         }
                         .frame(width: width, height: height)
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-                        .position(
-                            x: min(max(frame.minX + xPos, width / 2), geo.size.width - width / 2),
-                            y: min(frame.minY + height / 2, geo.size.height - height / 2)
-                        )
+                        .position(x: xCenter, y: yCenter)
                     }
                 }
                 .onContinuousHover { phase in
@@ -80,7 +93,13 @@ struct ToolHoverCard: View {
     var scheme: ColorScheme
 
     var body: some View {
-        let rows = points.filter { $0.date == date && $0.tokens > 0 }
+        // Card de hover na ordem de uso do dia: maior consumo primeiro, com
+        // desempate pelo nome da ferramenta.
+        let rows = points
+            .filter { $0.date == date && $0.tokens > 0 }
+            .sorted { lhs, rhs in
+                lhs.tokens != rhs.tokens ? lhs.tokens > rhs.tokens : lhs.tool.rawValue < rhs.tool.rawValue
+            }
         let dayTotal = rows.reduce(0) { $0 + $1.tokens }
         // Mesma resolucao de cores do grafico: o circulo acompanha a
         // variante de luminosidade quando ha desempate de vizinhanca.
@@ -91,28 +110,28 @@ struct ToolHoverCard: View {
             Text(Aggregation.hoverLabel(date, range: range))
                 .font(.caption2.weight(.semibold))
             ForEach(rows) { point in
+                let color = resolvedColors[
+                    tools.firstIndex(of: point.tool).map { min($0, resolvedColors.count - 1) }
+                        ?? max(0, resolvedColors.count - 1)
+                ] ?? Palette.seriesColor(
+                    for: point.tool,
+                    index: 0,
+                    mode: colorMode,
+                    settings: settings,
+                    scheme: scheme
+                )
                 HStack(spacing: 6) {
                     Circle()
-                        .fill(
-                            resolvedColors[
-                                tools.firstIndex(of: point.tool).map { min($0, resolvedColors.count - 1) }
-                                    ?? max(0, resolvedColors.count - 1)
-                            ] ?? Palette.seriesColor(
-                                for: point.tool,
-                                index: 0,
-                                mode: colorMode,
-                                settings: settings,
-                                scheme: scheme
-                            )
-                        )
+                        .fill(color)
                         .frame(width: 7, height: 7)
                     Text(point.tool.title)
                         .font(.caption2)
+                        .foregroundStyle(color)
                     Text(compact(point.tokens))
-                        .font(.caption2.monospacedDigit())
+                        .font(.caption2)
                     if showPercent, dayTotal > 0 {
                         Text(TokenFormat.percent(point.tokens, of: dayTotal))
-                            .font(.caption2.monospacedDigit())
+                            .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
                 }

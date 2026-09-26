@@ -210,6 +210,36 @@ open TokenGraph.app
 - Correspondencias de bundles devem respeitar a identidade da ferramenta; nao inferir instalacao de CLI apenas pelo nome parecido de outro aplicativo.
 - Relatorio: [VALIDACAO_0.27.md](VALIDACAO_0.27.md).
 
+## Cards de hover e segmentos por uso do dia 0.47
+
+- Criterio unico tambem DENTRO do dia: segmentos das barras empilhadas (ferramenta e modelo) e TODOS os cards de hover em ordem de uso do dia (tokens desc, desempate por nome), via `Aggregation.dayUsageOrder` (data e o criterio primario da serie temporal). Antes: segmentos e cards de ferramenta em ordem alfabetica (buckets ordena por rawValue); card do Linhas por modelo sem ordenacao. Card do empilhado por modelo ja era uso (o de referencia do usuario).
+- Nome da ferramenta/modelo no card colorido com a cor da serie (alem do circulo); valores e percentuais ficam neutros.
+- TimeHoverOverlay: card abre ao LADO da linha de hover (gap 10; direita por padrao, esquerda quando nao couber, preso dentro do plot), topo do gráfico com folga de 10, nao cobre a barra nem o eixo 0. Antes: card de 300pt CENTRALIZADO na linha de hover.
+- Validacao ao vivo (computer use, arvore de acessibilidade da janela real) e obrigatoria para TODOS os tipos de painel, nao so os visiveis na selecao corrente, a pedido explicito do usuario.
+- Relatorio: [VALIDACAO_0.47.md](VALIDACAO_0.47.md).
+
+## Legendas por ordem de uso 0.46
+
+- Toda legenda automatica agora em ordem de UTILIZACAO (tokens decrescente no periodo do painel): Linha, Barras por ferramenta, Empilhado por ferramenta (SeriesChart/StackedToolChart via dominio da `chartForegroundStyleScale` com cores recalculadas na ordem alfabetica e apenas reordenadas por titulo -> cor por ferramenta inalterada) e Linhas por modelo + Empilhado por modelo (dominio por `modelBars`, "Outros" no fim).
+- Model line/stacked ganharam escala explicita com `Palette.distinctHexes` por modelo: cor deterministica por modelo em qualquer painel, antes cores automaticas do Charts.
+- Barras por modelo (horizontal) e Barras verticais por modelo intocados por ordem explicita do usuario. Ordem de desenho das series (ForEach) e cards de hover tambem intocados.
+- Relatorio: [VALIDACAO_0.46.md](VALIDACAO_0.46.md).
+
+## Ordem de uso no grafico vertical de modelos 0.45
+
+- Barras verticais por modelo agora em ORDEM DE UTILIZACAO (tokens decrescente, igual ao painel horizontal): sem dominio explicito, o Swift Charts ordena eixo categorico ALFABETICAMENTE e ignorava a ordem dos dados. Fix: `chartXScale(domain: rows.map(\.name))` com `rows` direto de `modelBars`; legenda segue a mesma ordem.
+- Licao registrada a pedido do usuario: criterio de ordenacao de modelo e USO; cronologia so no eixo de tempo (linhas, acumulado, empilhados). Nao introduzir outra ordem sem pedido explicito.
+- Relatorio: [VALIDACAO_0.45.md](VALIDACAO_0.45.md).
+
+## Auditoria externa aplicada 0.48
+
+- Auditoria de bugs por agente externo foi VERIFICADA item a item antes de aplicar (2 confirmados, 2 refutados com prova, 2 com severidade derrubada): nunca aplicar findings de terceiros sem validar no codigo e no dado real.
+- #1: warning "Dados anteriores preservados" so quando `events.count > offset` (ha dado preservado); falha sem historico mostra so o erro. Teste `falhaSemDadoAnteriorNaoAlegaPreservacao`.
+- #6: aviso "Uso nao medido na fonte local" generalizado para todo o catch-all presente no disco (era hardcoded [.kimi, .cursorAgent]); cobre Claude Code Desktop (nao grava usage local, ver memoria claude-desktop-sem-usage-local) e Amp.
+- #8: withSnapshot reporta as duas falhas quando divergem (`SnapshotFallbackError`); falha identica preserva o erro original com o tipo (teste `withSnapshotReportaFalhaOriginalEFallback`).
+- REFUTADOS e arquivados: #2b (knownAvailableTools nasce com allCases em UsageStore.swift:135-136), #7 Hermes (sessao EXCLUI task usage: s.input == soma das task-vazias; nao subtrair task-filled e correto), Amp "dado em ~/.config/amp" (so plugins/ vazio), Kilo loader (kilo.db schema estilo OpenCode obtido, mas 0 linhas de mensagem — guardado para quando houver dado).
+- Relatorio: [VALIDACAO_0.48.md](VALIDACAO_0.48.md).
+
 ## Borda de cabelo nos paineis e export Cursor direta 0.44
 
 - PanelCard ganha overlay `strokeBorder(theme.cardBorder, lineWidth: 1)` sobre o card inteiro (cabecalho, seletores e grafico), por pedido do usuario: linha branca/cinza fina separando cada unidade.

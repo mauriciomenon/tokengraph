@@ -90,6 +90,14 @@ struct ModelLineChart: View {
         } else {
             let dense = points
             let denseByModel = Dictionary(grouping: dense, by: \.model)
+            // Legenda em ordem de uso, com a paleta deterministica por modelo
+            // (mesma familia dos paineis de barras por modelo).
+            let usageNames = store.modelBars(
+                range: range, tools: tools, limit: store.settings.modelBarLimit, pinned: panel.pinnedModels
+            ).map(\.name)
+            let orderedNames = usageNames.filter { denseByModel[$0] != nil }
+                + denseByModel.keys.filter { !usageNames.contains($0) }.sorted()
+            let hexByModel = Palette.distinctHexes(for: orderedNames)
             Chart {
                 ForEach(denseByModel.keys.sorted(), id: \.self) { model in
                     ForEach(denseByModel[model] ?? []) { point in
@@ -129,17 +137,25 @@ struct ModelLineChart: View {
                 }
             }
             .chartLegend(position: .bottom, alignment: .leading)
+            .chartForegroundStyleScale(
+                domain: orderedNames,
+                range: orderedNames.map { Color(hex: hexByModel[$0] ?? Palette.fallbackModelHex) }
+            )
             .chartPlotStyle { plot in
                 plot.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .modifier(TimeHoverOverlay(hoverDate: $hoverDate, dates: Array(Set(dense.map(\.date))).sorted()) { date in
-                modelDayCard(date: date, points: dense)
+                modelDayCard(date: date, points: dense, hexByModel: hexByModel)
             })
         }
     }
 
-    private func modelDayCard(date: Date, points: [ModelPoint]) -> some View {
-        let rows = points.filter { $0.date == date && $0.tokens > 0 }
+    private func modelDayCard(date: Date, points: [ModelPoint], hexByModel: [String: UInt32]) -> some View {
+        let rows = points
+            .filter { $0.date == date && $0.tokens > 0 }
+            .sorted { lhs, rhs in
+                lhs.tokens != rhs.tokens ? lhs.tokens > rhs.tokens : lhs.model < rhs.model
+            }
         let dayTotal = rows.reduce(0) { $0 + $1.tokens }
         return VStack(alignment: .leading, spacing: 3) {
             Text(Aggregation.hoverLabel(date, range: range))
@@ -148,11 +164,12 @@ struct ModelLineChart: View {
                 HStack(spacing: 6) {
                     Text(point.model)
                         .font(.caption2)
+                        .foregroundStyle(Color(hex: hexByModel[point.model] ?? Palette.fallbackModelHex))
                     Text(compact(point.tokens))
-                        .font(.caption2.monospacedDigit())
+                        .font(.caption2)
                     if dayTotal > 0 {
                         Text(TokenFormat.percent(point.tokens, of: dayTotal))
-                            .font(.caption2.monospacedDigit())
+                            .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -176,7 +193,22 @@ struct StackedModelChart: View {
     var body: some View {
         let tools = store.plottedTools(in: panel, range: range)
         let limit = store.settings.modelBarLimit
-        let points = stackedPoints(tools: tools, limit: limit)
+        // Segmentos dentro de cada dia em ordem de uso do dia (Outros entra
+        // pela propria size, como no card de hover), igual a legenda.
+        let points = Aggregation.dayUsageOrder(
+            stackedPoints(tools: tools, limit: limit),
+            date: \.date, tokens: \.tokens, name: \.model
+        )
+        // Legenda em ordem de uso; "Outros" fecha a fila. Paleta
+        // deterministica por modelo, a mesma dos paineis de barras.
+        let present = Set(points.map(\.model))
+        let topNames = store.modelBars(
+            range: range, tools: tools, limit: limit, pinned: panel.pinnedModels
+        ).map(\.name)
+        let orderedNames = topNames.filter { present.contains($0) }
+            + present.subtracting(topNames).subtracting(["Outros"]).sorted()
+            + (present.contains("Outros") ? ["Outros"] : [])
+        let hexByModel = Palette.distinctHexes(for: orderedNames)
         Chart {
             ForEach(points) { point in
                 if point.tokens > 0 {
@@ -216,11 +248,15 @@ struct StackedModelChart: View {
             }
         }
         .chartLegend(position: .bottom, alignment: .leading)
+        .chartForegroundStyleScale(
+            domain: orderedNames,
+            range: orderedNames.map { Color(hex: hexByModel[$0] ?? Palette.fallbackModelHex) }
+        )
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .modifier(TimeHoverOverlay(hoverDate: $hoverDate, dates: Array(Set(points.map(\.date))).sorted()) { date in
-            modelDayCard(date: date, points: points)
+            modelDayCard(date: date, points: points, hexByModel: hexByModel)
         })
     }
 
@@ -256,7 +292,7 @@ struct StackedModelChart: View {
         return byDate.values.max() ?? 0
     }
 
-    private func modelDayCard(date: Date, points: [ModelPoint]) -> some View {
+    private func modelDayCard(date: Date, points: [ModelPoint], hexByModel: [String: UInt32]) -> some View {
         let rows = points.filter { $0.date == date && $0.tokens > 0 }.sorted { $0.tokens > $1.tokens }
         let dayTotal = rows.reduce(0) { $0 + $1.tokens }
         return VStack(alignment: .leading, spacing: 3) {
@@ -266,16 +302,17 @@ struct StackedModelChart: View {
                 HStack(spacing: 6) {
                     Text(point.model)
                         .font(.caption2)
+                        .foregroundStyle(Color(hex: hexByModel[point.model] ?? Palette.fallbackModelHex))
                         .lineLimit(1)
                         .truncationMode(.middle)
                     Spacer(minLength: 4)
                     Text(compact(point.tokens))
-                        .font(.caption2.monospacedDigit())
+                        .font(.caption2)
                 }
             }
             if rows.count > 1 {
                 Text("TOTAL \(compact(dayTotal))")
-                    .font(.caption2.monospacedDigit().weight(.semibold))
+                    .font(.caption2.weight(.semibold))
             }
         }
         .padding(8)
@@ -297,6 +334,8 @@ struct VerticalModelBarChart: View {
         let rows = store.modelBars(
             range: range, tools: tools, limit: store.settings.modelBarLimit, pinned: panel.pinnedModels
         )
+        // Dominio explicito na ordem de USO dos dados: sem ele o Swift Charts
+        // ordena eixo categorico alfabeticamente, ignorando a de utilizacao.
         if rows.isEmpty {
             Text("Nenhum modelo identificado atingiu o corte de 1% neste período.")
                 .foregroundStyle(.secondary)
@@ -340,6 +379,7 @@ struct VerticalModelBarChart: View {
                     domain: verticalValueDomain(maxValue, log: panel.logScale),
                     type: panel.logScale ? .log : .linear
                 )
+                .chartXScale(domain: rows.map(\.name))
                 .chartYAxis {
                     AxisMarks(position: .leading) { value in
                         AxisGridLine()

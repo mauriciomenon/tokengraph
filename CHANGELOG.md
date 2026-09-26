@@ -3,6 +3,37 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.48.0] - 2026-09-26
+
+### Corrigido
+
+- O aviso "Dados anteriores preservados" só aparece quando de fato havia dados anteriores preservados; numa falha sem histórico, a mensagem mostra apenas o erro da fonte (antes alegava preservação em vão).
+- O aviso "Uso nao medido na fonte local; nao equivale a consumo zero" vale para todas as ferramentas sem loader dedicado que estejam presentes no disco (antes restrito a Kimi e Cursor Agent); cobre, por exemplo, apps que inferem no servidor sem registrar uso local, como o Claude Code Desktop.
+- Quando a leitura direta e o snapshot de segurança falham com erros diferentes, o diagnóstico agora informa as duas causas (antes o erro do snapshot era descartado); falhas idênticas preservam o erro original e seu tipo.
+- Amp: raiz adicional `~/.config/amp` no inventário (XDG), além de `~/.amp`.
+
+## [0.47.0] - 2026-09-25
+
+### Alterado
+
+- Cards de mouse over e segmentos das barras empilhadas por dia em ordem de utilização do dia (maior consumo primeiro, desempate por nome), unificando com o comportamento do card do painel Tokens por modelo; valia para modelos, mas os cards das ferramentas (Linha, Barras, Acumulado, Barras por ferramenta) e os segmentos internos de cada barra vinham em ordem alfabética.
+- O nome da ferramenta ou modelo no card de mouse over ganha a cor da própria ferramenta/modelo, além do marcador circular, para identificação imediata.
+- Card de mouse over passa a abrir ao lado da linha de hover (à direita por padrão; à esquerda quando não couber), sem cobrir a barra sob o cursor, com altura presa ao topo do gráfico para não encostar no eixo 0 nem estourar o fim do gráfico.
+- Tipografia do card de mouse over unificada: nome, valor e percentual na mesma fonte e corpo (a data permanece em destaque como título); os números deixam de usar fonte monoespaçada, que aparentava corpo maior que o resto da linha.
+
+## [0.46.0] - 2026-09-25
+
+### Alterado
+
+- Legendas por ordem de utilização nos gráficos com legenda (Linha, Barras por ferramenta, Barras empilhadas por ferramenta, Linhas por modelo e Barras empilhadas por modelo); antes vinham em ordem alfabética. A cor de cada ferramenta permanece exatamente a mesma: só a ordem dos itens da legenda muda. Os painéis Barras por modelo e Barras verticais por modelo não foram tocados.
+- Linhas por modelo e Barras empilhadas por modelo passam a usar a paleta determinística por modelo (a mesma família dos painéis de barras), em vez das cores automáticas do sistema de gráficos; a cor de cada modelo passa a ser a mesma em qualquer painel.
+
+## [0.45.0] - 2026-09-25
+
+### Corrigido
+
+- Barras verticais por modelo: as colunas passam a seguir a ordem de utilização (tokens decrescente), a mesma do painel horizontal; antes o eixo era ordenado alfabeticamente pelo Swift Charts, que ignora a ordem dos dados sem um domínio explícito. Nenhum outro critério de ordenação do app foi alterado.
+
 ## [0.44.0] - 2026-09-25
 
 ### Adicionado

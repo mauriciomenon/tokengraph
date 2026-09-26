@@ -57,7 +57,12 @@ enum SQLite {
                 defer { try? FileManager.default.removeItem(at: snapshot.deletingLastPathComponent()) }
                 return try body(snapshot)
             } catch {
-                throw first
+                // Falha identica nas duas passadas: erro original preserva o
+                // tipo para quem padroniza; diferente, diagnostico combinado.
+                if error.localizedDescription == first.localizedDescription {
+                    throw first
+                }
+                throw SnapshotFallbackError(primary: first, fallback: error)
             }
         }
     }
@@ -173,5 +178,20 @@ enum SQLiteError: LocalizedError {
         case .busy(let name):
             return "\(name) está em uso por outro processo; tente atualizar de novo"
         }
+    }
+}
+
+/// Leitura direta e snapshot falharam: diagnostico preserva as duas causas,
+/// em vez de descartar a do fallback.
+struct SnapshotFallbackError: LocalizedError {
+    let primary: Error
+    let fallback: Error
+
+    var errorDescription: String? {
+        let primaryText = primary.localizedDescription
+        let fallbackText = fallback.localizedDescription
+        return primaryText == fallbackText
+            ? primaryText
+            : "\(primaryText); falha tambem no snapshot: \(fallbackText)"
     }
 }

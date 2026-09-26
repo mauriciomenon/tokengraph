@@ -21,6 +21,23 @@ struct SeriesChart: View {
             ? store.denseBuckets(range: range, tools: Set(tools))
             : store.buckets(range: range, tools: Set(tools))
         let pointsByTool = Dictionary(grouping: points, by: \.tool)
+        // Cores seguem calculadas na ordem alfabetica, preservando a cor de
+        // cada ferramenta; o dominio da escala em ordem de uso ordena a legenda
+        // sem trocar nenhuma cor.
+        let colorByTitle = Dictionary(
+            uniqueKeysWithValues: zip(
+                tools.map(\.title),
+                Palette.distinctSeriesColors(
+                    for: tools, mode: panel.colorMode, settings: store.settings, scheme: colorScheme
+                )
+            )
+        )
+        let totals = store.totalsByTool(range: range)
+        let usageTools = tools.sorted {
+            let left = totals[$0]?.total ?? 0
+            let right = totals[$1]?.total ?? 0
+            return left != right ? left > right : $0.title < $1.title
+        }
         Chart {
             ForEach(tools, id: \.self) { tool in
                 ForEach(pointsByTool[tool] ?? []) { point in
@@ -60,10 +77,8 @@ struct SeriesChart: View {
             }
         }
         .chartForegroundStyleScale(
-            domain: tools.map(\.title),
-            range: Palette.distinctSeriesColors(
-                for: tools, mode: panel.colorMode, settings: store.settings, scheme: colorScheme
-            )
+            domain: usageTools.map(\.title),
+            range: usageTools.map { colorByTitle[$0.title]! }
         )
         .chartYScale(
             domain: chartYDomain((points.map(\.tokens).max() ?? 0), log: panel.logScale),
@@ -178,7 +193,28 @@ struct StackedToolChart: View {
 
     var body: some View {
         let tools = Array(store.plottedTools(in: panel, range: range)).sorted { $0.title < $1.title }
-        let points = store.buckets(range: range, tools: Set(tools))
+        // Segmentos dentro de cada dia em ordem de uso do dia, igual ao card
+        // de hover e a legenda (criterio unico de utilizacao).
+        let points = Aggregation.dayUsageOrder(
+            store.buckets(range: range, tools: Set(tools)),
+            date: \.date, tokens: \.tokens, name: { $0.tool.rawValue }
+        )
+        // Mesma regra do SeriesChart: cores por ordem alfabetica estavel,
+        // dominio da escala por uso para ordenar a legenda.
+        let colorByTitle = Dictionary(
+            uniqueKeysWithValues: zip(
+                tools.map(\.title),
+                Palette.distinctSeriesColors(
+                    for: tools, mode: panel.colorMode, settings: store.settings, scheme: colorScheme
+                )
+            )
+        )
+        let totals = store.totalsByTool(range: range)
+        let usageTools = tools.sorted {
+            let left = totals[$0]?.total ?? 0
+            let right = totals[$1]?.total ?? 0
+            return left != right ? left > right : $0.title < $1.title
+        }
         Chart {
             ForEach(points) { point in
                 if point.tokens > 0 {
@@ -206,10 +242,8 @@ struct StackedToolChart: View {
             }
         }
         .chartForegroundStyleScale(
-            domain: tools.map(\.title),
-            range: Palette.distinctSeriesColors(
-                for: tools, mode: panel.colorMode, settings: store.settings, scheme: colorScheme
-            )
+            domain: usageTools.map(\.title),
+            range: usageTools.map { colorByTitle[$0.title]! }
         )
         .chartYScale(
             domain: chartYDomain(

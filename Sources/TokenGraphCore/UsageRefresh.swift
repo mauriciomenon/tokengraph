@@ -113,8 +113,9 @@ private struct RefreshState {
             preserveEvents(tool, offset: offset)
             if let warning = status.warning {
                 failed.append(tool.rawValue)
-                if let oldStatus, events.count > offset { status = oldStatus }
-                status.warning = "Dados anteriores preservados: " + warning
+                let restored = events.count > offset
+                if restored, let oldStatus { status = oldStatus }
+                status.warning = restored ? "Dados anteriores preservados: " + warning : warning
                 preserveStamps(tool, customRoots: storage.customRoots[tool] ?? [])
             }
         } else if let loaded {

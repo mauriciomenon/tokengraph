@@ -3,6 +3,23 @@ import Testing
 @testable import TokenGraphCore
 
 struct AggregationTests {
+    @Test func dayUsageOrderMantemDataEOrdenaUsoPorDia() {
+        let day0 = Date(timeIntervalSince1970: 1_700_000_000)
+        let day1 = day0.addingTimeInterval(86400)
+        struct Item { let date: Date; let tokens: Int; let name: String }
+        let items = [
+            Item(date: day1, tokens: 10, name: "b"),
+            Item(date: day0, tokens: 1, name: "z"),
+            Item(date: day1, tokens: 30, name: "a"),
+            Item(date: day0, tokens: 20, name: "m"),
+            Item(date: day1, tokens: 30, name: "a"), // duplicata: ordem recebida
+        ]
+        let ordered = Aggregation.dayUsageOrder(
+            items, date: \.date, tokens: \.tokens, name: \.name
+        )
+        #expect(ordered.map(\.name) == ["m", "z", "a", "a", "b"])
+    }
+
     @Test(arguments: [0, 1, 2]) func aggregationFiltersKeepInclusiveBounds(count: Int) {
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         let end = start.addingTimeInterval(3600)

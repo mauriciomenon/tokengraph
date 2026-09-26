@@ -150,6 +150,23 @@ struct RefreshTests {
         }
     }
 
+    @Test func falhaSemDadoAnteriorNaoAlegaPreservacao() {
+        var refreshIO = refreshIO()
+        refreshIO.load = { tool, _, _, _, _ in
+            UsageLoadResult(
+                events: [],
+                status: ToolStatus(tool: tool, available: false, eventCount: 0, warning: "falha teste"),
+                fileRanges: [:]
+            )
+        }
+        let old = snapshot() // claude tem eventos no cache; kimi nao tem span
+        let result = UsageRefresh.run(previous: old, stamps: [:], force: true,
+                                      refreshRemote: false, now: now, io: refreshIO)
+        let statuses = result.snapshot.statuses ?? []
+        #expect(statuses.first { $0.tool == .kimi }?.warning == "falha teste")
+        #expect(statuses.first { $0.tool == .claude }?.warning == "Dados anteriores preservados: falha teste")
+    }
+
     @Test func relativeRangesShiftAndRemoteFailureDoesNotRenewTTL() {
         let codex = [event(.codex)]
         var refreshIO = refreshIO()

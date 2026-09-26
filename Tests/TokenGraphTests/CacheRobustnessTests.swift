@@ -75,4 +75,19 @@ struct CacheRobustnessTests {
         #expect(total == 30)
         #expect(result.cells.filter { $0.tokens > 0 }.count == 1)
     }
+
+    @Test func withSnapshotReportaFalhaOriginalEFallback() {
+        let missing = FileManager.default.temporaryDirectory
+            .appendingPathComponent("tokengraph-inexistente-\(UUID().uuidString)/x.db")
+        do {
+            _ = try SQLite.withSnapshot(of: missing) { _ in
+                throw LoaderError.message("fonte corrompida")
+            }
+            Issue.record("withSnapshot deveria falhar")
+        } catch {
+            let message = error.localizedDescription
+            #expect(message.contains("fonte corrompida"))
+            #expect(message.contains("snapshot"))
+        }
+    }
 }

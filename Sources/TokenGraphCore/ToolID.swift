@@ -210,7 +210,10 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
                 home.appendingPathComponent("Library/Application Support/Windsurf")
             ]
         case .amp:
-            return [home.appendingPathComponent(".amp")]
+            return [
+                home.appendingPathComponent(".amp"),
+                home.appendingPathComponent(".config/amp"),
+            ]
         case .zcode:
             return [
                 home.appendingPathComponent(".zcode/cli/db/db.sqlite"), home.appendingPathComponent(".zcode/cli/agents")

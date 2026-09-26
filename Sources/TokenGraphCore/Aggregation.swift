@@ -235,6 +235,28 @@ public enum Aggregation {
         return first...range.upperBound
     }
 
+    /// Ordem dentro de cada dia para segmentos empilhados e cards de hover:
+    /// maior uso primeiro, desempate por nome e, por ultimo, ordem recebida.
+    /// A data permanece o criterio primario (o grafico e uma serie temporal).
+    public static func dayUsageOrder<T>(
+        _ items: [T],
+        date: (T) -> Date,
+        tokens: (T) -> Int,
+        name: (T) -> String
+    ) -> [T] {
+        items.enumerated()
+            .sorted { lhs, rhs in
+                let left = date(lhs.element), right = date(rhs.element)
+                if left != right { return left < right }
+                let leftTokens = tokens(lhs.element), rightTokens = tokens(rhs.element)
+                if leftTokens != rightTokens { return leftTokens > rightTokens }
+                let leftName = name(lhs.element), rightName = name(rhs.element)
+                if leftName != rightName { return leftName < rightName }
+                return lhs.offset < rhs.offset
+            }
+            .map(\.element)
+    }
+
     public static func floor(_ date: Date, granularity: BucketGranularity, calendar: Calendar) -> Date {
         switch granularity {
         case .hour:

@@ -94,7 +94,10 @@ enum UsageLoaders {
             detail =
                 "\(loaded.undatedEventCount) registros com tokens sem data confiavel; fora dos totais por periodo."
         }
-        if events.isEmpty, tool.isPresentOnDisk, [.kimi, .cursorAgent].contains(tool) {
+        // Vale para todo o catch-all sem loader dedicado: fonte presente no
+        // disco, mas sem uso registravel localmente (ex.: apps que inferem no
+        // servidor, configuracoes sem historico).
+        if events.isEmpty, tool.isPresentOnDisk {
             let coverage = "Uso nao medido na fonte local; nao equivale a consumo zero."
             detail = [detail, coverage].compactMap { $0 }.joined(separator: " ")
         }
