@@ -109,6 +109,16 @@ public struct ContentView: View {
         .task {
             await store.bootstrap()
         }
+        .task(id: store.settings.autoRefreshMinutes) {
+            // Atualizacao automatica leve: recarga por stamps em intervalo
+            // configuravel (piso 10 min; adaptativo pela duracao medida).
+            guard let minutes = store.effectiveAutoRefreshMinutes else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(minutes * 60))
+                guard !Task.isCancelled else { return }
+                await store.runAutoRefresh()
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
             // Grava o layout pendente antes de a janela perder o primeiro plano,
             // para o debounce nao perder a ultima edicao ao encerrar.

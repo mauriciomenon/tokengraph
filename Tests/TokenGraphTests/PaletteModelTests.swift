@@ -120,3 +120,61 @@ struct PaletteModelTests {
         #expect(stamp.contains("T"))
     }
 }
+
+extension PaletteModelTests {
+    @Test func listasGrandesNaoRepetemCorENemFicamPerto() {
+        // Cenario real do usuario: dezenas de modelos. A tabela antiga tinha
+        // 12 tons e janela de 3 vizinhos — duas cores iguais voltavam a
+        // aparecer lado a lado (claude-opus-5-5 e outros).
+        let models = [
+            "swe-2", "gpt-6-astra", "glm-5.3-flash", "glm-5.3", "gpt-6-sol",
+            "gpt-5.6-sol", "deepseek-v4-flash", "cursor-grok-4.6", "gemini-3-8-flash",
+            "claude-opus-5-5", "kimi-k3", "gpt-5.6-luna", "mimo-pro", "mimo-auto",
+            "glm-5.2", "gpt-6-terra", "gpt-6-luna", "qwen3.5-plus", "qwen3-coder-plus",
+            "glm-5.1", "claude-sonnet-5", "grok-8", "devin-2", "qwen-max"
+        ]
+        let hexes = Palette.distinctHexes(for: models)
+        let assigned = models.map { hexes[$0]! }
+        // Nenhuma cor repetida, em nenhuma posicao.
+        #expect(Set(assigned).count == models.count)
+        // Distancia minima GLOBAL: nenhuma dupla da lista fica colada.
+        var minimum = Double.infinity
+        for first in assigned.indices {
+            for second in (first + 1)..<assigned.count {
+                minimum = min(minimum, rgbDistance(assigned[first], assigned[second]))
+            }
+        }
+        #expect(minimum >= 40)
+        // Determinismo com a lista grande.
+        #expect(hexes == Palette.distinctHexes(for: models))
+    }
+}
+
+extension PaletteModelTests {
+    @Test func ferramentasComTonsConfiguradosIguaisSeparadasPorMatiz() {
+        // Cenario do print do usuario: codex e qwen-cli com tons configurados
+        // parecidos saiam irmaos no grafico de linhas. Com a separacao global
+        // e a rotacao de matiz como ultimo recurso, eles abrem distancia.
+        var settings = AppSettings()
+        var collection = settings.activeCollection
+        collection.hexByTool[ToolID.codex.rawValue] = "3B6EA5"
+        collection.hexByTool[ToolID.qwen.rawValue] = "3F72B8"
+        settings.collections = [collection]
+        settings.activeCollectionID = collection.id
+        let tools: [ToolID] = [.codex, .qwen, .claude, .mimo, .grok]
+        let assigned = Palette.distinctToolHexes(for: tools, settings: settings)
+        #expect(assigned.count == tools.count)
+        #expect(Set(assigned).count == tools.count)
+        var minimum = Double.infinity
+        for first in assigned.indices {
+            for second in (first + 1)..<assigned.count {
+                minimum = min(minimum, rgbDistance(assigned[first], assigned[second]))
+            }
+        }
+        #expect(minimum >= 70)
+        // Determinismo.
+        #expect(assigned == Palette.distinctToolHexes(for: tools, settings: settings))
+        // A primeira continua com o hex configurado (sem vizinhos, sem motivo).
+        #expect(assigned.first == UInt32("3B6EA5", radix: 16))
+    }
+}

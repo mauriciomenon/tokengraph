@@ -11,39 +11,37 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         case .line: "Linha por ferramenta"
         case .bar: "Barras por ferramenta"
         case .cumulative: "Acumulado"
-        case .stackedTools: "Empilhado por ferramenta"
+        case .stackedTools: "Empilhamento por ferramenta"
         case .models: "Barras por modelo"
         case .modelsVertical: "Barras verticais por modelo"
         case .modelLines: "Linhas por modelo"
-        case .stackedModels: "Tokens por modelo"
+        case .stackedModels: "Empilhamento por modelo"
         case .toolsVertical: "Barras verticais por ferramenta"
         }
     }
 
     /// Rotulo curto do botao Adicionar; o nome completo (title) fica no
-    /// mouse over. Sufixo indica a dimensao: (F.) ferramenta, (mod.) modelo.
+    /// mouse over. Ponto final SO quando a ultima palavra e abreviacao
+    /// (ferram., vert., Empilh.); texto completo nao carrega ponto.
     public var shortTitle: String {
         switch self {
         case .heatmap: "Heatmap"
-        case .line: "Linha (F.)"
-        case .bar: "Barras (F.)"
+        case .line: "Linha ferram."
+        case .bar: "Barras ferram."
         case .cumulative: "Acumulado"
-        case .stackedTools: "Ferramenta (B)"
-        case .models: "Modelo (B)"
-        case .modelsVertical: "Modelo (B.v.)"
-        case .modelLines: "Linha (mod.)"
-        case .stackedModels: "Token (mod.)"
-        case .toolsVertical: "Ferramenta (B.v.)"
+        case .stackedTools: "Empilh. ferram."
+        case .models: "Barras modelo"
+        case .modelsVertical: "Modelo vert."
+        case .modelLines: "Linha modelo"
+        case .stackedModels: "Empilh. modelo"
+        case .toolsVertical: "Ferram. vert."
         }
     }
 
     /// Titulo padrao de um painel novo deste tipo. O empilhado mantem o nome
     /// historico "Tokens por ferramenta" no painel.
     public var defaultPanelTitle: String {
-        switch self {
-        case .stackedTools: "Tokens por ferramenta"
-        default: title
-        }
+        title
     }
 
     /// Titulo padrao anterior (0.60 e anteriores) que migra para o novo nome
@@ -53,7 +51,18 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         case .line: "Linha"
         case .bar: "Barras"
         case .stackedTools: "Barras por ferramenta"
+        case .stackedModels: "Tokens por modelo"
         default: nil
+        }
+    }
+
+    /// Renomeacoes de rodada (titulo antigo -> novo) para migrar layouts
+    /// persistidos sem tocar em titulos personalizados.
+    public var renamedLegacyTitles: [String] {
+        switch self {
+        case .stackedTools: ["Empilhado por ferramenta", "Tokens por ferramenta"]
+        case .stackedModels: ["Tokens por modelo"]
+        default: []
         }
     }
 

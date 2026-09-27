@@ -205,6 +205,7 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         hideZeroTools = try container.decodeIfPresent(Bool.self, forKey: .hideZeroTools) ?? true
         isCollapsed = try container.decodeIfPresent(Bool.self, forKey: .isCollapsed) ?? false
         pinnedModels = try container.decodeIfPresent(Set<String>.self, forKey: .pinnedModels) ?? []
+        if pinnedModels.remove("swe-2") != nil { pinnedModels.insert("swe-2 (kimi k3)") }
     }
 }
 

@@ -38,6 +38,17 @@ struct SeriesChart: View {
             let right = totals[$1]?.total ?? 0
             return left != right ? left > right : $0.title < $1.title
         }
+        let legendEntries: [(name: String, color: Color)] = usageTools.map {
+            ($0.title, colorByTitle[$0.title] ?? .accentColor)
+        }
+        // Legenda economizando linha: flutua no topo do plot quando o comeco
+        // (ou o fim) do periodo tem folga; senao fica embaixo, como sempre.
+        let peaks = Dictionary(grouping: points, by: \.date).map {
+            (date: $0.key, tokens: $0.value.map(\.tokens).max() ?? 0)
+        }
+        let legendPlacement = ChartInlineLegendPlacement.forSeries(
+            peaks, date: { $0.date }, tokens: { $0.tokens }, range: range
+        )
         Chart {
             ForEach(tools, id: \.self) { tool in
                 ForEach(pointsByTool[tool] ?? []) { point in
@@ -93,8 +104,15 @@ struct SeriesChart: View {
                 AxisValueLabel { peopleAxisText(value) }
             }
         }
-        .chartLegend(position: .bottom, alignment: .leading) {
-            ChartZeroLegend(entries: usageTools.map { ($0.title, colorByTitle[$0.title]!) })
+        .chartLegend(
+            position: legendPlacement == .none ? .bottom : .overlay,
+            alignment: legendPlacement.chartAlignment
+        ) {
+            if legendPlacement == .none {
+                ChartZeroLegend(entries: legendEntries)
+            } else {
+                ChartInlineLegend(entries: legendEntries, theme: store.settings.theme)
+            }
         }
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -217,6 +235,16 @@ struct StackedToolChart: View {
             let right = totals[$1]?.total ?? 0
             return left != right ? left > right : $0.title < $1.title
         }
+        let legendEntries: [(name: String, color: Color)] = usageTools.map {
+            ($0.title, colorByTitle[$0.title] ?? .accentColor)
+        }
+        // Legenda flutuante no topo quando ha folga; senao embaixo.
+        let peaks = Dictionary(grouping: points, by: \.date).map {
+            (date: $0.key, tokens: $0.value.map(\.tokens).reduce(0, +))
+        }
+        let legendPlacement = ChartInlineLegendPlacement.forSeries(
+            peaks, date: { $0.date }, tokens: { $0.tokens }, range: range
+        )
         Chart {
             ForEach(points) { point in
                 if point.tokens > 0 {
@@ -263,8 +291,15 @@ struct StackedToolChart: View {
                 AxisValueLabel { peopleAxisText(value) }
             }
         }
-        .chartLegend(position: .bottom, alignment: .leading) {
-            ChartZeroLegend(entries: usageTools.map { ($0.title, colorByTitle[$0.title]!) })
+        .chartLegend(
+            position: legendPlacement == .none ? .bottom : .overlay,
+            alignment: legendPlacement.chartAlignment
+        ) {
+            if legendPlacement == .none {
+                ChartZeroLegend(entries: legendEntries)
+            } else {
+                ChartInlineLegend(entries: legendEntries, theme: store.settings.theme)
+            }
         }
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)

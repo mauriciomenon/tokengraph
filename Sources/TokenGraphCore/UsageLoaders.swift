@@ -23,10 +23,36 @@ enum UsageLoaders {
         stamps: [String: FileStamp] = [:], force: Bool = true, customRoots: [URL] = []
     ) -> UsageLoadResult {
         do {
-            let events: [TokenEvent]
-            var detail: String?
-            var fileRanges: [String: Range<Int>] = [:]
-            switch tool {
+            let loaded = try collect(
+                tool: tool, previous: previous, stamps: stamps, force: force, customRoots: customRoots)
+            return UsageLoadResult(
+                events: loaded.events,
+                status: try summarize(tool, events: loaded.events, detail: loaded.detail),
+                fileRanges: loaded.fileRanges
+            )
+        } catch {
+            return UsageLoadResult(
+                events: [],
+                status: ToolStatus(tool: tool, available: false, eventCount: 0, warning: error.localizedDescription)
+            )
+        }
+    }
+
+    /// Resultado intermediario da coleta por ferramenta.
+    private struct CollectedLoad {
+        var events: [TokenEvent] = []
+        var detail: String?
+        var fileRanges: [String: Range<Int>] = [:]
+    }
+
+    private static func collect(
+        tool: ToolID, previous: UsageSnapshot?, stamps: [String: FileStamp], force: Bool, customRoots: [URL]
+    ) throws -> CollectedLoad {
+        var collected = CollectedLoad()
+        let events: [TokenEvent]
+        var detail: String?
+        var fileRanges: [String: Range<Int>] = [:]
+        switch tool {
             case .claude, .opencode, .piCLI, .gemini:
                 events = try localEvents(tool)
             case .codex:
@@ -56,7 +82,11 @@ enum UsageLoaders {
                 let loaded = try DevinLoader.load()
                 events = loaded.events
                 detail = loaded.detail
-            case .omp, .agy, .mimo, .codewhale, .antigravity, .dsh, .codeamp, .freeamp, .vscode,
+            case .mimo:
+                let loaded = try MimoLoader.load()
+                events = loaded.events
+                detail = loaded.detail
+            case .omp, .agy, .codewhale, .antigravity, .dsh, .codeamp, .freeamp, .vscode,
                 .cursorAgent, .qcoder, .minicode, .kimi, .ccswitch, .openclaude, .cline, .continueAgent,
                 .factory, .kiro, .openclaw, .roo, .copilot, .aider, .kilocode,
                 .minimax, .augment, .codeium, .ccMirror, .windsurf, .amp:
@@ -64,14 +94,10 @@ enum UsageLoaders {
                 events = loaded.events
                 detail = loaded.detail
             }
-            return UsageLoadResult(events: events, status: try summarize(tool, events: events, detail: detail),
-                                   fileRanges: fileRanges)
-        } catch {
-            return UsageLoadResult(
-                events: [],
-                status: ToolStatus(tool: tool, available: false, eventCount: 0, warning: error.localizedDescription)
-            )
-        }
+            collected.events = events
+            collected.detail = detail
+            collected.fileRanges = fileRanges
+            return collected
     }
 
     private static func localEvents(_ tool: ToolID) throws -> [TokenEvent] {

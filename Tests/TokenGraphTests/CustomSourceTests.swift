@@ -99,7 +99,7 @@ struct CustomSourceTests {
 
     @Test func tipoDeGraficoPorModeloExisteNoConjuntoPadrao() {
         #expect(ChartKind.allCases.contains(.stackedModels))
-        #expect(ChartKind.stackedModels.title == "Tokens por modelo")
+        #expect(ChartKind.stackedModels.title == "Empilhamento por modelo")
         #expect(ChartPanel.defaultLayout(available: []).contains { $0.kind == .stackedModels })
     }
 

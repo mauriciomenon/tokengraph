@@ -69,8 +69,55 @@ enum QwenLoader {
                     + "Importacao interrompida antes de suprimir chats, sem mesclar fontes."
             )
         }
-        try readChats(root, usageSessions: usageSessions, seen: &seen, events: &events)
+        var recordSessions = try readUsageRecord(root, usageSessions: usageSessions, events: &events)
+        recordSessions.formUnion(usageSessions)
+        try readChats(root, usageSessions: recordSessions, seen: &seen, events: &events)
         return events.sorted { $0.date < $1.date }
+    }
+
+    /// usage_record.jsonl (versoes novas do CLI): uma linha por sessao com o
+    /// consumo agregado por modelo. totalTokens = input + output (input ja
+    /// inclui cache; thoughtsTokens e informativo, somar duplicaria). Sessoes
+    /// cobertas pelos registros de API ficam de fora (a API e por resposta e
+    /// prevalece).
+    private static func readUsageRecord(
+        _ root: URL, usageSessions: Set<String>, events: inout [TokenEvent]
+    ) throws -> Set<String> {
+        var covered = Set<String>()
+        let record = root.appendingPathComponent("usage_record.jsonl")
+        guard FileManager.default.fileExists(atPath: record.path) else { return covered }
+        try SurfaceRecords.read(record) { object in
+            guard JSONValue.int(object["version"]) == 1,
+                  let session = JSONValue.string(object["sessionId"]),
+                  let timestamp = JSONValue.int(object["timestamp"]), timestamp > 0,
+                  let models = JSONValue.object(object["models"]) else {
+                throw LoaderError.message("Qwen: registro de uso da sessao com schema invalido.")
+            }
+            guard !usageSessions.contains(session) else { return }
+            for (model, raw) in models {
+                guard let totals = JSONValue.object(raw) else { continue }
+                let input = JSONValue.int(totals["inputTokens"]) ?? 0
+                let output = JSONValue.int(totals["outputTokens"]) ?? 0
+                let cache = JSONValue.int(totals["cachedTokens"]) ?? 0
+                let total = JSONValue.int(totals["totalTokens"]) ?? 0
+                guard input >= 0, output >= 0, total >= 0, cache >= 0 else {
+                    throw LoaderError.message("Qwen: contagem de tokens invalida no registro da sessao.")
+                }
+                guard total > 0 else { continue }
+                guard total == input + output else {
+                    throw LoaderError.message(
+                        "Qwen: TOTAL diverge de IN + OUT no registro da sessao."
+                    )
+                }
+                events.append(TokenEvent(
+                    date: Date(timeIntervalSince1970: Double(timestamp) / 1000),
+                    tool: .qwen, model: model,
+                    input: input, output: output, cache: cache, total: total
+                ))
+                covered.insert(session)
+            }
+        }
+        return covered
     }
 
     private static func readChats(

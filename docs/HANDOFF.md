@@ -242,6 +242,67 @@ open TokenGraph.app
 - Os 4 graficos com legenda automatica inferior (SeriesChart, StackedToolChart, ModelLineChart, StackedModelChart) usam ChartZeroLegend (ChartSupport): HStack de chips (circulo 9 + caption) com padding .leading 48 — a legenda comeca ABAIXO DO ZERO do eixo Y, nao no canto esquerdo. Inset 48 calibrado por print; ajustar la se a calha variar muito. Os verticais mantem legenda manual propria (nao mexer sem pedido).
 - Relatorio: [VALIDACAO_0.64.md](VALIDACAO_0.64.md).
 
+## swe-2 com familia 0.75 (b78)
+
+- normalizedModel: base "swe-2" vira "swe-2 (kimi k3)" (anotacao de familia pedida pelo usuario; apos stripping de esforco, variantes somam no rotulo anotado). Vale em TODA superficie (um ponto so). Migracao: disabledModels (Theme.decode) e pinnedModels (ChartPanel.decode) trocam a chave antiga pela nova.
+- Padrao para futuras anotacoes de familia: tabela em normalizedModel, nunca espalhado na UI.
+
+## Legenda flutuante: leitura 0.75 (b77)
+
+- ChartInlineLegend: font .footnote (um ponto acima de caption), fundo em VIDRO DO TEMA (LinearGradient card 0.5 -> background 0.78 + strokeBorder cardBorder 0.5 — SEM material: export-safe) e contorno ultrafino de texto por contraste do tema (escuro: preto 0.55; claro: branco 0.9; quatro micro-shadows 0.6 pt) preservando a cor interna. Cor do texto: theme.text.
+- LICAO de processo: pedido enviado no meio de outra rodada NAO pode ser engolido por ela — registrar em todo e fechar antes de trocar de assunto.
+
+## Empilhamento 0.75
+
+- Graficos que EMPILHAM tem nome "Empilhamento" em toda superficie (decisao do usuario: evita confundir com barras de verdade): .stackedTools = "Empilhamento por ferramenta" (Era: Empilhado por ferramenta; painel padrao era "Tokens por ferramenta"), .stackedModels = "Empilhamento por modelo" (era: Tokens por modelo). shortTitle: "Ferramenta (E)" e "Modelo (E)" (E = Empilhamento; B e B.v. ficam para barras). defaultPanelTitle agora e sempre kind.title (case especial do stackedTools removido).
+- Migracao: ChartKind.renamedLegacyTitles (["Empilhado por ferramenta", "Tokens por ferramenta"] e ["Tokens por modelo"]) aplicada no restore ao lado do legacyDefaultTitle; titulos personalizados NAO sao tocados (verificado ao vivo: painel "um" do usuario preservado).
+- Menu Grafico: "Novo empilhamento por ferramenta/modelo".
+- Relatorio: [VALIDACAO_0.75.md](VALIDACAO_0.75.md).
+
+## Exportador: colunas e menu de grupo 0.75 (b81)
+
+- Larguras FIXAS na janela (200/135/85/165 + checkbox 22 + menos 26): Grupo era maxWidth .infinity e croppava os pickers. Grupo agora e Menu (nenhum | Em uso | Sugestoes grupoN livres | Outro nome... com TextField por linha via editingGroup: UUID?). groupsInUse/suggestedGroups derivam das proprias linhas.
+
+## Exportador em lote 0.74
+
+- Edit > "Exportar graficos..." abre a Window id "exports" (ExportChartsWindow, ChartExportBatch.swift). Linhas: ChartExportRow (Core, ChartExportRow.swift) = enabled/kind/preset/grouped/group; persistidas em AppSettings.exportRows (decode sem a chave semeia factoryDefault de 6: heatmap+stackedModels+models no Mes atual, line+modelsVertical+stackedTools em 7d, todas habilitadas como Arquivo).
+- Colunas: checkbox incluir | Picker kind (kind.title por extenso) | Picker preset (sem .custom) | Picker destino Arquivo/Grupo | TextField grupo (desabilitado fora de grupo) | botao menos. Header: Marcar/Desmarcar todos, Adicionar linha, Exportar… (borderedProminent). Tamanho minimo 760x420 com ScrollView (mesmo padrao da janela de Ferramentas).
+- Export: NSOpenPanel escolhe a pasta UMA vez; singles = 1 arquivo por linha; grupos (mesmo nome) = 1 imagem vertical com todos os graficos (ChartExportItemView: titulo + periodo + chart nas variantes isExport). Nome: ExportNaming.batchName — grupo saneado ou kind.rawValue, carimbo ISO (curto, sem espaco). O switch de chart foi extraido para PanelChartBody (PanelCard usa o mesmo).
+- Refinamentos futuros aceitos pelo usuario ("podemos posteriormente refinar"): preview, ordenar grupos, mais colunas.
+- Relatorio: [VALIDACAO_0.74.md](VALIDACAO_0.74.md).
+
+## Vertical por ferramenta na paleta separada 0.75 (b84)
+
+- VerticalToolBarChart: REMOVIDO dicionario sombra com Palette.color cru — barras/chips/legenda consomem o distinctSeriesColors(alphabetical, panel.colorMode) que ja existia no corpo (o edit 0.67 tinha deixado a computacao morta). REGRA: nenhuma superficie de grafico usa Palette.color direto; editor (Settings/ToolsWindow) mostra o configurado de proposito.
+
+## Cores por ferramenta: separacao global + rotacao de matiz 0.75 (b82)
+
+- distinctToolHexes: separacao contra TODAS as usadas (era janela de 3) e escada de candidatos = luminosidade do proprio tom x rotacoes de matiz (0, ±22, ±44, ±66 graus) — a cor CONFIGURADA vence enquanto ha espaco (primeira ferramenta inalterada, teste cobre); rotacao so entra quando luminosidade nao abre. REGRA agora vale para modelos E ferramentas: nenhuma dupla da mesma lista fica a menos de ~70 de distancia RGB.
+- Print do usuario que motivou: Linha por ferramenta com Codex e Qwen CLI quase iguais (mesmo matiz configurado, so luminosidade differente). Pos-fix com as cores reais: 257 de distancia.
+
+## Cores por modelo: separacao global 0.73
+
+- CAUSA das cores iguais de novo (print do usuario): distinctHexes antigo tinha tabela de 12 tons, janela de apenas 3 vizinhos e desempate por sal que voltava SEMPRE as mesmas 12 cores — com 30+ modelos, pomboeiros garantiam repeticao (claude-opus-5-5 repetia ao sair da janela).
+- NOVO resolvedor (Palette.distinctHexes): cada modelo recebe o tom natural (hash na tabela de 12); se preciso, escolhe entre ESCADA de variantes HSL do proprio tom (luz em 6 passos x matiz em 7 rotacoes = 42 alternativas + base) a cor que MAXIMIZA a distancia minima a TODAS as ja atribuidas; cores exatamente iguais sao descartadas. Deterministico (ordem fixa da escada; max com primeiro-melhor). Conversores hex<->HSL em structs (HSL/RGB) para o lint.
+- REGRA: separacao e GLOBAL (qualquer dupla da mesma lista), nao mais por vizinhanca. Teste listasGrandesNaoRepetemCorENemFicamPerto (24 nomes reais: sem repeticao, distancia minima >= 40, deterministico). Verificado ao vivo no vertical por modelo (12 cores distintas).
+- Relatorio: [VALIDACAO_0.73.md](VALIDACAO_0.73.md).
+
+## Varredura do sistema, qwen record e legenda interna 0.72
+
+- UsageDeepScan (Core): BFS com limite de profundidade (home 3, App Support 2, XDG 2/3) sobre assinaturas de nomes (mimocode.db, dsh-usage, usage_record.jsonl, spend-ledger, bito-wingman.db, sessionIndex...); pruned node_modules/Caches/logs/runtimes etc. Resultado em store.deepScanFindings; menu Grafico > Procurar fontes de uso no sistema + secao na janela Ferramentas (caminho selecionavel). So nomes: nada aberto. Report-only (adicionar como origem segue manual pela secao Origens adicionais).
+- Qwen usage_record.jsonl: totalTokens = input + output (thoughtsTokens e informativo, somar duplica — verificado no dado real); sessoes cobertas pela API prevalecem (as 9 do usuario ja estavam cobertas: nada foi perdido). CUIDADO com accepts: arquivo na raiz da ferramenta = relative.count == 1 (relative.isEmpty so quando a RAIZ e o arquivo) — bug que silenciou o stamp por 2 builds.
+- Legenda interna: ChartInlineLegend + ChartInlineLegendPlacement.forSeries (pico < 60% do max na 1a/ultima quarta decide topLeading/topTrailing; senao .none -> ChartZeroLegend embaixo). Aplicado nos 4 graficos de serie via chartLegend(position: .overlay). Verticais/heatmap fora (sobreposicao).
+- Pesquisa web de fontes: agente Explore caiu por LIMITE 5h (reset 2026-09-28 01:36); docs/PESQUISA_FONTES_2026-09-27.md traz o inventario do DISCO (verificado) e a lista web fica pendente.
+- Relatorio: [VALIDACAO_0.72.md](VALIDACAO_0.72.md).
+
+## MiMoCode com uso real 0.71
+
+- FONTE (fornecida pelo usuario apos eu garimpar no lugar errado): SQLite `~/.local/share/mimocode/mimocode.db` — tabela `part`, registros `step-finish` em `data` (JSON) com tokens {input, output, reasoning, cache{read,write}, total} e custo; datas em ms; modelo efetivo na ultima `message` role=user anterior (`$.model.modelID`). CLI mimo e Xiaomi MiMo AI compartilham o banco (desktop = Electron sem dados uteis no Application Support).
+- MimoLoader (MimoLoader.swift): withSnapshot 30s como o Devin; IN = input + cache.read + cache.write; OUT = output + reasoning; modelo por-registro via subconsulta (regra 0.43); passos sem consumo ficam fora. Registry: sessionRoot ~/.local/share/mimocode (mantidos ~/.mimo e ~/.mimocode para deteccao), extensions mimo = ["db"], accepts = mimocode.db direto na raiz (stamps cobrem o -wal pelo checkedStamp).
+- Verificado com dado real: 550 eventos / 76,8M tokens; Mimo em primeiro na sidebar por uso; mimo-pro nos graficos de modelo.
+- Licao: antes de declarar "sem fonte legivel", perguntar/verificar onde a ferramenta GRAVA (o usuario mostrou o caminho em 1 mensagem).
+- Relatorio: [VALIDACAO_0.71.md](VALIDACAO_0.71.md).
+
 ## Composicao do export do heatmap 0.70
 
 - Export do heatmap (isExport): HStack(top, 24) { gridBody | heatmapModelsOverlay } — grade e cartao Mais usados LADO A LADO (antes o overlay flutuava no vazio a direita; a grade de celulas fixas 24pt nao preenche a largura do canvas). Largura efetiva do export fixa em 1160 (GeometryReader/onAppear nao alimenta @State no ImageRenderer). Quadrado continua FIXO em 24 (regra do produto preservada tambem no export).

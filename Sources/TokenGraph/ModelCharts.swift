@@ -102,6 +102,12 @@ struct ModelLineChart: View {
             // Cores canonicas: o mesmo modelo tem a mesma cor em qualquer
             // superficie (graficos, sidebar, hover).
             let hexByModel = store.canonicalModelHexes()
+            let legendEntries: [(name: String, color: Color)] = orderedNames.map {
+                ($0, Color(hex: hexByModel[$0] ?? Palette.fallbackModelHex))
+            }
+            let legendPlacement = ChartInlineLegendPlacement.forSeries(
+                dense, date: { $0.date }, tokens: { $0.tokens }, range: range
+            )
             Chart {
                 ForEach(denseByModel.keys.sorted(), id: \.self) { model in
                     ForEach(denseByModel[model] ?? []) { point in
@@ -140,10 +146,15 @@ struct ModelLineChart: View {
                     AxisValueLabel { peopleAxisText(value) }
                 }
             }
-            .chartLegend(position: .bottom, alignment: .leading) {
-                ChartZeroLegend(entries: orderedNames.map {
-                    ($0, Color(hex: hexByModel[$0] ?? Palette.fallbackModelHex))
-                })
+            .chartLegend(
+                position: legendPlacement == .none ? .bottom : .overlay,
+                alignment: legendPlacement.chartAlignment
+            ) {
+                if legendPlacement == .none {
+                    ChartZeroLegend(entries: legendEntries)
+                } else {
+                    ChartInlineLegend(entries: legendEntries, theme: store.settings.theme)
+                }
             }
             .chartForegroundStyleScale(
                 domain: orderedNames,
@@ -220,6 +231,16 @@ struct StackedModelChart: View {
         // conserva a cor derivada da propria fila da legenda.
         let hexByModel = store.canonicalModelHexes()
             .merging(outrosColor(orderedNames: orderedNames)) { current, _ in current }
+        let legendEntries: [(name: String, color: Color)] = orderedNames.map {
+            ($0, Color(hex: hexByModel[$0] ?? Palette.fallbackModelHex))
+        }
+        // Pico por data (barras empilhadas somam): decide se a legenda flutua.
+        let peaks = Dictionary(grouping: points, by: \.date).map {
+            (date: $0.key, tokens: $0.value.map(\.tokens).reduce(0, +))
+        }
+        let legendPlacement = ChartInlineLegendPlacement.forSeries(
+            peaks, date: { $0.date }, tokens: { $0.tokens }, range: range
+        )
         Chart {
             ForEach(points) { point in
                 if point.tokens > 0 {
@@ -258,10 +279,15 @@ struct StackedModelChart: View {
                 AxisValueLabel { peopleAxisText(value) }
             }
         }
-        .chartLegend(position: .bottom, alignment: .leading) {
-            ChartZeroLegend(entries: orderedNames.map {
-                ($0, Color(hex: hexByModel[$0] ?? Palette.fallbackModelHex))
-            })
+        .chartLegend(
+            position: legendPlacement == .none ? .bottom : .overlay,
+            alignment: legendPlacement.chartAlignment
+        ) {
+            if legendPlacement == .none {
+                ChartZeroLegend(entries: legendEntries)
+            } else {
+                ChartInlineLegend(entries: legendEntries, theme: store.settings.theme)
+            }
         }
         .chartForegroundStyleScale(
             domain: orderedNames,

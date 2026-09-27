@@ -225,3 +225,96 @@ struct ChartZeroLegend: View {
         .padding(.leading, 48)
     }
 }
+
+/// Legenda em linha flutuando DENTRO do grafico, no topo: economiza a linha
+/// inferior. So entra quando ha espaco razoavel (criterio do chamador, que
+/// conhece os dados). Vidro conforme o tema (degradue translucido cartao ->
+/// fundo, seguro no export: material nao renderiza no ImageRenderer) e
+/// contorno ultrafino no texto pela cor de contraste do tema.
+struct ChartInlineLegend: View {
+    let entries: [(name: String, color: Color)]
+    let theme: AppTheme
+
+    private var textOutline: Color {
+        theme.colorScheme == .dark ? Color.black.opacity(0.55) : Color.white.opacity(0.9)
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(entry.color)
+                        .frame(width: 9, height: 9)
+                    Text(entry.name)
+                        .font(.footnote)
+                        .foregroundStyle(theme.text)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .shadow(color: textOutline, radius: 0.4, x: 0.6, y: 0)
+                        .shadow(color: textOutline, radius: 0.4, x: -0.6, y: 0)
+                        .shadow(color: textOutline, radius: 0.4, x: 0, y: 0.6)
+                        .shadow(color: textOutline, radius: 0.4, x: 0, y: -0.6)
+                }
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(
+            LinearGradient(
+                colors: [theme.card.opacity(0.5), theme.background.opacity(0.78)],
+                startPoint: .top, endPoint: .bottom
+            ),
+            in: RoundedRectangle(cornerRadius: 6)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 6)
+                .strokeBorder(theme.cardBorder, lineWidth: 0.5)
+        )
+    }
+}
+
+/// Onde a legenda interna cabe sem cobrir picos das series.
+enum ChartInlineLegendPlacement {
+    case topLeading
+    case topTrailing
+    case none
+
+    /// Criterio: a legenda ocupa o topo de um dos lados. Ela so entra se, na
+    /// quarta inicial (ou final) do periodo, o pico das series fica abaixo de
+    /// 60% do maximo global — o espaco de respiracao do dominio (max*1.1)
+    /// nao e suficiente para garantir leitura livre de sobreposicao.
+    static func forSeries<POINT>(
+        _ points: [POINT], date: (POINT) -> Date, tokens: (POINT) -> Int, range: ClosedRange<Date>
+    ) -> ChartInlineLegendPlacement {
+        guard let maxTokens = points.map(tokens).max(), maxTokens > 0 else { return .none }
+        let start = range.lowerBound.timeIntervalSince1970
+        let end = range.upperBound.timeIntervalSince1970
+        guard end > start else { return .none }
+        let quarter = (end - start) / 4
+        func peak(_ from: Double, _ until: Double) -> Int {
+            points
+                .filter { point in
+                    let stamp = date(point).timeIntervalSince1970
+                    return stamp >= from && stamp <= until
+                }
+                .map(tokens)
+                .max() ?? 0
+        }
+        let threshold = Double(maxTokens) * 0.6
+        if Double(peak(start, start + quarter)) <= threshold { return .topLeading }
+        if Double(peak(end - quarter, end)) <= threshold { return .topTrailing }
+        return .none
+    }
+}
+
+extension ChartInlineLegendPlacement {
+    /// Alinhamento correspondente para o modificador chartLegend.
+    var chartAlignment: Alignment {
+        switch self {
+        case .topLeading: .topLeading
+        case .topTrailing: .topTrailing
+        case .none: .leading
+        }
+    }
+}

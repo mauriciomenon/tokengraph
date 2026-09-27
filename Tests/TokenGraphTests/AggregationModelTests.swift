@@ -221,7 +221,7 @@ extension AggregationTests {
         #expect(byName["cursor-grok-4.5"] == 115)
         #expect(byName["cursor-grok-4.6"] == 57)
         #expect(byName["claude-opus-5"] == 23)
-        #expect(byName["swe-2"] == 39)
+        #expect(byName["swe-2 (kimi k3)"] == 39)
         #expect(byName["kimi-k3"] == 10)
         #expect(byName["gpt-5.3-codex"] == 40)
         #expect(!byName.keys.contains("swe-2-high"))

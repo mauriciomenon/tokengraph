@@ -32,6 +32,7 @@ enum UsageSources {
         case .hermes: ["db"]
         case .opencode: ["db", "json"]
         case .devin: ["db", "vscdb"]
+        case .mimo: ["db"]
         case .cursor: ["vscdb"]
         default: ["json", "jsonl"]
         }
@@ -51,15 +52,8 @@ enum UsageSources {
         _ file: URL, tool: ToolID, relative: [String], root: URL, ext: String
     ) -> Bool {
         switch tool {
-        case .qwen:
-            return (relative.first == "usage" && file.lastPathComponent.hasPrefix("token-usage-"))
-                || (relative.first == "projects" && file.deletingLastPathComponent().lastPathComponent == "chats")
-        case .grok:
-            return root.lastPathComponent == "sessions" && file.lastPathComponent == "updates.jsonl"
-        case .gemini:
-            return (root.lastPathComponent == "tmp" || relative.first == "tmp")
-                && file.deletingLastPathComponent().lastPathComponent == "chats"
-                && file.lastPathComponent.hasPrefix("session-")
+        case .qwen, .grok, .gemini:
+            return acceptsChatTranscript(file, tool: tool, relative: relative, root: root)
         case .opencode:
             return (ext == "db" && relative.count == 1 && file.lastPathComponent.hasPrefix("opencode"))
                 || (ext == "json" && relative.starts(with: ["storage", "message"]))
@@ -73,12 +67,34 @@ enum UsageSources {
             return relative.isEmpty
                 && ((ext == "db" && file.lastPathComponent == "sessions.db")
                     || (ext == "vscdb" && file.lastPathComponent == "state.vscdb"))
+        case .mimo:
+            // Raiz ~/.local/share/mimocode com o banco do MiMoCode (CLI mimo
+            // e Xiaomi MiMo AI compartilham o mesmo motor).
+            return relative.count == 1 && file.lastPathComponent == "mimocode.db"
         case .cursor:
             return relative.isEmpty && file.lastPathComponent == "state.vscdb"
         case .claude, .codex, .piCLI:
             return true
         default:
             return ExtraJSONLLoader.isUsageFile(file, in: root)
+        }
+    }
+
+    /// Transcripts de chat em raizes proprias (Qwen, Grok e Gemini).
+    private static func acceptsChatTranscript(
+        _ file: URL, tool: ToolID, relative: [String], root: URL
+    ) -> Bool {
+        switch tool {
+        case .qwen:
+            return (relative.first == "usage" && file.lastPathComponent.hasPrefix("token-usage-"))
+                || (relative.count == 1 && file.lastPathComponent == "usage_record.jsonl")
+                || (relative.first == "projects" && file.deletingLastPathComponent().lastPathComponent == "chats")
+        case .grok:
+            return root.lastPathComponent == "sessions" && file.lastPathComponent == "updates.jsonl"
+        default:
+            return (root.lastPathComponent == "tmp" || relative.first == "tmp")
+                && file.deletingLastPathComponent().lastPathComponent == "chats"
+                && file.lastPathComponent.hasPrefix("session-")
         }
     }
 }

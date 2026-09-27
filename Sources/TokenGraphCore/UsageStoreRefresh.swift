@@ -70,6 +70,20 @@ extension UsageStore {
         await refreshFromDisk(force: false, refreshRemote: false)
     }
 
+    /// Varredura agressiva por fontes de uso no sistema (home, Application
+    /// Support e raizes XDG), incluindo pastas de ferramentas desinstaladas.
+    /// So nomes de arquivos: nao le conteudo. Resultado fica na janela
+    /// Ferramentas para o usuario decidir o que adicionar como origem.
+    public func runDeepScan() async {
+        guard !isDeepScanning else { return }
+        isDeepScanning = true
+        defer { isDeepScanning = false }
+        let findings = await Task.detached(priority: .userInitiated) { UsageDeepScan.scan() }.value
+        deepScanFindings = findings
+        AppLog.refresh.notice(
+            "varredura profunda concluida: \(findings.count, privacy: .public) fontes candidatas")
+    }
+
     private func detectIfNeeded(_ shouldDetect: Bool) async {
         guard shouldDetect else { return }
         await refreshToolDetection()

@@ -181,11 +181,6 @@ struct VerticalToolBarChart: View {
                 .frame(maxWidth: .infinity, minHeight: 240, alignment: .leading)
         } else {
             let maxValue = rows.map(\.tokens).max() ?? 0
-            let colorByTool = Dictionary(
-                uniqueKeysWithValues: rows.map { row in
-                    (row.tool.rawValue, Palette.color(for: row.tool, settings: store.settings))
-                }
-            )
             VStack(alignment: .leading, spacing: 14) {
                 Chart(rows) { row in
                     let color = colorByTool[row.tool.rawValue] ?? .accentColor

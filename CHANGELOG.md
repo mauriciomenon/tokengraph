@@ -3,6 +3,42 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.75.0] - 2026-09-27
+
+### Alterado
+
+- Gráficos que empilham renomeados para "Empilhamento": "Empilhamento por ferramenta" (era Empilhado por ferramenta) e "Empilhamento por modelo" (era Tokens por modelo), no título do painel, no menu Gráfico e na grade Adicionar (abreviações Ferramenta (E) e Modelo (E)). Paineis gravados com os nomes antigos migram sozinhos; títulos personalizados não são tocados.
+
+## [0.74.0] - 2026-09-27
+
+### Adicionado
+
+- "Exportar gráficos…" no menu Edit: janela de exportação em lote no formato das origens de ferramentas, com colunas para incluir (checkbox), gráfico (nome por extenso), período, saída (arquivo ou grupo) e nome do grupo. Grupos juntam vários gráficos numa única imagem vertical (ex.: Tokens por modelo mensal com outro gráfico logo abaixo). As linhas ficam gravadas nas preferências, há marcar/desmarcar todos e a lista nasce com seis linhas padrão; a janela é compacta e rola quando a lista cresce. Nomes de saída seguem as regras do export (ASCII, sem espaços, carimbo ISO): arquivo individual usa o tipo do gráfico, grupo usa o nome do grupo.
+
+## [0.73.0] - 2026-09-27
+
+### Corrigido
+
+- Algoritmo de cores por modelo reescrito: a atribuicao agora confere a distancia contra TODAS as cores ja usadas (nao so os 3 vizinhos anteriores) e escolhe, entre variantes de luz e matiz do proprio tom do modelo, a que maximiza a separacao. Com isso listas grandes (dezenas de modelos) nao repetem mais cores — antes a tabela de 12 tons com janela curta fazia duas cores iguais voltarem a aparecer lado a lado.
+
+## [0.72.0] - 2026-09-27
+
+### Adicionado
+
+- "Procurar fontes de uso no sistema" (menu Grafico) e secao "Varredura do sistema" na janela Ferramentas: varredura agressiva por assinaturas de historicos (bancos, ledgers, jsonl de uso) na pasta do usuario, no Application Support e nas raizes XDG, limitada por profundidade e sem abrir conteudo — enfonta pastas inclusive de ferramentas desinstaladas (copias de outra maquina).
+- Qwen: leitura do usage_record.jsonl (registro agregado por sessao das versoes novas do CLI); sessoes ja cobertas pelos registros de API continuam prevalecendo.
+
+### Alterado
+
+- Botoes da grade Adicionar: rotulos em linha unica que usam toda a largura disponivel sem cortar texto, com um caractere de reserva na borda e reducao minima de escala (0,8) apenas quando necessario.
+- Legendas dos graficos de serie (Linha/Barras por ferramenta, Empilhado, Linhas/Tokens por modelo) flutuam DENTRO do grafico no topo quando o inicio ou o fim do periodo tem folga (pico abaixo de 60% do maximo na quarta correspondente), economizando a linha inferior; sem folga, a legenda permanece embaixo alinhada ao zero. Verticais e heatmap mantem as legendas proprias.
+
+## [0.71.0] - 2026-09-27
+
+### Adicionado
+
+- Importação de uso do MiMoCode (CLI `mimo` e Xiaomi MiMo AI, que compartilham o mesmo banco): cada passo concluído do agente vira um evento, com o modelo efetivo pela última mensagem do usuário da sessão, cache de leitura/gravação somando ao IN e raciocínio somando ao OUT. O Mimo passa a aparecer na barra lateral e nos gráficos com o consumo real (na máquina de teste: 550 eventos, 76,8M tokens).
+
 ## [0.70.0] - 2026-09-27
 
 ### Alterado

@@ -161,6 +161,59 @@ extension SurfaceLoaderTests {
         }
     }
 
+    @Test func qwenRegistroDeSessaoCobreSessaoSemAPIESuprimeChat() throws {
+        try withRoot { root in
+            // Sessao coberta pelo registro agregado e sessao so no chat.
+            let record: [String: Any] = [
+                "version": 1, "sessionId": "rec", "timestamp": 1_790_385_864_383,
+                "models": [
+                    "glm-5.3": ["requests": 3, "inputTokens": 3_145_216, "outputTokens": 22_172,
+                                "cachedTokens": 3_038_720, "thoughtsTokens": 0, "totalTokens": 3_167_388]
+                ]
+            ]
+            try write([record], to: root.appendingPathComponent("usage_record.jsonl"))
+            try write([qwenChat("rec", id: "chat-rec"), qwenChat("so-chat", id: "chat-solo")],
+                      to: root.appendingPathComponent("projects/p/chats/chat.jsonl"))
+            let events = try QwenLoader.load(root: root)
+            #expect(events.count == 2)
+            let aggregate = events.first { $0.model == "glm-5.3" }
+            #expect(aggregate?.input == 3_145_216)
+            #expect(aggregate?.output == 22_172)
+            #expect(aggregate?.cache == 3_038_720)
+            #expect(aggregate?.total == 3_167_388)
+            // O chat da sessao coberta pelo registro fica de fora.
+            #expect(events.filter { $0.model == "modelo-chat" }.count == 1)
+        }
+    }
+
+    @Test func qwenRegistroDeSessaoCedeParaAPI() throws {
+        try withRoot { root in
+            let record: [String: Any] = [
+                "version": 1, "sessionId": "ambas", "timestamp": 1_790_385_864_383,
+                "models": ["glm-5.3": ["inputTokens": 10, "outputTokens": 2,
+                                        "cachedTokens": 0, "thoughtsTokens": 0, "totalTokens": 12]]
+            ]
+            try write([record], to: root.appendingPathComponent("usage_record.jsonl"))
+            try write([qwenUsage("ambas", id: "api-1")],
+                      to: root.appendingPathComponent("usage/token-usage-2026-09.jsonl"))
+            let events = try QwenLoader.load(root: root)
+            #expect(events.count == 1)
+            #expect(events[0].model == "modelo-api")
+        }
+    }
+
+    @Test func qwenRegistroComTotalDivergenteFalhaAlto() throws {
+        try withRoot { root in
+            let record: [String: Any] = [
+                "version": 1, "sessionId": "quebrada", "timestamp": 1_790_385_864_383,
+                "models": ["glm-5.3": ["inputTokens": 10, "outputTokens": 2,
+                                        "cachedTokens": 0, "thoughtsTokens": 3, "totalTokens": 99]]
+            ]
+            try write([record], to: root.appendingPathComponent("usage_record.jsonl"))
+            #expect(throws: (any Error).self) { try QwenLoader.load(root: root) }
+        }
+    }
+
 }
 
 extension SurfaceLoaderTests {

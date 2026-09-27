@@ -22,6 +22,7 @@ public enum Palette {
     /// Distancia minima em RGB entre vizinhos de exibicao.
     private static let neighborDistance: Double = 72
 
+    /// Cor natural do modelo: slot da tabela de 12 matizes pelo hash do nome.
     private static func modelHex(for model: String) -> UInt32 {
         hashedModelHex(model)
     }
@@ -41,26 +42,101 @@ public enum Palette {
         return (deltaRed * deltaRed + deltaGreen * deltaGreen + deltaBlue * deltaBlue).squareRoot()
     }
 
-    /// Hex por modelo com desempate de vizinhanca: percorre os modelos na
-    /// ordem de exibicao e, quando o tom natural do modelo fica parecido com
-    /// um dos vizinhos recentes, avanca para candidatos derivados do proprio
-    /// nome. Colunas adjacentes nunca ficam com cores quase iguais e o mesmo
-    /// conjunto na mesma ordem sempre recebe as mesmas cores, mantendo
-    /// horizontal e vertical coerentes entre si.
+    // Conversoes HSL para derivar variantes do tom natural do modelo.
+
+    private struct RGBtoHSLResult {
+        var hue: Double
+        var saturation: Double
+        var lightness: Double
+    }
+
+    private struct RGBColor {
+        var red: Double
+        var green: Double
+        var blue: Double
+    }
+
+    private static func hexToHSL(_ hex: UInt32) -> RGBtoHSLResult {
+        let red = Double((hex >> 16) & 0xFF) / 255
+        let green = Double((hex >> 8) & 0xFF) / 255
+        let blue = Double(hex & 0xFF) / 255
+        let maximum = max(red, green, blue)
+        let minimum = min(red, green, blue)
+        let lightness = (maximum + minimum) / 2
+        guard maximum != minimum else {
+            return RGBtoHSLResult(hue: 0, saturation: 0, lightness: lightness)
+        }
+        let delta = maximum - minimum
+        let saturation = delta / (1 - abs(2 * lightness - 1))
+        let hue: Double
+        if maximum == red {
+            hue = ((green - blue) / delta).truncatingRemainder(dividingBy: 6)
+        } else if maximum == green {
+            hue = (blue - red) / delta + 2
+        } else {
+            hue = (red - green) / delta + 4
+        }
+        let degrees = hue * 60
+        return RGBtoHSLResult(
+            hue: degrees < 0 ? degrees + 360 : degrees, saturation: saturation, lightness: lightness)
+    }
+
+    private static func hslHex(_ hue: Double, _ saturation: Double, _ lightness: Double) -> UInt32 {
+        let chroma = (1 - abs(2 * lightness - 1)) * saturation
+        let normalized = hue.truncatingRemainder(dividingBy: 360)
+        let match = chroma * (1 - abs((normalized / 60).truncatingRemainder(dividingBy: 2) - 1))
+        let second = lightness - chroma / 2
+        let channels: RGBColor
+        switch normalized {
+        case ..<60: channels = RGBColor(red: chroma, green: match, blue: 0)
+        case ..<120: channels = RGBColor(red: match, green: chroma, blue: 0)
+        case ..<180: channels = RGBColor(red: 0, green: chroma, blue: match)
+        case ..<240: channels = RGBColor(red: 0, green: match, blue: chroma)
+        case ..<300: channels = RGBColor(red: match, green: 0, blue: chroma)
+        default: channels = RGBColor(red: chroma, green: 0, blue: match)
+        }
+        func channel(_ value: Double) -> UInt32 {
+            UInt32(min(255, max(0, (value + second) * 255).rounded()))
+        }
+        return (channel(channels.red) << 16) | (channel(channels.green) << 8) | channel(channels.blue)
+    }
+
+    /// Candidatos deterministicos do modelo: o tom natural primeiro e uma
+    /// escada de variantes (luz e matiz) do PROPRIO tom. A ordem e fixa, então
+    /// a mesma lista sempre resolve para as mesmas cores.
+    private static func candidates(for model: String) -> [UInt32] {
+        let base = modelHex(for: model)
+        let hsl = hexToHSL(base)
+        var result = [base]
+        // A escada cobre dezenas de modelos sem repetir tom: luz em passos e
+        // matiz em rotacoes curtas, mantendo a familia de cor do modelo.
+        for lightStep in [0.16, -0.16, 0.30, -0.30, 0.42, -0.42] {
+            for hueStep in [0.0, 20.0, -20.0, 40.0, -40.0, 60.0, -60.0] {
+                let lightness = min(0.85, max(0.18, hsl.lightness + lightStep))
+                let saturation = min(0.9, max(0.35, hsl.saturation + lightStep * 0.25))
+                result.append(hslHex(hsl.hue + hueStep, saturation, lightness))
+            }
+        }
+        return result
+    }
+
+    /// Hex por modelo com separacao GLOBAL: cada cor e escolhida entre os
+    /// candidatos do proprio nome maximizando a distancia minima a TODAS as
+    /// ja atribuidas (nao so aos vizinhos imediatos). Com a escada de
+    /// variantes, listas grandes nao colidem por falta de opcoes — o bug das
+    /// duas cores iguais lado a lado vinha da tabela de 12 tons com janela
+    /// de 3 posicoes.
     public static func distinctHexes(for models: [String]) -> [String: UInt32] {
         var result: [String: UInt32] = [:]
-        var recent: [UInt32] = []
+        var used: [UInt32] = []
         for model in models {
-            var candidate = modelHex(for: model)
-            var salt = 0
-            while salt < modelHexes.count,
-                  recent.contains(where: { hexDistance($0, candidate) < neighborDistance }) {
-                salt += 1
-                candidate = hashedModelHex(model + "#\(salt)")
-            }
-            result[model] = candidate
-            recent.append(candidate)
-            if recent.count > 3 { recent.removeFirst() }
+            let chosen = candidates(for: model)
+                .drop { used.contains($0) }
+                .max { first, second in
+                    nearestDistance(first, to: used) < nearestDistance(second, to: used)
+                } ?? modelHex(for: model)
+            result[model] = chosen
+            used.append(chosen)
         }
         return result
     }
@@ -153,26 +229,43 @@ public enum Palette {
         return distinctToolHexes(for: tools, settings: settings).map { Color(hex: $0) }
     }
 
-    /// Hexes por ferramenta com desempate de vizinhanca, na ordem recebida.
-    /// Entre variantes de luminosidade do proprio tom, escolhe a mais
-    /// distante dos vizinhos recentes; o matiz configurado e preservado.
+    /// Hexes por ferramenta com separacao GLOBAL na ordem recebida. Prioriza
+    /// o hex configurado do usuario; quando nao abre espaco, varia
+    /// luminosidade do proprio tom e, como ultimo recurso, roda o matiz em
+    /// passos curtos — duas ferramentas com tons configurados parecidos
+    /// (codex/qwen) nao podem sair irmaas no mesmo grafico. A escolha
+    /// maximiza a distancia a TODAS as cores ja atribuidas, nao so aos tres
+    /// vizinhos anteriores.
     public static func distinctToolHexes(for tools: [ToolID], settings: AppSettings) -> [UInt32] {
         let variantFactors: [Double] = [0, 0.3, -0.3, 0.5, -0.5, 0.65, -0.65]
+        let hueSteps: [Double] = [0, 22, -22, 44, -44, 66, -66]
         var hexes: [UInt32] = []
-        var recent: [UInt32] = []
+        var used: [UInt32] = []
         for tool in tools {
             let base = configuredHex(for: tool, settings: settings)
-            let candidates = variantFactors.map { shadedVariant(base, factor: $0) }
-            let candidate = recent.isEmpty
+            var candidates: [UInt32] = []
+            for hueStep in hueSteps {
+                let hueBase = hueStep == 0 ? base : rotatedHue(base, degrees: hueStep)
+                candidates += variantFactors.map { shadedVariant(hueBase, factor: $0) }
+            }
+            let candidate = used.isEmpty
                 ? base
-                : candidates.max { first, second in
-                    nearestDistance(first, to: recent) < nearestDistance(second, to: recent)
-                } ?? base
+                : candidates
+                    .drop { used.contains($0) }
+                    .max { first, second in
+                        nearestDistance(first, to: used) < nearestDistance(second, to: used)
+                    } ?? base
             hexes.append(candidate)
-            recent.append(candidate)
-            if recent.count > 3 { recent.removeFirst() }
+            used.append(candidate)
         }
         return hexes
+    }
+
+    /// Rotaciona o matiz mantendo saturacao e luminancia (ultimo recurso de
+    /// separacao; o hex configurado segue intacto enquanto ha espaco).
+    private static func rotatedHue(_ hex: UInt32, degrees: Double) -> UInt32 {
+        let color = hexToHSL(hex)
+        return hslHex(color.hue + degrees, color.saturation, color.lightness)
     }
 
     private static func nearestDistance(_ hex: UInt32, to recent: [UInt32]) -> Double {

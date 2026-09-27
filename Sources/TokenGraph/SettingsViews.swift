@@ -4,6 +4,15 @@ import TokenGraphCore
 
 struct SettingsView: View {
     @Bindable var store: UsageStore
+
+    /// Rotulo do intervalo: minutos ate 60; horas acima (2 h, 6 h, 24 h).
+    static func autoRefreshLabel(_ minutes: Int) -> String {
+        if minutes < 60 {
+            return "\(minutes) min"
+        }
+        let hours = minutes / 60
+        return hours == 1 ? "1 h" : "\(hours) h"
+    }
     @Environment(\.openWindow) private var openWindow
     @State private var collectionName = "Minha coleção"
     @State private var hexDrafts: [ToolID: String] = [:]
@@ -60,6 +69,26 @@ struct SettingsView: View {
                         Zeradas no período nascem desligadas e aparecem desvanecidas. Desligadas na \
                         barra lateral somem de todos os gráficos.
                         """
+                )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Section("Atualização automática") {
+                Picker("Intervalo", selection: Binding(
+                    get: { store.settings.autoRefreshMinutes ?? 0 },
+                    set: { value in
+                        store.settings.autoRefreshMinutes = value == 0 ? nil : value
+                        store.saveSettings()
+                    }
+                )) {
+                    Text("Desligada").tag(0)
+                    ForEach([10, 15, 30, 60, 120, 360, 1440], id: \.self) { minutes in
+                        Text(Self.autoRefreshLabel(minutes)).tag(minutes)
+                    }
+                }
+                Text(
+                    "Recarga leve por stamps em segundo plano (baixa prioridade, sem Cursor remoto). "
+                        + "Intervalo mínimo efetivo: \(store.effectiveAutoRefreshFloor()) min."
                 )
                     .font(.caption)
                     .foregroundStyle(.secondary)

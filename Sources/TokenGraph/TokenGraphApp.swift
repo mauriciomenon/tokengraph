@@ -23,18 +23,21 @@ struct TokenGraphApp: App {
                     store.undo()
                 }
                 .disabled(!store.canUndo)
+                Button("Exportar gráficos…") {
+                    openWindow(id: "exports")
+                }
             }
             CommandMenu("Gráfico") {
                 Button("Novo mapa de calor") { store.addPanel(kind: .heatmap) }
                 Button("Nova linha por ferramenta") { store.addPanel(kind: .line) }
                 Button("Novas barras por ferramenta") { store.addPanel(kind: .bar) }
                 Button("Novo acumulado") { store.addPanel(kind: .cumulative) }
-                Button("Novo empilhado por ferramenta") { store.addPanel(kind: .stackedTools) }
+                Button("Novo empilhamento por ferramenta") { store.addPanel(kind: .stackedTools) }
                 Button("Novas barras por modelo") { store.addPanel(kind: .models) }
                 Button("Novas barras verticais por modelo") { store.addPanel(kind: .modelsVertical) }
                 Button("Novas barras verticais por ferramenta") { store.addPanel(kind: .toolsVertical) }
                 Button("Novas linhas por modelo") { store.addPanel(kind: .modelLines) }
-                Button("Novo tokens por modelo") { store.addPanel(kind: .stackedModels) }
+                Button("Novo empilhamento por modelo") { store.addPanel(kind: .stackedModels) }
                 Divider()
                 Button("Recolher todos os paineis") { store.setPanelsCollapsed(true) }
                     .disabled(store.panels.isEmpty)
@@ -57,6 +60,13 @@ struct TokenGraphApp: App {
                 Button("Procurar ferramentas instaladas") {
                     Task { await store.scanForTools() }
                 }
+                Button("Procurar fontes de uso no sistema") {
+                    Task { await store.runDeepScan() }
+                }
+                .help(
+                    "Varredura agressiva por historicos de consumo na home, no Application Support "
+                        + "e nas raizes XDG, inclusive de ferramentas desinstaladas."
+                )
                 Divider()
                 Button("Ferramentas e origens...") {
                     openWindow(id: "tools")
@@ -76,6 +86,11 @@ struct TokenGraphApp: App {
 
         Window("Ferramentas", id: "tools") {
             ToolsWindow(store: store)
+        }
+        .windowResizability(.contentMinSize)
+
+        Window("Exportar gráficos", id: "exports") {
+            ExportChartsWindow(store: store)
         }
         .windowResizability(.contentMinSize)
 

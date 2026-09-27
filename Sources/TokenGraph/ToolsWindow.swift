@@ -17,6 +17,8 @@ struct ToolsWindow: View {
                 toolsSection
                 Divider()
                 sourcesSection
+                Divider()
+                deepScanSection
                 if !store.unsupportedAgents.isEmpty {
                     Divider()
                     unsupportedSection
@@ -91,6 +93,49 @@ struct ToolsWindow: View {
         .help(installed
             ? "\(store.statuses.first { $0.tool == tool }?.eventCount ?? 0) eventos no disco"
             : "Sem programa detectado neste Mac")
+    }
+
+    /// Varredura profunda: fontes candidatas encontradas no sistema, com a
+    /// ferramenta reconhecida (ou desconhecida) e o caminho completo.
+    private var deepScanSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Varredura do sistema").font(.headline)
+                Spacer(minLength: 12)
+                if store.isDeepScanning {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Button("Varredura do sistema") {
+                        Task { await store.runDeepScan() }
+                    }
+                    .controlSize(.small)
+                }
+            }
+            Text(
+                "Procura historicos de consumo na pasta do usuario, no Application Support e nas raizes "
+                    + "XDG, inclusive de ferramentas desinstaladas. So nomes de arquivos: nada e aberto."
+            )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if store.deepScanFindings.isEmpty {
+                Text("Nenhuma varredura executada ainda, ou nada encontrado.")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(store.deepScanFindings) { finding in
+                    HStack(spacing: 12) {
+                        Text(finding.tool?.title ?? "Desconhecida")
+                            .frame(width: 150, alignment: .leading)
+                        Text(finding.path)
+                            .font(.system(.caption, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .textSelection(.enabled)
+                    }
+                }
+            }
+        }
     }
 
     private var sourcesSection: some View {

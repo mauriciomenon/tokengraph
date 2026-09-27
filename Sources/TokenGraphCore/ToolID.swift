@@ -137,7 +137,11 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .grok:
             return [home.appendingPathComponent(".grok/sessions")]
         case .mimo:
-            return [home.appendingPathComponent(".mimo"), home.appendingPathComponent(".mimocode")]
+            return [
+                home.appendingPathComponent(".local/share/mimocode"),
+                home.appendingPathComponent(".mimo"),
+                home.appendingPathComponent(".mimocode")
+            ]
         case .codewhale:
             return [home.appendingPathComponent(".codewhale/sessions")]
         case .dsh:

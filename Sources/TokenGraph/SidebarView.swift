@@ -74,8 +74,8 @@ struct SidebarView: View {
             }
 
             if store.settings.showSidebarTools {
-                SidebarToolsSection(store: store)
                 SidebarModelsSection(store: store)
+                SidebarToolsSection(store: store)
             }
         }
         .formStyle(.grouped)
@@ -111,8 +111,11 @@ struct SidebarView: View {
             store.addPanel(kind: kind)
         } label: {
             Label {
-                Text(kind.shortTitle)
-                    .lineLimit(2)
+                // Espaco de reserva no fim: o rotulo nunca encosta na borda e a
+                // escala minima garante o encaixe sem cortar texto.
+                Text(kind.shortTitle + "\u{2009} ")
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .fixedSize(horizontal: false, vertical: true)
             } icon: {
                 Image(systemName: kind.symbol)

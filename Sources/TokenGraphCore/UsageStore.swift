@@ -21,6 +21,9 @@ public final class UsageStore {
     public internal(set) var toolDetections: [ToolDetection] = []
     /// Agentes sem integracao encontrados como programas instalados.
     public internal(set) var unsupportedAgents: [String] = []
+    /// Fontes candidatas da ultima varredura profunda do sistema.
+    public internal(set) var deepScanFindings: [UsageDeepScan.Finding] = []
+    public var isDeepScanning = false
     var detectionScan: (@Sendable () -> [ToolDetection])?
     var unsupportedScan: (@Sendable () -> [String])?
     public var isRefreshingDisk = false
@@ -302,6 +305,10 @@ extension UsageStore {
         for index in panels.indices {
             let kind = panels[index].kind
             if let legacy = kind.legacyDefaultTitle, panels[index].title == legacy {
+                panels[index].title = kind.title
+                changed = true
+            }
+            if kind.renamedLegacyTitles.contains(panels[index].title) {
                 panels[index].title = kind.title
                 changed = true
             }

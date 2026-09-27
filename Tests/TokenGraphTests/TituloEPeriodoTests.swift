@@ -82,6 +82,8 @@ struct TituloEPeriodoTests {
                 ChartPanel(title: "Linha", kind: .line, tools: [], colorMode: .brand),
                 ChartPanel(title: "Barras", kind: .bar, tools: [], colorMode: .brand),
                 ChartPanel(title: "Barras por ferramenta", kind: .stackedTools, tools: [], colorMode: .brand),
+                ChartPanel(title: "Empilhado por ferramenta", kind: .stackedTools, tools: [], colorMode: .brand),
+                ChartPanel(title: "Tokens por modelo", kind: .stackedModels, tools: [], colorMode: .brand),
                 ChartPanel(title: "Minha linha", kind: .line, tools: [], colorMode: .brand)
             ],
             closedPanels: [], knownAvailableTools: [])
@@ -90,7 +92,9 @@ struct TituloEPeriodoTests {
         let reloaded = UsageStore(settings: reloadSettings, installedTools: [])
         #expect(reloaded.panels[0].title == "Linha por ferramenta")
         #expect(reloaded.panels[1].title == "Barras por ferramenta")
-        #expect(reloaded.panels[2].title == "Empilhado por ferramenta")
-        #expect(reloaded.panels[3].title == "Minha linha")
+        #expect(reloaded.panels[2].title == "Empilhamento por ferramenta")
+        #expect(reloaded.panels[3].title == "Empilhamento por ferramenta")
+        #expect(reloaded.panels[4].title == "Empilhamento por modelo")
+        #expect(reloaded.panels[5].title == "Minha linha")
     }
 }

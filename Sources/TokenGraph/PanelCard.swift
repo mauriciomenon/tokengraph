@@ -200,30 +200,7 @@ struct PanelCard: View {
 
     @ViewBuilder
     private var chart: some View {
-        switch panel.kind {
-        case .heatmap:
-            HeatmapView(
-                store: store, range: panelRange, tools: store.plottedTools(in: panel, range: panelRange),
-                colorMode: panel.colorMode, settings: store.settings)
-        case .line:
-            SeriesChart(store: store, panel: panel, range: panelRange, mark: .line)
-        case .bar:
-            SeriesChart(store: store, panel: panel, range: panelRange, mark: .bar)
-        case .cumulative:
-            CumulativeChart(store: store, panel: panel, range: panelRange)
-        case .stackedTools:
-            StackedToolChart(store: store, panel: panel, range: panelRange)
-        case .models:
-            ModelBarChart(store: store, panel: panel, range: panelRange)
-        case .modelsVertical:
-            VerticalModelBarChart(store: store, panel: panel, range: panelRange)
-        case .toolsVertical:
-            VerticalToolBarChart(store: store, panel: panel, range: panelRange)
-        case .modelLines:
-            ModelLineChart(store: store, panel: panel, range: panelRange)
-        case .stackedModels:
-            StackedModelChart(store: store, panel: panel, range: panelRange)
-        }
+        PanelChartBody(store: store, panel: panel, range: panelRange)
     }
 }
 
@@ -243,7 +220,7 @@ extension PanelCard {
         case .toolsVertical:
             VerticalToolBarChart(store: store, panel: panel, range: panelRange, isExport: true)
         default:
-            chart
+            PanelChartBody(store: store, panel: panel, range: panelRange)
         }
     }
 

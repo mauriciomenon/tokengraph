@@ -1,0 +1,78 @@
+import Foundation
+
+// MiMoCode (CLI mimo e Xiaomi MiMo AI) registra o consumo por passo na
+// trajetoria: tabela part, registros "step-finish" com tokens e custo. O
+// modelo efetivo vem da ultima mensagem do usuario da sessao (regra
+// por-registro), porque as respostas nao carregam o proprio modelo.
+enum MimoLoader {
+    static func load(database: URL = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent(".local/share/mimocode/mimocode.db")) throws -> (events: [TokenEvent], detail: String) {
+        guard FileManager.default.fileExists(atPath: database.path) else { return ([], "Banco MiMoCode ausente.") }
+        // Banco vivo em WAL: leitura direta primeiro e, em falha, copia
+        // consistente (mesma politica do Devin).
+        return try SQLite.withSnapshot(of: database, timeout: .seconds(30)) { snapshot in
+            let partColumns = Set(
+                try SQLite.query(snapshot, sql: "PRAGMA table_info(part)").compactMap { $0["name"] })
+            let messageColumns = Set(
+                try SQLite.query(snapshot, sql: "PRAGMA table_info(message)").compactMap { $0["name"] })
+            guard partColumns.isSuperset(of: ["message_id", "session_id", "time_created", "data"]),
+                messageColumns.isSuperset(of: ["id", "session_id", "time_created", "data"])
+            else {
+                throw LoaderError.message("MiMo: schema do banco nao suportado.")
+            }
+            let rows = try SQLite.query(snapshot, sql: """
+                SELECT p.time_created AS created_at,
+                json_extract(p.data, '$.tokens.input') AS input_tokens,
+                json_extract(p.data, '$.tokens.output') AS output_tokens,
+                json_extract(p.data, '$.tokens.reasoning') AS reasoning_tokens,
+                json_extract(p.data, '$.tokens.cache.read') AS cache_read_tokens,
+                json_extract(p.data, '$.tokens.cache.write') AS cache_write_tokens,
+                (SELECT json_extract(mu.data, '$.model.modelID')
+                 FROM message mu
+                 WHERE mu.session_id = p.session_id
+                   AND json_valid(mu.data)
+                   AND json_extract(mu.data, '$.role') = 'user'
+                   AND json_extract(mu.data, '$.model.modelID') IS NOT NULL
+                   AND mu.time_created <= p.time_created
+                 ORDER BY mu.time_created DESC LIMIT 1) AS model_id
+                FROM part p
+                WHERE json_valid(p.data)
+                AND json_extract(p.data, '$.type') = 'step-finish'
+                """)
+            return try events(from: rows)
+        }
+    }
+
+    private static func events(from rows: [[String: String]]) throws -> (events: [TokenEvent], detail: String) {
+        var events: [TokenEvent] = []
+        var withoutUse = 0
+        var withoutDate = 0
+        var withoutModel = 0
+        for row in rows {
+            let input = try DatabaseUsage.count(row["input_tokens"])
+            let output = try DatabaseUsage.count(row["output_tokens"])
+            let reasoning = try DatabaseUsage.count(row["reasoning_tokens"])
+            let cacheRead = try DatabaseUsage.count(row["cache_read_tokens"])
+            let cacheWrite = try DatabaseUsage.count(row["cache_write_tokens"])
+            let cache = try DatabaseUsage.sum([cacheRead, cacheWrite])
+            let fullInput = try DatabaseUsage.sum([input, cache])
+            // Raciocinio e consumo gerado: soma ao OUT, como no OpenCode.
+            let fullOutput = try DatabaseUsage.sum([output, reasoning])
+            let total = try DatabaseUsage.sum([fullInput, fullOutput])
+            guard total > 0 else { withoutUse += 1; continue }
+            guard let date = DatabaseUsage.date(row["created_at"]) else { withoutDate += 1; continue }
+            let model = row["model_id"] ?? ""
+            if model.isEmpty { withoutModel += 1 }
+            events.append(TokenEvent(
+                date: date, tool: .mimo, model: model,
+                input: fullInput, output: fullOutput, cache: cache, total: total
+            ))
+        }
+        let detail =
+            "Uso por passo do agente (step-finish) no banco do MiMoCode, compartilhado pelo CLI mimo "
+            + "e pelo Xiaomi MiMo AI. Cache de leitura e de criacao entra no IN; raciocinio soma ao OUT. "
+            + "Modelo efetivo pela ultima mensagem do usuario da sessao. "
+            + "Passos sem consumo: \(withoutUse); sem data: \(withoutDate); sem modelo: \(withoutModel)."
+        return (events, detail)
+    }
+}

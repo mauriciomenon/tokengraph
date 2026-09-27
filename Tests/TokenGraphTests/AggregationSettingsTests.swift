@@ -41,13 +41,19 @@ extension AggregationTests {
         #expect(ChartKind.allCases.count == 10)
         #expect(ChartKind.line.title == "Linha por ferramenta")
         #expect(ChartKind.bar.title == "Barras por ferramenta")
-        #expect(ChartKind.stackedTools.title == "Empilhado por ferramenta")
+        #expect(ChartKind.stackedTools.title == "Empilhamento por ferramenta")
+        #expect(ChartKind.stackedModels.title == "Empilhamento por modelo")
         #expect(ChartKind.toolsVertical.title == "Barras verticais por ferramenta")
-        #expect(ChartKind.stackedTools.defaultPanelTitle == "Tokens por ferramenta")
-        #expect(ChartKind.line.shortTitle == "Linha (F.)")
-        #expect(ChartKind.bar.shortTitle == "Barras (F.)")
-        #expect(ChartKind.toolsVertical.shortTitle == "Ferramenta (B.v.)")
+        #expect(ChartKind.stackedTools.defaultPanelTitle == "Empilhamento por ferramenta")
+        #expect(ChartKind.line.shortTitle == "Linha ferram.")
+        #expect(ChartKind.bar.shortTitle == "Barras ferram.")
+        #expect(ChartKind.toolsVertical.shortTitle == "Ferram. vert.")
+        #expect(ChartKind.stackedTools.shortTitle == "Empilh. ferram.")
+        #expect(ChartKind.stackedModels.shortTitle == "Empilh. modelo")
+        // Ponto final so quando a ultima palavra e abreviacao.
+        let completos: Set<ChartKind> = [.heatmap, .cumulative, .models, .modelLines, .stackedModels]
         for kind in ChartKind.allCases {
+            #expect(kind.shortTitle.hasSuffix(".") != completos.contains(kind))
             #expect(!kind.shortTitle.isEmpty)
             #expect(!kind.defaultPanelTitle.isEmpty)
             #expect(!kind.symbol.isEmpty)
@@ -252,5 +258,33 @@ extension AggregationTests {
         unticked.panelLayout = layout
         let reloaded = UsageStore(settings: unticked)
         #expect(reloaded.panels.first { $0.kind == .modelsVertical }?.logScale == false)
+    }
+}
+
+extension AggregationTests {
+    @Test func exportadorEmLoteNasceComSeisLinhasEPersiste() throws {
+        let settings = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
+        #expect(settings.exportRows.count == 6)
+        #expect(settings.exportRows.allSatisfy { $0.enabled })
+        #expect(settings.exportRows.allSatisfy { !$0.grouped })
+        var custom = settings
+        custom.exportRows[0].grouped = true
+        custom.exportRows[0].group = "mensal"
+        let data = try JSONEncoder().encode(custom)
+        let restored = try JSONDecoder().decode(AppSettings.self, from: data)
+        #expect(restored.exportRows[0].group == "mensal")
+        #expect(restored.exportRows[0].grouped)
+    }
+
+    @Test func nomeDeSaidaDoLoteSegueRegrasECurto() {
+        let date = Date(timeIntervalSince1970: 1_790_512_640)
+        let single = ExportNaming.batchName(kind: .stackedModels, group: "", at: date)
+        #expect(single.hasPrefix("TokenGraph-stackedModels-2026-09-27T"))
+        #expect(single.hasSuffix(".png"))
+        #expect(!single.contains(" "))
+        let grouped = ExportNaming.batchName(kind: .stackedModels, group: "Mensal Modelos!", at: date)
+        #expect(grouped.hasPrefix("TokenGraph-Mensal_Modeles".replacingOccurrences(of: "Modeles", with: "Modelos_")))
+        #expect(!grouped.contains(" "))
+        #expect(!grouped.contains("!"))
     }
 }

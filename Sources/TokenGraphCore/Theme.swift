@@ -238,6 +238,11 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// Linhas exibidas de cara nos seletores da sidebar (0 esconde a lista).
     public var toolVisibleCount: Int
     public var modelVisibleCount: Int
+    /// Linhas do exportador em lote (menu Edit > Exportar graficos).
+    public var exportRows: [ChartExportRow]
+    /// Atualizacao automatica em segundo plano (minutos); nil = desligada.
+    /// Piso de 10 min e minimo adaptativo pelo tempo de varredura medido.
+    public var autoRefreshMinutes: Int?
     public var hideZeroTools: Bool
     public var panelLayout: PanelLayout?
     /// Periodo escolhido pelo usuario: sobrevive a reabertura do app. Sem
@@ -268,6 +273,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         modelSort: ToolSortMode = .usage,
         toolVisibleCount: Int = 5,
         modelVisibleCount: Int = 6,
+        exportRows: [ChartExportRow] = ChartExportRow.factoryDefault(),
+        autoRefreshMinutes: Int? = nil,
         hideZeroTools: Bool = true,
         panelLayout: PanelLayout? = nil,
         periodPreset: PeriodPreset? = nil,
@@ -292,6 +299,12 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.modelSort = modelSort
         self.toolVisibleCount = min(50, max(0, toolVisibleCount))
         self.modelVisibleCount = min(50, max(0, modelVisibleCount))
+        self.exportRows = exportRows.isEmpty ? ChartExportRow.factoryDefault() : exportRows
+        if let minutes = autoRefreshMinutes, minutes >= 10 {
+            self.autoRefreshMinutes = minutes
+        } else {
+            self.autoRefreshMinutes = nil
+        }
         self.hideZeroTools = hideZeroTools
         self.panelLayout = panelLayout
         self.periodPreset = periodPreset
@@ -330,9 +343,16 @@ public struct AppSettings: Codable, Equatable, Sendable {
         disabledTools = try container.decodeIfPresent([String].self, forKey: .disabledTools) ?? []
         enabledTools = try container.decodeIfPresent([String].self, forKey: .enabledTools) ?? []
         disabledModels = try container.decodeIfPresent([String].self, forKey: .disabledModels) ?? []
+        // Renomeacao swe-2 -> swe-2 (kimi k3): chaves antigas migram.
+        disabledModels = disabledModels.map { $0 == "swe-2" ? "swe-2 (kimi k3)" : $0 }
         modelSort = try container.decodeIfPresent(ToolSortMode.self, forKey: .modelSort) ?? .usage
         toolVisibleCount = try container.decodeIfPresent(Int.self, forKey: .toolVisibleCount) ?? 5
         modelVisibleCount = try container.decodeIfPresent(Int.self, forKey: .modelVisibleCount) ?? 6
+        let decodedAuto = try container.decodeIfPresent(Int.self, forKey: .autoRefreshMinutes)
+        autoRefreshMinutes = decodedAuto.flatMap { $0 >= 10 ? $0 : nil }
+        let decodedRows = try container.decodeIfPresent([ChartExportRow].self, forKey: .exportRows)
+        exportRows = decodedRows ?? ChartExportRow.factoryDefault()
+        if exportRows.isEmpty { exportRows = ChartExportRow.factoryDefault() }
         hideZeroTools = try container.decodeIfPresent(Bool.self, forKey: .hideZeroTools) ?? true
         panelLayout = try container.decodeIfPresent(PanelLayout.self, forKey: .panelLayout)
         periodPreset = try container.decodeIfPresent(PeriodPreset.self, forKey: .periodPreset)

@@ -79,7 +79,10 @@ extension Aggregation {
                 text = String(text.dropLast(9))
             }
         }
-        return strippingEffortSuffixes(text)
+        let base = strippingEffortSuffixes(text)
+        // Anotacao de familia a pedido do usuario: swe-2 e o agente SWE da
+        // familia Kimi K3; o rotulo precisa dizer isso onde for reportado.
+        return base == "swe-2" ? "swe-2 (kimi k3)" : base
     }
 
     /// Remove sufixos de esforco repetidamente (high-fast vira high vira o
