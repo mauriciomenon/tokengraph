@@ -65,10 +65,6 @@ public enum Palette {
         return result
     }
 
-    public static func modelColor(for model: String) -> Color {
-        Color(hex: modelHex(for: model))
-    }
-
     /// Degradê da barra de modelo: tom base no comeco e versao escurecida no
     /// fim; vertical usa top/bottom, a barra horizontal leading/trailing.
     public static func modelGradient(

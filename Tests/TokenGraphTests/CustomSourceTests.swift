@@ -86,20 +86,6 @@ struct CustomSourceTests {
         #expect(box.loadByTool[.claude] == [])
     }
 
-    @Test @MainActor func selecionaveisExigemConsumoNoPeriodo() {
-        let store = UsageStore(settings: AppSettings(), installedTools: [.claude, .agy])
-        store.events = [
-            TokenEvent(date: store.range.lowerBound, tool: .zcode, input: 5, output: 1, total: 6),
-            TokenEvent(date: store.range.lowerBound, tool: .claude, input: 3, output: 1, total: 4)
-        ]
-        store.statuses = [ToolStatus(tool: .zcode, available: true, eventCount: 1)]
-        let selectable = store.selectableTools(range: store.range)
-        #expect(selectable.contains(.claude))
-        #expect(selectable.contains(.zcode))
-        #expect(!selectable.contains(.agy), "instalada sem consumo nao entra no seletor")
-        #expect(!selectable.contains(.windsurf))
-    }
-
     @Test @MainActor func sidebarSomenteInstaladasComConsumo() {
         let store = UsageStore(settings: AppSettings(), installedTools: [.claude, .agy, .ccswitch])
         store.events = [

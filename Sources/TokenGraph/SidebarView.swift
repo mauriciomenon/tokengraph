@@ -1,6 +1,10 @@
 import SwiftUI
 import TokenGraphCore
 
+enum ToolExpansion {
+    case compact, installed
+}
+
 struct SidebarView: View {
     @Bindable var store: UsageStore
 
@@ -15,45 +19,55 @@ struct SidebarView: View {
                         Text(preset.title).tag(preset)
                     }
                 }
-                DatePicker("De", selection: Binding(
-                    get: { store.customFrom },
-                    set: { newValue in
-                        guard newValue != store.customFrom else { return }
-                        store.captureBeforeEdit()
-                        store.customFrom = newValue
-                    }
-                ), displayedComponents: [.date, .hourAndMinute])
-                    .disabled(store.preset != .custom)
-                    .opacity(store.preset == .custom ? 1 : 0.45)
-                DatePicker("Até", selection: Binding(
-                    get: { store.customTo },
-                    set: { newValue in
-                        guard newValue != store.customTo else { return }
-                        store.captureBeforeEdit()
-                        store.customTo = newValue
-                    }
-                ), displayedComponents: [.date, .hourAndMinute])
-                    .disabled(store.preset != .custom)
-                    .opacity(store.preset == .custom ? 1 : 0.45)
+                // Faixa personalizada recolhida: so aparece com o preset
+                // Personalizado, que e o unico em que De/Até sao editaveis.
+                if store.preset == .custom {
+                    DatePicker("De", selection: Binding(
+                        get: { store.customFrom },
+                        set: { store.setCustomPeriodFrom($0) }
+                    ), displayedComponents: [.date, .hourAndMinute])
+                    DatePicker("Até", selection: Binding(
+                        get: { store.customTo },
+                        set: { store.setCustomPeriodTo($0) }
+                    ), displayedComponents: [.date, .hourAndMinute])
+                }
                 Text(rangeCaption)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
             Section("Adicionar") {
-                let kinds = Array(ChartKind.allCases)
+                // Grade 5x2 na ordem pedida pelo usuario; rotulos curtos e o
+                // nome completo no mouse over. Com 10 botoes nenhuma celula
+                // fica larga.
+                let kinds: [ChartKind] = [
+                    .heatmap, .modelsVertical,
+                    .stackedModels, .stackedTools,
+                    .cumulative, .models,
+                    .toolsVertical, .modelLines,
+                    .line, .bar
+                ]
                 Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
-                    let pairCount = kinds.count / 2
-                    ForEach(0..<pairCount, id: \.self) { row in
+                    ForEach(0..<kinds.count / 2, id: \.self) { row in
                         GridRow {
                             addChartButton(kinds[row * 2])
                             addChartButton(kinds[row * 2 + 1])
                         }
                     }
-                    if kinds.count % 2 == 1, let last = kinds.last {
-                        GridRow {
-                            addChartButton(last)
-                                .gridCellColumns(2)
+                }
+            }
+
+            Section("Aparência") {
+                Picker("Tema", selection: $store.settings.theme) {
+                    Text(AppTheme.system.title).tag(AppTheme.system)
+                    Section("Escuros") {
+                        ForEach(darkThemes) { theme in
+                            Text(theme.title).tag(theme)
+                        }
+                    }
+                    Section("Claros") {
+                        ForEach(lightThemes) { theme in
+                            Text(theme.title).tag(theme)
                         }
                     }
                 }
@@ -61,81 +75,27 @@ struct SidebarView: View {
 
             if store.settings.showSidebarTools {
                 SidebarToolsSection(store: store)
-            }
-
-            Section("Indicadores") {
-                let totals = store.periodTotals
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Tokens das ferramentas ligadas")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    HStack(spacing: 12) {
-                        labeledMetric("IN", totals.input)
-                        labeledMetric("OUT", totals.output)
-                        labeledMetric("TOTAL", totals.total)
-                    }
-                }
-                LabeledContent("Fonte") {
-                    Text(store.loadedFromCache ? "cache" : "disco e APIs")
-                }
-                LabeledContent("Última leitura") {
-                    Text(store.lastDiskRead?.formatted(date: .abbreviated, time: .shortened) ?? "nenhuma")
-                }
-                LabeledContent("Duração") {
-                    Text(scanDurationCaption)
-                }
-                LabeledContent("Cache") {
-                    Text(cacheSizeCaption)
-                }
-                LabeledContent("Próxima leitura") {
-                    Text(nextReadCaption)
-                }
-                if store.warningStatuses.isEmpty {
-                    LabeledContent("Avisos") {
-                        Text("nenhum")
-                    }
-                } else {
-                    DisclosureGroup {
-                        ForEach(store.warningStatuses, id: \.tool) { status in
-                            DisclosureGroup(status.tool.title) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    let message = status.detail ?? status.warning ?? ""
-                                    let prefix = status.tool.title + ": "
-                                    Text(message.hasPrefix(prefix) ? String(message.dropFirst(prefix.count)) : message)
-                                    if let warning = status.warning, status.detail != nil, warning != status.detail {
-                                        Text(warning)
-                                    }
-                                }
-                                .textSelection(.enabled)
-                                .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                    } label: {
-                        HStack {
-                            Text(store.statuses.contains { $0.warning != nil } ? "Avisos" : "Detalhes")
-                            Spacer()
-                            Text("\(store.warningStatuses.count)")
-                                .monospacedDigit()
-                        }
-                    }
-                    .foregroundStyle(.secondary)
-                }
-                if let error = store.lastError {
-                    DisclosureGroup("Falha na leitura") {
-                        Text(error).textSelection(.enabled)
-                    }
-                }
-                if store.isRefreshingDisk {
-                    Text("Lendo disco e APIs em segundo plano...")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                SidebarModelsSection(store: store)
             }
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .background(store.settings.theme.background)
         .padding(.top, 8)
+    }
+
+    /// Temas escuros em ordem alfabetica (grupo de cima do seletor).
+    private var darkThemes: [AppTheme] {
+        AppTheme.allCases
+            .filter { $0 != .system && $0.colorScheme == .dark }
+            .sorted { $0.title.localizedCompare($1.title) == .orderedAscending }
+    }
+
+    /// Temas claros em ordem alfabetica (grupo de baixo do seletor).
+    private var lightThemes: [AppTheme] {
+        AppTheme.allCases
+            .filter { $0.colorScheme == .light }
+            .sorted { $0.title.localizedCompare($1.title) == .orderedAscending }
     }
 
     private var rangeCaption: String {
@@ -146,48 +106,12 @@ struct SidebarView: View {
         return "\(formatter.string(from: range.lowerBound)) → \(formatter.string(from: range.upperBound))"
     }
 
-    private var scanDurationCaption: String {
-        guard let duration = store.lastScanDuration else { return "nenhuma" }
-        let source = store.lastScanUsedCache ? "cache" : "disco"
-        if duration < 1 {
-            return "\(Int((duration * 1000).rounded())) ms (\(source))"
-        }
-        return String(format: "%.1f s (%@)", duration, source)
-    }
-
-    private var cacheSizeCaption: String {
-        if store.cacheByteCount <= 0 {
-            return "vazio"
-        }
-        return store.cacheByteCount.formatted(.byteCount(style: .file))
-    }
-
-    private var nextReadCaption: String {
-        if store.isRefreshingDisk {
-            return "em andamento"
-        }
-        if store.lastDiskRead == nil {
-            return "disco completo"
-        }
-        return "alteracoes locais e Cursor"
-    }
-
-    private func labeledMetric(_ title: String, _ value: Int) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-            Text(compact(value))
-                .font(.headline.monospacedDigit())
-        }
-    }
-
     private func addChartButton(_ kind: ChartKind) -> some View {
         Button {
             store.addPanel(kind: kind)
         } label: {
             Label {
-                Text(kind.title)
+                Text(kind.shortTitle)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             } icon: {
@@ -196,83 +120,6 @@ struct SidebarView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .buttonStyle(.bordered)
-    }
-}
-
-struct SidebarToolsSection: View {
-    @Bindable var store: UsageStore
-    @State private var expansion = ToolExpansion.compact
-
-    var body: some View {
-        let sidebar = store.sidebarTools(range: store.range)
-        let tools = expansion == .compact ? Array(sidebar.prefix(4)) : sidebar
-        let counts = store.statuses.reduce(into: [ToolID: Int]()) { $0[$1.tool] = max($1.eventCount, $0[$1.tool] ?? 0) }
-        Section("Ferramentas neste Mac") {
-            Picker("Ordenar", selection: Binding(
-                get: { store.settings.toolSort },
-                set: { store.settings.toolSort = $0; store.saveSettings() }
-            )) {
-                ForEach(ToolSortMode.allCases) { mode in
-                    Text(mode == .usage ? "TOTAL do periodo" : mode.title).tag(mode)
-                }
-            }
-            .help("Ordem por uso considera o TOTAL do periodo selecionado")
-            if tools.isEmpty {
-                Text("Nenhuma ferramenta com consumo neste periodo.")
-                    .foregroundStyle(.secondary)
-            }
-            ForEach(tools) { tool in
-                toolRow(tool, eventCount: counts[tool] ?? 0)
-            }
-            if expansion == .compact, sidebar.count > 4 {
-                Button {
-                    expansion = .installed
-                } label: {
-                    Label("Mais \(sidebar.count - 4) com consumo", systemImage: "chevron.down")
-                }
-                .help("Mostra as demais ferramentas com consumo no periodo")
-            }
-            if expansion == .installed {
-                Button {
-                    expansion = .compact
-                } label: {
-                    Label("Recolher", systemImage: "chevron.up")
-                }
-            }
-        }
-    }
-
-    private func toolRow(_ tool: ToolID, eventCount: Int) -> some View {
-        let enabled = store.isToolEnabled(tool)
-        let color = Palette.color(for: tool, settings: store.settings)
-        let period = store.periodInventoryByTool[tool] ?? TokenTotals()
-        return HStack(alignment: .center, spacing: 8) {
-            Toggle("Ligar \(tool.title)", isOn: Binding(
-                get: { enabled },
-                set: { store.setToolEnabled(tool, enabled: $0) }
-            ))
-            .labelsHidden()
-            .toggleStyle(.switch)
-            .controlSize(.mini)
-            .tint(color)
-            .disabled(!store.isToolAvailable(tool))
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(tool.title).lineLimit(1)
-                    Spacer(minLength: 0)
-                    Text("TOTAL \(compact(period.total))")
-                        .font(.subheadline.monospacedDigit().weight(.medium))
-                        .fixedSize()
-                }
-                Text("\(period.eventCount.formatted(.number)) eventos")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                Text("IN \(compact(period.input))  |  OUT \(compact(period.output))")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .opacity(enabled && period.total > 0 ? 1 : 0.45)
-        .help("\(eventCount.formatted(.number)) eventos no disco")
+        .help(kind.title)
     }
 }

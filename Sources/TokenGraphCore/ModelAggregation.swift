@@ -170,6 +170,49 @@ extension Aggregation {
         return sum
     }
 
+    /// Ordem canonica de modelos (uso desc, desempate por nome) sobre TODOS
+    /// os eventos, sem filtro de periodo nem ferramenta: e a base da
+    /// atribuicao de cores, que precisa ser identica em qualquer superficie.
+    public static func canonicalModelOrder(events: [TokenEvent]) -> [String] {
+        var totals: [String: Int] = [:]
+        var normCache: [String: String] = [:]
+        for event in events {
+            let name = cachedNormalizedModel(event.model, cache: &normCache)
+            guard !name.isEmpty else { continue }
+            totals[name, default: 0] += event.total
+        }
+        return totals
+            .filter { $0.value > 0 }
+            .sorted {
+                if $0.value != $1.value { return $0.value > $1.value }
+                return $0.key < $1.key
+            }
+            .map(\.key)
+    }
+
+    /// Inventario por modelo normalizado do periodo: contagem de eventos, IN,
+    /// OUT e TOTAL em um passe unico. Nomes vazios ficam de fora, igual aos
+    /// graficos de modelo.
+    public static func inventoryByModel(
+        events: [TokenEvent],
+        range: ClosedRange<Date>,
+        tools: Set<ToolID>
+    ) -> [String: TokenTotals] {
+        var result: [String: TokenTotals] = [:]
+        var normCache: [String: String] = [:]
+        for event in lazyFiltered(events, range: range, tools: tools) {
+            let name = cachedNormalizedModel(event.model, cache: &normCache)
+            guard !name.isEmpty else { continue }
+            var current = result[name] ?? TokenTotals()
+            current.input += event.input
+            current.output += event.output
+            current.total += event.total
+            current.eventCount += 1
+            result[name] = current
+        }
+        return result
+    }
+
     public static func modelBars(
         events: [TokenEvent],
         range: ClosedRange<Date>,

@@ -1,0 +1,78 @@
+import Foundation
+import Testing
+@testable import TokenGraphCore
+
+/// Seletor de modelos da sidebar (0.54): todos nascem ligados; desligar
+/// oculta o modelo (e suas variantes) nos graficos de modelo e nos insights
+/// do heatmap, sem apaga-lo da lista; o undo traz de volta.
+struct SeletorModelosTests {
+    @MainActor
+    private func makeStore() -> UsageStore {
+        let store = UsageStore(settings: AppSettings(), installedTools: [.codex, .claude])
+        let now = store.range.upperBound
+        store.events = [
+            TokenEvent(date: now, tool: .codex, model: "swe-2-high", input: 100, output: 10, total: 110),
+            TokenEvent(date: now, tool: .codex, model: "swe-2", input: 50, output: 5, total: 55),
+            TokenEvent(date: now, tool: .claude, model: "glm-5.3-flash", input: 30, output: 3, total: 33)
+        ]
+        return store
+    }
+
+    @Test @MainActor func modelosNascemLigadosEPresentesNosGraficos() {
+        let store = makeStore()
+        #expect(store.isModelEnabled("swe-2"))
+        #expect(store.isModelEnabled("glm-5.3-flash"))
+        let bars = store.modelBars(range: store.range, tools: Set(ToolID.allCases), limit: 12)
+        #expect(bars.map(\.name) == ["swe-2", "glm-5.3-flash"])
+        #expect(bars.first?.tokens == 165)
+    }
+
+    @Test @MainActor func desligarModeloTiraDosGraficosInsightsEUndoRestaura() {
+        let store = makeStore()
+        store.setModelEnabled("swe-2", enabled: false)
+        #expect(!store.isModelEnabled("swe-2"))
+        let bars = store.modelBars(range: store.range, tools: Set(ToolID.allCases), limit: 12)
+        #expect(bars.map(\.name) == ["glm-5.3-flash"])
+        #expect(store.modelGrandTotal(range: store.range, tools: Set(ToolID.allCases)) == 33)
+        let insights = store.insights(range: store.range, tools: Set(ToolID.allCases))
+        #expect(insights.topModels.map(\.name) == ["glm-5.3-flash"])
+        // A lista continua trazendo o desligado, para poder voltar.
+        #expect(store.sidebarModels(range: store.range).map(\.name).contains("swe-2"))
+        store.undo()
+        #expect(store.isModelEnabled("swe-2"))
+        #expect(store.modelBars(range: store.range, tools: Set(ToolID.allCases), limit: 12).first?.tokens == 165)
+    }
+
+    @Test @MainActor func inventarioPorModeloSomaVariantesERespeitaFerramentasDesligadas() throws {
+        let store = makeStore()
+        let swe = try #require(store.inventoryByModel(range: store.range)["swe-2"])
+        #expect(swe.total == 165)
+        #expect(swe.eventCount == 2)
+        #expect(swe.input == 150)
+        #expect(swe.output == 15)
+        store.settings.disabledTools = ["claude"]
+        #expect(store.inventoryByModel(range: store.range)["glm-5.3-flash"] == nil)
+        #expect(store.inventoryByModel(range: store.range)["swe-2"]?.total == 165)
+    }
+
+    @Test @MainActor func coresCanonicasCobremOsModelosEDesempatamVizinhos() {
+        let store = makeStore()
+        let hexes = store.canonicalModelHexes()
+        // Modelos do periodo entram no mapa canonico...
+        #expect(hexes["swe-2"] != nil)
+        #expect(hexes["glm-5.3-flash"] != nil)
+        // ...com cores proprias (a base colidia para os dois)...
+        #expect(hexes["swe-2"] != hexes["glm-5.3-flash"])
+        // ...e e deterministico entre chamadas.
+        #expect(hexes == store.canonicalModelHexes())
+        // Um modelo sem consumo no periodo nao entra no mapa.
+        #expect(hexes["kimi-k3"] == nil)
+    }
+
+    @Test @MainActor func ordemDosModelosPorUsoEAlfabetica() {
+        let store = makeStore()
+        #expect(store.sidebarModels(range: store.range).map(\.name) == ["swe-2", "glm-5.3-flash"])
+        store.settings.modelSort = .alphabetical
+        #expect(store.sidebarModels(range: store.range).map(\.name) == ["glm-5.3-flash", "swe-2"])
+    }
+}

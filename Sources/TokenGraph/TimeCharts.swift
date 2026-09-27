@@ -93,7 +93,9 @@ struct SeriesChart: View {
                 AxisValueLabel { peopleAxisText(value) }
             }
         }
-        .chartLegend(position: .bottom, alignment: .leading)
+        .chartLegend(position: .bottom, alignment: .leading) {
+            ChartZeroLegend(entries: usageTools.map { ($0.title, colorByTitle[$0.title]!) })
+        }
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -261,7 +263,9 @@ struct StackedToolChart: View {
                 AxisValueLabel { peopleAxisText(value) }
             }
         }
-        .chartLegend(position: .bottom, alignment: .leading)
+        .chartLegend(position: .bottom, alignment: .leading) {
+            ChartZeroLegend(entries: usageTools.map { ($0.title, colorByTitle[$0.title]!) })
+        }
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
         }

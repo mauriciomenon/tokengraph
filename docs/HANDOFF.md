@@ -231,6 +231,153 @@ open TokenGraph.app
 - Licao registrada a pedido do usuario: criterio de ordenacao de modelo e USO; cronologia so no eixo de tempo (linhas, acumulado, empilhados). Nao introduzir outra ordem sem pedido explicito.
 - Relatorio: [VALIDACAO_0.45.md](VALIDACAO_0.45.md).
 
+## Periodo no painel e no export 0.65
+
+- PanelCard: linha "Período: X → Y" CENTRALIZADA no rodape de cada painel (fora do plot, caption secundaria), usando o resolvedRange do painel. Exportacao: exportBody agora mostra titulo + periodo CENTRALIZADOS sob o titulo antes do grafico — o PNG exportado se autodescreve (dor do usuario: exportava sem saber o periodo). Avaliacao: colocacao no rodape evita poluir o plot em TODOS os tipos, entao nao ha caso "somente export" (se surgir, virar flag por kind).
+- Painel recolhido nao mostra a linha (o grafico tambem nao). Formatador igual ao da sidebar (dateStyle/timeStyle .short).
+- Relatorio: [VALIDACAO_0.65.md](VALIDACAO_0.65.md).
+
+## Legenda alinhada ao zero 0.64
+
+- Os 4 graficos com legenda automatica inferior (SeriesChart, StackedToolChart, ModelLineChart, StackedModelChart) usam ChartZeroLegend (ChartSupport): HStack de chips (circulo 9 + caption) com padding .leading 48 — a legenda comeca ABAIXO DO ZERO do eixo Y, nao no canto esquerdo. Inset 48 calibrado por print; ajustar la se a calha variar muito. Os verticais mantem legenda manual propria (nao mexer sem pedido).
+- Relatorio: [VALIDACAO_0.64.md](VALIDACAO_0.64.md).
+
+## Composicao do export do heatmap 0.70
+
+- Export do heatmap (isExport): HStack(top, 24) { gridBody | heatmapModelsOverlay } — grade e cartao Mais usados LADO A LADO (antes o overlay flutuava no vazio a direita; a grade de celulas fixas 24pt nao preenche a largura do canvas). Largura efetiva do export fixa em 1160 (GeometryReader/onAppear nao alimenta @State no ImageRenderer). Quadrado continua FIXO em 24 (regra do produto preservada tambem no export).
+- VERIFICADO com PNG real (~/Downloads, 00:46): grade completa + cartao ao lado + titulo/periodo centrados.
+- Relatorio: [VALIDACAO_0.70.md](VALIDACAO_0.70.md).
+
+## Export com conteudo completo 0.69
+
+- CAUSA do PNG do heatmap vazio: ImageRenderer NAO laid-outiza ScrollView (a grade inteira do heatmap vivia dentro de ScrollView(.horizontal)) e nao renderiza materiais (.ultraThinMaterial do cartao Mais usados). Saida: titulo/periodo/legenda apareciam, grade e cartao nao.
+- FIX: views ganham isExport (HeatmapView, VerticalModelBarChart, VerticalToolBarChart). No export: grade solta (Group sem ScrollView), cartao de modelos com fundo solido (settings.theme.card em vez de material), legendas dos verticais via legendScroll(scrolls:) sem ScrollView. PanelCard.exportChart (extension) monta as variantes isExport; demais tipos seguem com `chart`. exportBody: heatmap sem altura fixa (nil), outros 360.
+- REGRA: nada essencial ao grafico dentro de ScrollView/material na arvore do export; se um grafico novo usar ScrollView na tela, fornecer variante isExport.
+- VERIFICACAO REAL: PNG exportado pelo menu (arquivo do usuario em ~/Downloads) inspecionado — grade, cabecalhos, faixas, banner, cartao presentes.
+- Relatorio: [VALIDACAO_0.69.md](VALIDACAO_0.69.md).
+
+## Legendas dos verticais alinhadas ao zero 0.68
+
+- As legendas MANUAIS dos dois verticais (por modelo e por ferramenta, VerticalCharts.swift) ganharam o mesmo recuo das automaticas: .padding(.leading, 48) no HStack dentro do ScrollView — comecam sob o zero do eixo Y. Na 0.67 elas tinham ficado sem recuo (colavam a esquerda) porque o ChartZeroLegend so cobria as legendas automaticas.
+- REGRA consolidada: TODA legenda inferior (automatica via ChartZeroLegend ou manual dos verticais) comeca no recuo do zero (48 pt da borda do card).
+- Relatorio: [VALIDACAO_0.68.md](VALIDACAO_0.68.md).
+
+## Cores consistentes nos toggles 0.67
+
+- CAUSA do "3 toggles da mesma cor": SidebarModelsSection usava Palette.modelColor (cor BRUTA por hash — glm-5.3-flash/swe-2/gpt-6-astra colidem no mesmo slot 0x64748B) enquanto os graficos usam distinctHexes (desempate por vizinho com sal). FIX: sidebar de MODELOS usa distinctHexes(for: models.map(\.name)) (lista em ordem de uso, mesma cabeca dos graficos) e sidebar de FERRAMENTAS usa distinctSeriesColors(for: lista alfabetica, mode: .brand) — mesma resolucao das series. VerticalToolBarChart tambem migrou de Palette.color para distinctSeriesColors (alfabetica, panel.colorMode). modelColor REMOVIDO da Palette (era a armadilha; distinctHexes e o caminho).
+- REGRA: cor de modelo/ferramenta em QUALQUER superficie vem do resolvedor com desempate (distinctHexes/distinctSeriesColors), nunca do hash/configurado bruto. Teste modelosDaColisaoDeBaseRecebemCoresProprias cobre a tripla reportada.
+- Relatorio: [VALIDACAO_0.67.md](VALIDACAO_0.67.md).
+
+## Titulo da barra 0.70 (b68)
+
+- "TokenGraph" volta como TITULO DE JANELA (navigationTitle na detail): texto simples na esquerda, SEM capsula — e assim que o sistema renderiza o navigationTitle. A capsula de vidro do macOS 26 so ocorre em itens customizados de toolbar (ToolbarItem .principal com Text ou Button .plain: TODOS ganham bolha). NAO usar ToolbarItem para titulo em nenhuma forma; sempre navigationTitle. (b67 ficou sem titulo nenhum por um build, a pedido.)
+
+## Titulo centralizado e textos curtos 0.63 (corrigido na 0.66)
+
+- Titulo "TokenGraph" CENTRALIZADO via ToolbarItem(placement: .principal) envolto em Button com .buttonStyle(.plain) — o macOS 26 desenha uma capsula de vidro em volta de QUALQUER item da barra; o .plain remove a capsula e o texto fica puro no meio. O navigationTitle da detail foi REMOVIDO (com navigationTitle o titulo aparecia DUPLICADO: um na esquerda e o centralizado na bolha). NAO restaurar navigationTitle na detail nem trocar o .plain.
+- Botao de recolher a sidebar intacto; par Desfazer/Refazer permanece com .navigation (esquerda). NAO mover o recolher nem desalinhavar o principal sem pedido.
+
+- Titulo "TokenGraph" CENTRALIZADO via ToolbarItem(placement: .principal) (headline). Botao de recolher a sidebar intacto; par Desfazer/Refazer permanece com .navigation (esquerda) — com o titulo centralizado eles deixam de encostar no titulo. NAO mover o recolher nem desalinhavar o principal sem pedido.
+- Textos encurtados com confirmacao por AskUserQuestion: botao "Mais N" (era "Mais N com consumo") e avisos "Nenhuma ferramenta." / "Nenhum modelo." (eram "... com consumo neste periodo"). As dicas "Mostra as demais..." e o restante NAO mudaram (usuario marcou so avisos de lista vazia).
+- Regra da sessao: qualquer texto/escopo ambiguo passa por pergunta antes de implementar (usuario explicito).
+- Relatorio: [VALIDACAO_0.63.md](VALIDACAO_0.63.md).
+
+## Abreviacoes no Adicionar e vertical por ferramenta 0.62
+
+- Grade Adicionar 5x2 na ORDEM confirmada pelo usuario: Heatmap | Modelo (B.v.) / Token (mod.) | Ferramenta (B) / Acumulado | Modelo (B) / Ferramenta (B.v.) | Linha (mod.) / Linha (F.) | Barras (F.). Rotulos curtos via ChartKind.shortTitle; mouse over = kind.title completo; sem celula largona (10 itens). Ordem explicita no array da grade (NAO eh allCases).
+- Titulos com dimensao descrita: .line = "Linha por ferramenta", .bar = "Barras por ferramenta", .stackedTools = "Empilhado por ferramenta" (decisao do usuario no AskUserQuestion). defaultPanelTitle mantem o painel empilhado como "Tokens por ferramenta". Migracao no restore (normalizePanelTitles): paineis com titulo padrao antigo (Linha/Barras/Barras por ferramenta) migram por kind; titulos personalizados nao sao tocados.
+- NOVO ChartKind.toolsVertical "Barras verticais por ferramenta" (Ferramenta (B.v.), symbol chart.bar.fill, logScale default ON como o vertical de modelo, usesModels false): VerticalToolBarChart em VerticalCharts.swift — coluna por ferramenta em ordem de uso (plottedTools + totalsByTool), cor por ferramenta (color.gradient), chip de valor, legenda manual; sem corte de 1% nem limite de modelos.
+- Nao reordenar a grade nem voltar aos rotulos longos sem pedido.
+- Relatorio: [VALIDACAO_0.62.md](VALIDACAO_0.62.md).
+
+## Personalizada removida da ordenacao 0.61
+
+- "Personalizada" SAIU das opcoes de ordenacao das ferramentas (sidebar e Configuracoes, que agora oferecem so Total e Alfabetico, iguais aos modelos). Persistida com toolSort=custom migra para .usage no decode. O bloco de ordem manual com setas (customTools/moveCustomTool) e o onChange que sembravam customToolOrder sairam de SettingsViews. O caso .custom permanece no enum/toolOrder (maquina preservada, sem entrada na UI) e customToolOrder continua no settings para eventual volta.
+- Relatorio: [VALIDACAO_0.61.md](VALIDACAO_0.61.md).
+
+## Visivel nos rodapes e Indicadores em janela 0.60
+
+- Rodape dos seletores (SidebarListFooter): rotulo "Visível:" FORA da caixa (caption secundaria) e a caixa segue mostrando so o numero. Quantidade padrao e PERSISTIDA em AppSettings: toolVisibleCount=5 e modelVisibleCount=6 (0...50, clamp); mudar no rodape grava settings; nova secao em Configuracoes "Linhas visíveis na barra lateral" com steppers para os dois.
+- Secao "Indicadores" SAIU da sidebar: mesma informacao na janela "Indicadores" (IndicatorsView, id indicators), aberta por Ajuda > Indicadores (CommandGroup replacing .help). Nao voltar a duplicar indicadores na sidebar sem pedido.
+- Relatorio: [VALIDACAO_0.60.md](VALIDACAO_0.60.md).
+
+## Desfazer/Refazer e + como menu 0.59
+
+- Store ganha REDO de verdade: redoStack + canRedo + redo(); pushUndo limpa o redo (acao nova invalida); undo/redo compartilham applySnapshot (restaura paineis, ferramentas, modelos, periodo e persiste). Teste desfazerERefazerComNovaAcaoInvalidaRefazer.
+- Toolbar: Desfazer (arrow.uturn.backward) + Refazer (arrow.uturn.forward) com placement .navigation — ficam na regiao esquerda, IMEDIATAMENTE ao lado do botao de recolher a sidebar (o sistema fixa o recolher como primeiro item; nao ha API para inserir ANTES dele). Mouse over simples: "Desfazer"/"Refazer".
+- Atualizar dados com arrow.triangle.2.circlepath (duas setas em circulo), mesma posicao, help simples "Atualizar dados"; contextMenu Reler preservado.
+- Botao "+" SEM acao no clique: Menu com os 9 ChartKind + submenu Reabrir (paineis fechados). NAO restaurar primaryAction no + (usuario detestou o painel aleatorio); escolher o tipo no menu e obrigatorio.
+- Relatorio: [VALIDACAO_0.59.md](VALIDACAO_0.59.md).
+
+## Ordenar padronizado e explicado 0.58
+
+- Os DOIS Ordenar da sidebar usam rotulos "Total" e "Alfabetico"; "Personalizada" PERMANECE so em Ferramentas (usuario pediu para deixar ate decidir) e o help do Ordenar explica as tres: Total (mais tokens no periodo), Alfabetico (A a Z) e Personalizada (ordem manual montada em Configuracoes > Ordem das ferramentas, setas subir/descer). Picker do models segue com 2 opcoes.
+- Relatorio: [VALIDACAO_0.58.md](VALIDACAO_0.58.md).
+
+## Contador de linhas nos seletores 0.57
+
+- Rodape compartilhado SidebarListFooter (SidebarSections.swift): Mais/Recolher a esquerda e, a DIREITA, Picker da quantidade exibida (0...total) — pedido do usuario para os DOIS seletores (Ferramentas e Modelos). visibleCount e @State por secao (default 6, sem persistencia); escolher N volta ao modo compacto com N (0 esconde a lista); Mais N = total - N. Ferramentas e Modelos viraram SidebarSections.swift para caber no limite de 400 linhas por arquivo.
+- Relatorio: [VALIDACAO_0.57.md](VALIDACAO_0.57.md).
+
+## Texto Total na ordenacao 0.56
+
+- Opcao do Ordenar na sidebar (ferramentas): "Total do período" (era "TOTAL do periodo"); helps das duas secoes (Ferramentas e Modelos) em "Total". Rotulos de tokens IN/OUT/TOTAL (banners, linhas da sidebar e cabecalhos de paineis) PERMANECEM maiusculos — a convencao so mudou para a palavra em prosa.
+
+## Toolbar padronizada 0.55
+
+- Barra com 4 controles uniformes: Desfazer (icone), Atualizar dados (icone arrow.clockwise com help; contextMenu Reler todas as fontes preservado), Paineis (menu com SO Recolher todos e Expandir todos) e Novo painel = botao "+" (Menu com primaryAction addPanel; clique e segure abre Reabrir, que saiu do menu Paineis a pedido do usuario). Borda azul borderedProminent removida (mais discreto).
+- Redesenhar NAO volta para a toolbar: fica so no menu Grafico da barra do sistema (ja existia la). isRedrawing segue na store para o estado interno.
+- Relatorio: [VALIDACAO_0.55.md](VALIDACAO_0.55.md).
+
+## Seletor de modelos na sidebar 0.54
+
+- Nova secao "Modelos" na sidebar (Logo abaixo de Ferramentas neste Mac, mesmo gate showSidebarTools), copiada do seletor de ferramentas: Ordenar com DUAS opcoes (Por uso no periodo = padrao; Alfabetico; SEM Personalizada), linhas de 2 faixas (nome + TOTAL em cima; eventos a esquerda e IN/OUT a direita embaixo), toggle na cor do modelo (Palette.modelColor), compact prefix(6) + "Mais N com consumo" + Recolher.
+- TODOS os modelos nascem LIGADOS (pedido explicito). `AppSettings.disabledModels: [String]` (normalizados) e `modelSort: ToolSortMode` persistidos; `setModelEnabled`/`isModelEnabled` na store; undo via UISnapshot.disabledModels.
+- Desligar um modelo FILTRA eventos por nome cru (mapeamento raw->normalizado memoizado em disabledRawModelSet) ANTES das agregacoes: modelBars, allModelStats, modelBuckets, modelGrandTotal (denominador dos percentuais) e insights do heatmap ("Mais usados"/"Uso recente") perdem o modelo e suas variantes de esforco. Modelos fixados (pinned) desligados tambem saem: desligar vence. Inventario da sidebar (inventoryByModel) usa activeEvents: desligado continua listado, apagado; desligar FERRAMENTA tira os modelos dela da lista.
+- Agregacao nova: `Aggregation.inventoryByModel(events:range:tools:)` (passe unico, [String: TokenTotals] com eventCount) memoizada como store.inventoryByModel; `sidebarModels(range:)` ordena por modelSort. ToolSortMode reutilizado; .custom cai em uso para modelos.
+- Nao adicionar "Personalizada" ao seletor de modelos sem pedido (usuario questionou o que ela faz; la nas FERRAMENTAS ela usa a ordem manual de Settings > Ordem das ferramentas, com setas subir/descer).
+- Testes em SeletorModelosTests (nascem ligados; desligar tira de bars/insights/grandTotal e undo restaura; inventario soma variantes com eventCount/IN/OUT e respeita ferramenta desligada; ordem uso/alfabetica). 320 testes.
+- Relatorio: [VALIDACAO_0.54.md](VALIDACAO_0.54.md).
+
+## Faixa personalizada recolhida na sidebar 0.53
+
+- Secao Periodo da sidebar mostra por padrao SO o picker de preset e a linha de status (caption do intervalo). De/Até saem da vista default e aparecem automaticamente quando o preset e Personalizado (unico caso em que sao editaveis — antes ficavam visiveis, desativados e esmaecidos). Trocar para outro preset recolhe de novo. Sem estado persistido: todo launch nasce recolhido.
+- Nao restaurar os DatePickers permanentes sem pedido explicito.
+- Relatorio: [VALIDACAO_0.53.md](VALIDACAO_0.53.md).
+
+## Linha de ferramenta da sidebar em 2 faixas 0.52
+
+- toolRow (SidebarToolsSection): linha UNICA com nome + TOTAL em cima e, embaixo, "N eventos" grudado a esquerda e "IN ... | OUT ..." colados a direita (mesmo HStack com Spacer). PEDIDO EXPLICITO: sem mudar fontes, textos, cores ou espacamentos — so a disposicao. Nao voltar a 3 faixas nem mexer na tipografia.
+- O espaco ganho e convertido em mais linhas visiveis: compact mostra prefix(6) (era 4; 4x3 linhas = 6x2 linhas na mesma altura) e o botao "Mais N com consumo" conta a partir de 6.
+- Relatorio: [VALIDACAO_0.52.md](VALIDACAO_0.52.md).
+
+## Barra de ferramentas do painel removida 0.51
+
+- O ToolPicker (chips com toggle e IN/OUT) que aparecia acima do primeiro painel aberto foi EXCLUIDO a pedido do usuario: ele "pulava" de grafico em grafico (mostrava no primeiro painel nao recolhido, via showToolPicker no ContentView) e era redundante com a sidebar. Lig/desligar vive na sidebar (Ferramentas neste Mac) e na janela Ferramentas, que cobre inclusive ferramentas sem programa instalado (isToolAvailable inclui historico).
+- Codigo morto removido junto: ToolPicker.swift, AppSettings.showPanelTools (setting e toggle "Exibir seletor acima do primeiro grafico" em Settings), UsageStore.selectableTools(range:), beginChipEdit/chipUndoOpen (agrupamento de undo exclusivo dos chips) e o teste selecionaveisExigemConsumoNoPeriodo, que cobria a API removida. ToolExpansion migrou para SidebarView.swift (uso da sidebar). sharedTools/setToolsOnAllPanels continuam (regra de reabrir painel e newcomers).
+- Nao restaurar o seletor no painel nem o setting sem pedido explicito do usuario.
+- Relatorio: [VALIDACAO_0.51.md](VALIDACAO_0.51.md).
+
+## Periodo persistente e titulo sem slop 0.50
+
+- O periodo escolhido pelo usuario agora persiste: `AppSettings` ganha `periodPreset`, `customPeriodFrom` e `customPeriodTo`; `applyPreset`, `setCustomPeriodFrom/To` (novos setters usados pela sidebar) e `undo()` chamam `persistPeriod()`. O init restaura o preset e reancora correntes no instante atual; custom restaura as datas gravadas. Sem isto, cada abertura voltava a `last7d` e o heatmap trocava de formato (diario 24x1h para semanal 6 faixas de 4h) so porque os dados foram atualizados. Janelas moveis continuam deslizando a cada recarga (contrato da 0.36 preservado); o que persiste e a escolha do preset, nao o instante.
+- Titulo de painel e um NOME curto: `ChartPanel.acceptedTitle(_:kind:limit:)` rejeita texto que enche o limite de 80 (colagem de resposta de IA) ou vazio e devolve o titulo padrao do tipo do grafico (ex.: "Mapa de calor"). Vale na edicao (`editPanel`) e no carregamento do layout (abertos e fechados), e a limpeza e gravada de volta no settings na mesma abertura. SUBSTITUI a politica da 0.49 (sanitizar e manter o texto truncado), que deixava o slop reportado como titulo do primeiro grafico. `sanitizedTitle` continua como limpador interno (travessao, quebras, espacos).
+- Init do UsageStore dividido em `restorePersistedLayout()` e `restorePersistedPeriod()`; migracao 0.42 e normalizacao de titulos gravam settings de volta somente quando mudam.
+- Testes em TituloEPeriodoTests: colagem real (edicao, carregamento, gravacao da limpeza, fechados), periodo que sobrevive a reabertura (today e custom) e undo do periodo gravando a escolha. Suite: 317 testes.
+- Relatorio: [VALIDACAO_0.50.md](VALIDACAO_0.50.md).
+
+## Temas novos e heatmap a prova de compilacao 0.49
+
+- AppTheme ganha paper, mint e win98 (todas as 8 superficies + rampa do heatmap): paper claro de papel (fundo 0xF7F5F0, acento azul-tinta 0x3B6EA5), mint claro (fundo 0xF0FAF5, acento esmeralda 0x10B981), win98 retrô (fundo teal 0x008080, cartao cinza 0xC0C0C0, acento navy 0x000080). Extras anteriores mantidos por decisao do usuario; seletor em 24 opcoes.
+- Ponto fragil eliminado: heatmapColors era dicionario com force unwrap (tema sem entrada crasharia no primeiro heatmap e o compilador nao pega); heatmapSteps agora e switch exaustivo de expressao — tema novo sem rampa NAO compila. Caso .system dentro do switch (o if anterior nao dispensava exaustividade).
+- Testes novos em PaletteModelTests: rampa de 4 passos distintos para TODOS os temas, politica de colorScheme (nil so no system) e nome de exportacao (ExportNaming.fileName: prefixo TokenGraph-, sem espacos, ASCII, carimbo ISO basico ate segundos). O teste pegou de imediato um bug do primeiro rascunho (interpolacao de [Character]).
+- Exportacao de PNG via ExportNaming.fileName (Core, testavel): `TokenGraph-<titulo saneado>-<yyyy-MM-ddTHHmmss>.png` — o arquivo salvo NUNCA tem espaco (doc usa placeholder entre sinais de menor/maior).
+- Seletor de tema na sidebar (Section Aparencia, acima de Ferramentas neste Mac): dropdown com Sistema no topo, grupo Escuros alfabetico, grupo Claros alfabetico (SidebarView: darkThemes/lightThemes ordenados por title).
+- Lista de modelos do heatmap DENTRO da grade (overlay top-trailing, material 240pt, estilo slopmeter, pedido do usuario; revertivel): insightModelsBlock reutilizado, dados completos (Mais usados + Uso recente nao-redundante); streakInsights permanece abaixo do grafico. modelInsights removido (sem codigo morto).
+- Guardas de titulo de painel (slop de IA colado no campo virou titulo real, pego pelo usuario): ChartPanel.sanitizedTitle (trim, \\n/\\t como espaco, em/en dash como hifen, espacos colapsados, limite 80 + ellipsis), aplicado em UsageStore.editPanel (keyPath == \\.title) e no carregamento do PanelLayout (painéis abertos e fechados). Teste colagemAcidentalNaoViraTituloDePainel usa o slop real reportado. (Politica substituida na 0.50: colagem que enche o limite volta ao titulo padrao do tipo, veja secao 0.50.)
+- Campos de texto auditados: titulo do painel (guardado), caminho em ToolsWindow (contexto de caminho, baixo risco), nome de colecao e HEX em Settings (nome renomeavel e visivel so no seletor; HEX ja validado) — sem guarda adicional por decisao de escopo.
+- Relatorio: [VALIDACAO_0.49.md](VALIDACAO_0.49.md).
+
 ## Auditoria externa aplicada 0.48
 
 - Auditoria de bugs por agente externo foi VERIFICADA item a item antes de aplicar (2 confirmados, 2 refutados com prova, 2 com severidade derrubada): nunca aplicar findings de terceiros sem validar no codigo e no dado real.

@@ -1,0 +1,227 @@
+import SwiftUI
+import TokenGraphCore
+
+struct SidebarToolsSection: View {
+    @Bindable var store: UsageStore
+    @State private var expansion = ToolExpansion.compact
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let sidebar = store.sidebarTools(range: store.range)
+        let alphabetical = sidebar.sorted { $0.title < $1.title }
+        // Mesma resolucao de cores das series (desempate de vizinhanca na
+        // ordem alfabetica), para o tint do toggle bater com os graficos.
+        let colorByTitle = Dictionary(uniqueKeysWithValues: zip(
+            alphabetical.map(\.title),
+            Palette.distinctSeriesColors(
+                for: alphabetical,
+                mode: .brand,
+                settings: store.settings,
+                scheme: colorScheme
+            )
+        ))
+        // Linha com 2 faixas (era 3): 6 cabem onde cabiam 4, sem mudar fontes.
+        let tools = expansion == .compact
+            ? Array(sidebar.prefix(min(store.settings.toolVisibleCount, sidebar.count))) : sidebar
+        let counts = store.statuses.reduce(into: [ToolID: Int]()) { $0[$1.tool] = max($1.eventCount, $0[$1.tool] ?? 0) }
+        Section("Ferramentas neste Mac") {
+            Picker("Ordenar", selection: Binding(
+                get: { store.settings.toolSort },
+                set: { store.settings.toolSort = $0; store.saveSettings() }
+            )) {
+                Text("Total").tag(ToolSortMode.usage)
+                Text("Alfabético").tag(ToolSortMode.alphabetical)
+            }
+            .help(
+                "Total: mais tokens primeiro no período. Alfabético: de A a Z."
+            )
+            if tools.isEmpty {
+                Text("Nenhuma ferramenta.")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(tools) { tool in
+                toolRow(tool, eventCount: counts[tool] ?? 0, color: colorByTitle[tool.title] ?? .accentColor)
+            }
+            if !sidebar.isEmpty {
+                SidebarListFooter(
+                    expansion: $expansion,
+                    visibleCount: Binding(
+                        get: { store.settings.toolVisibleCount },
+                        set: { store.settings.toolVisibleCount = $0; store.saveSettings() }
+                    ),
+                    total: sidebar.count,
+                    moreHelp: "Mostra as demais ferramentas com consumo no período"
+                )
+            }
+        }
+    }
+
+    private func toolRow(_ tool: ToolID, eventCount: Int, color: Color) -> some View {
+        let enabled = store.isToolEnabled(tool)
+        let period = store.periodInventoryByTool[tool] ?? TokenTotals()
+        return HStack(alignment: .center, spacing: 8) {
+            Toggle("Ligar \(tool.title)", isOn: Binding(
+                get: { enabled },
+                set: { store.setToolEnabled(tool, enabled: $0) }
+            ))
+            .labelsHidden()
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+            .tint(color)
+            .disabled(!store.isToolAvailable(tool))
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(tool.title).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text("TOTAL \(compact(period.total))")
+                        .font(.subheadline.monospacedDigit().weight(.medium))
+                        .fixedSize()
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("\(period.eventCount.formatted(.number)) eventos")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    Text("IN \(compact(period.input))  |  OUT \(compact(period.output))")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .opacity(enabled && period.total > 0 ? 1 : 0.45)
+        .help("\(eventCount.formatted(.number)) eventos no disco")
+    }
+}
+
+/// Seletor de modelos, no mesmo formato do seletor de ferramentas: todos
+/// nascem ligados e desligar oculta o modelo nos graficos de modelo e nos
+/// insights do heatmap.
+struct SidebarModelsSection: View {
+    @Bindable var store: UsageStore
+    @State private var expansion = ToolExpansion.compact
+
+    var body: some View {
+        let models = store.sidebarModels(range: store.range)
+        let inventory = store.inventoryByModel(range: store.range)
+        // Mesma resolucao de cores dos graficos: mapa canonico (atribuido
+        // uma vez sobre a ordem canonica de uso), para o toggle bater com as
+        // series em qualquer painel.
+        let hexByModel = store.canonicalModelHexes()
+        let rows = expansion == .compact
+            ? Array(models.prefix(min(store.settings.modelVisibleCount, models.count))) : models
+        Section("Modelos") {
+            Picker("Ordenar", selection: Binding(
+                get: { store.settings.modelSort },
+                set: { store.settings.modelSort = $0; store.saveSettings() }
+            )) {
+                Text("Total").tag(ToolSortMode.usage)
+                Text("Alfabético").tag(ToolSortMode.alphabetical)
+            }
+            .help("Total: mais tokens primeiro no período selecionado. Alfabético: de A a Z.")
+            if rows.isEmpty {
+                Text("Nenhum modelo.")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(rows, id: \.name) { stat in
+                modelRow(
+                    stat,
+                    totals: inventory[stat.name] ?? TokenTotals(),
+                    color: Color(hex: hexByModel[stat.name] ?? Palette.fallbackModelHex)
+                )
+            }
+            if !models.isEmpty {
+                SidebarListFooter(
+                    expansion: $expansion,
+                    visibleCount: Binding(
+                        get: { store.settings.modelVisibleCount },
+                        set: { store.settings.modelVisibleCount = $0; store.saveSettings() }
+                    ),
+                    total: models.count,
+                    moreHelp: "Mostra os demais modelos com consumo no período"
+                )
+            }
+        }
+    }
+
+    private func modelRow(_ stat: ModelStat, totals: TokenTotals, color: Color) -> some View {
+        let enabled = store.isModelEnabled(stat.name)
+        return HStack(alignment: .center, spacing: 8) {
+            Toggle("Ligar \(stat.name)", isOn: Binding(
+                get: { enabled },
+                set: { store.setModelEnabled(stat.name, enabled: $0) }
+            ))
+            .labelsHidden()
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+            .tint(color)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(stat.name).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text("TOTAL \(compact(stat.tokens))")
+                        .font(.subheadline.monospacedDigit().weight(.medium))
+                        .fixedSize()
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("\(totals.eventCount.formatted(.number)) eventos")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    Text("IN \(compact(totals.input))  |  OUT \(compact(totals.output))")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .opacity(enabled && totals.total > 0 ? 1 : 0.45)
+    }
+}
+
+/// Rodape compartilhado dos seletores da sidebar: botao Mais/Recolher a
+/// esquerda e, a direita, o seletor da quantidade exibida de 0 ao total
+/// (pedido do usuario para Ferramentas e Modelos). Escolher um numero volta
+/// ao modo compacto com aquela quantidade; 0 esconde a lista.
+private struct SidebarListFooter: View {
+    @Binding var expansion: ToolExpansion
+    @Binding var visibleCount: Int
+    let total: Int
+    let moreHelp: String
+
+    var body: some View {
+        HStack {
+            if expansion == .compact {
+                if total > visibleCount {
+                    Button {
+                        expansion = .installed
+                    } label: {
+                        Label("Mais \(total - visibleCount)", systemImage: "chevron.down")
+                    }
+                    .help(moreHelp)
+                }
+            } else {
+                Button {
+                    expansion = .compact
+                } label: {
+                    Label("Recolher", systemImage: "chevron.up")
+                }
+            }
+            Spacer(minLength: 12)
+            HStack(spacing: 4) {
+                Text("Visível:")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Picker("Exibir", selection: Binding(
+                    get: { min(visibleCount, total) },
+                    set: { visibleCount = $0; expansion = .compact }
+                )) {
+                    ForEach(0...max(total, 0), id: \.self) { Text("\($0)").tag($0) }
+                }
+                .labelsHidden()
+                .frame(width: 56)
+            }
+            .help("Quantidade de linhas exibidas, de 0 ao total")
+        }
+    }
+}

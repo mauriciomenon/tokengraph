@@ -6,10 +6,20 @@ struct PaletteModelTests {
     @Test func corPorModeloEDeterministicaEDistintaEntreModelos() {
         // A mesma cor em qualquer painel e sessao e o que faz vertical e
         // horizontal "respeitarem as mesmas cores".
-        #expect(Palette.modelColor(for: "glm-5.3") == Palette.modelColor(for: "glm-5.3"))
-        #expect(Palette.modelColor(for: "glm-5.3") != Palette.modelColor(for: "gpt-6-luna"))
-        #expect(Palette.modelColor(for: "swe-2") != Palette.modelColor(for: "cursor-grok-4.5"))
-        #expect(Palette.modelColor(for: "") != Palette.modelColor(for: "deepseek-v4-flash"))
+        let primeira = Palette.distinctHexes(for: ["glm-5.3"])
+        let repetida = Palette.distinctHexes(for: ["glm-5.3"])
+        #expect(primeira["glm-5.3"] == repetida["glm-5.3"])
+        #expect(primeira["glm-5.3"] != Palette.distinctHexes(for: ["gpt-6-luna"])["gpt-6-luna"])
+    }
+
+    @Test func modelosDaColisaoDeBaseRecebemCoresProprias() {
+        // glm-5.3-flash, swe-2 e gpt-6-astra caem no mesmo tom da tabela
+        // base (a bolca de toggles iguais reportada pelo usuario); o
+        // desempate de vizinhanca da a cada um uma cor propria.
+        let nomes = ["glm-5.3-flash", "swe-2", "gpt-6-astra"]
+        let hexes = Palette.distinctHexes(for: nomes)
+        let cores = nomes.map { hexes[$0]! }
+        #expect(Set(cores).count == nomes.count)
     }
 
     @Test func degradêDerivaDaMesmaCorDoModelo() {
@@ -75,5 +85,38 @@ struct PaletteModelTests {
             radix: 16
         )
         #expect(hexes.first == configured)
+    }
+
+    @Test func todoTemaTemPaletaDeHeatmapCompleta() {
+        // O switch de heatmapSteps e exaustivo em compilacao; o teste
+        // garante ainda que cada rampa tem 4 passos distintos (o dicionario
+        // antigo com force unwrap permitia tema sem entrada e crashava).
+        for theme in AppTheme.allCases {
+            let steps = theme.heatmapSteps(for: theme.colorScheme ?? .dark)
+            #expect(steps.count == 4)
+            #expect(Set(steps.map(String.init(describing:))).count == 4)
+        }
+    }
+
+    @Test func esquemaDeCorSeguePoliticaDoTema() {
+        #expect(AppTheme.system.colorScheme == nil)
+        for theme in AppTheme.allCases where theme != .system {
+            #expect(theme.colorScheme != nil)
+        }
+    }
+
+    @Test func nomeDeExportacaoSemEspacoComCarimboISO() {
+        let name = ExportNaming.fileName("Barras por modelo", at: Date(timeIntervalSince1970: 1_790_388_000))
+        #expect(!name.contains(" "))
+        #expect(name.hasPrefix("TokenGraph-Barras_por_modelo-"))
+        #expect(name.hasSuffix(".png"))
+        let stamp = name
+            .dropFirst("TokenGraph-Barras_por_modelo-".count)
+            .dropLast(".png".count)
+        // Carimbo ISO ate segundos em formato basico (sem dois-pontos): 17
+        // caracteres, 14 deles numericos, com o separador T.
+        #expect(stamp.count == 17)
+        #expect(stamp.filter(\.isNumber).count == 14)
+        #expect(stamp.contains("T"))
     }
 }

@@ -329,6 +329,26 @@ extension StoreIntegrityTests {
 }
 
 extension StoreIntegrityTests {
+    @Test @MainActor func desfazerERefazerComNovaAcaoInvalidaRefazer() throws {
+        let store = UsageStore(settings: AppSettings())
+        let initial = store.panels.count
+        let id = try #require(store.panels.first?.id)
+        #expect(!store.canRedo)
+        store.closePanel(id)
+        #expect(store.panels.count == initial - 1)
+        store.undo()
+        #expect(store.panels.count == initial)
+        #expect(store.canRedo)
+        store.redo()
+        #expect(store.panels.count == initial - 1)
+        #expect(!store.canRedo)
+        store.undo()
+        #expect(store.panels.count == initial)
+        store.addPanel(kind: .bar)
+        #expect(!store.canRedo)
+        #expect(store.panels.count == initial + 1)
+    }
+
     @Test @MainActor func moverPainelParaCimaTrocaComAnteriorENaoFazNadaNoPrimeiro() {
         let store = UsageStore(settings: AppSettings())
         let original = store.panels.map(\.id)

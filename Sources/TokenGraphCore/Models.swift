@@ -267,6 +267,36 @@ public struct ModelStat: Sendable, Equatable, Hashable {
     }
 }
 
+extension ChartPanel {
+    /// Titulo de painel sob guarda: colagens acidentais (respostas de IA,
+    /// texto corrido) nao podem virar titulo de grafico. Sem quebra de linha,
+    /// travessao vira hifen, espacos colapsados, limite de 80; vale na edicao
+    /// e no carregamento do layout persistido.
+    public static func sanitizedTitle(_ text: String, limit: Int = 80) -> String {
+        var cleaned = text
+            .replacingOccurrences(of: "\n", with: " ")
+            .replacingOccurrences(of: "\r", with: " ")
+            .replacingOccurrences(of: "\t", with: " ")
+            .replacingOccurrences(of: "—", with: "-")
+            .replacingOccurrences(of: "–", with: "-")
+        while cleaned.contains("  ") {
+            cleaned = cleaned.replacingOccurrences(of: "  ", with: " ")
+        }
+        cleaned = cleaned.trimmingCharacters(in: .whitespaces)
+        if cleaned.count > limit {
+            cleaned = String(cleaned.prefix(limit - 1)) + "…"
+        }
+        return cleaned
+    }
+
+    /// Titulo aceito para o painel: um NOME curto; colagem que enche o limite
+    /// ou vazio volta ao titulo padrao do tipo (o slop real da 0.49).
+    public static func acceptedTitle(_ text: String, kind: ChartKind, limit: Int = 80) -> String {
+        let cleaned = sanitizedTitle(text, limit: limit)
+        return cleaned.isEmpty || cleaned.count >= limit ? kind.title : cleaned
+    }
+}
+
 public struct HeatmapInsights: Sendable, Equatable {
     public var topModels: [ModelStat]
     public var recentModels: [ModelStat]
@@ -319,6 +349,7 @@ public struct UISnapshot: Equatable, Sendable {
     public var closedPanels: [ChartPanel] = []
     public var enabledTools: [String] = []
     public var disabledTools: [String] = []
+    public var disabledModels: [String] = []
     public var panels: [ChartPanel]
     public var preset: PeriodPreset
     public var customFrom: Date
@@ -354,14 +385,12 @@ public extension ChartPanel {
         let present = available.isEmpty ? Set(ToolID.allCases) : available
         return ChartKind.allCases.map { kind in
             ChartPanel(
-                title: kind == .stackedTools
-                    ? "Tokens por ferramenta"
-                    : (kind == .stackedModels ? "Tokens por modelo" : kind.title),
+                title: kind.defaultPanelTitle,
                 kind: kind,
                 tools: present,
                 colorMode: settings.defaultColorMode,
                 bestFit: settings.defaultBestFit,
-                logScale: kind == .modelsVertical,
+                logScale: kind == .modelsVertical || kind == .toolsVertical,
                 hideZeroTools: settings.hideZeroTools
             )
         }

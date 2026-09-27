@@ -57,15 +57,6 @@ extension UsageStore {
         return toolGroups(range: range).installed.filter { (inventory[$0]?.total ?? 0) > 0 }
     }
 
-    /// Ferramentas uteis em seletores: com consumo no periodo, entre as
-    /// instaladas e as que tem historico reconhecido no disco.
-    public func selectableTools(range: ClosedRange<Date>) -> [ToolID] {
-        let inventory = inventoryByTool(range: range)
-        let groups = toolGroups(range: range)
-        let withData: (ToolID) -> Bool = { (inventory[$0]?.total ?? 0) > 0 }
-        return groups.installed.filter(withData) + groups.other.filter { withData($0) && isToolAvailable($0) }
-    }
-
     /// Padrão: ligada só se tem dados no período. Zerada ou não instalada nasce desligada.
     public func isToolEnabled(_ tool: ToolID) -> Bool {
         isToolEnabled(tool, range: range)
@@ -79,6 +70,41 @@ extension UsageStore {
 
     public var sharedTools: Set<ToolID> {
         panels.first?.tools ?? []
+    }
+
+    /// Todos os modelos nascem ligados: disabledModels guarda so os desligados.
+    public func isModelEnabled(_ model: String) -> Bool {
+        !settings.disabledModels.contains(model)
+    }
+
+    public func setModelEnabled(_ model: String, enabled: Bool) {
+        guard enabled != isModelEnabled(model) else { return }
+        captureBeforeEdit()
+        if enabled {
+            settings.disabledModels.removeAll { $0 == model }
+        } else {
+            settings.disabledModels.append(model)
+        }
+        saveSettings()
+    }
+
+    /// Modelos com consumo no periodo, para a secao Modelos da sidebar: nomes
+    /// normalizados (os mesmos dos graficos), por uso (padrao) ou alfabetica.
+    /// Desligados continuam listados, para poderem voltar.
+    public func sidebarModels(range: ClosedRange<Date>) -> [ModelStat] {
+        let inventory = inventoryByModel(range: range)
+        let stats = inventory
+            .filter { $0.value.total > 0 }
+            .map { ModelStat(name: $0.key, tokens: $0.value.total) }
+        switch settings.modelSort {
+        case .alphabetical:
+            return stats.sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
+        default:
+            return stats.sorted {
+                if $0.tokens != $1.tokens { return $0.tokens > $1.tokens }
+                return $0.name.localizedCompare($1.name) == .orderedAscending
+            }
+        }
     }
 
     public func setToolEnabled(_ tool: ToolID, enabled: Bool) {

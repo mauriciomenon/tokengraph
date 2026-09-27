@@ -19,12 +19,8 @@ public struct ContentView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 12) {
                         ForEach($store.panels) { $panel in
-                            PanelCard(
-                                store: store,
-                                panel: $panel,
-                                showToolPicker: panel.id == store.panels.first(where: { !$0.isCollapsed })?.id
-                            )
-                            .id(panel.id)
+                            PanelCard(store: store, panel: $panel)
+                                .id(panel.id)
                         }
                     }
                     .padding(12)
@@ -43,27 +39,23 @@ public struct ContentView: View {
         .background(store.settings.theme.background)
         .preferredColorScheme(store.settings.theme.colorScheme)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItem(placement: .navigation) {
                 Button {
                     store.undo()
                 } label: {
                     Label("Desfazer", systemImage: "arrow.uturn.backward")
                 }
                 .disabled(!store.canUndo)
-                .help("Desfaz as últimas 5 alterações de painéis ou período")
+                .help("Desfazer")
             }
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItem(placement: .navigation) {
                 Button {
-                    store.redraw()
+                    store.redo()
                 } label: {
-                    if store.isRedrawing {
-                        Label("Redesenhado", systemImage: "checkmark")
-                    } else {
-                        Text("Redesenhar")
-                    }
+                    Label("Refazer", systemImage: "arrow.uturn.forward")
                 }
-                .disabled(store.isRedrawing)
-                .help("Redesenha os gráficos com os dados já em memória")
+                .disabled(!store.canRedo)
+                .help("Refazer")
             }
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -73,16 +65,11 @@ public struct ContentView: View {
                         ProgressView()
                             .controlSize(.small)
                     } else {
-                        Text("Atualizar dados")
+                        Label("Atualizar dados", systemImage: "arrow.triangle.2.circlepath")
                     }
                 }
                 .disabled(store.isRefreshingDisk)
-                .help(
-                    """
-                        Consulta Cursor e le somente fontes locais alteradas. A interface continua \
-                        usavel enquanto carrega.
-                        """
-                )
+                .help("Atualizar dados")
                 .contextMenu {
                     Button("Reler todas as fontes") {
                         Task { await store.refreshFromDisk(force: true, refreshRemote: true) }
@@ -91,24 +78,32 @@ public struct ContentView: View {
                 }
             }
             ToolbarItem(placement: .primaryAction) {
-                Menu("Paineis") {
+                Menu {
                     Button("Recolher todos") { store.setPanelsCollapsed(true) }
                         .disabled(store.panels.isEmpty)
                     Button("Expandir todos") { store.setPanelsCollapsed(false) }
                         .disabled(store.panels.isEmpty)
+                } label: {
+                    Label("Paineis", systemImage: "rectangle.stack")
+                }
+                .help("Recolhe ou expande todos os paineis de uma vez")
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    ForEach(ChartKind.allCases) { kind in
+                        Button(kind.title) { store.addPanel(kind: kind) }
+                    }
+                    Divider()
                     Menu("Reabrir") {
                         ForEach(store.closedPanels) { closed in
                             Button(closed.title) { store.reopenPanel(closed.id) }
                         }
                     }
                     .disabled(store.closedPanels.isEmpty)
+                } label: {
+                    Label("Novo painel", systemImage: "plus")
                 }
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button("Novo painel") {
-                    store.addPanel()
-                }
-                .buttonStyle(.borderedProminent)
+                .help("Novo painel: escolha o tipo de gráfico")
             }
         }
         .task {

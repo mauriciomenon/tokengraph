@@ -26,12 +26,13 @@ struct TokenGraphApp: App {
             }
             CommandMenu("Gráfico") {
                 Button("Novo mapa de calor") { store.addPanel(kind: .heatmap) }
-                Button("Nova linha") { store.addPanel(kind: .line) }
-                Button("Novas barras") { store.addPanel(kind: .bar) }
+                Button("Nova linha por ferramenta") { store.addPanel(kind: .line) }
+                Button("Novas barras por ferramenta") { store.addPanel(kind: .bar) }
                 Button("Novo acumulado") { store.addPanel(kind: .cumulative) }
-                Button("Novas barras por ferramenta") { store.addPanel(kind: .stackedTools) }
+                Button("Novo empilhado por ferramenta") { store.addPanel(kind: .stackedTools) }
                 Button("Novas barras por modelo") { store.addPanel(kind: .models) }
                 Button("Novas barras verticais por modelo") { store.addPanel(kind: .modelsVertical) }
+                Button("Novas barras verticais por ferramenta") { store.addPanel(kind: .toolsVertical) }
                 Button("Novas linhas por modelo") { store.addPanel(kind: .modelLines) }
                 Button("Novo tokens por modelo") { store.addPanel(kind: .stackedModels) }
                 Divider()
@@ -61,6 +62,11 @@ struct TokenGraphApp: App {
                     openWindow(id: "tools")
                 }
             }
+            CommandGroup(replacing: .help) {
+                Button("Indicadores") {
+                    openWindow(id: "indicators")
+                }
+            }
         }
 
         Settings {
@@ -70,6 +76,11 @@ struct TokenGraphApp: App {
 
         Window("Ferramentas", id: "tools") {
             ToolsWindow(store: store)
+        }
+        .windowResizability(.contentMinSize)
+
+        Window("Indicadores", id: "indicators") {
+            IndicatorsView(store: store)
         }
         .windowResizability(.contentMinSize)
 

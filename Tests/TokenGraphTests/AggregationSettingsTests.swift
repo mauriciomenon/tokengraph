@@ -19,13 +19,39 @@ extension AggregationTests {
         "showEmptyTools":true,"hideZeroTools":true}
         """.utf8)
         let settings = try JSONDecoder().decode(AppSettings.self, from: json)
-        #expect(settings.showPanelTools)
         #expect(settings.showSidebarTools)
+        #expect(settings.disabledModels.isEmpty)
+        #expect(settings.modelSort == .usage)
+        #expect(settings.toolVisibleCount == 5)
+        #expect(settings.modelVisibleCount == 6)
         #expect(settings.toolSort == .usage)
         #expect(settings.hideZeroTools)
         #expect(settings.disabledTools.isEmpty)
         #expect(settings.enabledTools.isEmpty)
         #expect(settings.collections[0].id == settings.activeCollectionID)
+    }
+
+    @Test func ordenacaoPersonalizadaPersistidaCaiNoPadrao() throws {
+        let json = Data(#"{"toolSort":"custom"}"#.utf8)
+        let settings = try JSONDecoder().decode(AppSettings.self, from: json)
+        #expect(settings.toolSort == .usage)
+    }
+
+    @Test func tiposDeGraficoTemTituloComDimensaoERotuloCurto() {
+        #expect(ChartKind.allCases.count == 10)
+        #expect(ChartKind.line.title == "Linha por ferramenta")
+        #expect(ChartKind.bar.title == "Barras por ferramenta")
+        #expect(ChartKind.stackedTools.title == "Empilhado por ferramenta")
+        #expect(ChartKind.toolsVertical.title == "Barras verticais por ferramenta")
+        #expect(ChartKind.stackedTools.defaultPanelTitle == "Tokens por ferramenta")
+        #expect(ChartKind.line.shortTitle == "Linha (F.)")
+        #expect(ChartKind.bar.shortTitle == "Barras (F.)")
+        #expect(ChartKind.toolsVertical.shortTitle == "Ferramenta (B.v.)")
+        for kind in ChartKind.allCases {
+            #expect(!kind.shortTitle.isEmpty)
+            #expect(!kind.defaultPanelTitle.isEmpty)
+            #expect(!kind.symbol.isEmpty)
+        }
     }
 
     @Test func peopleFormatUsesDotSuffixNotation() {
@@ -178,11 +204,13 @@ extension AggregationTests {
 }
 
 extension AggregationTests {
-    @Test func defaultLayoutTicksLogOnlyOnVerticalModelChart() {
+    @Test func defaultLayoutTicksLogOnlyOnVerticalCharts() {
         let panels = ChartPanel.defaultLayout(available: [.codex])
         let vertical = panels.first { $0.kind == .modelsVertical }
         #expect(vertical?.logScale == true)
-        for panel in panels where panel.kind != .modelsVertical {
+        let verticalTool = panels.first { $0.kind == .toolsVertical }
+        #expect(verticalTool?.logScale == true)
+        for panel in panels where panel.kind != .modelsVertical && panel.kind != .toolsVertical {
             #expect(panel.logScale == false)
         }
     }

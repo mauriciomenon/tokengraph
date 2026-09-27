@@ -41,11 +41,6 @@ struct SettingsView: View {
             hexDrafts.removeAll()
             invalidHex.removeAll()
         }
-        .onChange(of: store.settings.toolSort) { _, mode in
-            if mode == .custom {
-                store.settings.customToolOrder = customTools.map(\.rawValue)
-            }
-        }
     }
 
     private var generalSettings: some View {
@@ -58,7 +53,6 @@ struct SettingsView: View {
                 }
             }
             Section("Ferramentas") {
-                Toggle("Exibir seletor acima do primeiro gráfico", isOn: $store.settings.showPanelTools)
                 Toggle("Exibir lista na barra lateral", isOn: $store.settings.showSidebarTools)
                 Toggle("Esconder zerados nos painéis novos", isOn: $store.settings.hideZeroTools)
                 Text(
@@ -70,40 +64,33 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            Section("Linhas visíveis na barra lateral") {
+                Stepper("Ferramentas: \(store.settings.toolVisibleCount)", value: Binding(
+                    get: { store.settings.toolVisibleCount },
+                    set: { store.settings.toolVisibleCount = $0; store.saveSettings() }
+                ), in: 0...50)
+                Stepper("Modelos: \(store.settings.modelVisibleCount)", value: Binding(
+                    get: { store.settings.modelVisibleCount },
+                    set: { store.settings.modelVisibleCount = $0; store.saveSettings() }
+                ), in: 0...50)
+                Text(
+                    """
+                        Quantidade de linhas exibidas de início nas seções Ferramentas e Modelos \
+                        (0 esconde a lista até escolher outro número).
+                        """
+                )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Section("Ordem das ferramentas") {
                 Picker("Ordenar", selection: $store.settings.toolSort) {
-                    ForEach(ToolSortMode.allCases) { mode in
-                        Text(mode.title).tag(mode)
-                    }
+                    Text("Total").tag(ToolSortMode.usage)
+                    Text("Alfabético").tag(ToolSortMode.alphabetical)
                 }
                 .pickerStyle(.segmented)
                 Text(sortCaption)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                if store.settings.toolSort == .custom {
-                    ForEach(Array(customTools.enumerated()), id: \.element) { index, tool in
-                        HStack {
-                            Text(tool.title)
-                            Spacer()
-                            Button {
-                                moveCustomTool(at: index, by: -1)
-                            } label: {
-                                Image(systemName: "chevron.up")
-                            }
-                            .disabled(index == 0)
-                            .buttonStyle(.borderless)
-                            .help("Sobe na ordem")
-                            Button {
-                                moveCustomTool(at: index, by: 1)
-                            } label: {
-                                Image(systemName: "chevron.down")
-                            }
-                            .disabled(index == customTools.count - 1)
-                            .buttonStyle(.borderless)
-                            .help("Desce na ordem")
-                        }
-                    }
-                }
             }
             Section("Padrões dos painéis") {
                 Picker("Tipo de painel novo", selection: $store.settings.defaultChartKind) {
@@ -275,25 +262,6 @@ private extension SettingsView {
         ) { tool in
             periodTotals[tool]?.total ?? 0
         }
-    }
-
-    private var customTools: [ToolID] {
-        ToolOrder.sorted(
-            Array(ToolID.allCases),
-            mode: .custom,
-            custom: store.settings.customToolOrder.isEmpty
-                ? ToolID.allCases.map(\.rawValue)
-                : store.settings.customToolOrder,
-            usage: { _ in 0 }
-        )
-    }
-
-    private func moveCustomTool(at index: Int, by offset: Int) {
-        var order = customTools
-        let destination = index + offset
-        guard order.indices.contains(index), order.indices.contains(destination) else { return }
-        order.swapAt(index, destination)
-        store.settings.customToolOrder = order.map(\.rawValue)
     }
 
     private func hexBinding(for tool: ToolID) -> Binding<String> {

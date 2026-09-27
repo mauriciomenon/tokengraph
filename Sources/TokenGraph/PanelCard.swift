@@ -4,7 +4,6 @@ import TokenGraphCore
 struct PanelCard: View {
     @Bindable var store: UsageStore
     @Binding var panel: ChartPanel
-    var showToolPicker = false
 
     @FocusState private var titleFocused: Bool
     @State private var titleEditCaptured = false
@@ -80,13 +79,6 @@ struct PanelCard: View {
                     VStack(alignment: .leading, spacing: 10) { panelPickers; panelToggles }
                 }
                 if panel.usesCustomScale { scaleFields }
-                if store.settings.showPanelTools, showToolPicker {
-                    ToolPicker(
-                        store: store,
-                        selected: Binding(get: { store.sharedTools }, set: { store.setToolsOnAllPanels($0) }),
-                        range: panelRange
-                    )
-                }
                 if panel.kind == .line || panel.kind == .modelLines {
                     Text(Aggregation.granularity(for: panelRange) == .hour ? "Tokens por hora" : "Tokens por dia")
                         .font(.caption)
@@ -101,6 +93,10 @@ struct PanelCard: View {
                 chart
                     .frame(maxWidth: .infinity)
                     .frame(minHeight: panel.kind == .heatmap || panel.kind == .models ? nil : 320)
+                Text(periodoCaption)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .center)
             }
         }
         .padding(16)
@@ -189,34 +185,17 @@ struct PanelCard: View {
     }
 
     private var exportBody: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(spacing: 12) {
             Text(panel.title).font(.title2.weight(.semibold))
-            chart.frame(height: 360)
+            Text(periodoCaption)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            exportChart.frame(height: panel.kind == .heatmap ? nil : 360)
         }
         .padding(20)
         .frame(width: 1200)
         .background(store.settings.theme.background)
         .preferredColorScheme(store.settings.theme.colorScheme)
-    }
-
-    private var headerMetrics: some View {
-        let totals = store.totals(range: panelRange, tools: store.plottedTools(in: panel, range: panelRange))
-        return HStack(alignment: .firstTextBaseline, spacing: 14) {
-            headerMetric("IN", totals.input)
-            headerMetric("OUT", totals.output)
-            headerMetric("TOTAL", totals.total)
-        }
-        .help("Tokens das ferramentas selecionadas neste painel e período")
-    }
-
-    private func headerMetric(_ title: String, _ value: Int) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(title)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
-            Text(compact(value))
-                .font(.subheadline.monospacedDigit().weight(.semibold))
-        }
     }
 
     @ViewBuilder
@@ -238,10 +217,63 @@ struct PanelCard: View {
             ModelBarChart(store: store, panel: panel, range: panelRange)
         case .modelsVertical:
             VerticalModelBarChart(store: store, panel: panel, range: panelRange)
+        case .toolsVertical:
+            VerticalToolBarChart(store: store, panel: panel, range: panelRange)
         case .modelLines:
             ModelLineChart(store: store, panel: panel, range: panelRange)
         case .stackedModels:
             StackedModelChart(store: store, panel: panel, range: panelRange)
+        }
+    }
+}
+
+extension PanelCard {
+    /// Grafico do PNG: variantes sem ScrollView/material, que o ImageRenderer
+    /// nao renderiza (a grade do heatmap e as legendas dos verticais sairiam
+    /// vazias).
+    @ViewBuilder
+    private var exportChart: some View {
+        switch panel.kind {
+        case .heatmap:
+            HeatmapView(
+                store: store, range: panelRange, tools: store.plottedTools(in: panel, range: panelRange),
+                colorMode: panel.colorMode, settings: store.settings, isExport: true)
+        case .modelsVertical:
+            VerticalModelBarChart(store: store, panel: panel, range: panelRange, isExport: true)
+        case .toolsVertical:
+            VerticalToolBarChart(store: store, panel: panel, range: panelRange, isExport: true)
+        default:
+            chart
+        }
+    }
+
+    /// Periodo resolvido do painel, visivel no rodape do grafico e no PNG
+    /// exportado: sem ele, a imagem solta nao diz a que periodo se refere.
+    private var periodoCaption: String {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .short
+        formatter.timeStyle = .short
+        let range = panelRange
+        return "Período: \(formatter.string(from: range.lowerBound)) → \(formatter.string(from: range.upperBound))"
+    }
+
+    private var headerMetrics: some View {
+        let totals = store.totals(range: panelRange, tools: store.plottedTools(in: panel, range: panelRange))
+        return HStack(alignment: .firstTextBaseline, spacing: 14) {
+            headerMetric("IN", totals.input)
+            headerMetric("OUT", totals.output)
+            headerMetric("TOTAL", totals.total)
+        }
+        .help("Tokens das ferramentas selecionadas neste painel e período")
+    }
+
+    private func headerMetric(_ title: String, _ value: Int) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(title)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Text(compact(value))
+                .font(.subheadline.monospacedDigit().weight(.semibold))
         }
     }
 }

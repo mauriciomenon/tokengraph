@@ -8,13 +8,20 @@ struct HeatmapView: View {
     var tools: Set<ToolID>
     var colorMode: ColorMode
     var settings: AppSettings
+    /// Exportacao PNG: sem rolagem (o ImageRenderer nao laid-outiza
+    /// ScrollView e a grade sairia vazia) e com fundo solido no cartao de
+    /// modelos (materiais nao renderizam no export).
+    var isExport = false
     @Environment(\.colorScheme) private var colorScheme
     @State private var width: CGFloat = 900
 
     var body: some View {
         let labelWidth = CGFloat(HeatmapLayout.labelWidth)
         let gap = CGFloat(HeatmapLayout.gap)
-        let usableWidth = max(160, width - labelWidth - 6)
+        // No export o GeometryReader nao alimenta o estado: largura fixa do
+        // proprio corpo do export.
+        let effectiveWidth: CGFloat = isExport ? 1160 : width
+        let usableWidth = max(160, effectiveWidth - labelWidth - 6)
         let maxColumns = max(8, Int(usableWidth / (HeatmapLayout.maxCell + HeatmapLayout.gap)))
         let grid = store.heatmapCells(range: range, tools: tools, maxColumns: maxColumns)
         let steps = Palette.heatmapSteps(for: tools, mode: colorMode, settings: settings, scheme: colorScheme)
@@ -38,6 +45,52 @@ struct HeatmapView: View {
         )
         let totals = store.totals(range: range, tools: tools)
         let info = store.insights(range: range, tools: tools)
+        // Grade como valor local: reusada com ScrollView na tela e solta no
+        // export (o ImageRenderer nao laid-outiza ScrollView).
+        let gridBody = VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 6) {
+                Color.clear.frame(width: labelWidth)
+                ZStack(alignment: .leading) {
+                    ForEach(headings, id: \.column) { mark in
+                        Text(mark.text.capitalized)
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .offset(x: CGFloat(mark.column) * (cellSide + gap))
+                    }
+                }
+                .frame(width: CGFloat(grid.columns) * (cellSide + gap), height: 14, alignment: .leading)
+                .clipped()
+            }
+            HStack(alignment: .top, spacing: 6) {
+                VStack(alignment: .trailing, spacing: gap) {
+                    ForEach(Array(grid.rowLabels.enumerated()), id: \.offset) { _, label in
+                        Text(label)
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .frame(width: labelWidth, height: cellSide, alignment: .trailing)
+                    }
+                }
+                Canvas { context, _ in
+                    for item in grid.cells {
+                        let columnX = CGFloat(item.weekIndex) * (cellSide + gap)
+                        let rowY = CGFloat(item.rowIndex) * (cellSide + gap)
+                        let rect = CGRect(x: columnX, y: rowY, width: cellSide, height: cellSide)
+                        let color: Color
+                        if item.tokens < 0 {
+                            color = empty.opacity(0.22)
+                        } else {
+                            color = Palette.fill(
+                                tokens: item.tokens, maxTokens: grid.max, steps: steps, empty: empty
+                            )
+                        }
+                        context.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(color))
+                    }
+                }
+                .frame(width: CGFloat(grid.columns) * (cellSide + gap), height: canvasHeight)
+            }
+        }
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -55,49 +108,21 @@ struct HeatmapView: View {
                     bannerMetric("TOTAL", totals.total)
                 }
             }
-            ScrollView(.horizontal) {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 6) {
-                        Color.clear.frame(width: labelWidth)
-                        ZStack(alignment: .leading) {
-                            ForEach(headings, id: \.column) { mark in
-                                Text(mark.text.capitalized)
-                                    .font(.system(size: 10, weight: .medium))
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                    .fixedSize()
-                                    .offset(x: CGFloat(mark.column) * (cellSide + gap))
-                            }
-                        }
-                        .frame(width: CGFloat(grid.columns) * (cellSide + gap), height: 14, alignment: .leading)
-                        .clipped()
+            Group {
+                if isExport {
+                    // Composicao do export: grade e cartao de modelos lado a
+                    // lado — o overlay flutuava no vazio a direita de uma
+                    // grade que nao preenche a largura.
+                    HStack(alignment: .top, spacing: 24) {
+                        gridBody
+                        heatmapModelsOverlay(info)
                     }
-                    HStack(alignment: .top, spacing: 6) {
-                        VStack(alignment: .trailing, spacing: gap) {
-                            ForEach(Array(grid.rowLabels.enumerated()), id: \.offset) { _, label in
-                                Text(label)
-                                    .font(.system(size: 10, weight: .medium))
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: labelWidth, height: cellSide, alignment: .trailing)
-                            }
-                        }
-                        Canvas { context, _ in
-                            for item in grid.cells {
-                                let columnX = CGFloat(item.weekIndex) * (cellSide + gap)
-                                let rowY = CGFloat(item.rowIndex) * (cellSide + gap)
-                                let rect = CGRect(x: columnX, y: rowY, width: cellSide, height: cellSide)
-                                let color: Color
-                                if item.tokens < 0 {
-                                    color = empty.opacity(0.22)
-                                } else {
-                                    color = Palette.fill(
-                                        tokens: item.tokens, maxTokens: grid.max, steps: steps, empty: empty
-                                    )
-                                }
-                                context.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(color))
-                            }
-                        }
-                        .frame(width: CGFloat(grid.columns) * (cellSide + gap), height: canvasHeight)
+                } else {
+                    ScrollView(.horizontal) {
+                        gridBody
+                    }
+                    .overlay(alignment: .topTrailing) {
+                        heatmapModelsOverlay(info)
                     }
                 }
             }
@@ -110,18 +135,8 @@ struct HeatmapView: View {
                 Text("Mais").font(.caption2).foregroundStyle(.secondary)
                 Spacer()
             }
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: 24) {
-                    modelInsights(info)
-                    Spacer(minLength: 12)
-                    streakInsights(info)
-                }
-                VStack(alignment: .leading, spacing: 12) {
-                    modelInsights(info)
-                    streakInsights(info)
-                }
-            }
-            .padding(.top, 4)
+            streakInsights(info)
+                .padding(.top, 4)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
@@ -135,13 +150,51 @@ struct HeatmapView: View {
         }
     }
 
-    private func modelInsights(_ info: HeatmapInsights) -> some View {
-        HStack(alignment: .top, spacing: 24) {
-            insightModelsBlock("Mais usados", info.topModels)
+    /// Lista de modelos DENTRO da area do grafico, no estilo do slopmeter:
+    /// cartao translucido e discreto sobreposto a grade. Nenhum dado e
+    /// perdido — as duas listas (Mais usados e Uso recente quando nao
+    /// redundante) continuam completas; as sequencias ficam fora, abaixo.
+    private func heatmapModelsOverlay(_ info: HeatmapInsights) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !info.topModels.isEmpty {
+                heatmapModelsColumn("Mais usados", info.topModels)
+            }
             if !info.recentIsRedundant {
-                insightModelsBlock(
-                    "Uso recente (\(info.recentWindowDays == 1 ? "1 dia" : "\(info.recentWindowDays) dias)")",
+                heatmapModelsColumn(
+                    "Uso recente (\(info.recentWindowDays == 1 ? "1 dia" : "\(info.recentWindowDays) dias"))",
                     info.recentModels)
+            }
+        }
+        .padding(8)
+        .background(
+            // Material nao renderiza no export: fundo solido do tema la.
+            isExport
+                ? AnyShapeStyle(settings.theme.card)
+                : AnyShapeStyle(.ultraThinMaterial),
+            in: RoundedRectangle(cornerRadius: 8)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(settings.theme.cardBorder, lineWidth: 0.5)
+        )
+        .padding(EdgeInsets(top: 20, leading: 8, bottom: 8, trailing: 8))
+    }
+
+    private func heatmapModelsColumn(_ title: String, _ models: [ModelStat]) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+            ForEach(Array(models.prefix(4).enumerated()), id: \.offset) { _, stat in
+                HStack(spacing: 6) {
+                    Text(stat.name)
+                        .font(.caption2)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Text(compact(stat.tokens))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
     }
@@ -171,24 +224,6 @@ struct HeatmapView: View {
             Text(value)
                 .font(.subheadline.weight(.semibold))
                 .textSelection(.enabled)
-        }
-    }
-
-    private func insightModelsBlock(_ title: String, _ models: [ModelStat]) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
-            if models.isEmpty {
-                Text("nenhum")
-                    .font(.subheadline.weight(.semibold))
-            } else {
-                ForEach(Array(models.prefix(4).enumerated()), id: \.offset) { _, stat in
-                    Text("\(stat.name) (\(compact(stat.tokens)))")
-                        .font(.subheadline.weight(.semibold))
-                        .textSelection(.enabled)
-                }
-            }
         }
     }
 }

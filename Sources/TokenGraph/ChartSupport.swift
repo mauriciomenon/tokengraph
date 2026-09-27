@@ -201,3 +201,27 @@ func maxDailySum(_ points: [TimeBucket]) -> Int {
     }
     return byDate.values.max() ?? 0
 }
+
+/// Legenda inferior alinhada com o zero do eixo Y: os rotulos comecam depois
+/// da calha dos valores (o recuo onde o zero do eixo fica) em vez de colar no
+/// canto esquerdo do quadro.
+struct ChartZeroLegend: View {
+    let entries: [(name: String, color: Color)]
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(entry.color)
+                        .frame(width: 9, height: 9)
+                    Text(entry.name)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .padding(.leading, 48)
+    }
+}

@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import TokenGraphCore
 
 enum ChartExport {
     @MainActor
@@ -10,7 +11,7 @@ enum ChartExport {
         guard let image = renderer.nsImage else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.png]
-        panel.nameFieldStringValue = "\(name).png"
+        panel.nameFieldStringValue = ExportNaming.fileName(name)
         panel.canCreateDirectories = true
         if panel.runModal() == .OK, let url = panel.url {
             guard let tiff = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff),

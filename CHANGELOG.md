@@ -3,6 +3,180 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.70.0] - 2026-09-27
+
+### Alterado
+
+- Composição do PNG exportado do mapa de calor: a grade e o cartão "Mais usados" ficam lado a lado (o cartão flutuava sozinho no espaço vazio à direita) e a grade é dimensionada pela largura do próprio export.
+
+## [0.69.0] - 2026-09-27
+
+### Corrigido
+
+- O PNG exportado do mapa de calor sai completo (grade de células, cabeçalhos de dia, faixas de hora, banner IN/OUT/TOTAL e cartão "Mais usados"). A grade ficava vazia porque o exportador de imagem não renderiza conteúdo dentro de ScrollView nem materiais translúcidos; o export agora usa as versões sem rolagem e com fundo sólido. As legendas dos gráficos verticais, que também ficavam em ScrollView, seguem a mesma correção.
+
+## [0.68.0] - 2026-09-27
+
+### Corrigido
+
+- As legendas dos gráficos "Barras verticais por modelo" e "Barras verticais por ferramenta" voltam a começar alinhadas com o zero do eixo Y, como as demais legendas.
+
+## [0.67.0] - 2026-09-26
+
+### Corrigido
+
+- As cores dos interruptores das seções Ferramentas e Modelos na barra lateral agora são as mesmas dos gráficos: passam pela mesma resolução com desempate de vizinhança usada pelas séries (três modelos que caiam no mesmo tom da tabela base — glm-5.3-flash, swe-2 e gpt-6-astra — passam a ter cores próprias, como aparecem nos gráficos). O painel vertical por ferramenta também adotou a mesma resolução.
+
+## [0.66.0] - 2026-09-26
+
+### Alterado
+
+- O cartão "Mais usados" do mapa de calor acompanha o conteúdo (sem espaço morto entre nome e valor) e desceu ligeiramente, deixando de cobrir os cabeçalhos de dia.
+
+## [0.65.0] - 2026-09-26
+
+### Adicionado
+
+- Cada painel exibe, centralizado no rodapé, o período resolvido do gráfico (ex.: "Período: 01/09/26, 00:00 → 26/09/26, 22:29"), e o PNG exportado passa a carregar a mesma linha centrada sob o título — a imagem exportada passa a dizer a que período se refere.
+
+## [0.64.0] - 2026-09-26
+
+### Alterado
+
+- A legenda dos gráficos de série (Linha por ferramenta, Barras por ferramenta, Empilhado por ferramenta, Linhas por modelo e Tokens por modelo) começa alinhada com o zero do eixo Y, depois da calha dos valores, em vez de colar no canto esquerdo do quadro.
+
+## [0.63.0] - 2026-09-26
+
+### Alterado
+
+- O título "TokenGraph" fica centralizado na barra de ferramentas; o botão que recolhe a barra lateral permanece onde está.
+- O botão de expansão das listas da barra lateral passa a dizer apenas "Mais N" (era "Mais N com consumo") e os avisos de lista vazia viram "Nenhuma ferramenta." / "Nenhum modelo."
+
+## [0.62.0] - 2026-09-26
+
+### Adicionado
+
+- Novo painel "Barras verticais por ferramenta": uma coluna por ferramenta do período em ordem de uso, cor por ferramenta, valor em chip sobre a barra e toggle Log, na mesma forma do vertical por modelo. Disponível no menu "+" de novo painel, no menu Gráfico da barra do sistema e na grade "Adicionar".
+
+### Alterado
+
+- Os botões da seção "Adicionar" usam rótulos curtos, em grade 5x2 na ordem definida pelo usuário (Heatmap, Modelo (B.v.) / Token (mod.), Ferramenta (B) / Acumulado, Modelo (B) / Ferramenta (B.v.), Linha (mod.) / Linha (F.), Barras (F.)), sem botão largo; o nome completo aparece no mouse over.
+- Os antigos paineis "Linha" e "Barras", que são por ferramenta, passam a se chamar "Linha por ferramenta" e "Barras por ferramenta" (em paineis novos e nos já gravados com o título padrão); o empilhado passa a "Empilhado por ferramenta" para não colidir, e os layouts existentes migram sozinhos.
+
+## [0.61.0] - 2026-09-26
+
+### Removido
+
+- A opção "Personalizada" saiu da ordenação das ferramentas, tanto no seletor da barra lateral quanto nas Configurações (que passaram a oferecer apenas "Total" e "Alfabético", como nos modelos). Quem tinha "Personalizada" gravada volta para "Total"; o bloco de ordem manual com setas saiu das Configurações.
+
+## [0.60.0] - 2026-09-26
+
+### Adicionado
+
+- Janela "Indicadores" (menu Ajuda > Indicadores) reunindo as mesmas informações que ficavam no rodapé da barra lateral: tokens das ferramentas ligadas, fonte, última leitura, duração, cache, próxima leitura e avisos.
+
+### Alterado
+
+- O seletor de linhas dos seletores Ferramentas e Modelos passou a exibir "Visível:" fora da caixa (que segue com o número). Os valores padrão mudaram para 5 (Ferramentas) e 6 (Modelos) e ficaram gravados nas Configurações, na nova seção "Linhas visíveis na barra lateral", onde podem ser ajustados de 0 a 50.
+
+### Removido
+
+- A seção "Indicadores" saiu da barra lateral (o conteúdo está na janela própria).
+
+## [0.59.0] - 2026-09-26
+
+### Adicionado
+
+- Refazer: o botao Desfazer ganhou o par Refazer, com os simbolos padroes de desfazer/refazer. Os dois ficam na regiao esquerda da barra, imediatamente ao lado do botao que recolhe a barra lateral; dicas de mouse simples ("Desfazer" / "Refazer"). Toda acao nova invalida o refazer.
+
+### Alterado
+
+- "Atualizar dados" trocou para o simbolo de duas setas em circulo (sync), distinto do desfazer, mantendo a posicao na direita.
+- O botao "+" deixou de inserir um painel ao clicar: agora abre o menu com os nove tipos de grafico para escolher, e o submenu "Reabrir" (paineis fechados) continua dentro dele.
+
+## [0.58.0] - 2026-09-26
+
+### Alterado
+
+- Os seletores "Ordenar" da barra lateral ficaram padronizados: as opções de uso e alfabética passaram a se chamar "Total" e "Alfabético" nos dois (Ferramentas e Modelos). "Personalizada" continua disponível apenas em Ferramentas, e a dica de mouse do seletor agora explica o que cada opção faz.
+
+## [0.57.0] - 2026-09-26
+
+### Adicionado
+
+- Nas seções Ferramentas e Modelos da barra lateral, a linha do botão "Mais N com consumo" ganhou, à direita, um seletor da quantidade de linhas exibidas, de 0 até o total. Escolher um número volta ao modo compacto com aquela quantidade (0 esconde a lista); "Mais N" continua expandindo tudo e "Recolher" volta.
+
+## [0.56.0] - 2026-09-26
+
+### Alterado
+
+- A opção de ordenação da barra lateral deixou de ser "TOTAL do periodo" e passou a ser "Total do período" (inclusive nas dicas de mouse). Os rótulos de tokens IN/OUT/TOTAL nos paineis e banners seguem como estavam.
+
+## [0.55.0] - 2026-09-26
+
+### Alterado
+
+- Barra de ferramentas padronizada e mais discreta: "Redesenhar" saiu da barra (segue disponível no menu Gráfico da barra do sistema); "Atualizar dados" virou um símbolo de atualização com a dica ao passar o mouse; "Paineis" ficou com apenas Recolher todos e Expandir todos.
+- "Novo painel" virou o botão "+" da barra: o clique adiciona um painel novo e o clique e segure (ou a seta) abre a lista de painéis fechados para reabrir, que saiu do menu "Paineis".
+
+## [0.54.0] - 2026-09-26
+
+### Adicionado
+
+- Seção "Modelos" na barra lateral, no mesmo formato do seletor de ferramentas: linhas com interruptor na cor do modelo, TOTAL na faixa de cima e eventos/IN/OUT embaixo, seis visíveis antes de "Mais N com consumo" e um seletor "Ordenar" com duas opções: Por uso no período (padrão) e Alfabético.
+- Todos os modelos ficam marcados (ligados) por padrão; desligar um modelo o oculta dos gráficos de modelo (incluindo as variantes que somam nele), do total que serve de base aos percentuais e dos "Mais usados" do mapa de calor. O modelo desligado continua listado, apagado, para voltar com um clique, e o botão Desfazer reverte a alteração.
+
+## [0.53.0] - 2026-09-26
+
+### Alterado
+
+- A faixa de datas personalizadas (De e Até) ficou recolhida na barra lateral: por padrão a seção Período mostra só o menu de presets e a linha de status com o intervalo. Como De e Até só são editáveis com o preset "Personalizado", eles reaparecem sozinhos quando esse preset é escolhido e voltam a se recolher ao trocar de período.
+
+## [0.52.0] - 2026-09-26
+
+### Alterado
+
+- Cada linha de ferramenta da barra lateral passou a ocupar duas faixas em vez de três: nome e TOTAL na de cima; na de baixo, o número de eventos fica encostado à esquerda e IN/OUT colados à direita. Fontes, textos e cores não mudaram.
+- O espaço ganho mostra mais ferramentas no mesmo lugar: seis linhas visíveis antes do botão "Mais N com consumo", em vez de quatro.
+
+## [0.51.0] - 2026-09-26
+
+### Removido
+
+- A barra de ferramentas exibida acima do primeiro gráfico aberto saiu do painel: ela mudava de gráfico conforme os painéis eram recolhidos ou expandidos e duplicava a lista da barra lateral. Ligar e desligar ferramentas continua na barra lateral e na janela Ferramentas, que também cobre as sem programa instalado.
+- Nas Configurações, o interruptor "Exibir seletor acima do primeiro gráfico" deixou de existir junto com o seletor; "Exibir lista na barra lateral" segue como estava.
+
+## [0.50.0] - 2026-09-26
+
+### Corrigido
+
+- O período escolhido não volta mais ao padrão de 1 semana quando o app é reaberto ou atualiza os dados: preset e datas personalizados ficam gravados nas preferências. Era o que fazia o mapa de calor trocar de formato (diário com colunas de 1 h para semanal com faixas de 4 h) só por atualizar dados, sem o período ter mudado.
+- O texto de resposta de IA colado no campo de título deixou de permanecer como título do painel: colagem que enche o limite de 80 caracteres (ou título vazio) volta ao nome do próprio tipo de gráfico, como "Mapa de calor". A correção vale na edição, no carregamento do layout já gravado (o slop reportado sai do disco na mesma abertura) e cobre painéis fechados.
+
+### Protegido
+
+- Desfazer do período também grava a escolha revertida; as datas do período personalizado passam pelos mesmos guardas de undo e gravação do preset.
+
+## [0.49.0] - 2026-09-26
+
+### Adicionado
+
+- Temas Paper, Mint e Win98 no seletor de Aparência, cada um com paleta completa (fundo, cartão, borda, texto, destaque e rampa do heatmap); o seletor passa a ter 24 opções.
+- Seletor de tema na barra lateral, acima de "Ferramentas neste Mac": dropdown simples com os temas escuros em ordem alfabética e depois os claros, igualmente em ordem alfabética (Sistema no topo).
+- Lista de modelos do heatmap dentro da área do gráfico, no estilo do slopmeter: cartão translúcido sobreposto à grade com "Mais usados" e "Uso recente" completos; as sequências continuam abaixo do gráfico.
+
+### Protegido
+
+- Colagem acidental de texto longo (resposta de IA) não vira mais título de painel: na edição o título é sanitizado (sem quebras de linha, sem travessão, espaços colapsados, limite de 80 caracteres) e ao carregar o layout os títulos já persistidos também são saneados. Um teste cobre a colagem real relatada.
+
+### Alterado
+
+- Nome do arquivo de exportação de PNG não contém espaços nem caracteres fora de ASCII e ganha carimbo ISO até segundos (ex.: `TokenGraph-Barras_por_modelo-2026-09-26T024000.png`).
+
+### Segurança
+
+- Rampa do heatmap deixou de ser um dicionário com força-unwrapping (um tema sem entrada travaria no primeiro gráfico) e passou a ser um switch exaustivo: tema novo sem rampa não compila. Testes novos garantem rampa de 4 passos distintos para todos os temas e a política de esquema de cor.
+
 ## [0.48.0] - 2026-09-26
 
 ### Corrigido

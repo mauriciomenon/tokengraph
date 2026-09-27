@@ -25,7 +25,6 @@ extension UsageStore {
     }
 
     public func applyPreset(_ preset: PeriodPreset) {
-        chipUndoOpen = false
         pushUndo()
         self.preset = preset
         if preset != .custom {
@@ -34,6 +33,33 @@ extension UsageStore {
             customFrom = Aggregation.range(preset: preset, from: now, to: now, now: now).lowerBound
         }
         clearAggregationCaches()
+        persistPeriod()
+    }
+
+    /// Datas do periodo personalizado escolhidas na sidebar: guarda com undo
+    /// e grava a escolha, que sobrevive a reabertura e a recargas de dados.
+    public func setCustomPeriodFrom(_ date: Date) {
+        guard date != customFrom else { return }
+        captureBeforeEdit()
+        customFrom = date
+        persistPeriod()
+    }
+
+    public func setCustomPeriodTo(_ date: Date) {
+        guard date != customTo else { return }
+        captureBeforeEdit()
+        customTo = date
+        persistPeriod()
+    }
+
+    /// Grava a escolha de periodo do usuario (preset e datas). O periodo nao
+    /// volta ao padrao quando o app reabre ou recarrega dados: sem isto, o
+    /// heatmap trocava de formato (diario/semanal) so por atualizar dados.
+    func persistPeriod() {
+        settings.periodPreset = preset
+        settings.customPeriodFrom = customFrom
+        settings.customPeriodTo = customTo
+        saveSettings()
     }
 
     func slideCustomScalePanels(only panelID: UUID? = nil, now: Date = Date()) {

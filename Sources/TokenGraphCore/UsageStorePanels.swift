@@ -23,12 +23,12 @@ extension UsageStore {
             tools = availableTools
         }
         let panel = ChartPanel(
-            title: resolvedKind.title,
+            title: resolvedKind.defaultPanelTitle,
             kind: resolvedKind,
             tools: tools,
             colorMode: settings.defaultColorMode,
             bestFit: settings.defaultBestFit,
-            logScale: resolvedKind == .modelsVertical,
+            logScale: resolvedKind == .modelsVertical || resolvedKind == .toolsVertical,
             hideZeroTools: settings.hideZeroTools
         )
         panels.append(panel)
@@ -93,7 +93,6 @@ extension UsageStore {
     }
 
     public func captureBeforeEdit() {
-        chipUndoOpen = false
         pushUndo()
     }
 
@@ -111,23 +110,44 @@ extension UsageStore {
         persistPanelLayout()
     }
 
-    public func beginChipEdit() {
-        guard !chipUndoOpen else { return }
-        pushUndo()
-        chipUndoOpen = true
+    public var canRedo: Bool { !redoStack.isEmpty }
+
+    private var currentSnapshot: UISnapshot {
+        UISnapshot(
+            closedPanels: closedPanels,
+            enabledTools: settings.enabledTools,
+            disabledTools: settings.disabledTools,
+            disabledModels: settings.disabledModels,
+            panels: panels,
+            preset: preset,
+            customFrom: customFrom,
+            customTo: customTo
+        )
     }
 
     public func undo() {
         guard let snapshot = undoStack.popLast() else { return }
+        redoStack.append(currentSnapshot)
+        applySnapshot(snapshot)
+    }
+
+    public func redo() {
+        guard let snapshot = redoStack.popLast() else { return }
+        undoStack.append(currentSnapshot)
+        applySnapshot(snapshot)
+    }
+
+    private func applySnapshot(_ snapshot: UISnapshot) {
         panels = snapshot.panels
         closedPanels = snapshot.closedPanels
         settings.enabledTools = snapshot.enabledTools
         settings.disabledTools = snapshot.disabledTools
+        settings.disabledModels = snapshot.disabledModels
         persistPanelLayout()
         preset = snapshot.preset
         customFrom = snapshot.customFrom
         customTo = snapshot.customTo
-        chipUndoOpen = false
+        persistPeriod()
         clearAggregationCaches()
     }
 

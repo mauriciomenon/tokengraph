@@ -14,7 +14,9 @@ struct ModelBarChart: View {
         let total = store.totals(range: range, tools: tools).total
         let shown = rows.reduce(0) { $0 + $1.tokens }
         let others = max(0, total - shown)
-        let hexByModel = Palette.distinctHexes(for: rows.map(\.name))
+        // Cores canonicas: o mesmo modelo tem a mesma cor em qualquer
+        // superficie (graficos, sidebar, hover).
+        let hexByModel = store.canonicalModelHexes()
         VStack(alignment: .leading, spacing: 10) {
             Text("""
                 Modelos exibidos: \(TokenFormat.percent(shown, of: total)) do TOTAL | Outros: \
@@ -97,7 +99,9 @@ struct ModelLineChart: View {
             ).map(\.name)
             let orderedNames = usageNames.filter { denseByModel[$0] != nil }
                 + denseByModel.keys.filter { !usageNames.contains($0) }.sorted()
-            let hexByModel = Palette.distinctHexes(for: orderedNames)
+            // Cores canonicas: o mesmo modelo tem a mesma cor em qualquer
+            // superficie (graficos, sidebar, hover).
+            let hexByModel = store.canonicalModelHexes()
             Chart {
                 ForEach(denseByModel.keys.sorted(), id: \.self) { model in
                     ForEach(denseByModel[model] ?? []) { point in
@@ -136,7 +140,11 @@ struct ModelLineChart: View {
                     AxisValueLabel { peopleAxisText(value) }
                 }
             }
-            .chartLegend(position: .bottom, alignment: .leading)
+            .chartLegend(position: .bottom, alignment: .leading) {
+                ChartZeroLegend(entries: orderedNames.map {
+                    ($0, Color(hex: hexByModel[$0] ?? Palette.fallbackModelHex))
+                })
+            }
             .chartForegroundStyleScale(
                 domain: orderedNames,
                 range: orderedNames.map { Color(hex: hexByModel[$0] ?? Palette.fallbackModelHex) }
@@ -208,7 +216,10 @@ struct StackedModelChart: View {
         let orderedNames = topNames.filter { present.contains($0) }
             + present.subtracting(topNames).subtracting(["Outros"]).sorted()
             + (present.contains("Outros") ? ["Outros"] : [])
-        let hexByModel = Palette.distinctHexes(for: orderedNames)
+        // Cores canonicas para os modelos; "Outros" (que nao e um modelo)
+        // conserva a cor derivada da propria fila da legenda.
+        let hexByModel = store.canonicalModelHexes()
+            .merging(outrosColor(orderedNames: orderedNames)) { current, _ in current }
         Chart {
             ForEach(points) { point in
                 if point.tokens > 0 {
@@ -247,7 +258,11 @@ struct StackedModelChart: View {
                 AxisValueLabel { peopleAxisText(value) }
             }
         }
-        .chartLegend(position: .bottom, alignment: .leading)
+        .chartLegend(position: .bottom, alignment: .leading) {
+            ChartZeroLegend(entries: orderedNames.map {
+                ($0, Color(hex: hexByModel[$0] ?? Palette.fallbackModelHex))
+            })
+        }
         .chartForegroundStyleScale(
             domain: orderedNames,
             range: orderedNames.map { Color(hex: hexByModel[$0] ?? Palette.fallbackModelHex) }
@@ -292,6 +307,13 @@ struct StackedModelChart: View {
         return byDate.values.max() ?? 0
     }
 
+    /// Cor para a serie "Outros" (que nao e um modelo): mantem a cor derivada
+    /// da propria fila da legenda; vazio quando Outros nao esta presente.
+    private func outrosColor(orderedNames: [String]) -> [String: UInt32] {
+        guard orderedNames.contains("Outros") else { return [:] }
+        return ["Outros": Palette.distinctHexes(for: orderedNames)["Outros"] ?? Palette.fallbackModelHex]
+    }
+
     private func modelDayCard(date: Date, points: [ModelPoint], hexByModel: [String: UInt32]) -> some View {
         let rows = points.filter { $0.date == date && $0.tokens > 0 }.sorted { $0.tokens > $1.tokens }
         let dayTotal = rows.reduce(0) { $0 + $1.tokens }
@@ -318,115 +340,5 @@ struct StackedModelChart: View {
         .padding(8)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
         .shadow(radius: 2)
-    }
-}
-
-/// Barras verticais por modelo: uma coluna por modelo do periodo, com a mesma
-/// agregacao do painel horizontal (variantes do mesmo nome somadas, familias
-/// distintas como flash mantidas separadas) e os modelos fixados incluidos.
-struct VerticalModelBarChart: View {
-    var store: UsageStore
-    var panel: ChartPanel
-    var range: ClosedRange<Date>
-
-    var body: some View {
-        let tools = store.plottedTools(in: panel, range: range)
-        let rows = store.modelBars(
-            range: range, tools: tools, limit: store.settings.modelBarLimit, pinned: panel.pinnedModels
-        )
-        // Dominio explicito na ordem de USO dos dados: sem ele o Swift Charts
-        // ordena eixo categorico alfabeticamente, ignorando a de utilizacao.
-        if rows.isEmpty {
-            Text("Nenhum modelo identificado atingiu o corte de 1% neste período.")
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, minHeight: 240, alignment: .leading)
-        } else {
-            let maxValue = rows.map(\.tokens).max() ?? 0
-            let hexByModel = Palette.distinctHexes(for: rows.map(\.name))
-            VStack(alignment: .leading, spacing: 14) {
-                Chart(rows, id: \.name) { row in
-                    // Degrade do tom base no topo para a versao escurecida em
-                    // baixo; valor do modelo em branco sobre o topo da barra.
-                    if panel.logScale {
-                        BarMark(
-                            x: .value("Modelo", row.name),
-                            yStart: .value("Base", 1.0),
-                            yEnd: .value("Tokens", chartYValue(row.tokens, log: true))
-                        )
-                        .foregroundStyle(
-                            Palette.modelGradient(hex: hexByModel[row.name] ?? Palette.fallbackModelHex)
-                        )
-                        .annotation(position: .top, alignment: .center) {
-                            valueLabel(row.tokens, hex: hexByModel[row.name] ?? Palette.fallbackModelHex)
-                        }
-                        .cornerRadius(3)
-                    } else {
-                        BarMark(
-                            x: .value("Modelo", row.name),
-                            y: .value("Tokens", row.tokens)
-                        )
-                        .foregroundStyle(
-                            Palette.modelGradient(hex: hexByModel[row.name] ?? Palette.fallbackModelHex)
-                        )
-                        .annotation(position: .top, alignment: .center) {
-                            valueLabel(row.tokens, hex: hexByModel[row.name] ?? Palette.fallbackModelHex)
-                        }
-                        .cornerRadius(3)
-                    }
-                }
-                .chartLegend(.hidden)
-                .chartYScale(
-                    domain: verticalValueDomain(maxValue, log: panel.logScale),
-                    type: panel.logScale ? .log : .linear
-                )
-                .chartXScale(domain: rows.map(\.name))
-                .chartYAxis {
-                    AxisMarks(position: .leading) { value in
-                        AxisGridLine()
-                        AxisTick()
-                        AxisValueLabel { peopleAxisText(value) }
-                    }
-                }
-                .chartXAxis {
-                    AxisMarks { _ in
-                        AxisValueLabel()
-                    }
-                }
-                .chartPlotStyle { plot in
-                    plot.frame(maxWidth: .infinity, minHeight: 260, maxHeight: .infinity)
-                }
-                // Linha de respiro entre os rotulos do eixo e a legenda; a
-                // legenda manual usa as mesmas cores por modelo das barras.
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 14) {
-                        ForEach(rows, id: \.name) { row in
-                            HStack(spacing: 5) {
-                                Circle()
-                                    .fill(Color(hex: hexByModel[row.name] ?? Palette.fallbackModelHex))
-                                    .frame(width: 9, height: 9)
-                                Text(row.name)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    /// Valor acima do topo da barra, em chip na cor do modelo: texto branco
-    /// legivel fora da barra, em qualquer tema, sem encostar no eixo quando a
-    /// barra e baixa.
-    private func valueLabel(_ tokens: Int, hex: UInt32) -> some View {
-        Text(compact(tokens))
-            .font(.caption2.monospacedDigit().weight(.semibold))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(
-                Capsule().fill(Color(hex: hex).opacity(0.9))
-            )
-            .help("\(tokens.formatted()) tokens")
     }
 }

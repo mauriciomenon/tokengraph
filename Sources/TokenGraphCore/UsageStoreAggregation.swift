@@ -11,6 +11,9 @@ extension UsageStore {
         modelBucketsCache.removeAll()
         heatmapCache.removeAll()
         insightsCache.removeAll()
+        modelInventoryCache.removeAll()
+        modelHexesCache = nil
+        disabledRawModelsCache = nil
         resolvedCache.removeAll()
         cumulativeCache.removeAll()
     }
@@ -21,6 +24,40 @@ extension UsageStore {
         let toolKey = tools.map(\.rawValue).sorted().joined(separator: ",")
         return "\(kind)|\(range.lowerBound.timeIntervalSince1970)|"
             + "\(range.upperBound.timeIntervalSince1970)|\(toolKey)|\(extra)"
+    }
+
+    /// Eventos visiveis nos graficos de modelo: ferramentas ligadas e modelos
+    /// nao desligados no seletor da sidebar (todos nascem ligados).
+    var modelEvents: [TokenEvent] {
+        guard !settings.disabledModels.isEmpty else { return activeEvents }
+        let disabledRaw = disabledRawModelSet
+        return activeEvents.filter { !disabledRaw.contains($0.model) }
+    }
+
+    /// Nomes crus cujo modelo normalizado esta desligado: comparar pelo cru
+    /// evita normalizar evento a evento; a tabela e invalidada junto das
+    /// agregacoes (muda com eventos e com disabledModels).
+    var disabledRawModelSet: Set<String> {
+        if let cached = disabledRawModelsCache { return cached }
+        let disabled = Set(settings.disabledModels)
+        var raw: Set<String> = []
+        if !disabled.isEmpty {
+            var normCache: [String: String] = [:]
+            for event in activeEvents where !raw.contains(event.model) {
+                let normalized: String
+                if let hit = normCache[event.model] {
+                    normalized = hit
+                } else {
+                    normalized = Aggregation.normalizedModel(event.model)
+                    normCache[event.model] = normalized
+                }
+                if disabled.contains(normalized) {
+                    raw.insert(event.model)
+                }
+            }
+        }
+        disabledRawModelsCache = raw
+        return raw
     }
 
     public func totals(range: ClosedRange<Date>, tools: Set<ToolID>) -> TokenTotals {
@@ -69,7 +106,7 @@ extension UsageStore {
         let key = aggKey("models", range, tools, "\(limit)|" + pinned.cacheToken)
         if let cached = modelsCache[key] { return cached }
         let value = Aggregation.modelBars(
-            events: activeEvents, range: range, tools: tools, limit: limit, pinned: pinned
+            events: modelEvents, range: range, tools: tools, limit: limit, pinned: pinned
         )
         modelsCache[key] = value
         return value
@@ -79,7 +116,7 @@ extension UsageStore {
     public func allModelStats(range: ClosedRange<Date>, tools: Set<ToolID>) -> [ModelStat] {
         let key = aggKey("allModels", range, tools)
         if let cached = modelsCache[key] { return cached }
-        let value = Aggregation.allModelBars(events: activeEvents, range: range, tools: tools)
+        let value = Aggregation.allModelBars(events: modelEvents, range: range, tools: tools)
         modelsCache[key] = value
         return value
     }
@@ -90,7 +127,7 @@ extension UsageStore {
         let key = aggKey("modelBuckets", range, tools, "\(limit)|" + pinned.cacheToken)
         if let cached = modelBucketsCache[key] { return cached }
         let topModels = Set(modelBars(range: range, tools: tools, limit: limit, pinned: pinned).map(\.name))
-        let value = Aggregation.modelBuckets(events: activeEvents, range: range, tools: tools, topModels: topModels)
+        let value = Aggregation.modelBuckets(events: modelEvents, range: range, tools: tools, topModels: topModels)
         modelBucketsCache[key] = value
         return value
     }
@@ -124,11 +161,33 @@ extension UsageStore {
         return value
     }
 
+    /// Cores canonicas por modelo: atribuidas UMA vez sobre a ordem canonica
+    /// (todos os eventos, sem filtro), para o mesmo modelo ter a mesma cor em
+    /// qualquer grafico e na sidebar, independente de periodo ou filtros.
+    public func canonicalModelHexes() -> [String: UInt32] {
+        if let cached = modelHexesCache { return cached }
+        let hexes = Palette.distinctHexes(for: Aggregation.canonicalModelOrder(events: events))
+        modelHexesCache = hexes
+        return hexes
+    }
+
     public func modelGrandTotal(range: ClosedRange<Date>, tools: Set<ToolID>) -> Int {
         let key = aggKey("modelTotal", range, tools)
         if let cached = modelTotalCache[key] { return cached }
-        let value = Aggregation.modelGrandTotal(events: activeEvents, range: range, tools: tools)
+        let value = Aggregation.modelGrandTotal(events: modelEvents, range: range, tools: tools)
         modelTotalCache[key] = value
+        return value
+    }
+
+    /// Inventario por modelo normalizado do periodo: contagem de eventos, IN,
+    /// OUT e TOTAL em um passe. Alimenta a secao Modelos da sidebar, que lista
+    /// tambem os desligados (para religar), entao usa activeEvents e nao
+    /// modelEvents.
+    public func inventoryByModel(range: ClosedRange<Date>) -> [String: TokenTotals] {
+        let key = aggKey("inventoryByModel", range, [])
+        if let cached = modelInventoryCache[key] { return cached }
+        let value = Aggregation.inventoryByModel(events: activeEvents, range: range, tools: Set(ToolID.allCases))
+        modelInventoryCache[key] = value
         return value
     }
 
@@ -155,7 +214,7 @@ extension UsageStore {
         let dayStamp = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970
         let key = aggKey("insights", range, tools, "\(dayStamp)")
         if let cached = insightsCache[key] { return cached }
-        let value = Aggregation.insights(events: activeEvents, range: range, tools: tools)
+        let value = Aggregation.insights(events: modelEvents, range: range, tools: tools)
         insightsCache[key] = value
         return value
     }
