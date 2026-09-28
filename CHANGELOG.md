@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.82.0] - 2026-09-28
+
+### Corrigido
+
+- Painel de skills mede o proprio conteudo: com poucos itens o painel encolhe em vez de manter a altura minima de 320 pt e sobrar area vazia embaixo. A lista usa o passo real das linhas (31 pt), com teto de 420 pt; acima disso ela rola, como no caso das muitas skills.
+
 ## [0.81.0] - 2026-09-28
 
 ### Corrigido

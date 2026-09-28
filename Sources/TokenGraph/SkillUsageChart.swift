@@ -16,6 +16,9 @@ struct SkillUsageChart: View {
 
     private let pageSize = 25
 
+    /// Passo vertical de uma linha da lista (rotulo + capsula + espaco).
+    private static let rowPitch: CGFloat = 31
+
     var body: some View {
         Group {
             if let events = store.skillEvents {
@@ -24,7 +27,7 @@ struct SkillUsageChart: View {
                 chart(for: [])
             } else {
                 ProgressView()
-                    .frame(maxWidth: .infinity, minHeight: 240, alignment: .center)
+                    .frame(maxWidth: .infinity, minHeight: 140, alignment: .center)
             }
         }
         .task(id: store.redrawToken) {
@@ -38,12 +41,16 @@ struct SkillUsageChart: View {
             if stats.isEmpty {
                 Text("Nenhuma invocação de skill encontrada no banco do zcode.")
                     .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 240, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: 140, alignment: .leading)
             } else {
                 let hexes = Self.hexes(for: stats.map(\.name), kind: panel.kind, store: store)
                 let limit = isExport ? stats.count : visibleCount
                 let shown = Array(stats.prefix(limit))
                 let reference = max(stats.first?.calls ?? 0, 1)
+                // Altura pelo conteudo: com poucos itens o painel encolhe em
+                // vez de deixar uma area vazia embaixo. Acima do teto a lista
+                // rola, que e o caso das muitas skills.
+                let listHeight = min(CGFloat(shown.count) * Self.rowPitch + 14, 420)
                 let list = VStack(alignment: .leading, spacing: 4) {
                     ForEach(shown) { stat in
                         barRow(stat: stat, hexes: hexes, reference: reference)
@@ -67,6 +74,7 @@ struct SkillUsageChart: View {
                     list
                 } else {
                     ScrollView(.vertical, showsIndicators: false) { list }
+                        .frame(height: max(listHeight, 120))
                 }
             }
         }

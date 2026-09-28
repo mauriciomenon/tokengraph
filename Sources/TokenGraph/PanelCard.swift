@@ -97,7 +97,12 @@ struct PanelCard: View {
                 }
                 chart
                     .frame(maxWidth: .infinity)
-                    .frame(minHeight: panel.kind == .heatmap || panel.kind == .models ? nil : 320)
+                    // Skills mede o proprio conteudo (poucos itens = painel
+                    // curto, sem area vazia embaixo); heatmap e barras por
+                    // modelo tambem dispensam altura minima.
+                    .frame(
+                        minHeight: panel.kind == .heatmap || panel.kind == .models
+                            || panel.kind.isSkills ? nil : 320)
                 Text(periodoCaption)
                     .font(.caption)
                     .foregroundStyle(.secondary)

@@ -92,6 +92,15 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         }
     }
 
+    /// Graficos de skills: medem o proprio conteudo e nao usam as guardas de
+    /// altura dos graficos de serie.
+    public var isSkills: Bool {
+        switch self {
+        case .skillUsage, .skillByTool, .skillByModel: true
+        default: false
+        }
+    }
+
     /// Paineis que enxergam modelos usam o menu de adicionar modelo e o
     /// mesmo conjunto fixavel de variantes.
     public var usesModels: Bool {

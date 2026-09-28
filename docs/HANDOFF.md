@@ -2,6 +2,10 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.82
+
+- Painel de skills sem altura minima fixa: `ChartKind.isSkills` dispensa os 320 pt do PanelCard e `SkillUsageChart` dimensiona a lista por conteudo (passo 31 pt por linha, piso 120, teto 420; acima do teto rola).
+
 ## Rodada local 0.81
 
 - Heatmap: dia sem uso e desenhado (cor vazia do tema a 55% + fio `secondary` a 28%); o preenchimento das pontas fora do periodo continua em 22% sem fio. Motivo: a cor vazia pura ficava igual ao fundo e o periodo parecia picotado.
