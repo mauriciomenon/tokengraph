@@ -86,6 +86,16 @@ enum CodexLoader {
                 )
             )
         }
+        // Sessao que registra o turn_context so depois dos primeiros
+        // token_count: os eventos iniciais ficam sem modelo. O modelo da sessao
+        // e o mesmo, entao o primeiro modelo lido no arquivo preenche os
+        // eventos anteriores (36,5 bi de tokens apareciam fora do painel de
+        // modelos por causa disso).
+        if let primeiro = events.first(where: { !$0.model.isEmpty })?.model {
+            for index in events.indices where events[index].model.isEmpty {
+                events[index].model = primeiro
+            }
+        }
         return events
     }
 

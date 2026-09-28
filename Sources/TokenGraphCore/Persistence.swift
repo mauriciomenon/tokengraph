@@ -75,7 +75,10 @@ struct FileStamp: Codable, Equatable, Sendable {
 }
 
 struct UsageSnapshot: Codable, Sendable {
-    static let currentVersion = 7
+    /// 8: o Codex passou a preencher o modelo das primeiras respostas da
+    /// sessao (turn_context vem depois dos primeiros token_count); a
+    /// releitura unica abaixo de 8 conserta os eventos ja gravados.
+    static let currentVersion = 8
     var version: Int = UsageSnapshot.currentVersion
     var savedAt: Date
     var stamps: [String: FileStamp]

@@ -2,6 +2,13 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.79
+
+- Codex: o modelo da sessao vive no turn_context, que chega DEPOIS dos primeiros token_count; o modelo lido preenche tambem os eventos anteriores do arquivo. Sem isso, 36,5 bi de tokens do cache real ficavam fora dos paineis de modelo. `UsageSnapshot.currentVersion = 8` forca a releitura unica.
+- Export de skills saia vazio: o ImageRenderer nao espera a carga assincrona nem renderiza ScrollView. Eventos de skill agora vivem no `UsageStore` (`ensureSkillEvents`, carga injetavel nos testes) e o grafico tem variante `isExport` sem rolagem, com a lista inteira e altura pelo conteudo. Os dois caminhos de export aguardam a carga antes de renderizar.
+- Titulo: `normalizePanelTitles` corrige titulo automatico de OUTRO grafico (painel que trocou de tipo antes da guarda) e `acceptedTitle` rejeita titulo com uma ou duas letras.
+- Menu Grafico com as tres variantes de skills.
+
 ## Rodada local 0.78
 
 - Rosa/pink fora de TODA a paleta, em qualquer posicao: faixa de matiz 278 a 358 graus (magenta, rosa, rose) nao e gerada nem aceita. Vale para a tabela de modelos, para a escada de variantes do modelo e para as rotacoes de matiz das ferramentas (indigo rodado 66 graus caia exatamente no magenta, o "codex rosa").

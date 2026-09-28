@@ -247,3 +247,52 @@ struct CodexLoaderTests {
         }
     }
 }
+
+
+extension CodexLoaderTests {
+    private func record(total: Int, comTurnContext model: String?) -> String {
+        let contexto = model.map {
+            """
+            {"timestamp":"2026-09-01T11:59:59Z","type":"turn_context","payload":{"turn_id":"t1","model":"\($0)"}}\n
+            """
+        } ?? ""
+        return contexto
+            + """
+            {"timestamp":"2026-09-01T12:00:00Z","type":"event_msg","payload":{"type":"token_count",\
+            "info":{"total_token_usage":{"input_tokens":\(total),"output_tokens":0,"total_tokens":\(total)}}}}\n
+            """
+    }
+
+    private func pasta() throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }
+
+    @Test func modeloDoTurnContextChegaNosEventos() throws {
+        // O modelo do Codex mora no turn_context, lido pelo loader mesmo sem
+        // ser token_count.
+        let folder = try pasta()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("rollout.jsonl")
+        try record(total: 100, comTurnContext: "gpt-5.6-sol")
+            .write(to: file, atomically: true, encoding: .utf8)
+        let events = try CodexLoader.events(in: file)
+        #expect(events.count == 1)
+        #expect(events.first?.model == "gpt-5.6-sol")
+    }
+
+    @Test func respostasAntesDoPrimeiroTurnContextHerdaOmodeloDaSessao() throws {
+        // Sessao real: os primeiros token_count vem antes do primeiro
+        // turn_context; sem o preenchimento eles saiam sem modelo e ficavam
+        // fora do painel de modelos (36,5 bi de tokens no cache do usuario).
+        let folder = try pasta()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("rollout.jsonl")
+        try (record(total: 100, comTurnContext: nil) + record(total: 250, comTurnContext: "gpt-6-astra"))
+            .write(to: file, atomically: true, encoding: .utf8)
+        let events = try CodexLoader.events(in: file)
+        #expect(events.count == 2)
+        #expect(events.allSatisfy { $0.model == "gpt-6-astra" })
+    }
+}

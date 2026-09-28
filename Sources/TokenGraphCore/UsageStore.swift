@@ -27,6 +27,13 @@ public final class UsageStore {
     var detectionScan: (@Sendable () -> [ToolDetection])?
     var unsupportedScan: (@Sendable () -> [String])?
     public var isRefreshingDisk = false
+    /// Eventos de skill (db.sqlite do zcode) carregados uma vez por sessao.
+    /// O export precisa dos dados prontos: o ImageRenderer nao espera a tarefa
+    /// assincrona da view, e a lista saia vazia no PNG.
+    public private(set) var skillEvents: [SkillEvent]?
+    /// Carga injetada (testes): o padrao le o banco do zcode e o cache de
+    /// disco do usuario, que teste nenhum deve tocar.
+    var skillEventsLoader: (@Sendable () async -> [SkillEvent])?
     public var loadedFromCache = false
     public var lastDiskRead: Date?
     public var lastError: String?
@@ -298,6 +305,25 @@ extension UsageStore {
         didSeedPanels = true
     }
 
+    /// Carrega os eventos de skill uma unica vez (cache de disco do loader) e
+    /// devolve o mesmo array nas chamadas seguintes: paineis, export de painel
+    /// e export em lote compartilham os dados.
+    @discardableResult
+    public func ensureSkillEvents() async -> [SkillEvent] {
+        if let skillEvents { return skillEvents }
+        let loader = skillEventsLoader
+        let loaded: [SkillEvent]
+        if let loader {
+            loaded = await loader()
+        } else {
+            loaded = await Task.detached(priority: .utility) {
+                (try? SkillUsageLoader.load()) ?? []
+            }.value
+        }
+        skillEvents = loaded
+        return loaded
+    }
+
     /// Migracao unica da 0.78: nenhuma colecao salva mantem rosa/magenta. O
     /// desenho ja ignora rosa em qualquer posicao (Palette.dePinked); migrar o
     /// valor guardado faz a paleta das preferencias mostrar a cor real.
@@ -328,6 +354,16 @@ extension UsageStore {
                 changed = true
             }
             if kind.renamedLegacyTitles.contains(panels[index].title) {
+                panels[index].title = kind.title
+                changed = true
+            }
+            // Titulo automatico de OUTRO grafico (painel trocou de tipo antes de
+            // a troca renomear o cabecalho): volta ao nome do tipo do painel.
+            if panels[index].title != kind.title,
+               ChartKind.allCases.contains(where: { other in
+                   other != kind && ChartPanel.isAutoTitle(panels[index].title, kind: other)
+               })
+            {
                 panels[index].title = kind.title
                 changed = true
             }

@@ -38,6 +38,8 @@ struct TokenGraphApp: App {
                 Button("Novas barras verticais por ferramenta") { store.addPanel(kind: .toolsVertical) }
                 Button("Novas linhas por modelo") { store.addPanel(kind: .modelLines) }
                 Button("Nova skills por chamada") { store.addPanelOnce(kind: .skillUsage) }
+                Button("Nova skills por ferramenta") { store.addPanelOnce(kind: .skillByTool) }
+                Button("Nova skills por modelo") { store.addPanelOnce(kind: .skillByModel) }
                 Button("Novo empilhamento por modelo") { store.addPanel(kind: .stackedModels) }
                 Divider()
                 Button("Recolher todos os paineis") { store.setPanelsCollapsed(true) }

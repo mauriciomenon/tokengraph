@@ -3,6 +3,19 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.79.0] - 2026-09-28
+
+### Corrigido
+
+- Codex: as primeiras respostas de cada sessao ficavam sem modelo. O registro que carrega o modelo (turn_context) vem depois dos primeiros token_count e a sessao herdava nome so a partir dele. Agora o modelo da sessao preenche tambem os eventos anteriores: 36,5 bilhoes de tokens do cache real estavam fora dos paineis de modelo. O cache e relido uma vez (versao 8 do snapshot).
+- Exportacao de skills: o PNG saia vazio. O ImageRenderer nao espera a carga assincrona da view nem renderiza ScrollView, e o grafico de skills usava os dois. Os eventos de skill passam a viver no store, carregados uma vez por sessao e compartilhados por painel e pelos dois caminhos de exportacao; a variante de export sai sem rolagem e com a lista inteira, com altura pelo conteudo.
+
+- Titulo automatico de outro grafico no layout persistido volta ao nome do tipo do painel (dois paineis de skills ficaram com "Skills por chamada" apos a troca de tipo), e titulo com uma ou duas letras volta ao padrao (o heatmap estava com "np").
+
+### Adicionado
+
+- Menu Grafico com as tres variantes de skills (por chamada, por ferramenta e por modelo).
+
 ## [0.78.0] - 2026-09-28
 
 ### Corrigido

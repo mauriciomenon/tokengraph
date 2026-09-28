@@ -9,25 +9,26 @@ struct SkillUsageChart: View {
     var store: UsageStore
     var panel: ChartPanel
     var range: ClosedRange<Date>
-    @State private var events: [SkillEvent]?
+    /// PNG: sem ScrollView (o ImageRenderer nao renderiza) e sem espera pela
+    /// carga assincrona; a lista sai inteira, com a altura do proprio conteudo.
+    var isExport = false
     @State private var visibleCount = 25
 
     private let pageSize = 25
 
     var body: some View {
         Group {
-            if let events {
+            if let events = store.skillEvents {
                 chart(for: events)
+            } else if isExport {
+                chart(for: [])
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, minHeight: 240, alignment: .center)
             }
         }
         .task(id: store.redrawToken) {
-            let loaded = await Task.detached(priority: .utility) {
-                (try? SkillUsageLoader.load()) ?? []
-            }.value
-            events = loaded
+            await store.ensureSkillEvents()
         }
     }
 
@@ -40,28 +41,32 @@ struct SkillUsageChart: View {
                     .frame(maxWidth: .infinity, minHeight: 240, alignment: .leading)
             } else {
                 let hexes = Self.hexes(for: stats.map(\.name), kind: panel.kind, store: store)
-                let shown = Array(stats.prefix(visibleCount))
+                let limit = isExport ? stats.count : visibleCount
+                let shown = Array(stats.prefix(limit))
                 let reference = max(stats.first?.calls ?? 0, 1)
-                ScrollView(.vertical, showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(shown) { stat in
-                            barRow(stat: stat, hexes: hexes, reference: reference)
-                        }
-                        if stats.count > visibleCount {
-                            Button {
-                                visibleCount += pageSize
-                            } label: {
-                                Label(
-                                    "Exibir mais \(min(pageSize, stats.count - visibleCount))",
-                                    systemImage: "chevron.down"
-                                )
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .padding(.top, 8)
-                        }
+                let list = VStack(alignment: .leading, spacing: 4) {
+                    ForEach(shown) { stat in
+                        barRow(stat: stat, hexes: hexes, reference: reference)
                     }
-                    .padding(.vertical, 4)
+                    if !isExport, stats.count > visibleCount {
+                        Button {
+                            visibleCount += pageSize
+                        } label: {
+                            Label(
+                                "Exibir mais \(min(pageSize, stats.count - visibleCount))",
+                                systemImage: "chevron.down"
+                            )
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .padding(.top, 8)
+                    }
+                }
+                .padding(.vertical, 4)
+                if isExport {
+                    list
+                } else {
+                    ScrollView(.vertical, showsIndicators: false) { list }
                 }
             }
         }

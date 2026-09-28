@@ -57,6 +57,8 @@ struct ChartExportSwitch: View {
             VerticalModelBarChart(store: store, panel: panel, range: range, isExport: true)
         case .toolsVertical:
             VerticalToolBarChart(store: store, panel: panel, range: range, isExport: true)
+        case .skillUsage, .skillByTool, .skillByModel:
+            SkillUsageChart(store: store, panel: panel, range: range, isExport: true)
         default:
             PanelChartBody(store: store, panel: panel, range: range)
         }
@@ -141,7 +143,12 @@ struct ExportChartsWindow: View {
                 store.saveSettings()
             }
             Spacer(minLength: 12)
-            Button("Exportar…") { export() }
+            Button("Exportar…") {
+                Task { @MainActor in
+                    await store.ensureSkillEvents()
+                    export()
+                }
+            }
                 .buttonStyle(.borderedProminent)
         }
     }

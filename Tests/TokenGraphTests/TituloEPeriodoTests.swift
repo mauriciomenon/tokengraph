@@ -123,3 +123,60 @@ extension TituloEPeriodoTests {
         #expect(store.panels.first?.title == "Meu painel")
     }
 }
+
+
+extension TituloEPeriodoTests {
+    @Test @MainActor func eventosDeSkillVivemNoStoreSemTocarOBancoReal() async {
+        // O export de skills saia vazio porque o PNG era renderizado antes da
+        // carga assincrona da view. Agora os eventos ficam no store, com carga
+        // injetada nos testes (o carregador real le o banco do usuario).
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.skillEventsLoader = {
+            [SkillEvent(skill: "superpowers:brainstorming", model: "glm-5.3", date: Date())]
+        }
+        #expect(store.skillEvents == nil)
+        let carregado = await store.ensureSkillEvents()
+        #expect(carregado.count == 1)
+        #expect(store.skillEvents?.count == 1)
+        // Segunda chamada nao recarrega: mesma instancia de dados.
+        let repetido = await store.ensureSkillEvents()
+        #expect(repetido.count == carregado.count)
+    }
+}
+
+extension TituloEPeriodoTests {
+    @Test @MainActor func tituloAutomaticoDeOutroGraficoVoltaAoTipoDoPainel() {
+        // Layout gravado por versao anterior: o painel trocou de tipo e ficou
+        // com o nome do grafico antigo (dois paineis de skills com "Skills por
+        // chamada" no settings real do usuario). A carga normaliza pelo tipo.
+        var settings = AppSettings()
+        settings.panelLayout = PanelLayout(
+            panels: [
+                ChartPanel(title: "Skills por chamada", kind: .skillByTool, tools: [], colorMode: .brand),
+                ChartPanel(title: "Acumulado", kind: .heatmap, tools: [], colorMode: .brand),
+                ChartPanel(title: "Meu painel", kind: .skillByModel, tools: [], colorMode: .brand),
+            ],
+            closedPanels: [], knownAvailableTools: [])
+        let store = UsageStore(settings: settings, installedTools: [])
+        #expect(store.panels.first { $0.kind == .skillByTool }?.title == ChartKind.skillByTool.title)
+        #expect(store.panels.first { $0.kind == .heatmap }?.title == ChartKind.heatmap.title)
+        #expect(store.panels.first { $0.kind == .skillByModel }?.title == "Meu painel")
+    }
+}
+
+extension TituloEPeriodoTests {
+    @Test @MainActor func tituloDeDuasLetrasVoltaAoNomeDoTipo() {
+        // "np" ficou gravado como titulo do heatmap: uma ou duas letras e
+        // acidente de digitacao, nao nome de grafico.
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        let painel = store.panels.first { $0.kind == .heatmap } ?? store.panels[0]
+        store.editPanel(painel.id, keyPath: \.title, value: "np")
+        #expect(store.panels.first { $0.id == painel.id }?.title == painel.kind.title)
+        // Duas letras tambem voltam ao tipo; nome curto de verdade (tres ou
+        // mais) e preservado.
+        store.editPanel(painel.id, keyPath: \.title, value: "IA")
+        #expect(store.panels.first { $0.id == painel.id }?.title == painel.kind.title)
+        store.editPanel(painel.id, keyPath: \.title, value: "IAX")
+        #expect(store.panels.first { $0.id == painel.id }?.title == "IAX")
+    }
+}

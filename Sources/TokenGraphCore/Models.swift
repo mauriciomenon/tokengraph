@@ -294,7 +294,10 @@ extension ChartPanel {
     /// ou vazio volta ao titulo padrao do tipo (o slop real da 0.49).
     public static func acceptedTitle(_ text: String, kind: ChartKind, limit: Int = 80) -> String {
         let cleaned = sanitizedTitle(text, limit: limit)
-        return cleaned.isEmpty || cleaned.count >= limit ? kind.title : cleaned
+        // Nome de grafico com uma ou duas letras e acidente de digitacao (o
+        // heatmap real ficou com "np"): volta ao nome do tipo.
+        return cleaned.isEmpty || cleaned.count >= limit || cleaned.count < 3
+            ? kind.title : cleaned
     }
 
     /// Titulo gerado automaticamente pelo tipo (nome atual ou de versoes

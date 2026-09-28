@@ -43,7 +43,12 @@ struct PanelCard: View {
                 }
                 Menu {
                     Button("Exportar PNG", systemImage: "square.and.arrow.up") {
-                        ChartExport.png(from: exportBody, name: panel.title)
+                        Task { @MainActor in
+                            // Skills vem de carga assincrona: sem esperar aqui o
+                            // PNG sairia sem os dados.
+                            await store.ensureSkillEvents()
+                            ChartExport.png(from: exportBody, name: panel.title)
+                        }
                     }
                     Divider()
                     Button("Excluir configuracao do painel", systemImage: "trash", role: .destructive) {
@@ -194,7 +199,9 @@ struct PanelCard: View {
             Text(periodoCaption)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            exportChart.frame(height: panel.kind == .heatmap ? nil : 360)
+            exportChart.frame(
+                height: [.heatmap, .skillUsage, .skillByTool, .skillByModel].contains(panel.kind)
+                    ? nil : 360)
         }
         .padding(20)
         .frame(width: 1200)
@@ -223,6 +230,8 @@ extension PanelCard {
             VerticalModelBarChart(store: store, panel: panel, range: panelRange, isExport: true)
         case .toolsVertical:
             VerticalToolBarChart(store: store, panel: panel, range: panelRange, isExport: true)
+        case .skillUsage, .skillByTool, .skillByModel:
+            SkillUsageChart(store: store, panel: panel, range: panelRange, isExport: true)
         default:
             PanelChartBody(store: store, panel: panel, range: panelRange)
         }
