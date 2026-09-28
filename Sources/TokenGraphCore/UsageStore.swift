@@ -166,6 +166,11 @@ public final class UsageStore {
         layoutPersistTask = nil
         guard panelLayoutDirty else { return }
         panelLayoutDirty = false
+        // Guarda de titulo tambem aqui: qualquer mutacao de layout conserta
+        // titulo automatico que ficou apontando para outro grafico, sem
+        // depender de a carga ter passado pela normalizacao.
+        _ = normalizePanelTitles(&panels)
+        _ = normalizePanelTitles(&closedPanels)
         let layout = PanelLayout(
             panels: panels, closedPanels: closedPanels, knownAvailableTools: knownAvailableTools
         )
@@ -345,7 +350,7 @@ extension UsageStore {
     /// padrao antigos (ganham a dimensao ferramenta) e guarda acceptedTitle
     /// (colagem longa/vazia volta ao titulo padrao do tipo). Devolve se algo
     /// mudou, para o chamador gravar o layout de volta.
-    private func normalizePanelTitles(_ panels: inout [ChartPanel]) -> Bool {
+    func normalizePanelTitles(_ panels: inout [ChartPanel]) -> Bool {
         var changed = false
         for index in panels.indices {
             let kind = panels[index].kind

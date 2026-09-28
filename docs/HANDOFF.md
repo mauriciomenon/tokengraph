@@ -2,6 +2,10 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.80
+
+- Titulo de painel: `normalizePanelTitles` roda na carga E em `flushPanelLayout`, antes de gravar. Estado do print reproduzido no settings real (skillByTool com titulo "Skills por chamada"), reinjetado, app reaberto e conferido: sai "Skills por ferramenta".
+
 ## Rodada local 0.79
 
 - Codex: o modelo da sessao vive no turn_context, que chega DEPOIS dos primeiros token_count; o modelo lido preenche tambem os eventos anteriores do arquivo. Sem isso, 36,5 bi de tokens do cache real ficavam fora dos paineis de modelo. `UsageSnapshot.currentVersion = 8` forca a releitura unica.

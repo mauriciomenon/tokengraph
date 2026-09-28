@@ -180,3 +180,19 @@ extension TituloEPeriodoTests {
         #expect(store.panels.first { $0.id == painel.id }?.title == "IAX")
     }
 }
+
+extension TituloEPeriodoTests {
+    @Test @MainActor func qualquerMutacaoDeLayoutConsertaTituloDeOutroGrafico() {
+        // Blindagem extra: mesmo que um painel chegue com titulo automatico de
+        // outro grafico (troca de tipo sem renomear), a proxima mutacao de
+        // layout normaliza antes de gravar.
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.replacePanels([
+            ChartPanel(title: "Skills por chamada", kind: .skillByTool, tools: [], colorMode: .brand),
+            ChartPanel(title: "Empilhamento por ferramenta", kind: .line, tools: [], colorMode: .brand),
+        ])
+        store.flushPanelLayout()
+        #expect(store.panels[0].title == ChartKind.skillByTool.title)
+        #expect(store.panels[1].title == ChartKind.line.title)
+    }
+}

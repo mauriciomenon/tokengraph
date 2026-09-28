@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.80.0] - 2026-09-28
+
+### Corrigido
+
+- Guarda de titulo passa a rodar em toda mutacao de layout, alem da carga: titulo automatico que ficou apontando para outro grafico (painel cujo tipo mudou antes da correcao) e reescrito para o nome do proprio tipo antes de gravar. O caso do print (paineis "Skills por ferramenta" com cabecalho "Skills por chamada") foi reproduzido no layout real, reinjetado e verificado: o app abre e grava o titulo correto.
+
 ## [0.79.0] - 2026-09-28
 
 ### Corrigido
