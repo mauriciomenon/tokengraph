@@ -58,9 +58,6 @@ struct HeatmapView: View {
         // A legenda fica FORA da grade. Se sobrar largura a direita (caso da
         // visao por hora, com poucas colunas), ela vai para o lado; senao vai
         // abaixo da grade. Nunca por cima dos quadrados.
-        let larguraGrade = CGFloat(grid.columns) * (cellSide + gap) + labelWidth
-        let temLegenda = !info.topModels.isEmpty || !info.recentModels.isEmpty
-        let legendaAoLado = !isExport && temLegenda && (usableWidth - larguraGrade) >= 260
         // Grade como valor local: reusada com ScrollView na tela e solta no
         // export (o ImageRenderer nao laid-outiza ScrollView).
         let gridBody = VStack(alignment: .leading, spacing: 12) {
@@ -148,21 +145,15 @@ struct HeatmapView: View {
             // GRADE), com espaco reservado: a grade nao passa por baixo dela e
             // nada fica cortado.
             Group {
-                if isExport {
-                    HStack(alignment: .top, spacing: 24) {
+                // Legenda SEMPRE abaixo da grade, na tela e no export: ao lado
+                // ela ficava em lugar estupido e espremia a grade.
+                VStack(alignment: .leading, spacing: 12) {
+                    if isExport {
                         gridBody
-                        heatmapModelsOverlay(info)
-                    }
-                } else if legendaAoLado {
-                    HStack(alignment: .top, spacing: 20) {
+                    } else {
                         ScrollView(.horizontal, showsIndicators: false) { gridBody }
-                        heatmapModelsOverlay(info)
                     }
-                } else {
-                    VStack(alignment: .leading, spacing: 12) {
-                        ScrollView(.horizontal, showsIndicators: false) { gridBody }
-                        heatmapModelsOverlay(info)
-                    }
+                    heatmapModelsOverlay(info)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
