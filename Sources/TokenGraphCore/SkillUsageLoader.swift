@@ -65,7 +65,7 @@ private struct SkillCache: Codable {
 
 public enum SkillUsageLoader {
     /// Limite de bytes lidos por arquivo de rollout (protecao contra GB).
-    private static let maxBytesPerFile: Int = 5 * 1024 * 1024
+    private static let maxBytesPerFile: Int = 256 * 1024 * 1024
 
     public struct SkillStat: Identifiable, Sendable, Equatable {
         public var name: String

@@ -50,6 +50,34 @@ struct SkillUsageChart: View {
         }
     }
 
+    /// Garante que as 3 primeiras entradas nao recebam tom rosa/pink.
+    static func demotePinkFromTop(
+        _ hexes: [String: UInt32], names: [String]
+    ) -> [String: UInt32] {
+        var result = hexes
+        func isPink(_ hex: UInt32) -> Bool {
+            let red = Double((hex >> 16) & 0xFF)
+            let green = Double((hex >> 8) & 0xFF)
+            let blue = Double(hex & 0xFF)
+            return red > 150 && green < 120 && blue > 100
+        }
+        for name in names.prefix(3) {
+            guard let hex = result[name], isPink(hex) else { continue }
+            // Procurar a primeira cor nao-rosa fora do topo para trocar
+            if let swapIndex = names.dropFirst(3).first(where: { candidate in
+                guard let candidateHex = result[candidate], !isPink(candidateHex) else { return false }
+                return true
+            }), let swapHex = result[swapIndex] {
+                result[name] = swapHex
+                result[swapIndex] = hex
+            } else {
+                // Sem candidato: forcar um azul/verde deterministico
+                result[name] = 0x2563EB
+            }
+        }
+        return result
+    }
+
     private func aggregatedStats(_ events: [SkillEvent]) -> [SkillUsageLoader.SkillStat] {
         switch panel.kind {
         case .skillByTool: return SkillUsageLoader.statsByTool(events)
