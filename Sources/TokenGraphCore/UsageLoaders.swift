@@ -89,7 +89,7 @@ enum UsageLoaders {
             case .omp, .agy, .codewhale, .antigravity, .dsh, .codeamp, .freeamp, .vscode,
                 .cursorAgent, .qcoder, .minicode, .kimi, .ccswitch, .openclaude, .cline, .continueAgent,
                 .factory, .kiro, .openclaw, .roo, .copilot, .aider, .kilocode,
-                .minimax, .augment, .codeium, .ccMirror, .windsurf, .amp:
+                .minimax, .augment, .codeium, .ccMirror, .windsurf, .amp, .bito:
                 let loaded = try extraUsage(tool, customRoots: customRoots)
                 events = loaded.events
                 detail = loaded.detail
@@ -105,6 +105,8 @@ enum UsageLoaders {
         case .mimo:
             let loaded = try MimoLoader.load()
             return (loaded.events, loaded.detail)
+        case .bito:
+            return try BitoWingmanLoader.load()
         case .opencodex:
             return (try OpenCodexLoader.load(),
                     "Uso por request reportado pelo provedor (usage.jsonl). "

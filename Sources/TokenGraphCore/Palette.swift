@@ -9,6 +9,10 @@ public enum Palette {
     /// Tom usado quando um nome de modelo escapa do mapa da tabela.
     public static let fallbackModelHex: UInt32 = 0x2563EB
 
+    /// Posicoes em destaque que nunca recebem rosa/magenta (regra do usuario:
+    /// rosa so para itens pouco usados, nunca nos primeiros).
+    public static let safeHighlightCount = 5
+
     /// Faixa de matiz proibida nos graficos. Rosa, magenta e rose (matiz 278
     /// a 358 graus) nunca entram em paleta nenhuma, em posicao nenhuma — a
     /// regra e do usuario e vale para destaque e para serie secundaria. O
@@ -128,7 +132,7 @@ public enum Palette {
     /// Candidatos deterministicos do modelo: o tom natural primeiro e uma
     /// escada de variantes (luz e matiz) do PROPRIO tom. A ordem e fixa, então
     /// a mesma lista sempre resolve para as mesmas cores.
-    private static func candidates(for model: String) -> [UInt32] {
+    private static func candidates(for model: String, allowPink: Bool) -> [UInt32] {
         let base = modelHex(for: model)
         let hsl = hexToHSL(base)
         var result = [base]
@@ -141,7 +145,7 @@ public enum Palette {
                 let candidate = hslHex(hsl.hue + hueStep, saturation, lightness)
                 // Rotacao curta de um vermelho ou laranja cai direto no
                 // magenta: variante rosa nao entra na paleta.
-                if isPinkHex(candidate) { continue }
+                if !allowPink, isPinkHex(candidate) { continue }
                 result.append(candidate)
             }
         }
@@ -157,13 +161,15 @@ public enum Palette {
     public static func distinctHexes(for models: [String]) -> [String: UInt32] {
         var result: [String: UInt32] = [:]
         var used: [UInt32] = []
-        for model in models {
-            let chosen = candidates(for: model)
+        // Rosa e permitido para itens pouco usados (fora das primeiras
+        // posicoes) e proibido em destaque, como o usuario definiu.
+        for (position, model) in models.enumerated() {
+            let chosen = candidates(for: model, allowPink: position >= safeHighlightCount)
                 .drop { used.contains($0) }
                 .max { first, second in
                     nearestDistance(first, to: used) < nearestDistance(second, to: used)
                 } ?? dePinked(modelHex(for: model))
-            let safe = dePinked(chosen)
+            let safe = position >= safeHighlightCount ? chosen : dePinked(chosen)
             result[model] = safe
             used.append(safe)
         }
@@ -271,8 +277,12 @@ public enum Palette {
         let hueSteps: [Double] = [0, 22, -22, 44, -44, 66, -66]
         var hexes: [UInt32] = []
         var used: [UInt32] = []
-        for tool in tools {
-            let base = configuredHex(for: tool, settings: settings)
+        for (position, tool) in tools.enumerated() {
+            let allowPink = position >= safeHighlightCount
+            let base = allowPink
+                ? (settings.activeCollection.hexByTool[tool.rawValue].flatMap { UInt32($0, radix: 16) }
+                    ?? tool.defaultHex)
+                : configuredHex(for: tool, settings: settings)
             var candidates: [UInt32] = []
             for hueStep in hueSteps {
                 let hueBase = hueStep == 0 ? base : rotatedHue(base, degrees: hueStep)
@@ -280,7 +290,7 @@ public enum Palette {
                     let candidate = shadedVariant(hueBase, factor: factor)
                     // Indigo rodado 66 graus cai exatamente no magenta: era
                     // dai que saia o "codex rosa" nas barras por ferramenta.
-                    if isPinkHex(candidate) { continue }
+                    if !allowPink, isPinkHex(candidate) { continue }
                     candidates.append(candidate)
                 }
             }
@@ -291,7 +301,7 @@ public enum Palette {
                     .max { first, second in
                         nearestDistance(first, to: used) < nearestDistance(second, to: used)
                     } ?? base
-            let safe = dePinked(candidate)
+            let safe = allowPink ? candidate : dePinked(candidate)
             hexes.append(safe)
             used.append(safe)
         }

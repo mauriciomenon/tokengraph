@@ -3,6 +3,15 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.92.0] - 2026-09-28
+
+### Adicionado
+
+- Cursor e omp seguem FORA: as duas regras de leitura de SKILL.md foram implementadas mas nao passaram na validacao (Cursor casou 0 chamadas, omp casou 453 contra ~104 validadas), entao ficam desligadas ate a regra ser comprovada contra amostra conhecida.
+- Bito Wingman entra como ferramenta: o aplicativo guarda uma linha por requisicao em `~/.bitowingman/data/bito-wingman.db` (`llm_request_tracking`), com entrada, saida e cache. Modelo fica vazio quando a origem nao informa, sem rotulo inventado.
+- Heatmap: grade com a largura cheia do painel (sem crop), sem barra de rolagem visivel e com os insights na linha de cima, fora da area dos quadrados.
+- Rosa volta a ser permitido para itens pouco usados: a regra agora e posicional, nunca nas cinco primeiras posicoes (destaque) e livre depois delas, valendo para modelos e ferramentas.
+
 ## [0.91.0] - 2026-09-28
 
 ### Corrigido

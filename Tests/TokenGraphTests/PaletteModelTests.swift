@@ -190,11 +190,18 @@ extension PaletteModelTests {
             "claude-opus-5-high", "qwen3-max", "gpt-6-sol", "kimi-k3", "devin-2", "glm-5.3",
             "gpt-6-astra", "deepseek-v4-flash", "claude-opus-5-5-medium", "auto", "mimo-v2.6-pro",
         ]
-        for (nome, hex) in Palette.distinctHexes(for: modelos) {
-            #expect(
-                !Palette.isPinkHex(hex),
-                "modelo \(nome) saiu rosa (\(String(format: "%06X", hex)))"
-            )
+        // Rosa nunca nas posicoes em destaque; fora delas e permitido para os
+        // itens pouco usados, como o usuario pediu.
+        var posicao = 0
+        for nome in modelos {
+            guard let hex = Palette.distinctHexes(for: modelos)[nome] else { continue }
+            if posicao < Palette.safeHighlightCount {
+                #expect(
+                    !Palette.isPinkHex(hex),
+                    "modelo \(nome) saiu rosa em destaque (\(String(format: "%06X", hex)))"
+                )
+            }
+            posicao += 1
         }
     }
 
@@ -209,13 +216,15 @@ extension PaletteModelTests {
         settings.collections = [collection]
         settings.activeCollectionID = collection.id
         let tools: [ToolID] = [.codex, .devin, .kimi, .omp, .openclaw, .kilocode, .cursor, .qwen]
-        for (tool, hex) in zip(tools, Palette.distinctToolHexes(for: tools, settings: settings)) {
+        for (indice, par) in zip(tools, Palette.distinctToolHexes(for: tools, settings: settings))
+            .enumerated()
+        where indice < Palette.safeHighlightCount {
             #expect(
-                !Palette.isPinkHex(hex),
-                "\(tool.rawValue) saiu rosa (\(String(format: "%06X", hex)))"
+                !Palette.isPinkHex(par.1),
+                "\(par.0.rawValue) saiu rosa em destaque (\(String(format: "%06X", par.1)))"
             )
         }
-        // Ferramenta isolada tambem: o tom configurado rosa nao passa.
+        // Ferramenta isolada (primeira posicao, destaque): rosa nao passa.
         let isolada = Palette.distinctToolHexes(for: [.kimi], settings: settings)
         #expect(isolada.first.map { !Palette.isPinkHex($0) } == true)
         #expect(Palette.dePinked(0xDB2777) != 0xDB2777)

@@ -131,28 +131,22 @@ struct HeatmapView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
+                // Insights no topo, em area propria: dentro da grade eles
+                // cobriam quadrados e ao lado espremiam (crop) a grade.
+                heatmapModelsOverlay(info)
                 HStack(alignment: .top, spacing: 28) {
                     bannerMetric("IN", totals.input)
                     bannerMetric("OUT", totals.output)
                     bannerMetric("TOTAL", totals.total)
                 }
             }
+            // Grade com a largura toda do painel e sem barra de rolagem
+            // visivel; os insights ficam na linha de cima.
             Group {
                 if isExport {
-                    // Composicao do export: grade e cartao de modelos lado a
-                    // lado — o overlay flutuava no vazio a direita de uma
-                    // grade que nao preenche a largura.
-                    HStack(alignment: .top, spacing: 24) {
-                        gridBody
-                        heatmapModelsOverlay(info)
-                    }
+                    gridBody
                 } else {
-                    // Legenda/insights em coluna propria: sobreposta ela cobria
-                    // os quadrados do canto superior direito.
-                    HStack(alignment: .top, spacing: 24) {
-                        ScrollView(.horizontal) { gridBody }
-                        heatmapModelsOverlay(info)
-                    }
+                    ScrollView(.horizontal, showsIndicators: false) { gridBody }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

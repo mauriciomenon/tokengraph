@@ -13,6 +13,7 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
     case kilocode, minimax, augment, codeium, ccMirror, windsurf, amp
     case zcode
     case opencodex
+    case bito
 
     public var id: String { rawValue }
 
@@ -60,6 +61,7 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .amp: "Amp"
         case .zcode: "Zcode"
         case .opencodex: "OpenCodex"
+        case .bito: "Bito Wingman"
         }
     }
 
@@ -178,6 +180,8 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
             return [
                 home.appendingPathComponent(".zcode/cli/db/db.sqlite"), home.appendingPathComponent(".zcode/cli/agents")
             ]
+        case .bito:
+            return [home.appendingPathComponent(".bitowingman/data")]
         case .opencodex:
             return [home.appendingPathComponent(".opencodex")]
         }
@@ -266,6 +270,7 @@ extension ToolID {
         case .amp: 0xB91C1C
         case .zcode: 0x65A30D
         case .opencodex: 0xA78BFA
+        case .bito: 0x0891B2
         }
 }
 }
