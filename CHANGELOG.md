@@ -3,6 +3,13 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.93.0] - 2026-09-28
+
+### Corrigido
+
+- Legenda do heatmap de volta ao lugar de sempre, no canto superior direito da grade, e com espaco reservado: a grade nao passa por baixo dela nem fica cortada, sem barra de rolagem visivel.
+- Titulo de painel: fragmento curto e todo minusculo volta ao nome do tipo. O heatmap apareceu com "np" e depois com "cil"; siglas curtas como "API" e "IA" seguem validas.
+
 ## [0.92.0] - 2026-09-28
 
 ### Adicionado

@@ -172,12 +172,14 @@ extension TituloEPeriodoTests {
         let painel = store.panels.first { $0.kind == .heatmap } ?? store.panels[0]
         store.editPanel(painel.id, keyPath: \.title, value: "np")
         #expect(store.panels.first { $0.id == painel.id }?.title == painel.kind.title)
-        // Duas letras tambem voltam ao tipo; nome curto de verdade (tres ou
-        // mais) e preservado.
-        store.editPanel(painel.id, keyPath: \.title, value: "IA")
+        // Fragmento minusculo curto volta ao tipo ("np", "cil"); sigla curta e
+        // nome de verdade e passa ("IA", "API").
+        store.editPanel(painel.id, keyPath: \.title, value: "cil")
         #expect(store.panels.first { $0.id == painel.id }?.title == painel.kind.title)
-        store.editPanel(painel.id, keyPath: \.title, value: "IAX")
-        #expect(store.panels.first { $0.id == painel.id }?.title == "IAX")
+        store.editPanel(painel.id, keyPath: \.title, value: "IA")
+        #expect(store.panels.first { $0.id == painel.id }?.title == "IA")
+        store.editPanel(painel.id, keyPath: \.title, value: "API")
+        #expect(store.panels.first { $0.id == painel.id }?.title == "API")
     }
 }
 

@@ -55,6 +55,9 @@ struct HeatmapView: View {
         )
         let totals = store.totals(range: range, tools: tools)
         let info = store.insights(range: range, tools: tools)
+        // Largura reservada para a caixa de insights, quando ela aparece.
+        let legendReserve: CGFloat = isExport
+            || (info.topModels.isEmpty && info.recentModels.isEmpty) ? 0 : 250
         // Grade como valor local: reusada com ScrollView na tela e solta no
         // export (o ImageRenderer nao laid-outiza ScrollView).
         let gridBody = VStack(alignment: .leading, spacing: 12) {
@@ -131,9 +134,6 @@ struct HeatmapView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                // Insights no topo, em area propria: dentro da grade eles
-                // cobriam quadrados e ao lado espremiam (crop) a grade.
-                heatmapModelsOverlay(info)
                 HStack(alignment: .top, spacing: 28) {
                     bannerMetric("IN", totals.input)
                     bannerMetric("OUT", totals.output)
@@ -142,11 +142,19 @@ struct HeatmapView: View {
             }
             // Grade com a largura toda do painel e sem barra de rolagem
             // visivel; os insights ficam na linha de cima.
+            // Legenda/insights de volta ao canto de sempre (topo a direita da
+            // GRADE), com espaco reservado: a grade nao passa por baixo dela e
+            // nada fica cortado.
             Group {
                 if isExport {
-                    gridBody
+                    HStack(alignment: .top, spacing: 24) {
+                        gridBody
+                        heatmapModelsOverlay(info)
+                    }
                 } else {
                     ScrollView(.horizontal, showsIndicators: false) { gridBody }
+                        .overlay(alignment: .topTrailing) { heatmapModelsOverlay(info) }
+                        .padding(.trailing, legendReserve)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
