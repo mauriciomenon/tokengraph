@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 public enum Palette {
@@ -346,5 +347,75 @@ public extension Color {
         let green = Double((hex >> 8) & 0xFF) / 255
         let blue = Double(hex & 0xFF) / 255
         self.init(.sRGB, red: red, green: green, blue: blue, opacity: opacity)
+    }
+}
+
+extension Palette {
+    /// Tom do quadrado sem uso e degraus da escala com contraste garantido
+    /// contra o FUNDO DO PROPRIO TEMA (clareia em tema escuro, escurece em tema
+    /// claro). Cada tema e conferido por teste: nenhum tom pode ficar na cor do
+    /// fundo, porque o dia com pouco uso virava buraco na grade (Everforest).
+    public static func heatmapPalette(
+        theme: AppTheme, scheme: ColorScheme
+    ) -> (empty: Color, steps: [Color]) {
+        // Contraste ancorado no FUNDO do tema (nao no esquema nominal): em tema
+        // escuro a escala clareia, em tema claro escurece, ate a diferenca
+        // minima de luminosidade. Nenhum tom fica na cor do fundo, que era o
+        // buraco na grade no Everforest. Matiz de cada tema preservado.
+        let fundo = luminance(theme.background)
+        let base = lifted(empty(scheme: scheme), from: theme.background, minimum: 0.05)
+        let degraus = theme.heatmapSteps(for: scheme).map {
+            lifted($0, from: theme.background, minimum: 0.055)
+        }
+        _ = fundo
+        return (base, degraus)
+    }
+
+    /// Afasta a cor do fundo do tema ate a diferenca minima de luminosidade,
+    /// preservando o matiz (clareia sobre fundo escuro, escurece sobre claro).
+    static func lifted(_ color: Color, from background: Color, minimum: Double) -> Color {
+        guard let rgb = NSColor(color).usingColorSpace(.sRGB),
+              let fundo = NSColor(background).usingColorSpace(.sRGB)
+        else { return color }
+        var red = rgb.redComponent
+        var green = rgb.greenComponent
+        var blue = rgb.blueComponent
+        let alvo = luminance(fundo)
+        let cresce = alvo < 0.5
+        var passos = 0
+        func atual() -> Double {
+            let atual = NSColor(srgbRed: red, green: green, blue: blue, alpha: 1)
+            return luminance(atual)
+        }
+        while passos < 40 {
+            let delta = atual() - alvo
+            if cresce ? delta >= minimum : delta <= -minimum { break }
+            let fator = 0.12
+            if cresce {
+                red += (1 - red) * fator
+                green += (1 - green) * fator
+                blue += (1 - blue) * fator
+            } else {
+                red *= (1 - fator)
+                green *= (1 - fator)
+                blue *= (1 - fator)
+            }
+            passos += 1
+        }
+        return Color(.sRGB, red: red, green: green, blue: blue, opacity: 1)
+    }
+
+    /// Luminosidade relativa (WCAG) de uma cor.
+    public static func luminance(_ color: Color) -> Double {
+        guard let rgb = NSColor(color).usingColorSpace(.sRGB) else { return 0 }
+        return luminance(rgb)
+    }
+
+    private static func luminance(_ rgb: NSColor) -> Double {
+        func channel(_ value: Double) -> Double {
+            value <= 0.03928 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * channel(rgb.redComponent) + 0.7152 * channel(rgb.greenComponent)
+            + 0.0722 * channel(rgb.blueComponent)
     }
 }

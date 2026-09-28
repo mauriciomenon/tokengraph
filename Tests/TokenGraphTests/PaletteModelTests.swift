@@ -254,3 +254,32 @@ extension PaletteModelTests {
         #expect(store.settings.migratedNoPinkColors)
     }
 }
+
+extension PaletteModelTests {
+    @Test func todoTemaTemContrasteEntreFundoEDegrausDoHeatmap() {
+        // O contraste e resolvido em Palette.heatmapPalette a partir do FUNDO de
+        // cada tema; o teste percorre todos os temas e esquemas e falha se algum
+        // degrau (ou o tom vazio) ficar na cor do fundo, que era o buraco na
+        // grade no Everforest.
+        // O tema .system usa cor dinamica do macOS (nao resolve fora do app em
+        // execucao); todos os temas com fundo definido sao conferidos.
+        // Cada tema e conferido no esquema em que ele realmente roda (temas sem
+        // esquema fixo valem nos dois).
+        for tema in AppTheme.allCases where tema != .system {
+            for esquema in (tema.colorScheme.map { [$0] } ?? [.dark, .light]) {
+                let palette = Palette.heatmapPalette(theme: tema, scheme: esquema)
+                let fundo = Palette.luminance(tema.background)
+                var falhas: [String] = []
+                for (indice, degrau) in palette.steps.enumerated() {
+                    let delta = abs(Palette.luminance(degrau) - fundo)
+                    if delta < 0.045 { falhas.append("degrau \(indice) delta \(delta)") }
+                }
+                let vazio = abs(Palette.luminance(palette.empty) - fundo)
+                if vazio < 0.04 { falhas.append("vazio delta \(vazio)") }
+                if !falhas.isEmpty {
+                    Issue.record("\(tema) \(esquema): \(falhas.joined(separator: ", "))")
+                }
+            }
+        }
+    }
+}

@@ -3,6 +3,13 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.90.0] - 2026-09-28
+
+### Corrigido
+
+- Contraste do heatmap resolvido no tema, nao no desenho: `Palette.heatmapPalette(theme:scheme:)` ancora o tom do dia sem uso e os degraus da escala no FUNDO do proprio tema, clareando em tema escuro e escurecendo em tema claro, com o matiz de cada tema preservado. Antes a correcao era feita na view e so valia para o tema em uso.
+- Teste novo percorre todos os temas no esquema em que rodam e falha se algum degrau ou o tom sem uso ficar a menos de 0,045 de luminosidade do fundo. Foi assim que o Everforest apareceu: o primeiro degrau (0x343F44) ficava mais escuro que o fundo (0x2A2A37).
+
 ## [0.89.0] - 2026-09-28
 
 ### Corrigido

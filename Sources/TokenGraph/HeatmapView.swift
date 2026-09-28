@@ -28,16 +28,11 @@ struct HeatmapView: View {
         // Degraus da escala com contraste garantido contra o FUNDO do tema: nos
         // temas de baixo contraste o primeiro degrau fica mais escuro que o
         // fundo e o dia com pouco uso parecia um buraco na grade.
-        let steps = Self.visibleSteps(
-            Palette.heatmapSteps(for: tools, mode: colorMode, settings: settings, scheme: colorScheme),
-            background: settings.theme.background,
-            scheme: colorScheme
-        )
-        // Quadrado sem uso: derivado do FUNDO do tema com contraste garantido.
-        // O tom vazio puro se confundia com o fundo em varios temas e o periodo
-        // parecia cheio de buracos.
-        let empty = Self.emptyCellColor(
-            background: settings.theme.background, scheme: colorScheme)
+        let themePalette = Palette.heatmapPalette(theme: settings.theme, scheme: colorScheme)
+        let steps = colorMode == .brand
+            ? Palette.heatmapSteps(for: tools, mode: colorMode, settings: settings, scheme: colorScheme)
+            : themePalette.steps
+        let empty = themePalette.empty
         let cell = HeatmapLayout.cell(
             availableWidth: Double(usableWidth),
             availableHeight: 0,
