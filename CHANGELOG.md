@@ -3,6 +3,19 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.85.0] - 2026-09-28
+
+### Corrigido
+
+- Skills entram no ciclo normal de atualizacao: abrir o app, Atualizar dados e a recarga de fundo releem as fontes de skill (cada banco com stamp proprio), em vez de o painel depender so da propria carga.
+- Sem rotulo inventado quando o modelo da chamada nao e conhecido: o "?" saiu das consultas e das agregacoes.
+- Heatmap: dia sem uso ficou visivel de fato. O tom vazio puro se confundia com o fundo do painel; agora usa o tom mais baixo da escala do tema, bem leve, com fio de contorno.
+- Toolbar: "Organizar paineis" e "Abrir graficos principais" ficam no mesmo menu de Recolher/Expandir todos, e o submenu Reabrir lista na ordem de organizacao.
+
+### Adicionado
+
+- Fonte Hermes (`state.db`, chamadas `skill_view`). O Codex ficou de fora nesta rodada: o filtro por execucao de comando lendo skills/<nome>/SKILL.md casou 965 itens contra ~24 chamadas validadas, ou seja contava grep e listagem de caminho como invocacao; entra quando a regra estiver validada.
+
 ## [0.84.0] - 2026-09-28
 
 ### Corrigido

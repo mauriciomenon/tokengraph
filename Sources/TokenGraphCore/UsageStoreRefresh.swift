@@ -141,6 +141,10 @@ extension UsageStore {
         AppLog.refresh.notice(
             "recarga concluida: duracao \(duracao, privacy: .public)s, cache=\(outcome.fromCache ? "sim" : "nao", privacy: .public), eventos=\(outcome.snapshot.events.count, privacy: .public)")
         if dataReloaded { redraw() }
+        // Skills entram no mesmo ciclo: abrir, Atualizar dados e a recarga de
+        // fundo releem as fontes (cada banco com stamp proprio, entao sem
+        // mudanca a leitura e barata).
+        await ensureSkillEvents(force: true)
     }
 
     private func recordScan(started: Date, usedCache: Bool) {

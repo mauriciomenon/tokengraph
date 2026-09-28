@@ -83,10 +83,14 @@ public struct ContentView: View {
                         .disabled(store.panels.isEmpty)
                     Button("Expandir todos") { store.setPanelsCollapsed(false) }
                         .disabled(store.panels.isEmpty)
+                    Divider()
+                    Button("Organizar paineis") { store.organizePanels() }
+                        .disabled(store.panels.isEmpty)
+                    Button("Abrir graficos principais") { store.openMainPanels() }
                 } label: {
                     Label("Paineis", systemImage: "rectangle.stack")
                 }
-                .help("Recolhe ou expande todos os paineis de uma vez")
+                .help("Organiza, recolhe ou expande os paineis")
             }
             ToolbarItem(placement: .primaryAction) {
                 Menu {
@@ -95,7 +99,7 @@ public struct ContentView: View {
                     }
                     Divider()
                     Menu("Reabrir") {
-                        ForEach(store.closedPanels) { closed in
+                        ForEach(store.closedPanelsInOrganizationOrder) { closed in
                             Button(closed.title) { store.reopenPanel(closed.id) }
                         }
                     }

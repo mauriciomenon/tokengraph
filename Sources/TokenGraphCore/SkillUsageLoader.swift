@@ -107,7 +107,7 @@ public enum SkillUsageLoader {
                     AND json_extract(mu.data, '$.model.modelID') IS NOT NULL
                     AND mu.time_created <= p.time_created
                     ORDER BY mu.time_created DESC LIMIT 1),
-                    '?'
+                    ''
                     ) AS model_id
                     FROM part p
                     WHERE json_extract(p.data, '$.type') = 'tool'
@@ -131,6 +131,23 @@ public enum SkillUsageLoader {
                     WHERE tc.tool_call_json LIKE '%cognition.ai/inferenceToolName":"skill"%'
                     ORDER BY s.created_at
                     """),
+            // Codex ficou de fora: o filtro por execucao de comando lendo
+            // skills/<nome>/SKILL.md casou 965 itens, muito acima das ~24
+            // chamadas validadas por dedupe (o texto do caminho aparece em
+            // grep/listagem dentro de comandos). Volta quando a regra estiver
+            // validada contra amostra conhecida.
+            DatabaseSource(
+                id: "hermes", tool: "hermes",
+                databases: [home.appendingPathComponent(".hermes/state.db")],
+                query: """
+                    SELECT
+                    timestamp AS created_at,
+                    '' AS model_id,
+                    tool_calls AS payload
+                    FROM messages
+                    WHERE tool_calls LIKE '%skill_view%'
+                    ORDER BY timestamp
+                    """),
             DatabaseSource(
                 id: "mimocode", tool: "mimocode",
                 databases: [home.appendingPathComponent(".local/share/mimocode/mimocode.db")],
@@ -139,7 +156,7 @@ public enum SkillUsageLoader {
                     p.time_created AS created_at,
                     json_extract(p.data, '$.state.input.name') AS skill_name,
                     COALESCE((SELECT json_extract(m.data, '$.model.modelID')
-                    FROM message m WHERE m.id = p.message_id), '?') AS model_id
+                    FROM message m WHERE m.id = p.message_id), '') AS model_id
                     FROM part p
                     WHERE json_extract(p.data, '$.type') = 'tool'
                     AND json_extract(p.data, '$.tool') = 'skill'
@@ -154,7 +171,7 @@ public enum SkillUsageLoader {
                     p.time_created AS created_at,
                     json_extract(p.data, '$.state.input.name') AS skill_name,
                     COALESCE((SELECT json_extract(m.data, '$.model.modelID')
-                    FROM message m WHERE m.id = p.message_id), '?') AS model_id
+                    FROM message m WHERE m.id = p.message_id), '') AS model_id
                     FROM part p
                     WHERE json_extract(p.data, '$.type') = 'tool'
                     AND json_extract(p.data, '$.tool') = 'skill'
@@ -231,22 +248,54 @@ public enum SkillUsageLoader {
         for row in rows {
             let name = skillName(row: row)
             guard !name.isEmpty else { continue }
-            let model = Aggregation.normalizedModel(row["model_id"] ?? "?")
+            // Sem modelo conhecido fica vazio: rotulo inventado ("?") nao vai
+            // para o grafico de modelos.
+            let model = Aggregation.normalizedModel(row["model_id"] ?? "")
             let date = DatabaseUsage.date(row["created_at"]) ?? Date()
             events.append(SkillEvent(skill: name, model: model, date: date, tool: source.tool))
         }
         return events
     }
 
-    /// Nome da skill: coluna direta ou o JSON do Devin (rawInput.skill).
+    /// Nome da skill: coluna direta, JSON do Devin (rawInput.skill), comando do
+    /// Codex que le skills/<nome>/SKILL.md ou tool_calls do hermes (skill_view).
     private static func skillName(row: [String: String]) -> String {
         if let name = row["skill_name"], !name.isEmpty { return name }
-        guard let payload = row["payload"],
-              let object = JSONValue.object(
-                (try? JSONSerialization.jsonObject(with: Data(payload.utf8))) ?? nil),
-              let rawInput = JSONValue.object(object["rawInput"]),
-              let name = JSONValue.string(rawInput["skill"])
-        else { return "" }
+        guard let payload = row["payload"] else { return "" }
+        if let name = skillPath(payload) { return name }
+        let json = (try? JSONSerialization.jsonObject(with: Data(payload.utf8))) ?? nil
+        if let object = JSONValue.object(json) {
+            if let rawInput = JSONValue.object(object["rawInput"]),
+               let name = JSONValue.string(rawInput["skill"]) {
+                return name
+            }
+        }
+        if let array = json as? [Any] {
+            for entry in array {
+                guard let call = JSONValue.object(entry),
+                      let function = JSONValue.object(call["function"]),
+                      JSONValue.string(function["name"]) == "skill_view",
+                      let arguments = JSONValue.string(function["arguments"]),
+                      let args = JSONValue.object(
+                        (try? JSONSerialization.jsonObject(with: Data(arguments.utf8))) ?? nil)
+                else { continue }
+                for key in ["name", "skill", "path"] {
+                    if let value = JSONValue.string(args[key]), !value.isEmpty {
+                        return skillPath(value) ?? value
+                    }
+                }
+            }
+        }
+        return ""
+    }
+
+    /// Nome da skill num caminho .../skills/<nome>/SKILL.md.
+    private static func skillPath(_ text: String) -> String? {
+        guard let range = text.range(of: "/skills/") else { return nil }
+        let rest = text[range.upperBound...]
+        guard let end = rest.range(of: "/SKILL.md") else { return nil }
+        let name = String(rest[..<end.lowerBound])
+        guard !name.isEmpty, !name.contains("/") else { return nil }
         return name
     }
 

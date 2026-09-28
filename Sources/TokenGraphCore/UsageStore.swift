@@ -314,8 +314,8 @@ extension UsageStore {
     /// devolve o mesmo array nas chamadas seguintes: paineis, export de painel
     /// e export em lote compartilham os dados.
     @discardableResult
-    public func ensureSkillEvents() async -> [SkillEvent] {
-        if let skillEvents { return skillEvents }
+    public func ensureSkillEvents(force: Bool = false) async -> [SkillEvent] {
+        if !force, let skillEvents { return skillEvents }
         let loader = skillEventsLoader
         let loaded: [SkillEvent]
         if let loader {

@@ -88,8 +88,11 @@ struct HeatmapView: View {
                             color = empty.opacity(0.22)
                             outline = nil
                         } else if item.tokens == 0 {
-                            color = empty.opacity(0.55)
-                            outline = Color.secondary.opacity(0.28)
+                            // Dia sem uso tem que ser visivel: o tom vazio puro
+                            // se confunde com o fundo do painel. Usa o tom mais
+                            // baixo da escala do tema, bem leve, com fio.
+                            color = (steps.first ?? empty).opacity(0.32)
+                            outline = Color.secondary.opacity(0.45)
                         } else {
                             color = Palette.fill(
                                 tokens: item.tokens, maxTokens: grid.max, steps: steps, empty: empty

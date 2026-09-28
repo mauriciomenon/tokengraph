@@ -2,6 +2,13 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.85
+
+- Skills no ciclo normal: `performRefresh` chama `ensureSkillEvents(force: true)` — abrir, Atualizar dados e recarga de fundo releem as fontes (stamp por banco). Sem rotulo inventado: modelo desconhecido fica vazio, nunca "?".
+- Fonte Hermes entrou (`~/.hermes/state.db`, `tool_calls` com `skill_view`). Codex ficou PENDENTE: filtro por `commandExecution` com `/skills/<nome>/SKILL.md` casou 965 itens contra ~24 validados (conta grep/listagem como chamada) — so entra com regra validada. Idem Cursor (~106 nomes), omp (~104), pi (~17), grok (~20): exigem heuristica de leitura de SKILL.md e dedupe por id.
+- Heatmap: dia sem uso usa o tom mais baixo da ESCALA do tema a 32% + fio `secondary` 0.45. A tentativa anterior (tom vazio do tema a 55%) se confundia com o fundo e o usuario cobrou de novo.
+- Toolbar "Paineis" ganhou Organizar paineis e Abrir graficos principais, no mesmo menu de Recolher/Expandir todos.
+
 ## Rodada local 0.84
 
 - Fontes de skills por banco estruturado (`SkillUsageLoader.sources()`): zcode (`part` com `$.state.input.skill`), Devin (`tool_call_state.tool_call_json` com `rawInput.skill`, filtro pela chave `cognition.ai/inferenceToolName`, e `sessions.model`), mimocode (`part` com `$.state.input.name` + `message.model.modelID`) e opencode (idem). Uma fonte pode ter mais de um banco (Devin CLI + CLI Next) e o stamp e combinado. Resultado no dado real: 46 -> 135 invocacoes. Nada de varrer rollout de 23 GB nem de adivinhar leitura de SKILL.md.
