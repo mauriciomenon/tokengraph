@@ -87,3 +87,27 @@ struct OrdemDosGraficosTests {
         ChartPanel(title: kind.defaultPanelTitle, kind: kind, tools: [], colorMode: .brand)
     }
 }
+
+extension OrdemDosGraficosTests {
+    @Test @MainActor func nenhumaAcaoDeAdicionarDuplicaGrafico() {
+        // Nenhuma opcao pode abrir um segundo painel do mesmo tipo: com o tipo
+        // ja aberto, adicionar leva ao painel existente (mesmo id).
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        let antes = store.panels.count
+        for kind in ChartKind.allCases {
+            store.addPanelOnce(kind: kind)
+        }
+        #expect(store.panels.count == antes)
+        for kind in ChartKind.allCases {
+            #expect(store.panels.filter { $0.kind == kind }.count == 1, "duplicou \(kind.rawValue)")
+        }
+        // Abrir os principais tambem nao duplica, com paineis fechados no meio.
+        if let painel = store.panels.first(where: { $0.kind == .modelsVertical }) {
+            store.closePanel(painel.id)
+        }
+        store.openMainPanels()
+        #expect(store.panels.filter { $0.kind == .modelsVertical }.count == 1)
+        #expect(store.panels.filter { $0.kind == .heatmap }.count == 1)
+        #expect(store.closedPanels.filter { $0.kind == .modelsVertical }.isEmpty)
+    }
+}

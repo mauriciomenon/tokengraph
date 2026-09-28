@@ -28,19 +28,19 @@ struct TokenGraphApp: App {
                 }
             }
             CommandMenu("Gráfico") {
-                Button("Novo mapa de calor") { store.addPanel(kind: .heatmap) }
-                Button("Nova linha por ferramenta") { store.addPanel(kind: .line) }
-                Button("Novas barras por ferramenta") { store.addPanel(kind: .bar) }
-                Button("Novo acumulado") { store.addPanel(kind: .cumulative) }
-                Button("Novo empilhamento por ferramenta") { store.addPanel(kind: .stackedTools) }
-                Button("Novas barras por modelo") { store.addPanel(kind: .models) }
-                Button("Novas barras verticais por modelo") { store.addPanel(kind: .modelsVertical) }
-                Button("Novas barras verticais por ferramenta") { store.addPanel(kind: .toolsVertical) }
-                Button("Novas linhas por modelo") { store.addPanel(kind: .modelLines) }
+                Button("Novo mapa de calor") { store.addPanelOnce(kind: .heatmap) }
+                Button("Nova linha por ferramenta") { store.addPanelOnce(kind: .line) }
+                Button("Novas barras por ferramenta") { store.addPanelOnce(kind: .bar) }
+                Button("Novo acumulado") { store.addPanelOnce(kind: .cumulative) }
+                Button("Novo empilhamento por ferramenta") { store.addPanelOnce(kind: .stackedTools) }
+                Button("Novas barras por modelo") { store.addPanelOnce(kind: .models) }
+                Button("Novas barras verticais por modelo") { store.addPanelOnce(kind: .modelsVertical) }
+                Button("Novas barras verticais por ferramenta") { store.addPanelOnce(kind: .toolsVertical) }
+                Button("Novas linhas por modelo") { store.addPanelOnce(kind: .modelLines) }
                 Button("Nova skills por chamada") { store.addPanelOnce(kind: .skillUsage) }
                 Button("Nova skills por ferramenta") { store.addPanelOnce(kind: .skillByTool) }
                 Button("Nova skills por modelo") { store.addPanelOnce(kind: .skillByModel) }
-                Button("Novo empilhamento por modelo") { store.addPanel(kind: .stackedModels) }
+                Button("Novo empilhamento por modelo") { store.addPanelOnce(kind: .stackedModels) }
                 Divider()
                 Button("Organizar paineis") { store.organizePanels() }
                     .disabled(store.panels.isEmpty)

@@ -95,7 +95,7 @@ public struct ContentView: View {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     ForEach(ChartKind.allCases) { kind in
-                        Button(kind.title) { store.addPanel(kind: kind) }
+                        Button(kind.title) { store.addPanelOnce(kind: kind) }
                     }
                     Divider()
                     Menu("Reabrir") {

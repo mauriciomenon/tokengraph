@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.88.0] - 2026-09-28
+
+### Corrigido
+
+- Nenhuma opcao abre grafico duplicado: o menu Grafico, o menu + da barra e a grade Adicionar passam a levar ao painel do tipo quando ele ja existe, em vez de criar um segundo. "Abrir graficos principais" nunca duplica, aproveita o painel fechado do mesmo tipo e nao deixa copia na lista de reabrir.
+
 ## [0.87.0] - 2026-09-28
 
 ### Corrigido
