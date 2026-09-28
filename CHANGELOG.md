@@ -3,6 +3,16 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.84.0] - 2026-09-28
+
+### Corrigido
+
+- Skills de outras ferramentas entram no app. O loader lia apenas o banco do zcode e mostrava 46 invocacoes; agora le tambem Devin (CLI e CLI Next, pela tabela tool_call_state), mimocode e opencode, sempre pelo indice proprio de cada ferramenta, com nome, modelo e data por chamada. No conjunto real do usuario: 135 invocacoes, 79 skills distintas, com zcode 47, devin 47, mimocode 31 e opencode 10.
+
+### Alterado
+
+- "Skills por ferramenta" agrupa pela ferramenta que invocou a skill (zcode, devin, mimocode, opencode), nao mais pelo prefixo do nome. O prefixo continua disponivel como bundle no evento. Cache com um stamp por fonte: so o banco alterado e relido, e uma fonte ausente ou com erro nao derruba as outras.
+
 ## [0.83.0] - 2026-09-28
 
 ### Adicionado

@@ -2,6 +2,13 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.84
+
+- Fontes de skills por banco estruturado (`SkillUsageLoader.sources()`): zcode (`part` com `$.state.input.skill`), Devin (`tool_call_state.tool_call_json` com `rawInput.skill`, filtro pela chave `cognition.ai/inferenceToolName`, e `sessions.model`), mimocode (`part` com `$.state.input.name` + `message.model.modelID`) e opencode (idem). Uma fonte pode ter mais de um banco (Devin CLI + CLI Next) e o stamp e combinado. Resultado no dado real: 46 -> 135 invocacoes. Nada de varrer rollout de 23 GB nem de adivinhar leitura de SKILL.md.
+- `SkillEvent.tool` passa a ser a FERRAMENTA de origem (o prefixo virou `bundle`), entao "Skills por ferramenta" mostra zcode/devin/mimocode/opencode.
+- Cache com `stamps` por fonte (o campo antigo `stamp` segue opcional para o cache velho decodificar); fonte ausente ou com erro nao derruba as outras.
+- Pesquisa de fontes com registro de skill (agente, 2026-09-28, ainda NAO integradas por exigirem heuristica de leitura de SKILL.md): Cursor (106 nomes unicos em ~/.cursor/projects/*/agent-transcripts), omp (~/.omp/agent/sessions, 104), Codex (~/.codex/thread_history_1.sqlite, 24), hermes (~/.hermes/state.db, 22), pi (17), grok (20), qwen (3). Claude Code, gemini, kimi, copilot, factory, kilocode, openclaude, windsurf e cc-switch NAO tem registro de skill.
+
 ## Rodada local 0.83
 
 - `ChartKind.defaultOrganizationOrder` cobre TODOS os tipos (heatmap, toolsVertical, modelsVertical, models, tres skills, dois empilhamentos, line, modelLines, cumulative, bar). `ChartKind.mainPanels` = os quatro primeiros. Abrir todos (`ChartPanel.defaultLayout`) segue essa ordem.

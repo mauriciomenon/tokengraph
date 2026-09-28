@@ -1,24 +1,29 @@
 import Foundation
 
-/// Evento de invocacao de skill: qual skill, por qual modelo, quando.
-/// A ferramenta e derivada do prefixo do nome (superpowers:xxx = superpowers).
+/// Evento de invocacao de skill: qual skill, por qual modelo, quando e em
+/// qual ferramenta. A ferramenta e a origem real da chamada (zcode, devin,
+/// mimocode, opencode); o bundle da skill continua acessivel pelo prefixo.
 public struct SkillEvent: Sendable, Equatable, Codable {
     public var skill: String
     public var model: String
     public var date: Date
+    /// Ferramenta que invocou a skill.
+    public var tool: String
 
-    public var tool: String {
+    /// Bundle da skill quando o nome tem prefixo: superpowers:brainstorming.
+    public var bundle: String {
         if let colon = skill.firstIndex(of: ":"),
            skill.distance(from: skill.startIndex, to: colon) <= 30 {
             return String(skill[..<colon])
         }
-        return "zcode"
+        return skill
     }
 
-    public init(skill: String, model: String, date: Date) {
+    public init(skill: String, model: String, date: Date, tool: String = "zcode") {
         self.skill = skill
         self.model = model
         self.date = date
+        self.tool = tool
     }
 }
 
@@ -36,12 +41,15 @@ public enum SkillUsageLoader {
         }
     }
 
-    private struct StampEntry: Codable {
+    private struct StampEntry: Codable, Equatable {
         var size: Int64
         var mtime: TimeInterval
     }
 
     private struct SkillCache: Codable {
+        /// Stamps por fonte (id da fonte -> tamanho/mtime do banco). Opcional
+        /// para o cache antigo (uma fonte so) decodificar sem quebrar.
+        var stamps: [String: StampEntry]?
         var stamp: StampEntry?
         var events: [SkillEvent]
     }
@@ -65,60 +73,181 @@ public enum SkillUsageLoader {
         }
     }
 
-    /// Le as invocacoes de skill do db.sqlite do zcode. Snapshot consistente
-    /// (WAL) para nao conflitar com o zcode em execucao; cache por stamp.
-    public static func load(
-        database: URL = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".zcode/cli/db/db.sqlite")
-    ) throws -> [SkillEvent] {
-        guard FileManager.default.fileExists(atPath: database.path) else { return [] }
-        let values = try? database.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
-        let stamp = StampEntry(
-            size: Int64(values?.fileSize ?? 0),
-            mtime: values?.contentModificationDate?.timeIntervalSince1970 ?? 0
-        )
+    /// Uma fonte de skills por banco estruturado. Todas as fontes usam o
+    /// proprio indice da ferramenta (nada de varrer rollout gigante nem de
+    /// adivinhar leitura de SKILL.md), com o campo do nome da skill e a data
+    /// da chamada.
+    private struct DatabaseSource {
+        var id: String
+        var tool: String
+        /// Uma ferramenta pode ter mais de um banco (Devin CLI e CLI Next):
+        /// todos entram na mesma fonte e no mesmo stamp combinado.
+        var databases: [URL]
+        var query: String
+    }
+
+    /// Fontes de invocacao de skill: zcode, Devin (CLI e CLI Next, mesma
+    /// colecao), mimocode e opencode. Nova fonte entra aqui; o cache por fonte
+    /// guarda o stamp do banco e re-le so o que mudou.
+    private static func sources() -> [DatabaseSource] {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        return [
+            DatabaseSource(
+                id: "zcode", tool: "zcode",
+                databases: [home.appendingPathComponent(".zcode/cli/db/db.sqlite")],
+                query: """
+                    SELECT
+                    p.time_created AS created_at,
+                    json_extract(p.data, '$.state.input.skill') AS skill_name,
+                    COALESCE(
+                    (SELECT json_extract(mu.data, '$.model.modelID')
+                    FROM message mu
+                    WHERE mu.session_id = p.session_id
+                    AND json_extract(mu.data, '$.role') = 'user'
+                    AND json_extract(mu.data, '$.model.modelID') IS NOT NULL
+                    AND mu.time_created <= p.time_created
+                    ORDER BY mu.time_created DESC LIMIT 1),
+                    '?'
+                    ) AS model_id
+                    FROM part p
+                    WHERE json_extract(p.data, '$.type') = 'tool'
+                    AND json_extract(p.data, '$.tool') = 'Skill'
+                    AND json_extract(p.data, '$.state.input.skill') IS NOT NULL
+                    ORDER BY p.time_created
+                    """),
+            DatabaseSource(
+                id: "devin", tool: "devin",
+                databases: [
+                    home.appendingPathComponent(".local/share/devin/cli/sessions.db"),
+                    home.appendingPathComponent(".local/share/devin/cli-next/sessions.db"),
+                ],
+                query: """
+                    SELECT
+                    s.created_at AS created_at,
+                    s.model AS model_id,
+                    tc.tool_call_json AS payload
+                    FROM tool_call_state tc
+                    JOIN sessions s ON s.id = tc.session_id
+                    WHERE tc.tool_call_json LIKE '%cognition.ai/inferenceToolName":"skill"%'
+                    ORDER BY s.created_at
+                    """),
+            DatabaseSource(
+                id: "mimocode", tool: "mimocode",
+                databases: [home.appendingPathComponent(".local/share/mimocode/mimocode.db")],
+                query: """
+                    SELECT
+                    p.time_created AS created_at,
+                    json_extract(p.data, '$.state.input.name') AS skill_name,
+                    COALESCE((SELECT json_extract(m.data, '$.model.modelID')
+                    FROM message m WHERE m.id = p.message_id), '?') AS model_id
+                    FROM part p
+                    WHERE json_extract(p.data, '$.type') = 'tool'
+                    AND json_extract(p.data, '$.tool') = 'skill'
+                    AND json_extract(p.data, '$.state.input.name') IS NOT NULL
+                    ORDER BY p.time_created
+                    """),
+            DatabaseSource(
+                id: "opencode", tool: "opencode",
+                databases: [home.appendingPathComponent(".local/share/opencode/opencode.db")],
+                query: """
+                    SELECT
+                    p.time_created AS created_at,
+                    json_extract(p.data, '$.state.input.name') AS skill_name,
+                    COALESCE((SELECT json_extract(m.data, '$.model.modelID')
+                    FROM message m WHERE m.id = p.message_id), '?') AS model_id
+                    FROM part p
+                    WHERE json_extract(p.data, '$.type') = 'tool'
+                    AND json_extract(p.data, '$.tool') = 'skill'
+                    AND json_extract(p.data, '$.state.input.name') IS NOT NULL
+                    ORDER BY p.time_created
+                    """),
+        ]
+    }
+
+    /// Le as invocacoes de skill de todas as fontes conhecidas. Cada banco e
+    /// lido por snapshot consistente (WAL) e cacheado pelo proprio stamp: so a
+    /// fonte alterada e relida, e uma fonte ausente ou com erro nao derruba as
+    /// outras.
+    public static func load() throws -> [SkillEvent] {
         var cache = loadCache()
-        if let cached = cache.stamp, cached.size == stamp.size, cached.mtime == stamp.mtime {
-            return cache.events
+        if cache.stamps == nil { cache.stamps = [:] }
+        var changed = false
+        let sources = sources()
+        for source in sources {
+            let present = source.databases.filter { FileManager.default.fileExists(atPath: $0.path) }
+            guard !present.isEmpty else {
+                // Fonte removida do disco: descarta o que veio dela.
+                if cache.stamps?[source.id] != nil {
+                    cache.stamps?[source.id] = nil
+                    cache.events.removeAll { $0.tool == source.tool }
+                    changed = true
+                }
+                continue
+            }
+            let stamp = Self.stamp(for: present)
+            if cache.stamps?[source.id] == stamp { continue }
+            do {
+                let events = try read(source, databases: present)
+                cache.events.removeAll { $0.tool == source.tool }
+                cache.events.append(contentsOf: events)
+                cache.stamps?[source.id] = stamp
+                changed = true
+            } catch {
+                AppLog.loader.notice(
+                    "skills: fonte \(source.id, privacy: .public) falhou: \(error.localizedDescription, privacy: .public)")
+            }
         }
-        let events = try SQLite.withSnapshot(of: database, timeout: .seconds(30)) { snapshot in
-            try querySkills(from: snapshot)
+        // Fontes que sumiram do disco nao deixam evento orfao no cache.
+        let ids = Set(sources.map(\.id))
+        for id in (cache.stamps ?? [:]).keys where !ids.contains(id) {
+            cache.stamps?[id] = nil
+            changed = true
         }
-        cache = SkillCache(stamp: stamp, events: events)
-        saveCache(cache)
+        if changed { saveCache(cache) }
+        return cache.events.sorted { $0.date < $1.date }
+    }
+
+    /// Stamp combinado das bases da fonte: soma dos tamanhos e maior mtime.
+    private static func stamp(for databases: [URL]) -> StampEntry {
+        var size: Int64 = 0
+        var mtime: TimeInterval = 0
+        for database in databases {
+            let values = try? database.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+            size += Int64(values?.fileSize ?? 0)
+            mtime = max(mtime, values?.contentModificationDate?.timeIntervalSince1970 ?? 0)
+        }
+        return StampEntry(size: size, mtime: mtime)
+    }
+
+    private static func read(_ source: DatabaseSource, databases: [URL]) throws -> [SkillEvent] {
+        var rows: [[String: String]] = []
+        for database in databases {
+            let found = try SQLite.withSnapshot(of: database, timeout: .seconds(60)) { snapshot in
+                try SQLite.query(snapshot, sql: source.query)
+            }
+            rows.append(contentsOf: found)
+        }
+        var events: [SkillEvent] = []
+        for row in rows {
+            let name = skillName(row: row)
+            guard !name.isEmpty else { continue }
+            let model = Aggregation.normalizedModel(row["model_id"] ?? "?")
+            let date = DatabaseUsage.date(row["created_at"]) ?? Date()
+            events.append(SkillEvent(skill: name, model: model, date: date, tool: source.tool))
+        }
         return events
     }
 
-    /// Query: part type=tool tool=Skill, modelo da ultima mensagem user da sessao.
-    private static func querySkills(from database: URL) throws -> [SkillEvent] {
-        let rows = try SQLite.query(database, sql: """
-            SELECT
-            p.time_created AS created_at,
-            json_extract(p.data, '$.state.input.skill') AS skill_name,
-            COALESCE(
-            (SELECT json_extract(mu.data, '$.model.modelID')
-            FROM message mu
-            WHERE mu.session_id = p.session_id
-            AND json_extract(mu.data, '$.role') = 'user'
-            AND json_extract(mu.data, '$.model.modelID') IS NOT NULL
-            AND mu.time_created <= p.time_created
-            ORDER BY mu.time_created DESC LIMIT 1),
-            '?'
-            ) AS model_id
-            FROM part p
-            WHERE json_extract(p.data, '$.type') = 'tool'
-            AND json_extract(p.data, '$.tool') = 'Skill'
-            AND json_extract(p.data, '$.state.input.skill') IS NOT NULL
-            ORDER BY p.time_created
-            """)
-        var events: [SkillEvent] = []
-        for row in rows {
-            guard let name = row["skill_name"], !name.isEmpty else { continue }
-            let model = Aggregation.normalizedModel(row["model_id"] ?? "?")
-            let date = DatabaseUsage.date(row["created_at"]) ?? Date()
-            events.append(SkillEvent(skill: name, model: model, date: date))
-        }
-        return events
+    /// Nome da skill: coluna direta ou o JSON do Devin (rawInput.skill).
+    private static func skillName(row: [String: String]) -> String {
+        if let name = row["skill_name"], !name.isEmpty { return name }
+        guard let payload = row["payload"],
+              let object = JSONValue.object(
+                (try? JSONSerialization.jsonObject(with: Data(payload.utf8))) ?? nil),
+              let rawInput = JSONValue.object(object["rawInput"]),
+              let name = JSONValue.string(rawInput["skill"])
+        else { return "" }
+        return name
     }
 
     // MARK: - Agregacoes
