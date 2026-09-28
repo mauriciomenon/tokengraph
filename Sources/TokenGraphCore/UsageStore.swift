@@ -123,6 +123,7 @@ public final class UsageStore {
         persistSettings = settings == nil
         self.settings = settings ?? SettingsStore.load()
         restorePersistedLayout()
+        migrateNoPinkColors()
         diskTools = installedTools ?? []
         programTools = installedTools ?? []
         restorePersistedPeriod()
@@ -297,6 +298,23 @@ extension UsageStore {
         didSeedPanels = true
     }
 
+    /// Migracao unica da 0.78: nenhuma colecao salva mantem rosa/magenta. O
+    /// desenho ja ignora rosa em qualquer posicao (Palette.dePinked); migrar o
+    /// valor guardado faz a paleta das preferencias mostrar a cor real.
+    private func migrateNoPinkColors() {
+        guard !self.settings.migratedNoPinkColors else { return }
+        self.settings.migratedNoPinkColors = true
+        for index in self.settings.collections.indices {
+            let hexByTool = self.settings.collections[index].hexByTool
+            for (tool, text) in hexByTool {
+                guard let value = UInt32(text, radix: 16), Palette.isPinkHex(value) else { continue }
+                self.settings.collections[index].hexByTool[tool] = String(
+                    format: "%06X", Palette.dePinked(value))
+            }
+        }
+        if persistSettings { try? SettingsStore.save(self.settings) }
+    }
+
     /// Normaliza os titulos de uma lista de paineis: migracao de titulos
     /// padrao antigos (ganham a dimensao ferramenta) e guarda acceptedTitle
     /// (colagem longa/vazia volta ao titulo padrao do tipo). Devolve se algo
@@ -353,7 +371,17 @@ extension UsageStore {
         guard panels[index][keyPath: keyPath] != applied else { return }
         userChangedPanels = true
         if captureUndo { captureBeforeEdit() }
+        let previousKind = panels[index].kind
+        let previousTitle = panels[index].title
         panels[index][keyPath: keyPath] = applied
+        // Titulo automatico acompanha a troca de tipo: quem sai de "Skills por
+        // chamada" para "Skills por ferramenta" nao fica com o nome antigo no
+        // cabecalho. Titulo escrito pelo usuario e preservado.
+        if keyPath == \ChartPanel.kind, let newKind = applied as? ChartKind,
+           previousKind != newKind,
+           ChartPanel.isAutoTitle(previousTitle, kind: previousKind) {
+            panels[index].title = newKind.defaultPanelTitle
+        }
         if keyPath == \ChartPanel.usesCustomScale || keyPath == \ChartPanel.scalePreset {
             slideCustomScalePanels(only: id, now: now)
         }

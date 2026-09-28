@@ -98,3 +98,28 @@ struct TituloEPeriodoTests {
         #expect(reloaded.panels[5].title == "Minha linha")
     }
 }
+
+extension TituloEPeriodoTests {
+    @Test @MainActor func trocaDeTipoRenomeiaTituloAutomatico() {
+        // Trocar o tipo no seletor nao pode deixar o cabecalho com o nome do
+        // grafico antigo (era o caso das tres skills): titulo automatico segue
+        // o tipo novo; nome escrito pelo usuario fica onde esta.
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.replacePanels([
+            ChartPanel(
+                title: ChartKind.skillUsage.title,
+                kind: .skillUsage,
+                tools: [],
+                colorMode: .brand
+            )
+        ])
+        let id = try! #require(store.panels.first?.id)
+        store.editPanel(id, keyPath: \.kind, value: ChartKind.skillByTool)
+        #expect(store.panels.first?.title == ChartKind.skillByTool.title)
+        store.editPanel(id, keyPath: \.kind, value: ChartKind.skillByModel)
+        #expect(store.panels.first?.title == ChartKind.skillByModel.title)
+        store.editPanel(id, keyPath: \.title, value: "Meu painel")
+        store.editPanel(id, keyPath: \.kind, value: ChartKind.skillUsage)
+        #expect(store.panels.first?.title == "Meu painel")
+    }
+}

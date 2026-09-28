@@ -3,6 +3,14 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.78.0] - 2026-09-28
+
+### Corrigido
+
+- Rosa sai da paleta inteira, nao so das cinco primeiras posicoes: a faixa de matiz 278 a 358 graus (magenta, rosa, rose) nao e gerada pela tabela de modelos nem pelas variantes de matiz das ferramentas. O valor rosa guardado nas colecoes de cores e migrado uma unica vez, para a paleta das preferencias bater com a cor desenhada.
+- Chip do valor nas barras verticais nunca mais sai claro com texto branco: cores de luminosidade alta (bege, azul claro) escurecem ate dar contraste.
+- Trocar o tipo do painel renomeia o titulo automatico junto: quem sai de "Skills por chamada" para "Skills por ferramenta" nao fica com o cabecalho do grafico antigo. Titulo escrito pelo usuario continua preservado.
+
 ## [0.77.0] - 2026-09-28
 
 ### Adicionado

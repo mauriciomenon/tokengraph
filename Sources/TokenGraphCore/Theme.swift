@@ -255,6 +255,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var customSources: [CustomSource]
     /// Migracao unica da 0.42: liga Log nos paineis verticais ja existentes.
     public var migratedVerticalLog: Bool
+    /// Migracao unica da 0.78: rosa/magenta sai das colecoes salvas, para a
+    /// paleta das preferencias bater com a cor desenhada nos graficos.
+    public var migratedNoPinkColors: Bool
 
     public init(
         theme: AppTheme = .system,
@@ -281,7 +284,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         customPeriodFrom: Date? = nil,
         customPeriodTo: Date? = nil,
         customSources: [CustomSource] = [],
-        migratedVerticalLog: Bool = false
+        migratedVerticalLog: Bool = false,
+        migratedNoPinkColors: Bool = false
     ) {
         self.theme = theme
         self.collections = collections.isEmpty ? [ColorCollection.factoryDefaults()] : collections
@@ -312,6 +316,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.customPeriodTo = customPeriodTo
         self.customSources = customSources
         self.migratedVerticalLog = migratedVerticalLog
+        self.migratedNoPinkColors = migratedNoPinkColors
         if !self.collections.contains(where: { $0.id == self.activeCollectionID }) {
             self.activeCollectionID = self.collections[0].id
         }
@@ -360,6 +365,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         customPeriodTo = try container.decodeIfPresent(Date.self, forKey: .customPeriodTo)
         customSources = try container.decodeIfPresent([CustomSource].self, forKey: .customSources) ?? []
         migratedVerticalLog = try container.decodeIfPresent(Bool.self, forKey: .migratedVerticalLog) ?? false
+        migratedNoPinkColors = try container.decodeIfPresent(Bool.self, forKey: .migratedNoPinkColors) ?? false
         if !collections.contains(where: { $0.id == activeCollectionID }) {
             activeCollectionID = collections[0].id
         }

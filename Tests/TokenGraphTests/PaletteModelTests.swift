@@ -178,3 +178,79 @@ extension PaletteModelTests {
         #expect(assigned.first == UInt32("3B6EA5", radix: 16))
     }
 }
+
+extension PaletteModelTests {
+    @Test func rosaNuncaEntraNaPaletaDeModelos() {
+        // Regra do usuario, repetida em todas as rodadas: rosa/pink nao
+        // aparece em grafico nenhum. A tabela hash e a escada de variantes
+        // geravam rosa (rotacao de vermelho cai no magenta) e o rosa saia
+        // justamente nas primeiras posicoes.
+        let modelos = [
+            "swe-2-high", "big-pickle", "mimo-pro", "cursor-grok-4.6-high", "zai/glm-5.3",
+            "claude-opus-5-high", "qwen3-max", "gpt-6-sol", "kimi-k3", "devin-2", "glm-5.3",
+            "gpt-6-astra", "deepseek-v4-flash", "claude-opus-5-5-medium", "auto", "mimo-v2.6-pro",
+        ]
+        for (nome, hex) in Palette.distinctHexes(for: modelos) {
+            #expect(
+                !Palette.isPinkHex(hex),
+                "modelo \(nome) saiu rosa (\(String(format: "%06X", hex)))"
+            )
+        }
+    }
+
+    @Test func rosaConfiguradoNaFerramentaNaoChegaNoGrafico() {
+        // Colecao salva com rosa (kimi/omp/openclaw/kilocode de fabrica):
+        // o desenho ignora o rosa e mantem o tom com o matiz fora da faixa.
+        var settings = AppSettings()
+        var collection = settings.activeCollection
+        for tool in [ToolID.kimi, .omp, .openclaw, .kilocode] {
+            collection.hexByTool[tool.rawValue] = "DB2777"
+        }
+        settings.collections = [collection]
+        settings.activeCollectionID = collection.id
+        let tools: [ToolID] = [.codex, .devin, .kimi, .omp, .openclaw, .kilocode, .cursor, .qwen]
+        for (tool, hex) in zip(tools, Palette.distinctToolHexes(for: tools, settings: settings)) {
+            #expect(
+                !Palette.isPinkHex(hex),
+                "\(tool.rawValue) saiu rosa (\(String(format: "%06X", hex)))"
+            )
+        }
+        // Ferramenta isolada tambem: o tom configurado rosa nao passa.
+        let isolada = Palette.distinctToolHexes(for: [.kimi], settings: settings)
+        #expect(isolada.first.map { !Palette.isPinkHex($0) } == true)
+        #expect(Palette.dePinked(0xDB2777) != 0xDB2777)
+        #expect(!Palette.isPinkHex(Palette.dePinked(0xDB2777)))
+        // Tom fora da faixa segue intacto.
+        #expect(Palette.dePinked(0x2563EB) == 0x2563EB)
+    }
+
+    @Test func defaultDeFabricadeNaoTemRosa() {
+        for tool in ToolID.allCases {
+            #expect(
+                !Palette.isPinkHex(tool.defaultHex),
+                "\(tool.rawValue) nasce rosa de fabrica"
+            )
+        }
+    }
+
+    @Test @MainActor func migracaoTiraRosaDasColecoesSalvas() {
+        // A paleta das preferencias mostra a cor desenhada no grafico: a
+        // colecao salva nao guarda rosa depois da migracao unica.
+        var settings = AppSettings()
+        var collection = settings.activeCollection
+        collection.hexByTool[ToolID.kimi.rawValue] = "F472B6"
+        collection.hexByTool[ToolID.codex.rawValue] = "4F46E5"
+        settings.collections = [collection]
+        settings.activeCollectionID = collection.id
+        let store = UsageStore(settings: settings, installedTools: [])
+        let migrada = store.settings.activeCollection.hexByTool
+        #expect(migrada[ToolID.kimi.rawValue] != "F472B6")
+        #expect(migrada[ToolID.codex.rawValue] == "4F46E5")
+        if let texto = migrada[ToolID.kimi.rawValue], let valor = UInt32(texto, radix: 16) {
+            #expect(!Palette.isPinkHex(valor))
+        } else {
+            Issue.record("hex do kimi ausente depois da migracao")
+        }
+        #expect(store.settings.migratedNoPinkColors)
+    }
+}

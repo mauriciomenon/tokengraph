@@ -296,6 +296,15 @@ extension ChartPanel {
         let cleaned = sanitizedTitle(text, limit: limit)
         return cleaned.isEmpty || cleaned.count >= limit ? kind.title : cleaned
     }
+
+    /// Titulo gerado automaticamente pelo tipo (nome atual ou de versoes
+    /// anteriores). So um titulo automatico acompanha a troca de tipo: nome
+    /// escrito pelo usuario fica onde esta.
+    public static func isAutoTitle(_ text: String, kind: ChartKind) -> Bool {
+        if text == kind.title || text == kind.defaultPanelTitle { return true }
+        if let legacy = kind.legacyDefaultTitle, text == legacy { return true }
+        return kind.renamedLegacyTitles.contains(text)
+    }
 }
 
 public struct HeatmapInsights: Sendable, Equatable {

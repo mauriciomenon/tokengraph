@@ -129,10 +129,34 @@ struct VerticalModelBarChart: View {
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
             .background(
-                Capsule().fill(Color(hex: hex).opacity(0.9))
+                Capsule().fill(chipColor(Color(hex: hex)))
             )
             .help("\(tokens.formatted()) tokens")
     }
+}
+
+/// Cor do chip de valor: texto branco pede fundo escuro o bastante. Cor clara
+/// (bege, azul claro) escurece por passos ate dar contraste — era o "1.4M" em
+/// caixa clara ilegivel do print.
+func chipColor(_ color: Color) -> Color {
+    guard let rgb = NSColor(color).usingColorSpace(.sRGB) else { return color.opacity(0.9) }
+    var red = rgb.redComponent
+    var green = rgb.greenComponent
+    var blue = rgb.blueComponent
+    func luminance() -> Double {
+        func channel(_ value: Double) -> Double {
+            value <= 0.03928 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue)
+    }
+    var steps = 0
+    while luminance() > 0.34, steps < 12 {
+        red *= 0.84
+        green *= 0.84
+        blue *= 0.84
+        steps += 1
+    }
+    return Color(.sRGB, red: red, green: green, blue: blue, opacity: 0.95)
 }
 
 /// Barras verticais por ferramenta: uma coluna por ferramenta do periodo em
@@ -256,7 +280,7 @@ struct VerticalToolBarChart: View {
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
             .background(
-                Capsule().fill(color.opacity(0.9))
+                Capsule().fill(chipColor(color))
             )
             .help("\(tokens.formatted()) tokens")
     }

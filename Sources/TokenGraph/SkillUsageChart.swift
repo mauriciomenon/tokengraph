@@ -39,7 +39,7 @@ struct SkillUsageChart: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 240, alignment: .leading)
             } else {
-                let hexes = Self.safeHexes(for: stats.map(\.name))
+                let hexes = Self.hexes(for: stats.map(\.name), kind: panel.kind, store: store)
                 let shown = Array(stats.prefix(visibleCount))
                 let reference = max(stats.first?.calls ?? 0, 1)
                 ScrollView(.vertical, showsIndicators: false) {
@@ -103,29 +103,39 @@ struct SkillUsageChart: View {
         .help("\(stat.name): \(stat.calls) invocações")
     }
 
-    /// Hexes por item SEM rosa/pink nas 5 primeiras posicoes (regra do
-    /// usuario: nunca rosa em destaque). Se a paleta natural der rosa para
-    /// uma das 5 maiores, troca com a primeira nao-rosa fora do topo.
-    static func safeHexes(for names: [String]) -> [String: UInt32] {
-        var hexes = Palette.distinctHexes(for: names)
-        let safeCount = 5
-        func isPink(_ hex: UInt32) -> Bool {
-            let red = Double((hex >> 16) & 0xFF)
-            let green = Double((hex >> 8) & 0xFF)
-            let blue = Double(hex & 0xFF)
-            // Rosa/magenta: red alto, green baixo, blue medio-alto
-            return red > 140 && green < 130 && blue > 90
+    /// Mapa nome -> hex do painel. Skills por modelo usa o mapa canonico dos
+    /// paineis de modelo (mesmo modelo, mesma cor em qualquer superficie); os
+    /// demais usam a paleta deterministica da lista.
+    static func hexes(for names: [String], kind: ChartKind, store: UsageStore) -> [String: UInt32] {
+        var hexes: [String: UInt32]
+        if kind == .skillByModel {
+            hexes = store.canonicalModelHexes()
+            let missing = names.filter { hexes[$0] == nil }
+            if !missing.isEmpty {
+                hexes.merge(Palette.distinctHexes(for: missing)) { current, _ in current }
+            }
+        } else {
+            hexes = Palette.distinctHexes(for: names)
         }
+        return protectedHexes(hexes, names: names)
+    }
+
+    /// Segunda barreira da regra "nunca rosa em destaque": a paleta ja nasce
+    /// sem a faixa rosa (Palette.dePinked), e aqui qualquer rosa vindo de fora
+    /// troca com a primeira cor valida fora do topo.
+    static func protectedHexes(_ hexes: [String: UInt32], names: [String]) -> [String: UInt32] {
+        var hexes = hexes
+        let safeCount = 5
         for name in names.prefix(safeCount) {
-            guard let hex = hexes[name], isPink(hex) else { continue }
+            guard let hex = hexes[name], Palette.isPinkHex(hex) else { continue }
             if let swapName = names.dropFirst(safeCount).first(where: { candidate in
                 guard let candidateHex = hexes[candidate] else { return false }
-                return !isPink(candidateHex)
+                return !Palette.isPinkHex(candidateHex)
             }), let swapHex = hexes[swapName] {
                 hexes[name] = swapHex
                 hexes[swapName] = hex
             } else {
-                hexes[name] = 0x2563EB
+                hexes[name] = Palette.dePinked(hex)
             }
         }
         return hexes

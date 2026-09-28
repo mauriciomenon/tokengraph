@@ -2,21 +2,44 @@ import SwiftUI
 
 public enum Palette {
     public static func color(for tool: ToolID, settings: AppSettings) -> Color {
-        if let hex = settings.activeCollection.hexByTool[tool.rawValue], let value = UInt32(hex, radix: 16) {
-            return Color(hex: value)
-        }
-        return Color(hex: tool.defaultHex)
+        Color(hex: configuredHex(for: tool, settings: settings))
     }
 
     /// Tom usado quando um nome de modelo escapa do mapa da tabela.
     public static let fallbackModelHex: UInt32 = 0x2563EB
 
+    /// Faixa de matiz proibida nos graficos. Rosa, magenta e rose (matiz 278
+    /// a 358 graus) nunca entram em paleta nenhuma, em posicao nenhuma — a
+    /// regra e do usuario e vale para destaque e para serie secundaria. O
+    /// vermelho puro (matiz 0) segue permitido.
+    private static let pinkHueRange: ClosedRange<Double> = 278...358
+
+    /// Rosa/magenta por matiz, nao por distancia de RGB: pegava apenas os
+    /// tons medios e deixava passar rosa claro (FAC8F6) e rose escuro.
+    public static func isPinkHex(_ hex: UInt32) -> Bool {
+        let color = hexToHSL(hex)
+        guard color.saturation > 0.2, color.lightness > 0.12, color.lightness < 0.94 else {
+            return false
+        }
+        return pinkHueRange.contains(color.hue)
+    }
+
+    /// Mesmo tom com o matiz girado para fora da faixa rosa, preservando
+    /// saturacao e luminosidade. Aplicado ao hex configurado da ferramenta:
+    /// uma cor rosa nas preferencias nao derruba a regra do grafico.
+    public static func dePinked(_ hex: UInt32) -> UInt32 {
+        guard isPinkHex(hex) else { return hex }
+        let color = hexToHSL(hex)
+        return hslHex(color.hue - 85, color.saturation, color.lightness)
+    }
+
     /// Paleta deterministica por nome de modelo com familias de matiz bem
     /// separadas entre si: pares proximos como dois verdes ou dois roxos
-    /// viravam colunas vizinhas quase iguais.
+    /// viravam colunas vizinhas quase iguais. Sem slots rosa: o rosa saia em
+    /// primeiro lugar sempre que um nome caia no slot (0.77).
     private static let modelHexes: [UInt32] = [
         0x2563EB, 0x0284C7, 0x0F766E, 0x16A34A, 0x65A30D, 0xCA8A04,
-        0xEA580C, 0xDC2626, 0xDB2777, 0xC026D3, 0x9333EA, 0x64748B
+        0xEA580C, 0xDC2626, 0xB45309, 0x7C3AED, 0x9333EA, 0x64748B
     ]
 
     /// Distancia minima em RGB entre vizinhos de exibicao.
@@ -114,7 +137,11 @@ public enum Palette {
             for hueStep in [0.0, 20.0, -20.0, 40.0, -40.0, 60.0, -60.0] {
                 let lightness = min(0.85, max(0.18, hsl.lightness + lightStep))
                 let saturation = min(0.9, max(0.35, hsl.saturation + lightStep * 0.25))
-                result.append(hslHex(hsl.hue + hueStep, saturation, lightness))
+                let candidate = hslHex(hsl.hue + hueStep, saturation, lightness)
+                // Rotacao curta de um vermelho ou laranja cai direto no
+                // magenta: variante rosa nao entra na paleta.
+                if isPinkHex(candidate) { continue }
+                result.append(candidate)
             }
         }
         return result
@@ -134,9 +161,10 @@ public enum Palette {
                 .drop { used.contains($0) }
                 .max { first, second in
                     nearestDistance(first, to: used) < nearestDistance(second, to: used)
-                } ?? modelHex(for: model)
-            result[model] = chosen
-            used.append(chosen)
+                } ?? dePinked(modelHex(for: model))
+            let safe = dePinked(chosen)
+            result[model] = safe
+            used.append(safe)
         }
         return result
     }
@@ -195,11 +223,12 @@ public enum Palette {
     }
 
     /// Hex configurado da ferramenta: colecao ativa do usuario ou padrao.
+    /// Rosa e trocado pelo mesmo tom fora da faixa proibida.
     private static func configuredHex(for tool: ToolID, settings: AppSettings) -> UInt32 {
         if let hex = settings.activeCollection.hexByTool[tool.rawValue], let value = UInt32(hex, radix: 16) {
-            return value
+            return dePinked(value)
         }
-        return tool.defaultHex
+        return dePinked(tool.defaultHex)
     }
 
     /// Variante de luminosidade do mesmo tom: fator positivo clareia
@@ -246,7 +275,13 @@ public enum Palette {
             var candidates: [UInt32] = []
             for hueStep in hueSteps {
                 let hueBase = hueStep == 0 ? base : rotatedHue(base, degrees: hueStep)
-                candidates += variantFactors.map { shadedVariant(hueBase, factor: $0) }
+                for factor in variantFactors {
+                    let candidate = shadedVariant(hueBase, factor: factor)
+                    // Indigo rodado 66 graus cai exatamente no magenta: era
+                    // dai que saia o "codex rosa" nas barras por ferramenta.
+                    if isPinkHex(candidate) { continue }
+                    candidates.append(candidate)
+                }
             }
             let candidate = used.isEmpty
                 ? base
@@ -255,8 +290,9 @@ public enum Palette {
                     .max { first, second in
                         nearestDistance(first, to: used) < nearestDistance(second, to: used)
                     } ?? base
-            hexes.append(candidate)
-            used.append(candidate)
+            let safe = dePinked(candidate)
+            hexes.append(safe)
+            used.append(safe)
         }
         return hexes
     }

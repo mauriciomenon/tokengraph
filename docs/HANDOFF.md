@@ -2,6 +2,14 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.78
+
+- Rosa/pink fora de TODA a paleta, em qualquer posicao: faixa de matiz 278 a 358 graus (magenta, rosa, rose) nao e gerada nem aceita. Vale para a tabela de modelos, para a escada de variantes do modelo e para as rotacoes de matiz das ferramentas (indigo rodado 66 graus caia exatamente no magenta, o "codex rosa").
+- Hex rosa guardado na colecao de cores passa por `Palette.dePinked` no desenho e por uma migracao unica em disco (`migratedNoPinkColors`): a paleta das preferencias mostra a mesma cor do grafico.
+- Chip do valor nas barras verticais nunca fica claro com texto branco: `chipColor` escurece por passos ate dar contraste (fim do "1.4M" ilegivel).
+- Troca de tipo do painel renomeia o titulo automatico junto (`ChartPanel.isAutoTitle`); titulo escrito pelo usuario nao muda.
+- Skills: lista paginada em 25 com "Exibir mais 25"; o grafico Skills por modelo usa o mapa canonico dos paineis de modelo (mesmo modelo, mesma cor).
+
 ## Rodada local 0.29
 
 - 0.29.0, build 20: correcoes de DST, corte de modelos, fontes Gemini/Qwen e edicoes durante bootstrap. Relatorio: [VALIDACAO_0.29.md](VALIDACAO_0.29.md).
@@ -76,6 +84,7 @@ API relevante: `heatmapContentDays`, `heatmapColumnHours`, `heatmapRowHours`, `h
 - Hover: RuleMark + cartão via `chartOverlay` (nunca annotation).
 - Linhas com interpolação linear; buracos viram 0 (sem diagonal falsa).
 - Modelos: cores neutras/theme.accent; sem nulos; corte 1%; limite 5–12 em Settings.
+- Cor nunca e rosa/magenta: `Palette.isPinkHex` (matiz 278 a 358) recusa o tom na tabela, na escada e nas rotacoes; `Palette.dePinked` corrige hex vindo de configuracao. Chip de valor sobre cor clara escurece ate o texto branco ficar legivel (`chipColor`).
 
 ## Ferramentas e Settings
 
