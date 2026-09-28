@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.87.0] - 2026-09-28
+
+### Corrigido
+
+- Heatmap: os degraus da escala tambem ganham contraste com o fundo do tema. Em temas de baixo contraste (Everforest) o primeiro degrau era mais escuro que o fundo, entao o dia com pouco uso se desenhava e mesmo assim parecia um buraco na grade. Agora cada degrau e afastado do fundo ate a diferenca minima de luminosidade, preservando o matiz, e a cobertura foi conferida: 372 celulas para 372 dias do periodo, uma por dia, sem excecao.
+
 ## [0.86.0] - 2026-09-28
 
 ### Corrigido

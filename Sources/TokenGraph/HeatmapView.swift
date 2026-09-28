@@ -25,7 +25,14 @@ struct HeatmapView: View {
         let usableWidth = max(160, effectiveWidth - labelWidth - 6)
         let maxColumns = max(8, Int(usableWidth / (HeatmapLayout.maxCell + HeatmapLayout.gap)))
         let grid = store.heatmapCells(range: range, tools: tools, maxColumns: maxColumns)
-        let steps = Palette.heatmapSteps(for: tools, mode: colorMode, settings: settings, scheme: colorScheme)
+        // Degraus da escala com contraste garantido contra o FUNDO do tema: nos
+        // temas de baixo contraste o primeiro degrau fica mais escuro que o
+        // fundo e o dia com pouco uso parecia um buraco na grade.
+        let steps = Self.visibleSteps(
+            Palette.heatmapSteps(for: tools, mode: colorMode, settings: settings, scheme: colorScheme),
+            background: settings.theme.background,
+            scheme: colorScheme
+        )
         // Quadrado sem uso: derivado do FUNDO do tema com contraste garantido.
         // O tom vazio puro se confundia com o fundo em varios temas e o periodo
         // parecia cheio de buracos.
@@ -263,5 +270,48 @@ extension HeatmapView {
             blue: channel(rgb.blueComponent),
             opacity: 1
         )
+    }
+}
+
+    /// Degraus da escala visiveis sobre o fundo do tema: cada tom e afastado do
+    /// fundo ate a diferenca minima de luminosidade, preservando o matiz.
+extension HeatmapView {
+    static func visibleSteps(_ steps: [Color], background: Color, scheme: ColorScheme) -> [Color] {
+        guard let base = NSColor(background).usingColorSpace(.sRGB) else { return steps }
+        func luminance(_ color: NSColor) -> Double {
+            func channel(_ value: Double) -> Double {
+                value <= 0.03928 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * channel(color.redComponent) + 0.7152 * channel(color.greenComponent)
+                + 0.0722 * channel(color.blueComponent)
+        }
+        let fundo = luminance(base)
+        return steps.map { step in
+            guard let rgb = NSColor(step).usingColorSpace(.sRGB) else { return step }
+            var red = rgb.redComponent
+            var green = rgb.greenComponent
+            var blue = rgb.blueComponent
+            var passos = 0
+            let cresce = scheme == .dark
+            func atual() -> Double {
+                luminance(NSColor(srgbRed: red, green: green, blue: blue, alpha: 1))
+            }
+            while passos < 14 {
+                let delta = atual() - fundo
+                if cresce ? delta >= 0.055 : delta <= -0.055 { break }
+                let fator = 0.12
+                if cresce {
+                    red += (1 - red) * fator
+                    green += (1 - green) * fator
+                    blue += (1 - blue) * fator
+                } else {
+                    red *= (1 - fator)
+                    green *= (1 - fator)
+                    blue *= (1 - fator)
+                }
+                passos += 1
+            }
+            return Color(.sRGB, red: red, green: green, blue: blue, opacity: 1)
+        }
     }
 }
