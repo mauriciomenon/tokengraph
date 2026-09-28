@@ -72,9 +72,14 @@ public enum SkillUsageLoader {
             // O mesmo tool_use reaparece embutido no historico de cada request
             // seguinte: sem dedup por id cada chamada conta centenas de vezes.
             var seen: Set<String> = []
-            try FileWalker.forEachJSONL(in: file) { line in
-                guard let data = line.data(using: .utf8),
-                      let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
+            // Ler so o comeco (rollouts chegam a GB; FileHandle com limite).
+            guard let handle = try? FileHandle(forReadingFrom: file) else { continue }
+            defer { try? handle.close() }
+            let data = (try? handle.read(upToCount: maxBytesPerFile)) ?? Data()
+            var lines = data.split(separator: 0x0A, omittingEmptySubsequences: true)
+            lines.removeAll { $0.count > 16 * 1024 * 1024 }
+            for line in lines {
+                guard let object = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] else { continue }
                 countSkillCalls(in: object, seen: &seen, into: &counts)
             }
         }
