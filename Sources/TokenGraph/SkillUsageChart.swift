@@ -3,8 +3,8 @@ import SwiftUI
 import TokenGraphCore
 
 /// Grafico de barras horizontais com a contagem de chamadas de cada skill.
-/// Cores por skill (paleta deterministica), tres variantes: puro, por
-/// ferramenta (prefixo) e por modelo.
+/// Mesmo estilo do painel Barras por modelo: capsula 7pt com degradê
+/// Palette.modelGradient, nome e valor na mesma linha, tooltip com detalhe.
 struct SkillUsageChart: View {
     var store: UsageStore
     var panel: ChartPanel
@@ -32,16 +32,48 @@ struct SkillUsageChart: View {
         let stats = aggregatedStats(events)
         return Group {
             if stats.isEmpty {
-                Text("Nenhuma invocação de skill encontrada nos rollouts do zcode.")
+                Text("Nenhuma invocação de skill encontrada no banco do zcode.")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 240, alignment: .leading)
             } else {
-                let hexes = Palette.distinctHexes(for: stats.map(\.name))
-                let maxCalls = stats.map(\.calls).max() ?? 1
+                let hexes = Self.demotePinkFromTop(
+                    Palette.distinctHexes(for: stats.map(\.name)),
+                    names: stats.map(\.name)
+                )
+                let reference = max(stats.first?.calls ?? 0, 1)
                 ScrollView(.vertical, showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 4) {
                         ForEach(stats) { stat in
-                            barRow(stat: stat, maxCalls: maxCalls, hex: hexes[stat.name] ?? Palette.fallbackModelHex)
+                            let hex = hexes[stat.name] ?? Palette.fallbackModelHex
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Text(stat.name)
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                    Spacer(minLength: 12)
+                                    Text("\(stat.calls) \(stat.calls == 1 ? "chamada" : "chamadas")")
+                                        .monospacedDigit()
+                                        .lineLimit(1)
+                                        .fixedSize(horizontal: true, vertical: false)
+                                }
+                                .font(.caption)
+                                GeometryReader { geo in
+                                    // Capsula relativa a maior skill, igual ao
+                                    // Barras por modelo.
+                                    let fraction = Double(stat.calls) / Double(reference)
+                                    Capsule().fill(Color(hex: hex).opacity(0.12))
+                                    Capsule().fill(
+                                        Palette.modelGradient(
+                                            hex: hex,
+                                            from: .trailing,
+                                            to: .leading
+                                        )
+                                    )
+                                    .frame(width: geo.size.width * min(1, max(0, fraction)))
+                                }
+                                .frame(height: 7)
+                            }
+                            .help("\(stat.name): \(stat.calls) invocações")
                         }
                     }
                     .padding(.vertical, 4)
@@ -50,7 +82,7 @@ struct SkillUsageChart: View {
         }
     }
 
-    /// Garante que as 3 primeiras entradas nao recebam tom rosa/pink.
+    /// As 3 primeiras posicoes NUNCA recebem rosa/pink.
     static func demotePinkFromTop(
         _ hexes: [String: UInt32], names: [String]
     ) -> [String: UInt32] {
@@ -63,15 +95,13 @@ struct SkillUsageChart: View {
         }
         for name in names.prefix(3) {
             guard let hex = result[name], isPink(hex) else { continue }
-            // Procurar a primeira cor nao-rosa fora do topo para trocar
-            if let swapIndex = names.dropFirst(3).first(where: { candidate in
+            if let swapName = names.dropFirst(3).first(where: { candidate in
                 guard let candidateHex = result[candidate], !isPink(candidateHex) else { return false }
                 return true
-            }), let swapHex = result[swapIndex] {
+            }), let swapHex = result[swapName] {
                 result[name] = swapHex
-                result[swapIndex] = hex
+                result[swapName] = hex
             } else {
-                // Sem candidato: forcar um azul/verde deterministico
                 result[name] = 0x2563EB
             }
         }
@@ -83,35 +113,6 @@ struct SkillUsageChart: View {
         case .skillByTool: return SkillUsageLoader.statsByTool(events)
         case .skillByModel: return SkillUsageLoader.statsByModel(events)
         default: return SkillUsageLoader.statsBySkill(events)
-        }
-    }
-
-    private func barRow(stat: SkillUsageLoader.SkillStat, maxCalls: Int, hex: UInt32) -> some View {
-        HStack(spacing: 12) {
-            Text(stat.name)
-                .font(.caption)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .frame(width: 220, alignment: .leading)
-            GeometryReader { geo in
-                let reference = Double(max(maxCalls, 1))
-                let fraction = Double(stat.calls) / reference
-                Capsule()
-                    .fill(Color(hex: hex).opacity(0.15))
-                Capsule()
-                    .fill(
-                        LinearGradient(
-                            colors: [Color(hex: hex), Color(hex: hex).opacity(0.6)],
-                            startPoint: .leading, endPoint: .trailing
-                        )
-                    )
-                    .frame(width: geo.size.width * min(1, fraction))
-            }
-            .frame(height: 14)
-            Text("\(stat.calls)")
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
-                .frame(width: 50, alignment: .trailing)
         }
     }
 }
