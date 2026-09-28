@@ -64,6 +64,9 @@ private struct SkillCache: Codable {
     }
 
 public enum SkillUsageLoader {
+    /// Limite de bytes lidos por arquivo de rollout (protecao contra GB).
+    private static let maxBytesPerFile: Int = 5 * 1024 * 1024
+
     public struct SkillStat: Identifiable, Sendable, Equatable {
         public var name: String
         public var calls: Int
@@ -152,68 +155,39 @@ public enum SkillUsageLoader {
     }
 
     /// Le um arquivo de rollout e extrai eventos de skill com modelo.
+    /// Cada linha e um par request/response; os skill calls estao em
+    /// response.toolCalls com name "Skill" e o nome da skill em args.
     private static func parseFile(_ file: URL) throws -> [SkillEvent] {
         guard let handle = try? FileHandle(forReadingFrom: file) else { return [] }
         defer { try? handle.close() }
-        // Ler o arquivo em chunks de 10 MB para nao estourar memoria.
-        let chunkSize = 10 * 1024 * 1024
+        let data = (try? handle.read(upToCount: maxBytesPerFile)) ?? Data()
         var events: [SkillEvent] = []
         var seen = Set<String>()
-        while let data = try? handle.read(upToCount: chunkSize), !data.isEmpty {
-            var lines = data.split(separator: 0x0A, omittingEmptySubsequences: true)
-            lines.removeAll { $0.count > 16 * 1024 * 1024 }
-            for line in lines {
-                guard let object = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] else { continue }
-                extractSkillEvents(from: object, seen: &seen, into: &events)
+        let lines = data.split(separator: 0x0A, omittingEmptySubsequences: true)
+        for line in lines where line.contains(Data("Skill".utf8)) {
+            guard line.count < 16 * 1024 * 1024,
+                  let object = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] else { continue }
+            let modelName = ((object["model"] as? [String: Any])?["modelId"] as? String) ?? ""
+            let timestamp = (object["completedAt"] as? Double) ?? 0
+            let date = timestamp > 0 ? Date(timeIntervalSince1970: timestamp / 1000) : Date()
+            guard let response = object["response"] as? [String: Any],
+                  let toolCalls = response["toolCalls"] as? [[String: Any]] else { continue }
+            for call in toolCalls where (call["name"] as? String) == "Skill" {
+                let callID = call["id"] as? String ?? UUID().uuidString
+                guard seen.insert(callID).inserted else { continue }
+                let args = (call["args"] as? [String: Any])
+                    ?? (call["input"] as? [String: Any])
+                    ?? (call["arguments"] as? [String: Any])
+                    ?? [:]
+                let skillName = (args["skill"] ?? args["command"] ?? args["name"]) as? String ?? ""
+                let trimmed = skillName.trimmingCharacters(in: .whitespaces)
+                if !trimmed.isEmpty {
+                    events.append(SkillEvent(
+                        skill: trimmed, model: Aggregation.normalizedModel(modelName), date: date))
+                }
             }
         }
         return events
-    }
-
-    /// Extrai eventos de skill de um par request/response do rollout.
-    private static func extractSkillEvents(
-        from object: [String: Any], seen: inout Set<String>, into events: inout [SkillEvent]
-    ) {
-        guard let modelDict = object["model"] as? [String: Any],
-              let modelName = modelDict["modelId"] as? String else { return }
-        let timestamp = (object["completedAt"] as? Double) ?? 0
-        let date = timestamp > 0 ? Date(timeIntervalSince1970: timestamp / 1000) : Date()
-        guard let response = object["response"] as? [String: Any] else { return }
-        walkContent(response, model: modelName, date: date, seen: &seen, into: &events)
-    }
-
-    private static func walkContent(
-        _ content: Any, model: String, date: Date,
-        seen: inout Set<String>, into events: inout [SkillEvent]
-    ) {
-        switch content {
-        case let dict as [String: Any]:
-            if dict["type"] as? String == "tool_use",
-               dict["name"] as? String == "Skill",
-               let input = dict["input"] as? [String: Any] {
-                let callID = dict["id"] as? String ?? UUID().uuidString
-                if seen.insert(callID).inserted {
-                    let name = (input["skill"] ?? input["command"] ?? input["name"]) as? String ?? ""
-                    let trimmed = name.trimmingCharacters(in: .whitespaces)
-                    if !trimmed.isEmpty {
-                        events.append(SkillEvent(skill: trimmed, model: modelName(normalized: model), date: date))
-                    }
-                }
-            }
-            for value in dict.values {
-                walkContent(value, model: model, date: date, seen: &seen, into: &events)
-            }
-        case let array as [Any]:
-            for item in array {
-                walkContent(item, model: model, date: date, seen: &seen, into: &events)
-            }
-        default:
-            break
-        }
-    }
-
-    private static func modelName(normalized raw: String) -> String {
-        Aggregation.normalizedModel(raw)
     }
 
     // MARK: - Agregacoes para os graficos
