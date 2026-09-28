@@ -55,9 +55,12 @@ struct HeatmapView: View {
         )
         let totals = store.totals(range: range, tools: tools)
         let info = store.insights(range: range, tools: tools)
-        // Largura reservada para a caixa de insights, quando ela aparece.
-        let legendReserve: CGFloat = isExport
-            || (info.topModels.isEmpty && info.recentModels.isEmpty) ? 0 : 250
+        // A legenda fica FORA da grade. Se sobrar largura a direita (caso da
+        // visao por hora, com poucas colunas), ela vai para o lado; senao vai
+        // abaixo da grade. Nunca por cima dos quadrados.
+        let larguraGrade = CGFloat(grid.columns) * (cellSide + gap) + labelWidth
+        let temLegenda = !info.topModels.isEmpty || !info.recentModels.isEmpty
+        let legendaAoLado = !isExport && temLegenda && (usableWidth - larguraGrade) >= 260
         // Grade como valor local: reusada com ScrollView na tela e solta no
         // export (o ImageRenderer nao laid-outiza ScrollView).
         let gridBody = VStack(alignment: .leading, spacing: 12) {
@@ -150,10 +153,16 @@ struct HeatmapView: View {
                         gridBody
                         heatmapModelsOverlay(info)
                     }
+                } else if legendaAoLado {
+                    HStack(alignment: .top, spacing: 20) {
+                        ScrollView(.horizontal, showsIndicators: false) { gridBody }
+                        heatmapModelsOverlay(info)
+                    }
                 } else {
-                    ScrollView(.horizontal, showsIndicators: false) { gridBody }
-                        .overlay(alignment: .topTrailing) { heatmapModelsOverlay(info) }
-                        .padding(.trailing, legendReserve)
+                    VStack(alignment: .leading, spacing: 12) {
+                        ScrollView(.horizontal, showsIndicators: false) { gridBody }
+                        heatmapModelsOverlay(info)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

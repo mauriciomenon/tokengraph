@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.96.0] - 2026-09-28
+
+### Corrigido
+
+- Legenda do heatmap fora da grade: quando sobra largura a direita (visao por hora, poucas colunas) ela vai para o lado, e quando nao sobra vai abaixo da grade. Nunca mais por cima dos quadrados, e a grade mantem a largura natural.
+
 ## [0.95.0] - 2026-09-28
 
 ### Corrigido
