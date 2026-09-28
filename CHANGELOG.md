@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.94.0] - 2026-09-28
+
+### Corrigido
+
+- Heatmap: a borda e desenhada em TODOS os quadrados, inclusive os fora do periodo, e e ela que desenha a grade. O preenchimento fica so nos dias com uso, com a escala de cor indicando quanto; dia sem uso aparece com a borda e nada dentro, nunca como buraco.
+
 ## [0.93.0] - 2026-09-28
 
 ### Corrigido

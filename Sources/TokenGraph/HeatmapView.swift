@@ -102,14 +102,12 @@ struct HeatmapView: View {
                         // Dia sem uso fica so com a ENVOLTORIA do quadrado (sem
                         // pintura, como pedido) e quem tem uso recebe o degrau da
                         // escala: e a cor que separa "pouco uso" de "nenhum uso".
+                        // Borda em TODO quadrado (inclusive fora do periodo):
+                        // e a borda que desenha a grade. A cor de preenchimento
+                        // e que diz se houve uso e quanto — dia sem uso fica so
+                        // com a borda.
                         let shape = Path(roundedRect: rect, cornerRadius: 2)
-                        if item.tokens < 0 {
-                            continue
-                        }
-                        if item.tokens == 0 {
-                            context.stroke(
-                                shape, with: .color(outline), lineWidth: outlineWidth)
-                        } else {
+                        if item.tokens > 0 {
                             context.fill(
                                 shape,
                                 with: .color(
@@ -118,6 +116,7 @@ struct HeatmapView: View {
                                         empty: empty))
                             )
                         }
+                        context.stroke(shape, with: .color(outline), lineWidth: outlineWidth)
                     }
                 }
                 .frame(width: CGFloat(grid.columns) * (cellSide + gap), height: canvasHeight)
