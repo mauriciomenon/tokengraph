@@ -64,6 +64,11 @@ public final class UsageStore {
                 updateCustomRoots()
                 pendingDetectionRefresh = true
             }
+            // Toda mudanca de preferencia vai para o disco (com debounce, porque
+            // sliders e digitacao disparam varias mudancas seguidas). Antes o
+            // didSet nao gravava: o que a janela de Settings mudava se perdia ao
+            // fechar o app.
+            saveSettingsDebounced()
         }
     }
     public var redrawToken = UUID()
@@ -198,6 +203,27 @@ public final class UsageStore {
             try? await Task.sleep(for: .milliseconds(350))
             isRedrawing = false
         }
+    }
+
+    /// Grava as preferencias com debounce curto; o flush fecha o que ficou
+    /// pendente quando o app sai de cena.
+    @ObservationIgnored private var settingsSaveTask: Task<Void, Never>?
+
+    func saveSettingsDebounced() {
+        guard persistSettings else { return }
+        settingsSaveTask?.cancel()
+        settingsSaveTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            self?.saveSettings()
+        }
+    }
+
+    /// Grava agora as preferencias pendentes.
+    public func flushSettings() {
+        settingsSaveTask?.cancel()
+        settingsSaveTask = nil
+        saveSettings()
     }
 
     public func saveSettings() {

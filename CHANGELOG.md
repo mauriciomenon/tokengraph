@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.98.0] - 2026-09-28
+
+### Corrigido
+
+- Preferencias passam a ser gravadas. O observador de `settings` nao escrevia em disco: o que era mudado na janela de Settings (tema, ordenacao, padroes dos paineis, colecao de cores, tempo de atualizacao automatica, limites de modelos) ficava so na memoria e se perdia ao fechar o app. Agora toda mudanca grava com debounce curto e o app fecha o que estiver pendente ao sair de cena, junto do layout dos paineis.
+
 ## [0.97.0] - 2026-09-28
 
 ### Corrigido

@@ -126,7 +126,10 @@ public struct ContentView: View {
         .onChange(of: scenePhase) { _, phase in
             // Grava o layout pendente antes de a janela perder o primeiro plano,
             // para o debounce nao perder a ultima edicao ao encerrar.
-            if phase != .active { store.flushPanelLayout() }
+            if phase != .active {
+                store.flushPanelLayout()
+                store.flushSettings()
+            }
         }
         .sheet(isPresented: $store.showingAbout) {
             AboutView()
