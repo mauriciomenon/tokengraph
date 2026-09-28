@@ -54,7 +54,9 @@ struct StoreIntegrityTests {
         let settings = AppSettings(
             defaultColorMode: .fire, defaultBestFit: true, defaultChartKind: .models, hideZeroTools: false)
         let store = UsageStore(settings: settings, installedTools: [.codex])
-        #expect(store.panels.map(\.kind) == ChartKind.allCases)
+        // Abrir todos semeia na ordem de organizacao (principais primeiro,
+        // linha no fim), nao na ordem de declaracao do enum.
+        #expect(store.panels.map(\.kind) == ChartKind.defaultOrganizationOrder)
         #expect(store.panels.allSatisfy { $0.colorMode == .fire && $0.bestFit && !$0.hideZeroTools })
         store.setToolsOnAllPanels([])
         let existing = store.panels

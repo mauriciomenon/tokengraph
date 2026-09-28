@@ -3,6 +3,17 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.83.0] - 2026-09-28
+
+### Adicionado
+
+- Menu Grafico: "Organizar paineis" reordena os paineis na ordem de organizacao (heatmap, barras verticais por ferramenta e por modelo, barras por modelo, skills, empilhamento e, por menor importancia, linha no fim; acumulado e barras por ferramenta entram no fim por nao terem sido citados) e "Abrir graficos principais" garante os quatro principais abertos, criando os que faltam. A ordem canonica cobre os 13 tipos implementados e tambem e usada ao abrir todos e no menu Reabrir painel.
+- Settings: secao "Ordem dos graficos" com subir e descer por tipo e restaurar padrao. A ordem personalizada e persistida entre sessoes; vazia vale a ordem padrao e a lista em vigor nunca deixa um tipo de fora.
+
+### Alterado
+
+- Skills: paginacao de 15 por pagina (era 25), nas tres variantes.
+
 ## [0.82.0] - 2026-09-28
 
 ### Corrigido

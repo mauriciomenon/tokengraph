@@ -42,12 +42,18 @@ struct TokenGraphApp: App {
                 Button("Nova skills por modelo") { store.addPanelOnce(kind: .skillByModel) }
                 Button("Novo empilhamento por modelo") { store.addPanel(kind: .stackedModels) }
                 Divider()
+                Button("Organizar paineis") { store.organizePanels() }
+                    .disabled(store.panels.isEmpty)
+                    .help("Reordena os paineis: heatmap, verticais, barras por modelo, skills, empilhamento e linha no fim")
+                Button("Abrir graficos principais") { store.openMainPanels() }
+                    .help("Heatmap, barras verticais por ferramenta e por modelo e barras por modelo")
+                Divider()
                 Button("Recolher todos os paineis") { store.setPanelsCollapsed(true) }
                     .disabled(store.panels.isEmpty)
                 Button("Expandir todos os paineis") { store.setPanelsCollapsed(false) }
                     .disabled(store.panels.isEmpty)
                 Menu("Reabrir painel") {
-                    ForEach(store.closedPanels) { panel in
+                    ForEach(store.closedPanelsInOrganizationOrder) { panel in
                         Button(panel.title) { store.reopenPanel(panel.id) }
                     }
                 }

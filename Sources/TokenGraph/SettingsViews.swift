@@ -143,6 +143,45 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            Section("Ordem dos gráficos") {
+                ForEach(Array(store.organizationOrder.enumerated()), id: \.element) { index, kind in
+                    HStack(spacing: 8) {
+                        Text("\(index + 1).")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            .frame(width: 22, alignment: .trailing)
+                        Text(kind.title)
+                        Spacer(minLength: 8)
+                        Button {
+                            store.movePanelKind(kind, up: true)
+                        } label: {
+                            Image(systemName: "arrow.up")
+                        }
+                        .buttonStyle(.borderless)
+                        .disabled(index == 0)
+                        .help("Subir")
+                        Button {
+                            store.movePanelKind(kind, up: false)
+                        } label: {
+                            Image(systemName: "arrow.down")
+                        }
+                        .buttonStyle(.borderless)
+                        .disabled(index == store.organizationOrder.count - 1)
+                        .help("Descer")
+                    }
+                }
+                Button("Restaurar ordem padrão") {
+                    store.setCustomPanelOrder([])
+                }
+                .disabled(store.settings.customPanelOrder.isEmpty)
+                Text(
+                    """
+                        Ordem usada por Organizar paineis e Abrir graficos principais, no menu Grafico.                         Vazia vale a ordem padrao; a lista salva persiste entre sessoes e nunca deixa um                         tipo de grafico de fora.
+                        """
+                )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Section("Gráfico de modelos") {
                 Stepper(
                     "Modelos visiveis: \(store.settings.modelBarLimit)", value: $store.settings.modelBarLimit,

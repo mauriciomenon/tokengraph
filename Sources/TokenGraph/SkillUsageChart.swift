@@ -4,7 +4,7 @@ import TokenGraphCore
 
 /// Grafico de barras horizontais com a contagem de chamadas de cada skill.
 /// Mesmo estilo do Barras por modelo: capsula 7pt, modelGradient, tooltip.
-/// Paginado em 25 itens com botao "Exibir mais 25".
+/// Paginado em 15 itens com botao "Exibir mais 15".
 struct SkillUsageChart: View {
     var store: UsageStore
     var panel: ChartPanel
@@ -12,9 +12,9 @@ struct SkillUsageChart: View {
     /// PNG: sem ScrollView (o ImageRenderer nao renderiza) e sem espera pela
     /// carga assincrona; a lista sai inteira, com a altura do proprio conteudo.
     var isExport = false
-    @State private var visibleCount = 25
+    @State private var visibleCount = 15
 
-    private let pageSize = 25
+    private let pageSize = 15
 
     /// Passo vertical de uma linha da lista (rotulo + capsula + espaco).
     private static let rowPitch: CGFloat = 31

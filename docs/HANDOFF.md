@@ -2,6 +2,12 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.83
+
+- `ChartKind.defaultOrganizationOrder` cobre TODOS os tipos (heatmap, toolsVertical, modelsVertical, models, tres skills, dois empilhamentos, line, modelLines, cumulative, bar). `ChartKind.mainPanels` = os quatro primeiros. Abrir todos (`ChartPanel.defaultLayout`) segue essa ordem.
+- `UsageStore.organizationOrder` usa `settings.customPanelOrder` (Settings, persistido) completada com o que faltar; `organizePanels`, `openMainPanels`, `setCustomPanelOrder`, `movePanelKind` e `closedPanelsInOrganizationOrder` (menu Reabrir) moram em `UsageStoreOrganization.swift`.
+- Skills: 15 por pagina nas tres variantes (`SkillUsageChart.pageSize`).
+
 ## Rodada local 0.82
 
 - Painel de skills sem altura minima fixa: `ChartKind.isSkills` dispensa os 320 pt do PanelCard e `SkillUsageChart` dimensiona a lista por conteudo (passo 31 pt por linha, piso 120, teto 420; acima do teto rola).

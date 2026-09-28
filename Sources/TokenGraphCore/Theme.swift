@@ -258,6 +258,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// Migracao unica da 0.78: rosa/magenta sai das colecoes salvas, para a
     /// paleta das preferencias bater com a cor desenhada nos graficos.
     public var migratedNoPinkColors: Bool
+    /// Ordem personalizada dos graficos na organizacao automatica (rawValue
+    /// de ChartKind). Vazio = ordem padrao.
+    public var customPanelOrder: [String]
 
     public init(
         theme: AppTheme = .system,
@@ -285,7 +288,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         customPeriodTo: Date? = nil,
         customSources: [CustomSource] = [],
         migratedVerticalLog: Bool = false,
-        migratedNoPinkColors: Bool = false
+        migratedNoPinkColors: Bool = false,
+        customPanelOrder: [String] = []
     ) {
         self.theme = theme
         self.collections = collections.isEmpty ? [ColorCollection.factoryDefaults()] : collections
@@ -317,6 +321,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.customSources = customSources
         self.migratedVerticalLog = migratedVerticalLog
         self.migratedNoPinkColors = migratedNoPinkColors
+        self.customPanelOrder = customPanelOrder
         if !self.collections.contains(where: { $0.id == self.activeCollectionID }) {
             self.activeCollectionID = self.collections[0].id
         }
@@ -366,6 +371,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         customSources = try container.decodeIfPresent([CustomSource].self, forKey: .customSources) ?? []
         migratedVerticalLog = try container.decodeIfPresent(Bool.self, forKey: .migratedVerticalLog) ?? false
         migratedNoPinkColors = try container.decodeIfPresent(Bool.self, forKey: .migratedNoPinkColors) ?? false
+        customPanelOrder = try container.decodeIfPresent([String].self, forKey: .customPanelOrder) ?? []
         if !collections.contains(where: { $0.id == activeCollectionID }) {
             activeCollectionID = collections[0].id
         }

@@ -92,6 +92,21 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         }
     }
 
+    /// Ordem padrao de organizacao dos paineis: os principais primeiro, linha
+    /// no fim (menor importancia) e, depois dela, os tipos que ficaram fora da
+    /// descricao do usuario. Nenhum tipo implementado pode faltar nesta lista.
+    public static let defaultOrganizationOrder: [ChartKind] = [
+        .heatmap, .toolsVertical, .modelsVertical, .models,
+        .skillUsage, .skillByTool, .skillByModel,
+        .stackedTools, .stackedModels,
+        .line, .modelLines,
+        .cumulative, .bar,
+    ]
+
+    /// Graficos principais: o conjunto que a acao "Abrir graficos principais"
+    /// garante aberto (ate barras por modelo).
+    public static let mainPanels: [ChartKind] = [.heatmap, .toolsVertical, .modelsVertical, .models]
+
     /// Graficos de skills: medem o proprio conteudo e nao usam as guardas de
     /// altura dos graficos de serie.
     public var isSkills: Bool {

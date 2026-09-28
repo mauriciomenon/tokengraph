@@ -396,7 +396,9 @@ public extension Array where Element == ToolStatus {
 public extension ChartPanel {
     static func defaultLayout(available: Set<ToolID>, settings: AppSettings = AppSettings()) -> [ChartPanel] {
         let present = available.isEmpty ? Set(ToolID.allCases) : available
-        return ChartKind.allCases.map { kind in
+        // Abrir todos segue a ordem de organizacao (principais primeiro, linha
+        // no fim), nao a ordem de declaracao do enum.
+        return ChartKind.defaultOrganizationOrder.map { kind in
             ChartPanel(
                 title: kind.defaultPanelTitle,
                 kind: kind,
