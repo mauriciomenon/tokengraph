@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.81.0] - 2026-09-28
+
+### Corrigido
+
+- Heatmap: dia sem uso deixa de abrir buraco na grade. O quadrado continua existindo, com o tom vazio do tema e um fio de contorno neutro; antes ele saia praticamente da cor do fundo e o periodo parecia cortado em blocos. As celulas de preenchimento das pontas (fora do periodo) seguem discretas.
+
 ## [0.80.0] - 2026-09-28
 
 ### Corrigido

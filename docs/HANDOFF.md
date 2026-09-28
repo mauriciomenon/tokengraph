@@ -2,6 +2,10 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.81
+
+- Heatmap: dia sem uso e desenhado (cor vazia do tema a 55% + fio `secondary` a 28%); o preenchimento das pontas fora do periodo continua em 22% sem fio. Motivo: a cor vazia pura ficava igual ao fundo e o periodo parecia picotado.
+
 ## Rodada local 0.80
 
 - Titulo de painel: `normalizePanelTitles` roda na carga E em `flushPanelLayout`, antes de gravar. Estado do print reproduzido no settings real (skillByTool com titulo "Skills por chamada"), reinjetado, app reaberto e conferido: sai "Skills por ferramenta".

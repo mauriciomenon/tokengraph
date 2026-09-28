@@ -77,15 +77,30 @@ struct HeatmapView: View {
                         let columnX = CGFloat(item.weekIndex) * (cellSide + gap)
                         let rowY = CGFloat(item.rowIndex) * (cellSide + gap)
                         let rect = CGRect(x: columnX, y: rowY, width: cellSide, height: cellSide)
+                        // Dia sem uso continua sendo um quadrado: so fica
+                        // neutro (cor vazia do tema + fio de contorno), para a
+                        // grade nao abrir buracos no meio do periodo. Fora do
+                        // periodo (preenchimento das pontas) segue quase
+                        // invisivel.
                         let color: Color
+                        let outline: Color?
                         if item.tokens < 0 {
                             color = empty.opacity(0.22)
+                            outline = nil
+                        } else if item.tokens == 0 {
+                            color = empty.opacity(0.55)
+                            outline = Color.secondary.opacity(0.28)
                         } else {
                             color = Palette.fill(
                                 tokens: item.tokens, maxTokens: grid.max, steps: steps, empty: empty
                             )
+                            outline = nil
                         }
-                        context.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(color))
+                        let shape = Path(roundedRect: rect, cornerRadius: 2)
+                        context.fill(shape, with: .color(color))
+                        if let outline {
+                            context.stroke(shape, with: .color(outline), lineWidth: 1)
+                        }
                     }
                 }
                 .frame(width: CGFloat(grid.columns) * (cellSide + gap), height: canvasHeight)
