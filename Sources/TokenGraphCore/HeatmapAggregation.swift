@@ -202,6 +202,9 @@ public enum HeatmapLayout {
     public static let minCell = 8.0
     /// Tamanho fixo de exibição: nunca muda entre semana/mês/ano.
     public static let maxCell = 24.0
+    /// Teto de leitura quando sobra largura com poucas colunas: o quadrado
+    /// cresce para aproveitar a area em vez de deixar vazio ao lado.
+    public static let maxCellReadable = 40.0
     public static let gap = 3.0
     public static let labelWidth = 28.0
 
@@ -209,7 +212,8 @@ public enum HeatmapLayout {
         availableWidth: Double,
         availableHeight: Double,
         columns: Int,
-        rows: Int
+        rows: Int,
+        maxCell: Double = HeatmapLayout.maxCell
     ) -> (width: Double, height: Double) {
         let cols = Double(max(columns, 1))
         let natural = availableWidth / cols - gap

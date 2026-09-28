@@ -40,11 +40,14 @@ struct HeatmapView: View {
             ? Palette.heatmapSteps(for: tools, mode: colorMode, settings: settings, scheme: colorScheme)
             : themePalette.steps
         let empty = themePalette.empty
+        // Aproveita a largura: com poucas colunas o quadrado cresce ate o teto
+        // de leitura (HeatmapLayout.maxCellReadable) em vez de deixar vazio.
         let cell = HeatmapLayout.cell(
             availableWidth: Double(usableWidth),
             availableHeight: 0,
             columns: grid.columns,
-            rows: grid.rows
+            rows: grid.rows,
+            maxCell: HeatmapLayout.maxCellReadable
         )
         let cellSide = CGFloat(cell.width)
         let canvasHeight = CGFloat(HeatmapLayout.canvasHeight(rows: grid.rows, cell: cell.width))
@@ -157,8 +160,13 @@ struct HeatmapView: View {
                         heatmapModelsOverlay(info)
                     }
                 } else {
-                    ScrollView(.horizontal, showsIndicators: false) { gridBody }
-                        .overlay(alignment: .topTrailing) { heatmapModelsOverlay(info) }
+                    // Legenda logo ao lado da grade, nao no canto do painel: o
+                    // vazio fica na sobra e nao entre a grade e a legenda.
+                    HStack(alignment: .top, spacing: 20) {
+                        ScrollView(.horizontal, showsIndicators: false) { gridBody }
+                        heatmapModelsOverlay(info)
+                        Spacer(minLength: 0)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

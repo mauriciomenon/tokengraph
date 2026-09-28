@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.102.0] - 2026-09-28
+
+### Corrigido
+
+- Heatmap aproveita a area: com poucas colunas o quadrado cresce ate 40 pt (era travado em 24) para nao sobrar vazio ao lado da grade, e a legenda fica logo ao lado da grade em vez de no canto do painel. Celulas menores que 24 pt continuam iguais.
+
 ## [0.101.0] - 2026-09-28
 
 ### Corrigido
