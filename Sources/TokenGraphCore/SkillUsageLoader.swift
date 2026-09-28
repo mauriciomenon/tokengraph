@@ -47,6 +47,11 @@ public enum SkillUsageLoader {
             .joined(separator: "|")
     }
 
+    /// Limite de bytes lidos por arquivo de rollout: alguns chegam a GB e
+    /// a leitura completa travaria a UI; skills aparecem no inicio das
+    /// trocas, 5 MB por arquivo captura o essencial com marge.
+    private static let maxBytesPerFile: Int = 5 * 1024 * 1024
+
     public static func load(
         root: URL = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".zcode/cli/rollout")

@@ -259,6 +259,12 @@ open TokenGraph.app
 - Menu Grafico: "Novo empilhamento por ferramenta/modelo".
 - Relatorio: [VALIDACAO_0.75.md](VALIDACAO_0.75.md).
 
+## Skills chart: assincrono e com limite 0.76 (b92)
+
+- CAUSA do painel vazio: rollouts do zcode tem ARQUIVOS DE 9.3 GB e 7 GB; o loader original leia arquivo inteiro com forEachJSONL e o chart chamava sincronamente no body — main thread travava por minutos e o try? escondia o problema.
+- FIX: leitura com FileHandle.read(upToCount: 5MB) por arquivo (skills aparecem no inicio das trocas; 5 MB captura o essencial); chart usa @State + .task para carregar em background; cachedStats() para o export (ImageRenderer nao roda .task). ProgressView enquanto carrega.
+- 340 testes, lint 0 novas, b92 instalada.
+
 ## Auditoria externa aplicada 0.76 (b90)
 
 - Fix 1 (COLISAO EXPORT): batch export com duas linhas do mesmo tipo no mesmo segundo sobrescrevia o primeiro arquivo. Agora suffixo sequencial (-2, -3...) quando o nome repete; filter com efeito colateral removido (loop for explicito).
