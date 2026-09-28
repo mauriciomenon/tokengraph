@@ -47,6 +47,9 @@ public enum SkillUsageLoader {
     }
 
     private struct SkillCache: Codable {
+        /// Versao da regra de leitura: mudou a validacao, o cache antigo e
+        /// descartado (2 = nomes com glob fora).
+        var regra: Int?
         /// Stamps por fonte (id da fonte -> tamanho/mtime do banco). Opcional
         /// para o cache antigo (uma fonte so) decodificar sem quebrar.
         var stamps: [String: StampEntry]?
@@ -218,6 +221,9 @@ public enum SkillUsageLoader {
     /// outras.
     public static func load() throws -> [SkillEvent] {
         var cache = loadCache()
+        if cache.regra != 2 {
+            cache = SkillCache(regra: 2, stamps: [:], stamp: nil, events: [])
+        }
         if cache.stamps == nil { cache.stamps = [:] }
         var changed = false
         let sources = sources()
@@ -316,7 +322,8 @@ public enum SkillUsageLoader {
             for file in files {
                 try FileWalker.forEachJSONL(in: file) { line in
                     guard line.contains("SKILL.md"), line.contains("skills/") else { return }
-                    guard let name = skillPath(line), !name.isEmpty else { return }
+                    guard let name = skillPath(line), !name.isEmpty,
+                          validSkillName(name) else { return }
                     guard let stamp = jsonlStamp(line) else { return }
                     let chave = "\(source.id)|\(name)|\(stamp)"
                     guard vistos.insert(chave).inserted else { return }
@@ -373,7 +380,7 @@ public enum SkillUsageLoader {
         var events: [SkillEvent] = []
         for row in rows {
             let name = skillName(row: row)
-            guard !name.isEmpty else { continue }
+            guard !name.isEmpty, validSkillName(name) else { continue }
             // Sem modelo conhecido fica vazio: rotulo inventado ("?") nao vai
             // para o grafico de modelos.
             let model = Aggregation.normalizedModel(row["model_id"] ?? "")
@@ -386,7 +393,7 @@ public enum SkillUsageLoader {
     /// Nome da skill: coluna direta, JSON do Devin (rawInput.skill), comando do
     /// Codex que le skills/<nome>/SKILL.md ou tool_calls do hermes (skill_view).
     private static func skillName(row: [String: String]) -> String {
-        if let name = row["skill_name"], !name.isEmpty { return name }
+        if let name = row["skill_name"], !name.isEmpty, validSkillName(name) { return name }
         guard let payload = row["payload"] else { return "" }
         if let name = skillPath(payload) { return name }
         let json = (try? JSONSerialization.jsonObject(with: Data(payload.utf8))) ?? nil
@@ -415,13 +422,22 @@ public enum SkillUsageLoader {
         return ""
     }
 
+    /// Nome de skill aceito: precisa de pelo menos dois caracteres
+    /// alfanumericos e nao pode ser glob. O Hermes registra `skill_view` com
+    /// argumento curinga ("*"), que aparecia como skill chamada "*" no grafico.
+    static func validSkillName(_ name: String) -> Bool {
+        let letras = name.filter { $0.isLetter || $0.isNumber }
+        guard letras.count >= 2 else { return false }
+        return !name.contains("*") && !name.contains("?") && !name.contains("[")
+    }
+
     /// Nome da skill num caminho .../skills/<nome>/SKILL.md.
     private static func skillPath(_ text: String) -> String? {
         guard let range = text.range(of: "/skills/") else { return nil }
         let rest = text[range.upperBound...]
         guard let end = rest.range(of: "/SKILL.md") else { return nil }
         let name = String(rest[..<end.lowerBound])
-        guard !name.isEmpty, !name.contains("/") else { return nil }
+        guard !name.isEmpty, !name.contains("/"), validSkillName(name) else { return nil }
         return name
     }
 

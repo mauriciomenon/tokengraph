@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.100.0] - 2026-09-28
+
+### Corrigido
+
+- Fim das skills chamadas "*": o Hermes registra chamadas com argumento curinga e isso virava linha sem nome util no grafico (27 chamadas "*", alem de "**" e "r*"). Nome de skill agora precisa de pelo menos dois caracteres alfanumericos e nao pode ser glob, em todas as fontes; o cache e descartado uma vez para limpar o que ja estava gravado.
+
 ## [0.99.0] - 2026-09-28
 
 ### Corrigido
