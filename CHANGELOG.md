@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.99.0] - 2026-09-28
+
+### Corrigido
+
+- Legenda do heatmap de volta a posicao de sempre: sobre a grade, no canto superior direito, como estava antes desta sequencia de mudancas. Fora de baixo e fora do lado, onde eu tinha colocado.
+
 ## [0.98.0] - 2026-09-28
 
 ### Corrigido

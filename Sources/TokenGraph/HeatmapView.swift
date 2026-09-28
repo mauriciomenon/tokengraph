@@ -145,15 +145,16 @@ struct HeatmapView: View {
             // GRADE), com espaco reservado: a grade nao passa por baixo dela e
             // nada fica cortado.
             Group {
-                // Legenda SEMPRE abaixo da grade, na tela e no export: ao lado
-                // ela ficava em lugar estupido e espremia a grade.
-                VStack(alignment: .leading, spacing: 12) {
-                    if isExport {
+                // Legenda na posicao de sempre: sobre a grade, no canto
+                // superior direito (mesma composicao do export, lado a lado).
+                if isExport {
+                    HStack(alignment: .top, spacing: 24) {
                         gridBody
-                    } else {
-                        ScrollView(.horizontal, showsIndicators: false) { gridBody }
+                        heatmapModelsOverlay(info)
                     }
-                    heatmapModelsOverlay(info)
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) { gridBody }
+                        .overlay(alignment: .topTrailing) { heatmapModelsOverlay(info) }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
