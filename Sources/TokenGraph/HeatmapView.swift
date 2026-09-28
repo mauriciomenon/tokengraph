@@ -29,6 +29,9 @@ struct HeatmapView: View {
         // temas de baixo contraste o primeiro degrau fica mais escuro que o
         // fundo e o dia com pouco uso parecia um buraco na grade.
         let themePalette = Palette.heatmapPalette(theme: settings.theme, scheme: colorScheme)
+        // Envoltoria do quadrado sem uso: tom do tema com contraste garantido.
+        let outline = themePalette.empty
+        let outlineWidth: CGFloat = 1
         let steps = colorMode == .brand
             ? Palette.heatmapSteps(for: tools, mode: colorMode, settings: settings, scheme: colorScheme)
             : themePalette.steps
@@ -93,17 +96,25 @@ struct HeatmapView: View {
                         // solidos) representa QUANTO teve de acao; dia sem uso
                         // fica no tom de base, e o preenchimento das pontas fora
                         // do periodo fica mais leve, sem sumir.
-                        let color: Color
+                        // Dia sem uso fica so com a ENVOLTORIA do quadrado (sem
+                        // pintura, como pedido) e quem tem uso recebe o degrau da
+                        // escala: e a cor que separa "pouco uso" de "nenhum uso".
+                        let shape = Path(roundedRect: rect, cornerRadius: 2)
                         if item.tokens < 0 {
-                            color = empty.opacity(0.55)
-                        } else if item.tokens == 0 {
-                            color = empty
+                            continue
+                        }
+                        if item.tokens == 0 {
+                            context.stroke(
+                                shape, with: .color(outline), lineWidth: outlineWidth)
                         } else {
-                            color = Palette.fill(
-                                tokens: item.tokens, maxTokens: grid.max, steps: steps, empty: empty
+                            context.fill(
+                                shape,
+                                with: .color(
+                                    Palette.fill(
+                                        tokens: item.tokens, maxTokens: grid.max, steps: steps,
+                                        empty: empty))
                             )
                         }
-                        context.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(color))
                     }
                 }
                 .frame(width: CGFloat(grid.columns) * (cellSide + gap), height: canvasHeight)
@@ -136,10 +147,10 @@ struct HeatmapView: View {
                         heatmapModelsOverlay(info)
                     }
                 } else {
-                    ScrollView(.horizontal) {
-                        gridBody
-                    }
-                    .overlay(alignment: .topTrailing) {
+                    // Legenda/insights em coluna propria: sobreposta ela cobria
+                    // os quadrados do canto superior direito.
+                    HStack(alignment: .top, spacing: 24) {
+                        ScrollView(.horizontal) { gridBody }
                         heatmapModelsOverlay(info)
                     }
                 }

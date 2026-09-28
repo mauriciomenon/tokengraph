@@ -3,6 +3,13 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.91.0] - 2026-09-28
+
+### Corrigido
+
+- Heatmap: dia sem uso fica apenas com a envoltoria do quadrado, sem pintura, como pedido; quem tem uso recebe o degrau da escala, e e a cor que separa pouco uso de nenhum uso. A escala agora sobe em passos regulares de luminosidade sobre o fundo do tema, entao os primeiros degraus ficam visiveis e a leitura do dia com pouco uso nao se confunde com o vazio.
+- A caixa de insights (mais usados e uso recente) fica em coluna propria ao lado da grade, com a mesma composicao do export: sobreposta, ela cobria os quadrados do canto superior direito.
+
 ## [0.90.0] - 2026-09-28
 
 ### Corrigido
