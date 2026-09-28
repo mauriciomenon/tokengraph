@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.86.0] - 2026-09-28
+
+### Corrigido
+
+- Heatmap sem buraco nenhum: o quadrado do dia sem uso passa a ser derivado do fundo do tema com contraste garantido (clareia em tema escuro, escurece em tema claro), como o quadrado vazio de referencia. Antes o tom vazio do tema ficava igual ao fundo e o periodo parecia picotado. O degrade continua sendo o que representa o quanto teve de acao: tons cada vez mais solidos, e o preenchimento das pontas fora do periodo apenas mais leve.
+
 ## [0.85.0] - 2026-09-28
 
 ### Corrigido

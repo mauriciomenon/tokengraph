@@ -1,3 +1,4 @@
+import AppKit
 import Charts
 import SwiftUI
 import TokenGraphCore
@@ -25,7 +26,11 @@ struct HeatmapView: View {
         let maxColumns = max(8, Int(usableWidth / (HeatmapLayout.maxCell + HeatmapLayout.gap)))
         let grid = store.heatmapCells(range: range, tools: tools, maxColumns: maxColumns)
         let steps = Palette.heatmapSteps(for: tools, mode: colorMode, settings: settings, scheme: colorScheme)
-        let empty = Palette.empty(scheme: colorScheme)
+        // Quadrado sem uso: derivado do FUNDO do tema com contraste garantido.
+        // O tom vazio puro se confundia com o fundo em varios temas e o periodo
+        // parecia cheio de buracos.
+        let empty = Self.emptyCellColor(
+            background: settings.theme.background, scheme: colorScheme)
         let cell = HeatmapLayout.cell(
             availableWidth: Double(usableWidth),
             availableHeight: 0,
@@ -82,28 +87,21 @@ struct HeatmapView: View {
                         // grade nao abrir buracos no meio do periodo. Fora do
                         // periodo (preenchimento das pontas) segue quase
                         // invisivel.
+                        // TODO dia tem quadrado: o degrade (tons cada vez mais
+                        // solidos) representa QUANTO teve de acao; dia sem uso
+                        // fica no tom de base, e o preenchimento das pontas fora
+                        // do periodo fica mais leve, sem sumir.
                         let color: Color
-                        let outline: Color?
                         if item.tokens < 0 {
-                            color = empty.opacity(0.22)
-                            outline = nil
+                            color = empty.opacity(0.55)
                         } else if item.tokens == 0 {
-                            // Dia sem uso tem que ser visivel: o tom vazio puro
-                            // se confunde com o fundo do painel. Usa o tom mais
-                            // baixo da escala do tema, bem leve, com fio.
-                            color = (steps.first ?? empty).opacity(0.32)
-                            outline = Color.secondary.opacity(0.45)
+                            color = empty
                         } else {
                             color = Palette.fill(
                                 tokens: item.tokens, maxTokens: grid.max, steps: steps, empty: empty
                             )
-                            outline = nil
                         }
-                        let shape = Path(roundedRect: rect, cornerRadius: 2)
-                        context.fill(shape, with: .color(color))
-                        if let outline {
-                            context.stroke(shape, with: .color(outline), lineWidth: 1)
-                        }
+                        context.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(color))
                     }
                 }
                 .frame(width: CGFloat(grid.columns) * (cellSide + gap), height: canvasHeight)
@@ -243,5 +241,27 @@ struct HeatmapView: View {
                 .font(.subheadline.weight(.semibold))
                 .textSelection(.enabled)
         }
+    }
+}
+
+extension HeatmapView {
+    /// Cor do quadrado sem uso: parte do fundo do tema e afasta o suficiente
+    /// para o quadrado existir em qualquer tema (claro ou escuro).
+    static func emptyCellColor(background: Color, scheme: ColorScheme) -> Color {
+        guard let rgb = NSColor(background).usingColorSpace(.sRGB) else {
+            return Palette.empty(scheme: scheme)
+        }
+        let shift: Double = scheme == .dark ? 0.17 : -0.13
+        func channel(_ value: Double) -> Double {
+            let adjusted = shift >= 0 ? value + (1 - value) * shift : value * (1 + shift)
+            return min(1, max(0, adjusted))
+        }
+        return Color(
+            .sRGB,
+            red: channel(rgb.redComponent),
+            green: channel(rgb.greenComponent),
+            blue: channel(rgb.blueComponent),
+            opacity: 1
+        )
     }
 }
