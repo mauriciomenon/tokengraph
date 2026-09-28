@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.103.0] - 2026-09-28
+
+### Corrigido
+
+- Heatmap: o quadrado volta ao tamanho fixo de 24 pt em qualquer periodo (nao cresce para preencher a largura; era o que deixava a grade esticada e feia na 0.102) e o conjunto grade mais legenda fica centralizado no painel, com a legenda fora da area dos quadrados.
+
 ## [0.102.0] - 2026-09-28
 
 ### Corrigido

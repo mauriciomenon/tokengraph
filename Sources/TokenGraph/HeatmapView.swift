@@ -22,10 +22,9 @@ struct HeatmapView: View {
         // No export o GeometryReader nao alimenta o estado: largura fixa do
         // proprio corpo do export.
         let effectiveWidth: CGFloat = isExport ? 1160 : width
+        // A legenda fica ao lado da grade, fora da area dos quadrados: a largura
+        // dela sai do calculo das colunas, que encolhem ate o periodo caber.
         let larguraLegenda: CGFloat = isExport ? 0 : 250
-        // A legenda fica no canto superior direito, FORA da area dos quadrados:
-        // a largura dela sai do calculo das colunas, entao o quadrado encolhe ate
-        // o periodo caber ao lado — sem invadir o grafico e sem cortar coluna.
         let usableWidth = max(160, effectiveWidth - labelWidth - 6 - larguraLegenda)
         let maxColumns = max(8, Int(usableWidth / (HeatmapLayout.maxCell + HeatmapLayout.gap)))
         let grid = store.heatmapCells(range: range, tools: tools, maxColumns: maxColumns)
@@ -40,14 +39,12 @@ struct HeatmapView: View {
             ? Palette.heatmapSteps(for: tools, mode: colorMode, settings: settings, scheme: colorScheme)
             : themePalette.steps
         let empty = themePalette.empty
-        // Aproveita a largura: com poucas colunas o quadrado cresce ate o teto
-        // de leitura (HeatmapLayout.maxCellReadable) em vez de deixar vazio.
+        // Quadrado no tamanho de sempre (24 pt): nao cresce para preencher.
         let cell = HeatmapLayout.cell(
             availableWidth: Double(usableWidth),
             availableHeight: 0,
             columns: grid.columns,
-            rows: grid.rows,
-            maxCell: HeatmapLayout.maxCellReadable
+            rows: grid.rows
         )
         let cellSide = CGFloat(cell.width)
         let canvasHeight = CGFloat(HeatmapLayout.canvasHeight(rows: grid.rows, cell: cell.width))
@@ -163,6 +160,7 @@ struct HeatmapView: View {
                     // Legenda logo ao lado da grade, nao no canto do painel: o
                     // vazio fica na sobra e nao entre a grade e a legenda.
                     HStack(alignment: .top, spacing: 20) {
+                        Spacer(minLength: 0)
                         ScrollView(.horizontal, showsIndicators: false) { gridBody }
                         heatmapModelsOverlay(info)
                         Spacer(minLength: 0)
