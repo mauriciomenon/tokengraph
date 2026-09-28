@@ -38,8 +38,10 @@ public enum SkillUsageLoader {
         return files
             .filter { $0.lastPathComponent.hasPrefix("model-io-") && $0.pathExtension == "jsonl" }
             .map { file in
-                let v = try? file.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
-                return "\(file.lastPathComponent):\(v?.fileSize ?? 0):\(v?.contentModificationDate?.timeIntervalSince1970 ?? 0)"
+                let values = try? file.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+                let size = values?.fileSize ?? 0
+                let mtime = values?.contentModificationDate?.timeIntervalSince1970 ?? 0
+                return "\(file.lastPathComponent):\(size):\(mtime)"
             }
             .sorted()
             .joined(separator: "|")
@@ -59,7 +61,7 @@ public enum SkillUsageLoader {
         cacheLock.unlock()
         let files = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
             .filter { $0.lastPathComponent.hasPrefix("model-io-") && $0.pathExtension == "jsonl" }
-            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+            .sorted { left, right in left.lastPathComponent < right.lastPathComponent }
         var counts: [String: Int] = [:]
         for file in files {
             // O mesmo tool_use reaparece embutido no historico de cada request

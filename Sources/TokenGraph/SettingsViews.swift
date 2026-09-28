@@ -341,9 +341,15 @@ struct AboutView: View {
                 ~/Library/Application Support/TokenGraph e cópia portátil em ~/.tokengraph.
                 """)
                 .foregroundStyle(.secondary)
-            Text("Versionamento 0.x.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            HStack(spacing: 16) {
+                if let url = URL(string: "https://github.com/mauriciomenon/tokengraph") {
+                    Link("GitHub", destination: url)
+                }
+                if let url = URL(string: "https://gitlab.com/mauricio.menon/tokengrafos") {
+                    Link("GitLab", destination: url)
+                }
+            }
+            .font(.caption)
             Spacer()
         }
         .padding(24)
