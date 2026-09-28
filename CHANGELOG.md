@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.89.0] - 2026-09-28
+
+### Corrigido
+
+- Modelo real em todas as invocacoes de skill: era o dado que faltava, nao o rotulo. No zcode o modelo vem da mensagem do assistente (`modelId`) mais proxima da chamada; no mimocode e no opencode, do modelo da sessao mais proxima (as mensagens que carregam a chamada nao trazem modelo); no Hermes, da tabela `session_model_usage`. Resultado no dado real: 156 de 156 chamadas com modelo, sem campo vazio e sem marcador. Distribuicao: swe-2 (kimi k3) 47, mimo-pro 30, glm-5.3-flash 26, glm-5.3 18, glm-5.2 15, kimi-k2.7-code 5.
+
 ## [0.88.0] - 2026-09-28
 
 ### Corrigido

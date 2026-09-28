@@ -100,10 +100,15 @@ public enum SkillUsageLoader {
                     p.time_created AS created_at,
                     json_extract(p.data, '$.state.input.skill') AS skill_name,
                     COALESCE(
+                    (SELECT json_extract(ma.data, '$.modelId')
+                    FROM message ma
+                    WHERE ma.session_id = p.session_id
+                    AND json_extract(ma.data, '$.modelId') IS NOT NULL
+                    AND ma.time_created <= p.time_created
+                    ORDER BY ma.time_created DESC LIMIT 1),
                     (SELECT json_extract(mu.data, '$.model.modelID')
                     FROM message mu
                     WHERE mu.session_id = p.session_id
-                    AND json_extract(mu.data, '$.role') = 'user'
                     AND json_extract(mu.data, '$.model.modelID') IS NOT NULL
                     AND mu.time_created <= p.time_created
                     ORDER BY mu.time_created DESC LIMIT 1),
@@ -141,12 +146,14 @@ public enum SkillUsageLoader {
                 databases: [home.appendingPathComponent(".hermes/state.db")],
                 query: """
                     SELECT
-                    timestamp AS created_at,
-                    '' AS model_id,
-                    tool_calls AS payload
-                    FROM messages
-                    WHERE tool_calls LIKE '%skill_view%'
-                    ORDER BY timestamp
+                    m.timestamp AS created_at,
+                    COALESCE((SELECT su.model FROM session_model_usage su
+                    WHERE su.session_id = m.session_id
+                    ORDER BY su.api_call_count DESC LIMIT 1), '') AS model_id,
+                    m.tool_calls AS payload
+                    FROM messages m
+                    WHERE m.tool_calls LIKE '%skill_view%'
+                    ORDER BY m.timestamp
                     """),
             DatabaseSource(
                 id: "mimocode", tool: "mimocode",
@@ -155,8 +162,20 @@ public enum SkillUsageLoader {
                     SELECT
                     p.time_created AS created_at,
                     json_extract(p.data, '$.state.input.name') AS skill_name,
-                    COALESCE((SELECT json_extract(m.data, '$.model.modelID')
-                    FROM message m WHERE m.id = p.message_id), '') AS model_id
+                    COALESCE(
+                    (SELECT json_extract(mu.data, '$.model.modelID')
+                    FROM message mu
+                    WHERE mu.session_id = p.session_id
+                    AND json_extract(mu.data, '$.model.modelID') IS NOT NULL
+                    AND mu.time_created <= p.time_created
+                    ORDER BY mu.time_created DESC LIMIT 1),
+                    (SELECT json_extract(mf.data, '$.model.modelID')
+                    FROM message mf
+                    WHERE mf.session_id = p.session_id
+                    AND json_extract(mf.data, '$.model.modelID') IS NOT NULL
+                    ORDER BY mf.time_created LIMIT 1),
+                    ''
+                    ) AS model_id
                     FROM part p
                     WHERE json_extract(p.data, '$.type') = 'tool'
                     AND json_extract(p.data, '$.tool') = 'skill'
@@ -170,8 +189,20 @@ public enum SkillUsageLoader {
                     SELECT
                     p.time_created AS created_at,
                     json_extract(p.data, '$.state.input.name') AS skill_name,
-                    COALESCE((SELECT json_extract(m.data, '$.model.modelID')
-                    FROM message m WHERE m.id = p.message_id), '') AS model_id
+                    COALESCE(
+                    (SELECT json_extract(mu.data, '$.model.modelID')
+                    FROM message mu
+                    WHERE mu.session_id = p.session_id
+                    AND json_extract(mu.data, '$.model.modelID') IS NOT NULL
+                    AND mu.time_created <= p.time_created
+                    ORDER BY mu.time_created DESC LIMIT 1),
+                    (SELECT json_extract(mf.data, '$.model.modelID')
+                    FROM message mf
+                    WHERE mf.session_id = p.session_id
+                    AND json_extract(mf.data, '$.model.modelID') IS NOT NULL
+                    ORDER BY mf.time_created LIMIT 1),
+                    ''
+                    ) AS model_id
                     FROM part p
                     WHERE json_extract(p.data, '$.type') = 'tool'
                     AND json_extract(p.data, '$.tool') = 'skill'
