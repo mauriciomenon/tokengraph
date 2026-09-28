@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.104.0] - 2026-09-28
+
+### Corrigido
+
+- Heatmap sem quadrado gigante: o teto de 40 pt introduzido na 0.102 foi removido do codigo (nao so desligado no desenho). O quadrado e fixo em 24 pt em qualquer periodo e visao, como sempre foi.
+
 ## [0.103.0] - 2026-09-28
 
 ### Corrigido
