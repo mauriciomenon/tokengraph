@@ -32,7 +32,7 @@ struct PanelCard: View {
                 .font(.headline)
                 .textFieldStyle(.plain)
                 .frame(minWidth: 80, maxWidth: .infinity)
-                if panel.kind != .heatmap && panel.kind != .skillUsage {
+                if panel.kind != .heatmap && ![.skillUsage, .skillByTool, .skillByModel].contains(panel.kind) {
                     ViewThatFits(in: .horizontal) {
                         headerMetrics
                         headerMetric(
@@ -117,7 +117,7 @@ struct PanelCard: View {
             Picker("Tipo", selection: edit(\.kind)) {
                 ForEach(ChartKind.allCases) { Text($0.title).tag($0) }
             }
-            if !panel.kind.usesModels && panel.kind != .skillUsage {
+            if !panel.kind.usesModels && ![.skillUsage, .skillByTool, .skillByModel].contains(panel.kind) {
                 Picker("Cores", selection: edit(\.colorMode)) {
                     ForEach(ColorMode.allCases) { Text($0.title).tag($0) }
                 }
@@ -140,10 +140,10 @@ struct PanelCard: View {
 
     private var rangeToggles: some View {
         HStack(spacing: 12) {
-            if panel.kind != .skillUsage {
+            if ![.skillUsage, .skillByTool, .skillByModel].contains(panel.kind) {
                 Toggle("Periodo proprio", isOn: edit(\.usesCustomScale))
             }
-            if panel.kind != .skillUsage {
+            if ![.skillUsage, .skillByTool, .skillByModel].contains(panel.kind) {
                 Toggle("Cortar inicio vazio", isOn: edit(\.bestFit))
                     .help("Remove o trecho inicial sem dados. Mantem o periodo quando ha menos de dois eventos.")
             }
@@ -153,7 +153,7 @@ struct PanelCard: View {
 
     private var displayToggles: some View {
         HStack(spacing: 12) {
-            if panel.kind != .heatmap && panel.kind != .skillUsage {
+            if panel.kind != .heatmap && ![.skillUsage, .skillByTool, .skillByModel].contains(panel.kind) {
                 Toggle("Log", isOn: edit(\.logScale))
                     .help("Escala logaritmica. Barras positivas agrupadas com base em 1.")
             }

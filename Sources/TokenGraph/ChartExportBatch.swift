@@ -94,7 +94,7 @@ struct PanelChartBody: View {
             ModelLineChart(store: store, panel: panel, range: range)
         case .stackedModels:
             StackedModelChart(store: store, panel: panel, range: range)
-        case .skillUsage:
+        case .skillUsage, .skillByTool, .skillByModel:
             SkillUsageChart(store: store, panel: panel, range: range)
         }
     }

@@ -3,7 +3,7 @@ import Foundation
 public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
     case heatmap, line, bar, cumulative, stackedTools
     case models, modelsVertical, modelLines, stackedModels, toolsVertical
-    case skillUsage
+    case skillUsage, skillByTool, skillByModel
 
     public var id: String { rawValue }
 
@@ -20,6 +20,8 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         case .stackedModels: "Empilhamento por modelo"
         case .toolsVertical: "Barras verticais por ferramenta"
         case .skillUsage: "Skills por chamada"
+        case .skillByTool: "Skills por ferramenta"
+        case .skillByModel: "Skills por modelo"
         }
     }
 
@@ -39,6 +41,8 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         case .stackedModels: "Empilh. modelo"
         case .toolsVertical: "Ferram. vert."
         case .skillUsage: "Skills"
+        case .skillByTool: "Skills ferram"
+        case .skillByModel: "Skills modelo"
         }
     }
 
@@ -83,6 +87,8 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         case .stackedModels: "chart.bar.doc.horizontal.fill"
         case .toolsVertical: "chart.bar.fill"
         case .skillUsage: "square.grid.2x2"
+        case .skillByTool: "square.grid.2x2.fill"
+        case .skillByModel: "wand.and.stars"
         }
     }
 

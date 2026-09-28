@@ -37,6 +37,16 @@ extension UsageStore {
         persistPanelLayout()
     }
 
+    /// Adiciona painel so se ainda nao existir um do mesmo tipo; se
+    /// existir, rola ate ele em vez de duplicar.
+    public func addPanelOnce(kind: ChartKind) {
+        if let existing = panels.first(where: { $0.kind == kind }) {
+            lastAddedPanelID = existing.id
+            return
+        }
+        addPanel(kind: kind)
+    }
+
     public func movePanelUp(_ id: UUID) {
         guard let index = panels.firstIndex(where: { $0.id == id }), index > 0 else { return }
         userChangedPanels = true

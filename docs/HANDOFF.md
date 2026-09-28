@@ -259,6 +259,14 @@ open TokenGraph.app
 - Menu Grafico: "Novo empilhamento por ferramenta/modelo".
 - Relatorio: [VALIDACAO_0.75.md](VALIDACAO_0.75.md).
 
+## Skills v2: 3 graficos, cache persistente, cores 0.77 (b94)
+
+- REESCRITO SkillUsageLoader: cache persistente em ~/.tokengraph/skill-usage-cache.plist (stamps por arquivo + eventos); primeira varredura integral (assincrona em .utility), subsequentes SO leem arquivos novos/alterados (soft start). Leitura em chunks de 10 MB via FileHandle (nao forEachJSONL).
+- SkillEvent (Codable): skill, model (extraido do model.modelId do rollout), date. Ferramenta derivada do prefixo (superpowers:xxx = superpowers; sem prefixo = zcode).
+- TRES graficos no menu Grafico: Skills por chamada (puro), Skills por ferramenta (agregado por prefixo), Skills por modelo (agregado por modelId). Todos com cores por item (Palette.distinctHexes + degradue).
+- addPanelOnce(kind): menu nao duplica painel de skills existente; rola ate ele.
+- Controles de painel escondidos para os 3 tipos de skill (sem Cores/Periodo proprio/Log/Esconder zerados/metricas IN-OUT-TOTAL).
+
 ## Skills chart: assincrono e com limite 0.76 (b92)
 
 - CAUSA do painel vazio: rollouts do zcode tem ARQUIVOS DE 9.3 GB e 7 GB; o loader original leia arquivo inteiro com forEachJSONL e o chart chamava sincronamente no body — main thread travava por minutos e o try? escondia o problema.

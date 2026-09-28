@@ -3,6 +3,17 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.77.0] - 2026-09-28
+
+### Adicionado
+
+- Grafico de skills reescrito: tres variantes (Skills por chamada, Skills por ferramenta, Skills por modelo) no menu Grafico, com cores individuais por item (paleta deterministica com degradue).
+- Cache persistente de skills: a primeira varredura dos rollouts e integral; as subsequentes leem apenas arquivos novos ou alterados.
+
+### Corrigido
+
+- Menu Grafico nao duplica painel de skills ja aberto; rola ate o existente.
+
 ## [0.76.0] - 2026-09-27
 
 ### Adicionado
