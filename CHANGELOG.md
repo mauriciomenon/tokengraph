@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.101.0] - 2026-09-28
+
+### Corrigido
+
+- Heatmap: a legenda nao invade mais a area do grafico. A largura dela entra no calculo das colunas, entao o tamanho do quadrado se ajusta ate o periodo caber ao lado dela — sem sobrepor celula e sem cortar a ultima coluna.
+
 ## [0.100.0] - 2026-09-28
 
 ### Corrigido

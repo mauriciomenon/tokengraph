@@ -22,7 +22,11 @@ struct HeatmapView: View {
         // No export o GeometryReader nao alimenta o estado: largura fixa do
         // proprio corpo do export.
         let effectiveWidth: CGFloat = isExport ? 1160 : width
-        let usableWidth = max(160, effectiveWidth - labelWidth - 6)
+        let larguraLegenda: CGFloat = isExport ? 0 : 250
+        // A legenda fica no canto superior direito, FORA da area dos quadrados:
+        // a largura dela sai do calculo das colunas, entao o quadrado encolhe ate
+        // o periodo caber ao lado — sem invadir o grafico e sem cortar coluna.
+        let usableWidth = max(160, effectiveWidth - labelWidth - 6 - larguraLegenda)
         let maxColumns = max(8, Int(usableWidth / (HeatmapLayout.maxCell + HeatmapLayout.gap)))
         let grid = store.heatmapCells(range: range, tools: tools, maxColumns: maxColumns)
         // Degraus da escala com contraste garantido contra o FUNDO do tema: nos
