@@ -155,8 +155,9 @@ public enum SkillUsageLoader {
     }
 
     /// Le um arquivo de rollout e extrai eventos de skill com modelo.
-    /// Cada linha e um par request/response; os skill calls estao em
-    /// response.toolCalls com name "Skill" e o nome da skill em args.
+    /// Os tool_use de Skill vivem no HISTORICO da conversa
+    /// (request.body.messages[].content[]), nao no response.toolCalls.
+    /// Dedup por tool_call id: cada invocacao aparece ~370x como eco.
     private static func parseFile(_ file: URL) throws -> [SkillEvent] {
         guard let handle = try? FileHandle(forReadingFrom: file) else { return [] }
         defer { try? handle.close() }
@@ -170,20 +171,26 @@ public enum SkillUsageLoader {
             let modelName = ((object["model"] as? [String: Any])?["modelId"] as? String) ?? ""
             let timestamp = (object["completedAt"] as? Double) ?? 0
             let date = timestamp > 0 ? Date(timeIntervalSince1970: timestamp / 1000) : Date()
-            guard let response = object["response"] as? [String: Any],
-                  let toolCalls = response["toolCalls"] as? [[String: Any]] else { continue }
-            for call in toolCalls where (call["name"] as? String) == "Skill" {
-                let callID = call["id"] as? String ?? UUID().uuidString
-                guard seen.insert(callID).inserted else { continue }
-                let args = (call["args"] as? [String: Any])
-                    ?? (call["input"] as? [String: Any])
-                    ?? (call["arguments"] as? [String: Any])
-                    ?? [:]
-                let skillName = (args["skill"] ?? args["command"] ?? args["name"]) as? String ?? ""
-                let trimmed = skillName.trimmingCharacters(in: .whitespaces)
-                if !trimmed.isEmpty {
-                    events.append(SkillEvent(
-                        skill: trimmed, model: Aggregation.normalizedModel(modelName), date: date))
+            // Percorrer request.body.messages[].content[] procurando tool_use
+            let request = (object["request"] as? [String: Any]) ?? [:]
+            let body = (request["body"] as? [String: Any]) ?? [:]
+            let messages = (body["messages"] as? [[String: Any]]) ?? []
+            for message in messages {
+                let content = message["content"]
+                guard let blocks = content as? [[String: Any]] else { continue }
+                for block in blocks
+                where (block["type"] as? String) == "tool_use" && (block["name"] as? String) == "Skill" {
+                    let callID = (block["id"] as? String) ?? UUID().uuidString
+                    guard seen.insert(callID).inserted else { continue }
+                    let input = (block["input"] as? [String: Any]) ?? [:]
+                    let skillName = (input["skill"] ?? input["command"] ?? input["name"]) as? String ?? ""
+                    let trimmed = skillName.trimmingCharacters(in: .whitespaces)
+                    if !trimmed.isEmpty {
+                        events.append(SkillEvent(
+                            skill: trimmed,
+                            model: Aggregation.normalizedModel(modelName),
+                            date: date))
+                    }
                 }
             }
         }
