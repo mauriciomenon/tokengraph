@@ -50,12 +50,27 @@ struct SkillUsageChart: View {
                 // Altura pelo conteudo: com poucos itens o painel encolhe em
                 // vez de deixar uma area vazia embaixo. Acima do teto a lista
                 // rola, que e o caso das muitas skills.
-                let listHeight = min(CGFloat(shown.count) * Self.rowPitch + 14, 420)
+                let temMais = !isExport && stats.count > visibleCount
+                // O botao de expandir fica FORA da rolagem, sempre visivel como
+                // no resto do app; antes ele era o ultimo item da lista e so
+                // aparecia depois de rolar ate o fim.
+                let alturaBotao: CGFloat = temMais ? 34 : 0
+                let listHeight = min(
+                    CGFloat(shown.count) * Self.rowPitch + 14, 420 - alturaBotao)
                 let list = VStack(alignment: .leading, spacing: 4) {
                     ForEach(shown) { stat in
                         barRow(stat: stat, hexes: hexes, reference: reference)
                     }
-                    if !isExport, stats.count > visibleCount {
+                }
+                .padding(.vertical, 4)
+                VStack(alignment: .leading, spacing: 8) {
+                    if isExport {
+                        list
+                    } else {
+                        ScrollView(.vertical, showsIndicators: false) { list }
+                            .frame(height: max(listHeight, 120))
+                    }
+                    if temMais {
                         Button {
                             visibleCount += pageSize
                         } label: {
@@ -66,15 +81,7 @@ struct SkillUsageChart: View {
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
-                        .padding(.top, 8)
                     }
-                }
-                .padding(.vertical, 4)
-                if isExport {
-                    list
-                } else {
-                    ScrollView(.vertical, showsIndicators: false) { list }
-                        .frame(height: max(listHeight, 120))
                 }
             }
         }

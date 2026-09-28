@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.95.0] - 2026-09-28
+
+### Corrigido
+
+- Skills: o botao de expandir a lista fica fora da area de rolagem, sempre visivel, como no resto do app. Antes ele era o ultimo item da lista e so aparecia depois de rolar ate o fim, padrao que nao existe em nenhum outro ponto da interface.
+
 ## [0.94.0] - 2026-09-28
 
 ### Corrigido
