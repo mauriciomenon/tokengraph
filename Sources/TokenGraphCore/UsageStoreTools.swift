@@ -15,6 +15,11 @@ extension UsageStore {
     public func refreshToolDetection(
         scan: (@Sendable () -> [ToolDetection])? = nil
     ) async {
+        // Guarda de reentrada: dois disparos simultaneos disputariam
+        // toolDetections sem token de geracao; o primeiro vence.
+        guard !isRefreshingDetection else { return }
+        isRefreshingDetection = true
+        defer { isRefreshingDetection = false }
         if let scan { detectionScan = scan }
         let custom = customRootsByTool
         let activeScan: @Sendable () -> [ToolDetection] =
@@ -30,6 +35,9 @@ extension UsageStore {
         unsupportedAgents = foundUnsupported
         programTools = Set(foundDetections.lazy.filter { !$0.programPaths.isEmpty }.map(\.tool))
         diskTools = Set(foundDetections.lazy.filter { !$0.dataPaths.isEmpty }.map(\.tool))
+        // Deteccao standalone (botao Reverificar, aba Deteccao) alimenta os
+        // paineis na hora, sem esperar a proxima recarga de dados.
+        seedPanelsIfNeeded()
     }
 
     public func toolGroups(range: ClosedRange<Date>) -> (installed: [ToolID], other: [ToolID]) {

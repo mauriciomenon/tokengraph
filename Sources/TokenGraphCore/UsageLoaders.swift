@@ -82,10 +82,10 @@ enum UsageLoaders {
                 let loaded = try DevinLoader.load()
                 events = loaded.events
                 detail = loaded.detail
-            case .mimo:
-                let loaded = try MimoLoader.load()
-                events = loaded.events
-                detail = loaded.detail
+            case .mimo, .opencodex:
+                let loaded = try databaseBackedEvents(tool)
+                events = loaded.0
+                detail = loaded.1
             case .omp, .agy, .codewhale, .antigravity, .dsh, .codeamp, .freeamp, .vscode,
                 .cursorAgent, .qcoder, .minicode, .kimi, .ccswitch, .openclaude, .cline, .continueAgent,
                 .factory, .kiro, .openclaw, .roo, .copilot, .aider, .kilocode,
@@ -98,6 +98,20 @@ enum UsageLoaders {
             collected.detail = detail
             collected.fileRanges = fileRanges
             return collected
+    }
+
+    private static func databaseBackedEvents(_ tool: ToolID) throws -> ([TokenEvent], String?) {
+        switch tool {
+        case .mimo:
+            let loaded = try MimoLoader.load()
+            return (loaded.events, loaded.detail)
+        case .opencodex:
+            return (try OpenCodexLoader.load(),
+                    "Uso por request reportado pelo provedor (usage.jsonl). "
+                        + "Cache de entrada entra no IN; raciocinio soma ao OUT.")
+        default:
+            return ([], nil)
+        }
     }
 
     private static func localEvents(_ tool: ToolID) throws -> [TokenEvent] {

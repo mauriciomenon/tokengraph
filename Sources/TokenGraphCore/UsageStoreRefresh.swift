@@ -119,7 +119,11 @@ extension UsageStore {
             customFrom = Aggregation.range(preset: preset, from: now, to: now, now: now).lowerBound
         }
         slideCustomScalePanels()
-        if !outcome.fromCache || events.isEmpty {
+        // A arvore de paineis so precisa ser derrubada quando os eventos foram
+        // recarregados de fato; recarga leve com cache reutilizado ja atualiza
+        // a UI pelos observables, e manter o redrawToken preserva foco e scroll.
+        let dataReloaded = !outcome.fromCache || events.isEmpty
+        if dataReloaded {
             events = outcome.snapshot.events
         } else {
             clearAggregationCaches()
@@ -136,7 +140,7 @@ extension UsageStore {
         let duracao = String(format: "%.1f", lastScanDuration ?? 0)
         AppLog.refresh.notice(
             "recarga concluida: duracao \(duracao, privacy: .public)s, cache=\(outcome.fromCache ? "sim" : "nao", privacy: .public), eventos=\(outcome.snapshot.events.count, privacy: .public)")
-        redraw()
+        if dataReloaded { redraw() }
     }
 
     private func recordScan(started: Date, usedCache: Bool) {

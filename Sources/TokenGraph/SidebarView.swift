@@ -46,7 +46,7 @@ struct SidebarView: View {
                     .cumulative, .models,
                     .toolsVertical, .modelLines,
                     .line, .bar
-                ]
+                ].filter { $0 != .skillUsage }
                 Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
                     ForEach(0..<kinds.count / 2, id: \.self) { row in
                         GridRow {

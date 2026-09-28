@@ -259,6 +259,32 @@ open TokenGraph.app
 - Menu Grafico: "Novo empilhamento por ferramenta/modelo".
 - Relatorio: [VALIDACAO_0.75.md](VALIDACAO_0.75.md).
 
+## Auditoria externa aplicada 0.76 (b90)
+
+- Fix 1 (COLISAO EXPORT): batch export com duas linhas do mesmo tipo no mesmo segundo sobrescrevia o primeiro arquivo. Agora suffixo sequencial (-2, -3...) quando o nome repete; filter com efeito colateral removido (loop for explicito).
+- Fix 2 (PRESET DESTROI CUSTOM): persistPeriod() gravava customPeriodFrom/To mesmo com preset corrente (Hoje, Mes atual...), destruindo as datas personalizadas salvas. Agora so grava custom quando preset == .custom.
+- Fix 3 (setToolsOnAllPanels): faltava pushUndo() — o undo de outra acao revertia a mudanca em massa silenciosamente.
+- Fix 4 (MiMoLoader): ORDER BY p.time_created no SQL e events.sorted por data; teste nao depende mais da ordem de varredura do SQLite.
+- Fix 5 (refreshToolDetection): guarda de reentrada (isRefreshingDetection) + seedPanelsIfNeeded() apos deteccao standalone (ferramenta detectada fora do refresh agora plota imediatamente).
+- Fix 6 (oldStatus!): force unwrap substituido por if let chain com continue.
+- Refutados/desatualizados do relatorio: swe-2 hardcode (pedido do usuario), 4 shadows (pedido), hasSuffix (pedido), Hermes (refutado com dado), race deteccao/seed (atenuado com re-seed), paleta nao-brand (by-design).
+
+## Itens 1-7 da auditoria 0.75 (b87/b88)
+
+- Item 1 (commit/push/release): commit db16436, tag v0.75, tres upstreams, release GitHub 397837563 com dmg.zip.
+- Item 2 (OpenCodex): OpenCodexLoader le ~/.opencodex/usage.jsonl (por request; IN=input+cache, OUT=output+reasoning; dedup por requestId; usageStatus!=reported ignorado com log). ToolID.opencodex NOVO (roxo 0xA78BFA, raiz ~/.opencodex, accepts usage.jsonl na raiz). 398 eventos / 39M tokens (glm-5.3 e grok-4.6). Agrupado com mimo em databaseBackedEvents() no UsageLoaders. defaultHex movido para extension (limite de linhas do enum).
+- Item 3 (dsh-home): O DESKTOP NAO TEM dsh-usage PROPRIO — o home dele (AppSupport/open-deepseek-harness-desktop/dsh-home) tem estrutura de sessoes/storages mas o LEDGER fica no ~/.dsh/dsh-usage do CLI (compartilhado). Raiz extra desnecessaria; revertida.
+- Item 4 (CCAssist): usage.db tem api_usage_snapshots + cumulative_usage_stats mas AMBAS VAZIAS (0 rows) — ferramenta instalada sem uso ainda. Sem loader ate popular.
+- Item 5 (Bito): llm_request_tracking tem 35 requests com tokens (kimi-k2.5 e 4 sem modelo), timestamps ago-mar/2026, dado do outro laptop. Formato perfeito para loader futuro quando houver demanda.
+- Item 6 (dsh ledger): days=0, nao populou. Aguardar uso real do dsh.
+- Item 7 (variantes): kimi-code/cu/work, minimax-agent/code, qoder-cli/cn/sec tem estruturas DIFERENTES do principal (config.toml vs user-history, projects vs agents, etc) — NAO somar na ferramenta principal. Se um dia tiverem historico proprio com tokens, viram deteccao de alias ou loader separado.
+
+## Atualizacao automatica e grupo com sugestoes 0.75 (b87)
+
+- Auto-refresh: AppSettings.autoRefreshMinutes (10-1440, nil=off); ContentView .task(id:) dispara refreshFromDisk(force:false, refreshRemote:false); piso efetivo = max(10, ceil(lastScanDuration*6/60)) min. Settings: Picker com passos [10,15,30,60,120,360,1440], label em h acima de 60 min (autoRefreshLabel), mostra piso efetivo.
+- Menu Grupo: grupo1/2/3 SEM cabecalho "Sugestoes" (pedido era nao exibir o TEXTO, nao remover os grupos); Nenhum/Grupo/Personalizado com maiusculas; minimumScaleFactor 0.8 no rotulo para nao croppar.
+- Sidebar: Modelos ANTES de Ferramentas neste Mac.
+
 ## Exportador: colunas e menu de grupo 0.75 (b81)
 
 - Larguras FIXAS na janela (200/135/85/165 + checkbox 22 + menos 26): Grupo era maxWidth .infinity e croppava os pickers. Grupo agora e Menu (nenhum | Em uso | Sugestoes grupoN livres | Outro nome... com TextField por linha via editingGroup: UUID?). groupsInUse/suggestedGroups derivam das proprias linhas.

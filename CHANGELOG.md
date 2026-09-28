@@ -3,6 +3,28 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.76.0] - 2026-09-27
+
+### Adicionado
+
+- Importação de uso do OpenCodex (~/.opencodex/usage.jsonl): um evento por request reportado pelo provedor, com cache de entrada somando ao IN e raciocínio ao OUT. Na máquina de teste: 398 eventos, 39M tokens (glm-5.3 e grok-4.6 via z.ai).
+- Gráfico de uso por skill (SkillUsageChart) com loader proprio de skills.
+- Atualização automática em segundo plano (Configurações): intervalo de 10 min a 24 h (exibindo horas acima de 60 min), piso mínimo adaptativo pela duração medida da varredura, recarga leve por stamps em baixa prioridade sem consulta remota.
+
+### Corrigido
+
+- Exportação em lote: duas linhas do mesmo tipo de gráfico no mesmo segundo não se sobrescrevem mais (sufixo sequencial automático).
+- Trocar de preset não destrói mais o período personalizado salvo (as datas só gravam quando o preset é "Personalizado").
+- Desfazer captura a mudança em massa de ferramentas nos painéis (setToolsOnAllPanels agora registra undo).
+- Eventos do MiMoCode chegam em ordem cronológica determinística (ORDER BY no SQL).
+- Detecção de ferramentas com guarda de reentrada (dois disparos não correm) e que semeia os painéis ao detectar ferramenta nova fora do refresh.
+- Force unwrap do status antigo em refresh substituído por optional binding.
+
+### Alterado
+
+- Menu de grupo no exportador: grupo1/grupo2/grupo3 listados sem o cabeçalho "Sugestões"; rótulo do menu sem corte.
+- Ordem das seções da barra lateral: Modelos primeiro, Ferramentas neste Mac abaixo.
+
 ## [0.75.0] - 2026-09-27
 
 ### Alterado

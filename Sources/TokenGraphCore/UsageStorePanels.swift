@@ -4,6 +4,7 @@ extension UsageStore {
     public func setToolsOnAllPanels(_ tools: Set<ToolID>) {
         guard panels.contains(where: { $0.tools != tools }) else { return }
         userChangedPanels = true
+        pushUndo()
         for index in panels.indices {
             panels[index].tools = tools
         }

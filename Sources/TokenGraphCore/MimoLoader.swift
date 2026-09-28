@@ -38,6 +38,7 @@ enum MimoLoader {
                 FROM part p
                 WHERE json_valid(p.data)
                 AND json_extract(p.data, '$.type') = 'step-finish'
+                ORDER BY p.time_created
                 """)
             return try events(from: rows)
         }
@@ -73,6 +74,6 @@ enum MimoLoader {
             + "e pelo Xiaomi MiMo AI. Cache de leitura e de criacao entra no IN; raciocinio soma ao OUT. "
             + "Modelo efetivo pela ultima mensagem do usuario da sessao. "
             + "Passos sem consumo: \(withoutUse); sem data: \(withoutDate); sem modelo: \(withoutModel)."
-        return (events, detail)
+        return (events.sorted { $0.date < $1.date }, detail)
     }
 }

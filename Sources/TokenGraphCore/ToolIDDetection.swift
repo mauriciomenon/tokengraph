@@ -18,6 +18,7 @@ extension ToolID {
         case .aider: ["aider", "aider-desk"]
         case .minimax: ["minimax", "minimax-agent", "minimax-code"]
         case .mimo: ["mimo", "mimocode"]
+        case .opencodex: ["opencodex"]
         case .antigravity: ["gemini/antigravity"]
         case .qcoder: ["qcoder", "qoder"]
         case .claude, .codex, .cursor, .opencode, .piCLI, .gemini, .omp, .agy, .hermes, .grok,

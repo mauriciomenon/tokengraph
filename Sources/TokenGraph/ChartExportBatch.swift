@@ -94,6 +94,8 @@ struct PanelChartBody: View {
             ModelLineChart(store: store, panel: panel, range: range)
         case .stackedModels:
             StackedModelChart(store: store, panel: panel, range: range)
+        case .skillUsage:
+            SkillUsageChart(store: store, panel: panel, range: range)
         }
     }
 }
@@ -307,11 +309,25 @@ struct ExportChartsWindow: View {
             }
         }
         var written = 0
-        written += singles.filter {
-            render([$0], to: folder, name: ExportNaming.batchName(kind: $0.kind, group: ""))
-        }.count
+        var usedNames = Set<String>()
+        // Duas linhas do mesmo tipo no mesmo segundo colidiriam: suffixo.
+        func uniqueName(_ base: String) -> String {
+            var name = base
+            var suffix = 2
+            let dot = base.lastIndex(of: ".") ?? base.endIndex
+            while usedNames.contains(name) {
+                name = base[..<dot] + "-\(suffix)" + base[dot...]
+                suffix += 1
+            }
+            usedNames.insert(name)
+            return name
+        }
+        for row in singles {
+            let name = uniqueName(ExportNaming.batchName(kind: row.kind, group: ""))
+            if render([row], to: folder, name: name) { written += 1 }
+        }
         for (name, groupRows) in groups.sorted(by: { $0.key < $1.key }) {
-            let file = ExportNaming.batchName(kind: groupRows[0].kind, group: name)
+            let file = uniqueName(ExportNaming.batchName(kind: groupRows[0].kind, group: name))
             if render(groupRows, to: folder, name: file) { written += 1 }
         }
         status = written > 0 ? "\(written) arquivo(s) em \(folder.path)" : "Falha ao gravar."

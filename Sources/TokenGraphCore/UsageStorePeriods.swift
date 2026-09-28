@@ -57,8 +57,12 @@ extension UsageStore {
     /// heatmap trocava de formato (diario/semanal) so por atualizar dados.
     func persistPeriod() {
         settings.periodPreset = preset
-        settings.customPeriodFrom = customFrom
-        settings.customPeriodTo = customTo
+        // Presets correntes reancoram a cada leitura: gravar as datas do
+        // preset aqui destruiria o periodo personalizado salvo do usuario.
+        if preset == .custom {
+            settings.customPeriodFrom = customFrom
+            settings.customPeriodTo = customTo
+        }
         saveSettings()
     }
 

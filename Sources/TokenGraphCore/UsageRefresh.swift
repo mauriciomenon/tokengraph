@@ -106,7 +106,7 @@ private struct RefreshState {
             )
         } == true && oldStatus != nil
         let loaded = reuse ? nil : storage.load(tool, cache, stamps, toolForce, storage.customRoots[tool] ?? [])
-        var status = loaded?.status ?? oldStatus!
+        guard var status = loaded?.status ?? oldStatus else { return }
         let preserve = reuse || status.warning != nil
         let offset = events.count
         if preserve {

@@ -12,6 +12,7 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
     case cline, continueAgent, factory, kiro, openclaw, qwen, roo, copilot, aider
     case kilocode, minimax, augment, codeium, ccMirror, windsurf, amp
     case zcode
+    case opencodex
 
     public var id: String { rawValue }
 
@@ -58,52 +59,7 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .windsurf: "Windsurf"
         case .amp: "Amp"
         case .zcode: "Zcode"
-        }
-    }
-
-    public var defaultHex: UInt32 {
-        switch self {
-        case .claude: 0xD97757
-        case .codex: 0x4F46E5
-        case .cursor: 0xF97316
-        case .opencode: 0x22D3EE
-        case .piCLI: 0x10B981
-        case .gemini: 0x4285F4
-        case .antigravity: 0x0F9D58
-        case .omp: 0xF43F5E
-        case .agy: 0xA855F7
-        case .hermes: 0xEAB308
-        case .grok: 0xA3A3A3
-        case .mimo: 0x14B8A6
-        case .codewhale: 0x0EA5E9
-        case .dsh: 0x4D6BFE
-        case .codeamp: 0xB45309
-        case .freeamp: 0xDB2777
-        case .vscode: 0x007ACC
-        case .cursorAgent: 0xFB923C
-        case .qcoder: 0x84CC16
-        case .devin: 0x6366F1
-        case .minicode: 0xF59E0B
-        case .kimi: 0xF472B6
-        case .ccswitch: 0x94A3B8
-        case .openclaude: 0xEA580C
-        case .cline: 0x38BDF8
-        case .continueAgent: 0x22C55E
-        case .factory: 0x78716C
-        case .kiro: 0xC084FC
-        case .openclaw: 0xFB7185
-        case .qwen: 0x6366F1
-        case .roo: 0xFBBF24
-        case .copilot: 0xA855F7
-        case .aider: 0x2DD4BF
-        case .kilocode: 0xF43F5E
-        case .minimax: 0xEF4444
-        case .augment: 0x8B5CF6
-        case .codeium: 0x06B6D4
-        case .ccMirror: 0x64748B
-        case .windsurf: 0x0EA5E9
-        case .amp: 0xE11D48
-        case .zcode: 0x65A30D
+        case .opencodex: "OpenCodex"
         }
     }
 
@@ -222,6 +178,8 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
             return [
                 home.appendingPathComponent(".zcode/cli/db/db.sqlite"), home.appendingPathComponent(".zcode/cli/agents")
             ]
+        case .opencodex:
+            return [home.appendingPathComponent(".opencodex")]
         }
     }
 
@@ -254,10 +212,60 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .kiro: ["Kiro.app"]
         case .ccswitch: ["CC Switch.app", "CCSwitch.app"]
         case .zcode: ["ZCode.app"]
+        case .opencodex: ["OpenCodex.app"]
         case .mimo: ["Xiaomi MiMo AI.app"]
         case .qcoder: ["Qoder.app", "Qoder IDE.app"]
         case .dsh: ["DSH Desktop.app", "Open DeepSeek Harness Desktop.app"]
         default: []
         }
     }
+}
+
+extension ToolID {
+    public var defaultHex: UInt32 {
+        switch self {
+        case .claude: 0xD97757
+        case .codex: 0x4F46E5
+        case .cursor: 0xF97316
+        case .opencode: 0x22D3EE
+        case .piCLI: 0x10B981
+        case .gemini: 0x4285F4
+        case .antigravity: 0x0F9D58
+        case .omp: 0xF43F5E
+        case .agy: 0xA855F7
+        case .hermes: 0xEAB308
+        case .grok: 0xA3A3A3
+        case .mimo: 0x14B8A6
+        case .codewhale: 0x0EA5E9
+        case .dsh: 0x4D6BFE
+        case .codeamp: 0xB45309
+        case .freeamp: 0xDB2777
+        case .vscode: 0x007ACC
+        case .cursorAgent: 0xFB923C
+        case .qcoder: 0x84CC16
+        case .devin: 0x6366F1
+        case .minicode: 0xF59E0B
+        case .kimi: 0xF472B6
+        case .ccswitch: 0x94A3B8
+        case .openclaude: 0xEA580C
+        case .cline: 0x38BDF8
+        case .continueAgent: 0x22C55E
+        case .factory: 0x78716C
+        case .kiro: 0xC084FC
+        case .openclaw: 0xFB7185
+        case .qwen: 0x6366F1
+        case .roo: 0xFBBF24
+        case .copilot: 0xA855F7
+        case .aider: 0x2DD4BF
+        case .kilocode: 0xF43F5E
+        case .minimax: 0xEF4444
+        case .augment: 0x8B5CF6
+        case .codeium: 0x06B6D4
+        case .ccMirror: 0x64748B
+        case .windsurf: 0x0EA5E9
+        case .amp: 0xE11D48
+        case .zcode: 0x65A30D
+        case .opencodex: 0xA78BFA
+        }
+}
 }

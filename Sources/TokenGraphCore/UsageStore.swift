@@ -64,6 +64,7 @@ public final class UsageStore {
     public var showingAbout = false
     public var lastAddedPanelID: UUID?
     public var isRedrawing = false
+    var isRefreshingDetection = false
     private var didSeedPanels = false
     var userChangedPanels = false
     private var knownAvailableTools: Set<ToolID> = []

@@ -38,7 +38,7 @@ extension AggregationTests {
     }
 
     @Test func tiposDeGraficoTemTituloComDimensaoERotuloCurto() {
-        #expect(ChartKind.allCases.count == 10)
+        #expect(ChartKind.allCases.count == 11)
         #expect(ChartKind.line.title == "Linha por ferramenta")
         #expect(ChartKind.bar.title == "Barras por ferramenta")
         #expect(ChartKind.stackedTools.title == "Empilhamento por ferramenta")
@@ -51,7 +51,7 @@ extension AggregationTests {
         #expect(ChartKind.stackedTools.shortTitle == "Empilh. ferram.")
         #expect(ChartKind.stackedModels.shortTitle == "Empilh. modelo")
         // Ponto final so quando a ultima palavra e abreviacao.
-        let completos: Set<ChartKind> = [.heatmap, .cumulative, .models, .modelLines, .stackedModels]
+        let completos: Set<ChartKind> = [.heatmap, .cumulative, .models, .modelLines, .stackedModels, .skillUsage]
         for kind in ChartKind.allCases {
             #expect(kind.shortTitle.hasSuffix(".") != completos.contains(kind))
             #expect(!kind.shortTitle.isEmpty)
