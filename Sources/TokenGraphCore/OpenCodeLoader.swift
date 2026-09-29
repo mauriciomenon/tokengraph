@@ -165,7 +165,8 @@ enum OpenCodeLoader {
         }
         return TokenEvent(date: date, tool: .opencode,
                           model: JSONValue.string(object["modelID"]) ?? JSONValue.string(object["model"]) ?? "",
-                          input: input, output: output, cache: cache, total: total)
+                          input: input, output: output, cache: cache, total: total,
+                          provider: JSONValue.string(object["providerID"]) ?? JSONValue.string(object["provider"]))
     }
 
     // getUsage separa reasoning de output; OUT completo recompoe ambos sem clamp.

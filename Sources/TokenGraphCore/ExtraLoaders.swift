@@ -10,7 +10,8 @@ enum ExtraJSONLLoader {
         _ value: Any, tool: ToolID, fallback: Date? = nil, onUndated: (() -> Void)? = nil
     ) -> [TokenEvent] {
         var events: [TokenEvent] = []
-        collectValue(value, tool: tool, context: (fallback, ""), onUndated: onUndated, into: &events)
+        collectValue(
+            value, tool: tool, context: SessionContext(date: fallback), onUndated: onUndated, into: &events)
         return events
     }
 
@@ -75,12 +76,21 @@ enum ExtraJSONLLoader {
             if file.pathExtension.lowercased() == "json" {
                 let data = try Data(contentsOf: file)
                 let parsed = try JSONSerialization.jsonObject(with: data)
-                collectValue(parsed, tool: tool, context: (nil, ""), onUndated: onUndated, into: &events)
+                collectValue(parsed, tool: tool, context: SessionContext(), onUndated: onUndated, into: &events)
                 return
             }
+            // O arquivo e cronologico: a troca de modelo vale para os consumos
+            // seguintes da MESMA sessao, e o id completo gravado nela nao pode
+            // ser descartado.
+            var sessions = SessionTracker(fileKey: file.path)
             try FileWalker.forEachJSONL(in: file) { line in
                 let parsed = try JSONSerialization.jsonObject(with: Data(line.utf8))
-                collectValue(parsed, tool: tool, context: (nil, ""), onUndated: onUndated, into: &events)
+                guard let object = JSONValue.object(parsed) else {
+                    collectValue(parsed, tool: tool, context: SessionContext(), onUndated: onUndated, into: &events)
+                    return
+                }
+                collectValue(
+                    object, tool: tool, context: sessions.context(for: object), onUndated: onUndated, into: &events)
             }
         } catch {
             throw FileError(file: file, underlying: error)
@@ -88,27 +98,37 @@ enum ExtraJSONLLoader {
     }
 
     private static func collectValue(
-        _ value: Any, tool: ToolID, context: (date: Date?, model: String),
+        _ value: Any, tool: ToolID, context: SessionContext,
         onUndated: (() -> Void)?, into events: inout [TokenEvent]
     ) {
         if let object = JSONValue.object(value) {
             let date = TokenExtractor.date(from: object) ?? context.date
-            let model = TokenExtractor.model(from: object) ?? context.model
+            // Contexto atualizado so pelo que o registro declara diretamente: o
+            // modelo guardado dentro de `message` pertence ao evento, nao a rota
+            // da sessao que veio da troca de modelo.
+            let model = TokenExtractor.directModel(from: object) ?? context.model
+            let provider = TokenExtractor.directProvider(from: object) ?? context.provider
+            let fallback = TokenExtractor.directModelFallback(from: object) ?? context.fallback
             let extracted = TokenExtractor.event(
-                tool: tool, object: object, fallbackDate: date, fallbackModel: model,
+                tool: tool, object: object, fallbackDate: date, fallbackModel: context.model,
+                fallbackProvider: context.provider, fallbackModelFallback: context.fallback,
+                fallbackQualified: context.qualified,
                 includeMessageUsage: false, onUndated: onUndated
             )
             if let extracted {
                 events.append(extracted)
                 return
             }
+            let nested = SessionContext(
+                date: date, model: model, provider: provider, fallback: fallback,
+                qualified: TokenExtractor.directModel(from: object) ?? context.qualified)
             for key in ["messages", "items", "entries", "turns", "history", "conversations", "chats"] {
-                if let nested = object[key] {
-                    collectValue(nested, tool: tool, context: (date, model), onUndated: onUndated, into: &events)
+                if let inner = object[key] {
+                    collectValue(inner, tool: tool, context: nested, onUndated: onUndated, into: &events)
                 }
             }
             if let message = object["message"] {
-                collectValue(message, tool: tool, context: (date, model), onUndated: onUndated, into: &events)
+                collectValue(message, tool: tool, context: nested, onUndated: onUndated, into: &events)
             }
             return
         }
@@ -117,6 +137,90 @@ enum ExtraJSONLLoader {
                 collectValue(item, tool: tool, context: context, onUndated: onUndated, into: &events)
             }
         }
+    }
+}
+
+/// Contexto de leitura de um arquivo de registros. A troca de modelo seleciona a
+/// rota dos consumos seguintes e o nome curto da mensagem herda essa rota quando
+/// e o mesmo modelo, para a identidade (provedor mais modelo) nao se perder no
+/// caminho.
+struct SessionContext {
+    var date: Date?
+    var model: String = ""
+    var provider: String?
+    var fallback: Bool?
+    /// Id completo da selecao (rota, dono e build), guardado como evidencia sem
+    /// trocar o rotulo do consumo.
+    var qualified: String = ""
+
+    /// Herda rota e modelo, mas nunca a data: cada consumo tem a sua, e um
+    /// registro sem data nao deve ser datado pela troca de modelo anterior.
+    func inherited() -> SessionContext {
+        SessionContext(date: nil, model: model, provider: provider, fallback: fallback, qualified: qualified)
+    }
+
+    /// Registros que apenas selecionam o modelo (sem consumo) definem a rota dos
+    /// registros seguintes.
+    private static let selectionTypes: Set<String> = [
+        "model_change", "model_switch", "model_selection", "model_update", "model_request",
+        "session_init", "session_start", "init"
+    ]
+
+    private static func isSelection(_ type: String) -> Bool {
+        if selectionTypes.contains(type) { return true }
+        return type.contains("model")
+            && (type.contains("change") || type.contains("switch") || type.contains("select"))
+    }
+
+    /// Chave da sessao dona do registro, quando ele a declara. Arquivo com mais
+    /// de uma sessao nao pode emprestar rota de uma para a outra.
+    static func sessionKey(of object: [String: Any]) -> String? {
+        JSONValue.firstString(
+            object, keys: ["sessionId", "session_id", "sessionID", "session", "conversationId", "conversation_id"])
+    }
+
+    /// Recomeca a selecao a cada registro de troca: o que o registro nao declara
+    /// fica vazio. Sem isso, a rota de um provedor sobrevive a uma troca que so
+    /// trouxe o modelo, e um desvio declarado uma vez contamina o resto do
+    /// arquivo, inclusive modelos que nunca foram declarados como substituicao.
+    mutating func applySelection(_ object: [String: Any]) {
+        let type = (JSONValue.string(object["type"]) ?? "").lowercased()
+        guard SessionContext.isSelection(type) else { return }
+        let model = TokenExtractor.model(from: object)
+        self.model = model ?? ""
+        self.provider = TokenExtractor.provider(from: object) ?? model.flatMap(SessionContext.routePrefix)
+        self.qualified = model ?? ""
+        self.fallback = TokenExtractor.modelFallback(from: object)
+    }
+
+    /// Rotas aparecem como `nvidia/deepseek-ai/deepseek-v4-pro-0813`: com dois ou
+    /// mais segmentos o primeiro e a rota. Com um segmento so a barra pode ser a
+    /// rota ou o namespace do dono do modelo, entao nao se afirma qual e.
+    private static func routePrefix(of model: String) -> String? {
+        let parts = model.split(separator: "/")
+        guard parts.count >= 2 else { return nil }
+        return String(parts[0])
+    }
+}
+
+/// Um contexto por sessao dentro do arquivo: as linhas de sessoes diferentes
+/// (log de proxy, subagente no mesmo arquivo) nao misturam rota nem desvio.
+struct SessionTracker {
+    private var contexts: [String: SessionContext] = [:]
+    private let fileKey: String
+
+    init(fileKey: String) {
+        self.fileKey = fileKey
+    }
+
+    /// Atualiza a selecao da sessao dona do registro e devolve o contexto que
+    /// vale para ele.
+    mutating func context(for object: [String: Any]) -> SessionContext {
+        let key = SessionContext.sessionKey(of: object) ?? fileKey
+        var state = contexts[key] ?? SessionContext()
+        state.applySelection(object)
+        contexts[key] = state
+        return state.inherited()
     }
 }
 
@@ -147,6 +251,7 @@ enum TokenExtractor {
 
     static func event(
         tool: ToolID, object: [String: Any], fallbackDate: Date? = nil, fallbackModel: String = "",
+        fallbackProvider: String? = nil, fallbackModelFallback: Bool? = nil, fallbackQualified: String = "",
         includeMessageUsage: Bool = true, onUndated: (() -> Void)? = nil
     ) -> TokenEvent? {
         let nestedUsage = usageObject(from: object, includeMessageUsage: includeMessageUsage)
@@ -189,7 +294,18 @@ enum TokenExtractor {
             onUndated?()
             return nil
         }
-        let model = model(from: object) ?? fallbackModel
+        let ownModel = model(from: object) ?? ""
+        // O rotulo continua sendo o nome do proprio consumo: guardar a rota e o
+        // id completo da selecao nao pode renomear o modelo na tela, senao o
+        // mesmo modelo vira duas linhas conforme a sessao tenha ou nao a troca.
+        let model = ownModel.isEmpty ? fallbackModel : ownModel
+        // Rota, id completo e marca de desvio da sessao valem quando o consumo
+        // nao declara modelo proprio ou quando declara o MESMO modelo, apenas
+        // menos qualificado. Modelo diferente nao empresta nada.
+        let contextApplies =
+            fallbackModel.isEmpty || ownModel.isEmpty || sameModel(ownModel, session: fallbackModel)
+        let qualified = contextApplies && !fallbackQualified.isEmpty && fallbackQualified != model
+            ? fallbackQualified : nil
         return TokenEvent(
             date: date,
             tool: tool,
@@ -197,7 +313,10 @@ enum TokenExtractor {
             input: input,
             output: output,
             cache: cache,
-            total: total
+            total: total,
+            provider: provider(from: object) ?? (contextApplies ? fallbackProvider : nil),
+            qualifiedModel: qualified,
+            modelFallback: modelFallback(from: object) ?? (contextApplies ? fallbackModelFallback : nil)
         )
     }
 
@@ -228,10 +347,60 @@ enum TokenExtractor {
     }
 
     static func model(from object: [String: Any]) -> String? {
+        directModel(from: object) ?? JSONValue.string(JSONValue.object(object["message"])?["model"])
+    }
+
+    /// Modelo declarado no proprio registro, sem descer para `message`: serve
+    /// para atualizar o contexto sem que o registro externo sobrescreva a rota
+    /// da sessao com o nome que esta la dentro.
+    static func directModel(from object: [String: Any]) -> String? {
         JSONValue.string(object["model"])
             ?? JSONValue.string(object["modelID"])
             ?? JSONValue.string(object["model_id"])
-            ?? JSONValue.string(JSONValue.object(object["message"])?["model"])
+    }
+
+    private static let providerKeys = [
+        "providerID", "provider_id", "providerId", "provider", "modelProvider", "routeProvider"
+    ]
+    /// So chave especifica de substituicao de modelo: `isFallback` ou `fallback`
+    /// genericos podem significar outra coisa (retry de transporte, fallback de
+    /// ferramenta) e marcariam desvio onde nao houve.
+    private static let fallbackKeys = ["resolvedModelIsFallback", "modelIsFallback"]
+
+    /// Rota ou provedor que a ferramenta gravou junto do consumo.
+    static func provider(from object: [String: Any]) -> String? {
+        directProvider(from: object)
+            ?? JSONValue.firstString(JSONValue.object(object["message"]) ?? [:], keys: providerKeys)
+    }
+
+    static func directProvider(from object: [String: Any]) -> String? {
+        JSONValue.firstString(object, keys: providerKeys)
+    }
+
+    /// Sinal de redirecionamento declarado pela propria ferramenta.
+    static func modelFallback(from object: [String: Any]) -> Bool? {
+        directModelFallback(from: object)
+            ?? JSONValue.firstBool(JSONValue.object(object["message"]) ?? [:], keys: fallbackKeys)
+    }
+
+    static func directModelFallback(from object: [String: Any]) -> Bool? {
+        JSONValue.firstBool(object, keys: fallbackKeys)
+    }
+
+    /// O id da sessao e o MESMO modelo quando o nome do consumo e igual a ele ou
+    /// quando difere apenas por build (`-0813`, `-0731`) ou por `:free`/`:beta`.
+    /// Nome de produto ou de esforco (`-codex`, `-flash`, `-high`) e outro
+    /// modelo: promover por hifen generico fundiria modelos distintos, que e
+    /// exatamente o que a regra de agrupamento proibe.
+    static func sameModel(_ own: String, session: String) -> Bool {
+        guard !own.isEmpty, !session.isEmpty else { return false }
+        let tail = session.split(separator: "/").last.map(String.init) ?? session
+        if tail == own { return true }
+        guard tail.hasPrefix(own) else { return false }
+        let extra = String(tail.dropFirst(own.count))
+        if extra == ":free" || extra == ":beta" { return true }
+        guard extra.hasPrefix("-") else { return false }
+        return extra.dropFirst().allSatisfy(\.isNumber)
     }
 
     private static func usageObject(from object: [String: Any], includeMessageUsage: Bool) -> [String: Any]? {

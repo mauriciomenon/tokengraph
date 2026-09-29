@@ -232,6 +232,17 @@ extension Aggregation {
             guard !name.isEmpty else { continue }
             totals[name, default: 0] += event.total
         }
+        return panelModelNames(totals: totals, grand: grand, limit: limit, pinned: pinned)
+            .map { ModelStat(name: $0, tokens: totals[$0] ?? 0) }
+    }
+
+    /// Linhas que entram no painel: corte de 1% do periodo, limite e fixados.
+    /// Fixados entram mesmo abaixo do corte ou do limite; o ranking continua
+    /// sendo por tokens, sem promocao artificial.
+    private static func panelModelNames(
+        totals: [String: Int], grand: Int, limit: Int, pinned: Set<String>
+    ) -> [String] {
+        guard grand > 0 else { return [] }
         let rows = totals
             .map { ModelStat(name: $0.key, tokens: $0.value) }
             .sorted { lhs, rhs in
@@ -240,15 +251,12 @@ extension Aggregation {
                 }
                 return lhs.name.localizedCompare(rhs.name) == .orderedAscending
             }
-        guard grand > 0 else { return [] }
-        // Fixados entram mesmo abaixo do corte ou do limite; o ranking continua
-        // sendo por tokens, sem promoção artificial.
         let significant = rows.filter {
             Double($0.tokens) / Double(grand) >= 0.01 || pinned.contains($0.name)
         }
         let head = significant.prefix(max(1, limit))
         let missedPinned = significant.dropFirst(max(1, limit)).filter { pinned.contains($0.name) }
-        return Array(head + missedPinned)
+        return (head + missedPinned).map(\.name)
     }
 
     /// Todas as linhas de modelo do periodo, sem corte de 1% nem limite:
@@ -279,11 +287,12 @@ extension Aggregation {
         range: ClosedRange<Date>,
         tools: Set<ToolID>,
         topModels: Set<String>,
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        interval: SampleInterval? = nil
     ) -> [ModelPoint] {
         guard !topModels.isEmpty else { return [] }
-        let granularity = granularity(for: range)
-        let divisor: Double = granularity == .hour ? 3600 : 86400
+        let intervalo = interval ?? SampleInterval.automatic(for: range)
+        let divisor = Double(intervalo.seconds)
         var floorCache: [Int: Date] = [:]
         var normCache: [String: String] = [:]
         var totals: [ModelBucketKey: Int] = [:]
@@ -296,7 +305,7 @@ extension Aggregation {
             if let cached = floorCache[slot] {
                 floored = cached
             } else {
-                floored = floor(event.date, granularity: granularity, calendar: calendar)
+                floored = intervalo.floor(event.date, calendar: calendar)
                 floorCache[slot] = floored
             }
             totals[ModelBucketKey(date: floored, model: name), default: 0] += event.total

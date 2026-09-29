@@ -116,6 +116,32 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         }
     }
 
+    /// Graficos de serie temporal: compartilham eixo de tempo, hover e o
+    /// intervalo de cada amostra (hora, meio dia, dia, semana...).
+    public var isTimeSeries: Bool {
+        switch self {
+        case .line, .bar, .cumulative, .modelLines, .stackedTools, .stackedModels: true
+        default: false
+        }
+    }
+
+    /// Paineis desenhados com barras: a legenda do periodo fala em barra.
+    public var usesBars: Bool {
+        switch self {
+        case .bar, .stackedTools, .stackedModels: true
+        default: false
+        }
+    }
+
+    /// Paineis por ferramenta: usam o menu de adicionar ferramenta (mesma
+    /// mecanica do adicionar modelo) e o numero de itens exibidos.
+    public var usesTools: Bool {
+        switch self {
+        case .line, .bar, .cumulative, .stackedTools, .toolsVertical: true
+        default: false
+        }
+    }
+
     /// Paineis que enxergam modelos usam o menu de adicionar modelo e o
     /// mesmo conjunto fixavel de variantes.
     public var usesModels: Bool {

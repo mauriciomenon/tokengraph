@@ -7,6 +7,8 @@ extension UsageStore {
         byToolCache.removeAll()
         bucketsCache.removeAll()
         modelsCache.removeAll()
+        visibleToolsCache.removeAll()
+        visibleToolsCache.removeAll()
         modelTotalCache.removeAll()
         modelBucketsCache.removeAll()
         heatmapCache.removeAll()
@@ -92,10 +94,40 @@ extension UsageStore {
         return Set(selected.filter { (totals[$0]?.total ?? 0) > 0 })
     }
 
-    public func buckets(range: ClosedRange<Date>, tools: Set<ToolID>) -> [TimeBucket] {
-        let key = aggKey("buckets", range, tools)
+    /// Ferramentas desenhadas no painel: as com consumo no periodo em ordem de
+    /// uso, cortadas pelo numero de itens exibidos, mais as fixadas, que entram
+    /// mesmo fora do corte (como os modelos fixados).
+    public func visibleTools(
+        range: ClosedRange<Date>, panel: ChartPanel, limit: Int
+    ) -> [ToolID] {
+        let pinned = panel.pinnedTools
+        let key = aggKey(
+            "ferramentas", range, plottedTools(in: panel, range: range),
+            "\(limit)|\(panel.hideZeroTools)|" + pinned.map(\.rawValue).sorted().joined(separator: ",")
+        )
+        if let cached = visibleToolsCache[key] { return cached }
+        let totals = totalsByTool(range: range)
+        let ordenadas = plottedTools(in: panel, range: range).sorted {
+            let left = totals[$0]?.total ?? 0
+            let right = totals[$1]?.total ?? 0
+            return left != right ? left > right : $0.title < $1.title
+        }
+        let comUso = ordenadas.filter { (totals[$0]?.total ?? 0) > 0 }
+        var value = Array(comUso.prefix(max(0, limit)))
+        for tool in comUso where pinned.contains(tool) && !value.contains(tool) {
+            value.append(tool)
+        }
+        visibleToolsCache[key] = value
+        return value
+    }
+
+    public func buckets(
+        range: ClosedRange<Date>, tools: Set<ToolID>, interval: SampleInterval? = nil
+    ) -> [TimeBucket] {
+        let key = aggKey("buckets", range, tools, interval?.rawValue ?? "auto")
         if let cached = bucketsCache[key] { return cached }
-        let value = Aggregation.buckets(events: activeEvents, range: range, tools: tools)
+        let value = Aggregation.buckets(
+            events: activeEvents, range: range, tools: tools, interval: interval)
         bucketsCache[key] = value
         return value
     }
@@ -122,41 +154,59 @@ extension UsageStore {
     }
 
     public func modelBuckets(
-        range: ClosedRange<Date>, tools: Set<ToolID>, limit: Int, pinned: Set<String> = []
+        range: ClosedRange<Date>, tools: Set<ToolID>, limit: Int, pinned: Set<String> = [],
+        interval: SampleInterval? = nil
     ) -> [ModelPoint] {
-        let key = aggKey("modelBuckets", range, tools, "\(limit)|" + pinned.cacheToken)
+        let key = aggKey(
+            "modelBuckets", range, tools,
+            "\(limit)|" + pinned.cacheToken + "|" + (interval?.rawValue ?? "auto"))
         if let cached = modelBucketsCache[key] { return cached }
         let topModels = Set(modelBars(range: range, tools: tools, limit: limit, pinned: pinned).map(\.name))
-        let value = Aggregation.modelBuckets(events: modelEvents, range: range, tools: tools, topModels: topModels)
+        let value = Aggregation.modelBuckets(
+            events: modelEvents, range: range, tools: tools, topModels: topModels,
+            interval: interval)
         modelBucketsCache[key] = value
         return value
     }
 
-    public func denseBuckets(range: ClosedRange<Date>, tools: Set<ToolID>) -> [TimeBucket] {
-        let key = aggKey("denseBuckets", range, tools)
+    public func denseBuckets(
+        range: ClosedRange<Date>, tools: Set<ToolID>, interval: SampleInterval? = nil
+    ) -> [TimeBucket] {
+        let key = aggKey("denseBuckets", range, tools, interval?.rawValue ?? "auto")
         if let cached = bucketsCache[key] { return cached }
-        let value = Aggregation.denseBuckets(from: buckets(range: range, tools: tools), range: range, tools: tools)
+        let value = Aggregation.denseBuckets(
+            from: buckets(range: range, tools: tools, interval: interval), range: range, tools: tools,
+            interval: interval)
         bucketsCache[key] = value
         return value
     }
 
     /// Serie acumulada densa memoizada: o hover do painel cumulativo chama a
     /// cada movimento e nao pode refazer a enumeracao de datas por frame.
-    public func denseCumulative(range: ClosedRange<Date>, tools: Set<ToolID>) -> [(date: Date, tokens: Int)] {
-        let key = aggKey("denseCumulative", range, tools)
+    public func denseCumulative(
+        range: ClosedRange<Date>, tools: Set<ToolID>, interval: SampleInterval? = nil
+    ) -> [(date: Date, tokens: Int)] {
+        let key = aggKey("denseCumulative", range, tools, interval?.rawValue ?? "auto")
         if let cached = cumulativeCache[key] { return cached }
-        let value = Aggregation.denseCumulative(from: buckets(range: range, tools: tools), range: range)
+        let value = Aggregation.denseCumulative(
+            from: buckets(range: range, tools: tools, interval: interval), range: range,
+            interval: interval)
         cumulativeCache[key] = value
         return value
     }
 
     public func denseModelBuckets(
-        range: ClosedRange<Date>, tools: Set<ToolID>, limit: Int, pinned: Set<String> = []
+        range: ClosedRange<Date>, tools: Set<ToolID>, limit: Int, pinned: Set<String> = [],
+        interval: SampleInterval? = nil
     ) -> [ModelPoint] {
-        let key = aggKey("denseModelBuckets", range, tools, "\(limit)|" + pinned.cacheToken)
+        let key = aggKey(
+            "denseModelBuckets", range, tools,
+            "\(limit)|" + pinned.cacheToken + "|" + (interval?.rawValue ?? "auto"))
         if let cached = modelBucketsCache[key] { return cached }
-        let points = modelBuckets(range: range, tools: tools, limit: limit, pinned: pinned)
-        let value = Aggregation.denseModelPoints(from: points, range: range, models: Set(points.map(\.model)))
+        let points = modelBuckets(
+            range: range, tools: tools, limit: limit, pinned: pinned, interval: interval)
+        let value = Aggregation.denseModelPoints(
+            from: points, range: range, models: Set(points.map(\.model)), interval: interval)
         modelBucketsCache[key] = value
         return value
     }

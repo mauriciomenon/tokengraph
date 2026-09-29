@@ -33,8 +33,11 @@ struct VerticalModelBarChart: View {
     var body: some View {
         let tools = store.plottedTools(in: panel, range: range)
         let rows = store.modelBars(
-            range: range, tools: tools, limit: store.settings.modelBarLimit, pinned: panel.pinnedModels
+            range: range, tools: tools,
+            limit: min(store.settings.modelVisibleCount, VisibleCountControl.maxVisible),
+            pinned: panel.pinnedModels
         )
+        let totalModels = store.allModelStats(range: range, tools: tools).count
         // Dominio explicito na ordem de USO dos dados: sem ele o Swift Charts
         // ordena eixo categorico alfabeticamente, ignorando a de utilizacao.
         if rows.isEmpty {
@@ -101,6 +104,8 @@ struct VerticalModelBarChart: View {
                 // Linha de respiro entre os rotulos do eixo e a legenda; a
                 // legenda manual comeca alinhada com o zero do eixo Y (mesmo
                 // recuo das demais legendas) e usa as mesmas cores das barras.
+                // O controle fica FORA da rolagem e no fim da linha, a direita
+                // do ultimo item, para nao sair da tela quando a legenda rola.
                 legendScroll(scrolls: !isExport) {
                     HStack(spacing: 14) {
                         ForEach(rows, id: \.name) { row in
@@ -178,7 +183,9 @@ struct VerticalToolBarChart: View {
     }
 
     var body: some View {
-        let tools = store.plottedTools(in: panel, range: range)
+        let tools = Set(store.visibleTools(
+            range: range, panel: panel,
+            limit: min(store.settings.toolVisibleCount, VisibleCountControl.maxVisible)))
         let totals = store.totalsByTool(range: range)
         let alphabetical = tools.sorted { $0.title < $1.title }
         // Mesma resolucao de cores do Linha/Barras por ferramenta (ordem
@@ -192,17 +199,24 @@ struct VerticalToolBarChart: View {
                 scheme: colorScheme
             )
         ))
-        let rows: [Row] = tools
+        let todas: [Row] = tools
             .map { Row(tool: $0, tokens: totals[$0]?.total ?? 0) }
             .filter { $0.tokens > 0 }
             .sorted {
                 if $0.tokens != $1.tokens { return $0.tokens > $1.tokens }
                 return $0.tool.title < $1.tool.title
             }
+        // Mesmo numero da lista de ferramentas da sidebar: um so controle nas
+        // duas superficies.
+        let rows = Array(todas.prefix(max(0, store.settings.toolVisibleCount)))
         if rows.isEmpty {
-            Text("Nenhuma ferramenta com tokens neste período.")
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, minHeight: 240, alignment: .leading)
+            Text(
+                todas.isEmpty
+                    ? "Nenhuma ferramenta com tokens neste período."
+                    : "Nenhuma ferramenta exibida neste painel."
+            )
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, minHeight: 240, alignment: .leading)
         } else {
             let maxValue = rows.map(\.tokens).max() ?? 0
             VStack(alignment: .leading, spacing: 14) {
@@ -254,7 +268,8 @@ struct VerticalToolBarChart: View {
                 }
                 // Linha de respiro entre os rotulos do eixo e a legenda; a
                 // legenda manual comeca alinhada com o zero do eixo Y (mesmo
-                // recuo das demais legendas) e usa a mesma cor das barras.
+                // recuo das demais legendas) e usa a mesma cor das barras. O
+                // controle fica fora da rolagem, no fim da linha.
                 legendScroll(scrolls: !isExport) {
                     HStack(spacing: 14) {
                         ForEach(rows) { row in

@@ -39,17 +39,25 @@ struct HeatmapView: View {
             ? Palette.heatmapSteps(for: tools, mode: colorMode, settings: settings, scheme: colorScheme)
             : themePalette.steps
         let empty = themePalette.empty
-        // Quadrado no tamanho de sempre (24 pt): nao cresce para preencher.
+        // Celula retangular: mesma altura em qualquer periodo e largura que
+        // estica na horizontal ate um teto, para a grade ocupar o painel em vez
+        // de ficar um bloco quadrado sobrando espaco.
         let cell = HeatmapLayout.cell(
             availableWidth: Double(usableWidth),
             availableHeight: 0,
             columns: grid.columns,
             rows: grid.rows
         )
-        let cellSide = CGFloat(cell.width)
-        let canvasHeight = CGFloat(HeatmapLayout.canvasHeight(rows: grid.rows, cell: cell.width))
+        let cellWidth = CGFloat(cell.width)
+        let cellHeight = CGFloat(cell.height)
+        let gridWidth = CGFloat(grid.columns) * (cellWidth + gap)
+        let canvasHeight = CGFloat(HeatmapLayout.canvasHeight(rows: grid.rows, cell: cell.height))
+        // Largura natural da grade COM a coluna de rotulos: a rolagem horizontal
+        // fica presa a ela, senao o ScrollView guloso empurra a legenda para a
+        // borda do painel e ela fica longe da grade.
+        let gridBodyWidth = labelWidth + 6 + gridWidth
         // "dd/MM" ~34pt; deixa folga para não sobrepor.
-        let headingWidth = min(usableWidth, CGFloat(grid.columns) * (cellSide + gap))
+        let headingWidth = min(usableWidth, gridWidth)
         let maxHeadingLabels = max(2, Int(headingWidth / 40))
         let headings = Aggregation.headingMarks(
             cells: grid.cells,
@@ -74,10 +82,10 @@ struct HeatmapView: View {
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .fixedSize()
-                            .offset(x: CGFloat(mark.column) * (cellSide + gap))
+                            .offset(x: CGFloat(mark.column) * (cellWidth + gap))
                     }
                 }
-                .frame(width: CGFloat(grid.columns) * (cellSide + gap), height: 14, alignment: .leading)
+                .frame(width: gridWidth, height: 14, alignment: .leading)
                 .clipped()
             }
             HStack(alignment: .top, spacing: 6) {
@@ -86,14 +94,14 @@ struct HeatmapView: View {
                         Text(label)
                             .font(.system(size: 10, weight: .medium))
                             .foregroundStyle(.secondary)
-                            .frame(width: labelWidth, height: cellSide, alignment: .trailing)
+                            .frame(width: labelWidth, height: cellHeight, alignment: .trailing)
                     }
                 }
                 Canvas { context, _ in
                     for item in grid.cells {
-                        let columnX = CGFloat(item.weekIndex) * (cellSide + gap)
-                        let rowY = CGFloat(item.rowIndex) * (cellSide + gap)
-                        let rect = CGRect(x: columnX, y: rowY, width: cellSide, height: cellSide)
+                        let columnX = CGFloat(item.weekIndex) * (cellWidth + gap)
+                        let rowY = CGFloat(item.rowIndex) * (cellHeight + gap)
+                        let rect = CGRect(x: columnX, y: rowY, width: cellWidth, height: cellHeight)
                         // Dia sem uso continua sendo um quadrado: so fica
                         // neutro (cor vazia do tema + fio de contorno), para a
                         // grade nao abrir buracos no meio do periodo. Fora do
@@ -123,7 +131,7 @@ struct HeatmapView: View {
                         context.stroke(shape, with: .color(outline), lineWidth: outlineWidth)
                     }
                 }
-                .frame(width: CGFloat(grid.columns) * (cellSide + gap), height: canvasHeight)
+                .frame(width: gridWidth, height: canvasHeight)
             }
         }
         VStack(alignment: .leading, spacing: 12) {
@@ -158,10 +166,13 @@ struct HeatmapView: View {
                     }
                 } else {
                     // Legenda logo ao lado da grade, nao no canto do painel: o
-                    // vazio fica na sobra e nao entre a grade e a legenda.
+                    // vazio fica na sobra e nao entre a grade e a legenda. A
+                    // rolagem tem a largura natural da grade, senao ela estica
+                    // sozinha e empurra o cartao para longe.
                     HStack(alignment: .top, spacing: 20) {
                         Spacer(minLength: 0)
                         ScrollView(.horizontal, showsIndicators: false) { gridBody }
+                            .frame(width: gridBodyWidth)
                         heatmapModelsOverlay(info)
                         Spacer(minLength: 0)
                     }

@@ -27,14 +27,14 @@ enum MimoLoader {
                 json_extract(p.data, '$.tokens.reasoning') AS reasoning_tokens,
                 json_extract(p.data, '$.tokens.cache.read') AS cache_read_tokens,
                 json_extract(p.data, '$.tokens.cache.write') AS cache_write_tokens,
-                (SELECT json_extract(mu.data, '$.model.modelID')
+                (SELECT json_extract(mu.data, '$.model')
                  FROM message mu
                  WHERE mu.session_id = p.session_id
                    AND json_valid(mu.data)
                    AND json_extract(mu.data, '$.role') = 'user'
                    AND json_extract(mu.data, '$.model.modelID') IS NOT NULL
                    AND mu.time_created <= p.time_created
-                 ORDER BY mu.time_created DESC LIMIT 1) AS model_id
+                 ORDER BY mu.time_created DESC LIMIT 1) AS model_info
                 FROM part p
                 WHERE json_valid(p.data)
                 AND json_extract(p.data, '$.type') = 'step-finish'
@@ -62,11 +62,16 @@ enum MimoLoader {
             let total = try DatabaseUsage.sum([fullInput, fullOutput])
             guard total > 0 else { withoutUse += 1; continue }
             guard let date = DatabaseUsage.date(row["created_at"]) else { withoutDate += 1; continue }
-            let model = row["model_id"] ?? ""
+            // Modelo e provedor saem da MESMA mensagem escolhida: em consultas
+            // separadas a rota podia vir de uma mensagem e o modelo de outra.
+            let info = row["model_info"].flatMap { JSONValue.parse(Data($0.utf8)) }.flatMap(JSONValue.object) ?? [:]
+            let model = JSONValue.string(info["modelID"]) ?? ""
+            let provider = JSONValue.string(info["providerID"])
             if model.isEmpty { withoutModel += 1 }
             events.append(TokenEvent(
                 date: date, tool: .mimo, model: model,
-                input: fullInput, output: fullOutput, cache: cache, total: total
+                input: fullInput, output: fullOutput, cache: cache, total: total,
+                provider: provider
             ))
         }
         let detail =

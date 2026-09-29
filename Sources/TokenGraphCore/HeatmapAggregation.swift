@@ -200,8 +200,13 @@ extension Aggregation {
 
 public enum HeatmapLayout {
     public static let minCell = 8.0
-    /// Tamanho fixo de exibição: nunca muda entre semana/mês/ano.
+    /// Altura da linha (e largura minima da celula): nao muda entre semana,
+    /// mes e ano, entao a grade tem sempre o mesmo formato entre datas.
     public static let maxCell = 24.0
+    /// A celula e um retangulo: com largura sobrando ela estica na horizontal
+    /// ate este teto para a grade ocupar o painel, sem virar listra. Esticada
+    /// aqui e so na largura; a altura permanece a de sempre.
+    public static let maxCellWidth = 48.0
     public static let gap = 3.0
     public static let labelWidth = 28.0
 
@@ -213,10 +218,13 @@ public enum HeatmapLayout {
     ) -> (width: Double, height: Double) {
         let cols = Double(max(columns, 1))
         let natural = availableWidth / cols - gap
-        let side = min(maxCell, max(minCell, natural))
+        let width = min(maxCellWidth, max(minCell, natural))
+        // Nunca mais alta que larga: em painel apertado ela volta a ser quadrada
+        // (e encolhe como antes) em vez de virar listra em pe.
+        let height = min(maxCell, width)
         _ = availableHeight
         _ = rows
-        return (side, side)
+        return (width, height)
     }
 
     public static func canvasHeight(rows: Int, cell: Double) -> Double {

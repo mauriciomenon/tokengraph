@@ -3,6 +3,65 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.108.0] - 2026-09-28
+
+### Adicionado
+
+- Controle "Visível: N" na linha do cabeçalho dos painéis de barras (por modelo na horizontal, por modelo na vertical e por ferramenta na vertical) e das três skills, sempre a direita do último seletor e a esquerda dos botões. Define quantos itens o painel desenha e usa o MESMO número da lista correspondente na sidebar. O teto é 12 em todos os controles, e o botão de exibir mais das skills continua somando a partir do número escolhido.
+- Menu "Adicionar ferramenta" nos painéis por ferramenta, com a mesma mecânica do "Adicionar modelo": lista o que o número de itens exibidos esconde, fixa e solta, e entra no desfazer dos painéis. Ferramenta fixada aparece mesmo fora do corte.
+
+### Removido
+
+- O seletor "Cores" dos painéis por ferramenta. Ele trocava a paleta de TODAS as ferramentas de uma vez, sem desfazer, e ia contra o padrão de cor por ferramenta. O padrão de cores dos painéis continua configurável em Settings.
+
+### Corrigido
+
+- Empilhamento por modelo e por ferramenta: as series agora sao separadas por um fio de 1 pt na cor do fundo do cartao, e a barra ocupa 85% da faixa (largura calculada da area de plotagem real, porque no eixo de data o ratio do Swift Charts colapsa a barra). O BarMark do Swift Charts nao tem contorno, entao a separacao vem de um vao reservado nas fronteiras internas de cada barra, com a espessura convertida pela altura real da area de plotagem (fica igual em qualquer tamanho de painel). A base continua no zero e o topo no total da barra; serie unica nao recebe vao.
+- Seletor "Intervalo" no cabecalho de TODOS os graficos temporais (linha, barras, acumulado, linhas por modelo e os dois empilhamentos): Automatico, 1 hora, 6 horas, 12 horas, 1 dia, 1 semana, 2 semanas e 4 semanas. Os blocos sao alinhados ao calendario (hora dentro do dia, dia no inicio do dia, semanas contadas de uma segunda-feira fixa), entao o grupo nao muda conforme a janela mostrada. O padrao e o Automatico, ja calibrado para o grafico ficar legivel (hora so em janelas curtas, semana em periodos longos).
+- Legenda flutuante dos graficos temporais quebra em mais de uma linha quando os itens nao cabem, em vez de cortar as ultimas entradas nas duas pontas.
+- Cards de hover com tipografia fixa e igual em toda linha (nome, valor e percentual no mesmo tamanho): o nome do modelo nao comprime nem muda o tamanho da fonte do rotulo.
+- O painel diz o periodo de cada amostra logo abaixo do cabecalho ("Cada barra cobre 1 dia", "Cada ponto cobre 12 horas"), e o rotulo do hover segue o mesmo intervalo: com amostra de um dia ou mais nao aparece mais hora.
+- Barras com intervalo de uma semana ou mais ficavam deslocadas para fora do periodo: a barra era centrada no INICIO do bloco, entao bloco largo vazava meia barra para a esquerda do grafico. Agora a barra e centrada no meio do bloco, com o centro limitado nas pontas para nao passar do fim do periodo. Vale para os empilhamentos e para o painel de barras por ferramenta.
+- Empilhamento por modelo e por ferramenta: cada barra passa a ter o intervalo de tempo proprio (hora so em janelas de ate 2 dias; dia no resto). Antes a regra geral dava hora para qualquer periodo de ate 92 dias, entao um mes virava centenas de barras finas de um pixel e o empilhamento deixava de parecer barras.
+- Empilhamento por modelo e por ferramenta: a ordem dos segmentos passa a ser a mesma em todas as barras (posição da série na legenda e, dentro dela, ordem de data). Antes a ordem era o uso DE CADA barra, então a mesma cor subia e descia de altura a cada barra e o gráfico parecia dado sobreposto com só uma parte visível. As cores agora formam faixas contínuas de altura, e o card de hover continua listando os modelos por uso do dia.
+- Empilhamento por modelo com escala Log: as barras ficam lado a lado, como no empilhamento por ferramenta. Antes cada segmento era desenhado da base até o próprio valor, um cobrindo o outro.
+
+## [0.107.0] - 2026-09-28
+
+### Corrigido
+
+- Leitura dos registros: a troca de modelo recomeca a rota do zero. Antes, uma troca que trazia apenas o modelo mantinha o provedor da troca anterior, e um desvio declarado uma vez contaminava o resto do arquivo.
+- Leitura dos registros: cada sessao do mesmo arquivo tem o seu contexto. Um log com sessoes intercaladas nao empresta mais rota nem marca de desvio de uma para a outra.
+- Leitura dos registros: o nome do modelo nao e mais promovido pelo id da troca. A regra antiga juntava modelos distintos por qualquer sufixo com hifen (gpt-5 com gpt-5-codex, glm-5.3 com glm-5.3-flash); agora so build numerico e os sufixos :free e :beta contam como o mesmo modelo.
+- MiMo: modelo e provedor saem da mesma mensagem escolhida. Em duas consultas separadas a rota podia vir de uma mensagem e o modelo de outra, e o custo da varredura dobrava.
+- Chaves genericas de provedor e de substituicao deixaram de ser aceitas: `route` e `isFallback` podem significar outra coisa no registro.
+
+### Adicionado
+
+- Cada evento guarda separadamente o id completo da selecao do modelo (rota, dono e build, como `nvidia/deepseek-ai/deepseek-v4-flash-0731`) em `qualifiedModel`, sem trocar o rotulo exibido.
+
+## [0.106.0] - 2026-09-28
+
+### Alterado
+
+- Mapa de calor: a celula deixa de ser quadrada e passa a ser um retangulo esticado na horizontal, com a altura fixa em qualquer periodo. A largura acompanha o espaco disponivel ate o dobro da altura, entao a grade ocupa a largura do painel em vez de ficar um bloco sobrando espaco a direita. Em painel apertado (periodo longo com muitas colunas) a celula volta a ser quadrada e encolhe como antes.
+
+### Corrigido
+
+- Mapa de calor: a lista de modelos fica colada na grade. A rolagem horizontal da grade ocupava toda a largura sobrando do painel e empurrava o cartao de modelos para a borda, deixando-o longe dos quadrados.
+
+## [0.105.0] - 2026-09-28
+
+### Adicionado
+
+- Cada evento passa a guardar a rota (provedor) do modelo e o sinal de redirecionamento declarado pela ferramenta, quando o registro traz essa informacao. Omp, opencode, MiMo e pi gravam a rota ao lado do consumo e ela estava sendo descartada na leitura; agora o dado e preservado por evento, o que permite distinguir o mesmo id de modelo em provedores diferentes.
+
+### Alterado
+
+- A base de uso e recriada nesta versao (snapshot 9): o dado de rota e redirecionamento existe apenas nos arquivos de origem e nao pode ser deduzido dos eventos antigos.
+
+- Leitura dos arquivos de registros em ordem: a troca de modelo de uma sessao vale para os consumos seguintes, e a mensagem que traz o nome curto do modelo herda a rota e o build da troca quando e o mesmo modelo. Modelos diferentes nunca sao trocados um pelo outro.
+
 ## [0.104.0] - 2026-09-28
 
 ### Corrigido

@@ -28,6 +28,27 @@ enum JSONValue {
         return nil
     }
 
+    /// Somente booleano de verdade: `1` e `0` numericos nao viram flag, para nao
+    /// transformar contador em sinal de redirecionamento.
+    static func bool(_ value: Any?) -> Bool? {
+        guard let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else { return nil }
+        return number.boolValue
+    }
+
+    static func firstBool(_ object: [String: Any], keys: [String]) -> Bool? {
+        for key in keys {
+            if let flag = bool(object[key]) { return flag }
+        }
+        return nil
+    }
+
+    static func firstString(_ object: [String: Any], keys: [String]) -> String? {
+        for key in keys {
+            if let text = string(object[key]) { return text }
+        }
+        return nil
+    }
+
     static func date(_ value: Any?) -> Date? {
         if let date = value as? Date {
             // Anos 0001...9999, limite comum aos calendarios e graficos.

@@ -250,7 +250,8 @@ enum PiLoader {
                         input: input,
                         output: output,
                         cache: cacheRead + cacheWrite,
-                        total: total
+                        total: total,
+                        provider: JSONValue.string(message["provider"]) ?? JSONValue.string(object["provider"])
                     )
                 )
             }

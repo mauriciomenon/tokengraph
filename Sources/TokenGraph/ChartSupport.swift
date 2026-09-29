@@ -92,6 +92,9 @@ struct ToolHoverCard: View {
     var range: ClosedRange<Date>
     var scheme: ColorScheme
 
+    /// Intervalo desenhado no painel: o rotulo do hover segue ele.
+    var interval: SampleInterval? = nil
+
     var body: some View {
         // Card de hover na ordem de uso do dia: maior consumo primeiro, com
         // desempate pelo nome da ferramenta.
@@ -107,8 +110,8 @@ struct ToolHoverCard: View {
             for: tools, mode: colorMode, settings: settings, scheme: scheme
         )
         VStack(alignment: .leading, spacing: 3) {
-            Text(Aggregation.hoverLabel(date, range: range))
-                .font(.caption2.weight(.semibold))
+            Text(Aggregation.hoverLabel(date, range: range, interval: interval))
+                .font(.system(size: 11, weight: .semibold))
             ForEach(rows) { point in
                 let color = resolvedColors[
                     tools.firstIndex(of: point.tool).map { min($0, resolvedColors.count - 1) }
@@ -125,13 +128,15 @@ struct ToolHoverCard: View {
                         .fill(color)
                         .frame(width: 7, height: 7)
                     Text(point.tool.title)
-                        .font(.caption2)
+                        .font(.system(size: 11))
                         .foregroundStyle(color)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                     Text(compact(point.tokens))
-                        .font(.caption2)
+                        .font(.system(size: 11))
                     if showPercent, dayTotal > 0 {
                         Text(TokenFormat.percent(point.tokens, of: dayTotal))
-                            .font(.caption2)
+                            .font(.system(size: 11))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -202,6 +207,34 @@ func maxDailySum(_ points: [TimeBucket]) -> Int {
     return byDate.values.max() ?? 0
 }
 
+/// Controle "Visivel: N" com o mesmo formato do rodape dos seletores da sidebar:
+/// define quantos itens o grafico desenha, de 0 ao total disponivel. Fica no fim
+/// da linha de itens, alinhado a direita, para nao mexer no que ja existe.
+struct VisibleCountControl: View {
+    @Binding var count: Int
+    let help: String
+
+    /// Teto de itens exibidos nos graficos, igual para todo painel.
+    static let maxVisible = 12
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text("Visível:")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Picker("Exibir", selection: Binding(
+                get: { min(max(count, 0), VisibleCountControl.maxVisible) },
+                set: { count = min(max($0, 0), VisibleCountControl.maxVisible) }
+            )) {
+                ForEach(0...VisibleCountControl.maxVisible, id: \.self) { Text("\($0)").tag($0) }
+            }
+            .labelsHidden()
+            .frame(width: 56)
+        }
+        .help(help)
+    }
+}
+
 /// Legenda inferior alinhada com o zero do eixo Y: os rotulos comecam depois
 /// da calha dos valores (o recuo onde o zero do eixo fica) em vez de colar no
 /// canto esquerdo do quadro.
@@ -226,6 +259,55 @@ struct ChartZeroLegend: View {
     }
 }
 
+/// Layout de legenda que quebra em linhas quando os itens nao cabem na largura.
+/// Sem ele a legenda flutuante passava da area do grafico e as ultimas entradas
+/// apareciam cortadas nas duas pontas.
+struct WrapLayout: Layout {
+    var spacing: CGFloat = 10
+    var lineSpacing: CGFloat = 5
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let larguraMaxima = proposal.width ?? .infinity
+        var linha: CGFloat = 0
+        var altura: CGFloat = 0
+        var largura: CGFloat = 0
+        var alturaLinha: CGFloat = 0
+        for sub in subviews {
+            let tamanho = sub.sizeThatFits(.unspecified)
+            if linha > 0, linha + spacing + tamanho.width > larguraMaxima {
+                largura = max(largura, linha)
+                altura += alturaLinha + lineSpacing
+                linha = 0
+                alturaLinha = 0
+            }
+            linha += (linha > 0 ? spacing : 0) + tamanho.width
+            alturaLinha = max(alturaLinha, tamanho.height)
+        }
+        largura = max(largura, linha)
+        altura += alturaLinha
+        return CGSize(width: min(larguraMaxima, largura), height: altura)
+    }
+
+    func placeSubviews(
+        in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+    ) {
+        var x = bounds.minX
+        var y = bounds.minY
+        var alturaLinha: CGFloat = 0
+        for sub in subviews {
+            let tamanho = sub.sizeThatFits(.unspecified)
+            if x > bounds.minX, x + tamanho.width > bounds.maxX {
+                x = bounds.minX
+                y += alturaLinha + lineSpacing
+                alturaLinha = 0
+            }
+            sub.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(tamanho))
+            x += tamanho.width + spacing
+            alturaLinha = max(alturaLinha, tamanho.height)
+        }
+    }
+}
+
 /// Legenda em linha flutuando DENTRO do grafico, no topo: economiza a linha
 /// inferior. So entra quando ha espaco razoavel (criterio do chamador, que
 /// conhece os dados). Vidro conforme o tema (degradue translucido cartao ->
@@ -240,7 +322,7 @@ struct ChartInlineLegend: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
+        WrapLayout(spacing: 12, lineSpacing: 5) {
             ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
                 HStack(spacing: 5) {
                     Circle()

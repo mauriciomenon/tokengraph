@@ -3,21 +3,24 @@ import Testing
 @testable import TokenGraphCore
 
 struct AggregationTests {
-    @Test func dayUsageOrderMantemDataEOrdenaUsoPorDia() {
+    @Test func stackedOrderMantemAMesmaSerieNaMesmaAlturaEmTodasAsBarras() {
         let day0 = Date(timeIntervalSince1970: 1_700_000_000)
         let day1 = day0.addingTimeInterval(86400)
         struct Item { let date: Date; let tokens: Int; let name: String }
+        // Na segunda barra o "z" e o maior: com a ordem por uso do dia ele subiria
+        // para a base e a cor mudaria de altura. A ordem da legenda manda.
         let items = [
-            Item(date: day1, tokens: 10, name: "b"),
+            Item(date: day1, tokens: 99, name: "z"),
             Item(date: day0, tokens: 1, name: "z"),
-            Item(date: day1, tokens: 30, name: "a"),
-            Item(date: day0, tokens: 20, name: "m"),
-            Item(date: day1, tokens: 30, name: "a"), // duplicata: ordem recebida
+            Item(date: day1, tokens: 5, name: "a"),
+            Item(date: day0, tokens: 20, name: "a"),
+            Item(date: day1, tokens: 7, name: "fora"),
         ]
-        let ordered = Aggregation.dayUsageOrder(
-            items, date: \.date, tokens: \.tokens, name: \.name
-        )
-        #expect(ordered.map(\.name) == ["m", "z", "a", "a", "b"])
+        let ordered = Aggregation.stackedOrder(items, name: \.name, order: ["a", "z"], date: \.date)
+        // Serie por posicao fixa na legenda; fora da lista vai para o fim da pilha;
+        // dentro da serie, ordem de data.
+        #expect(ordered.map(\.name) == ["a", "a", "z", "z", "fora"])
+        #expect(ordered.map(\.date) == [day0, day1, day0, day1, day1])
     }
 
     @Test(arguments: [0, 1, 2]) func aggregationFiltersKeepInclusiveBounds(count: Int) {
@@ -247,4 +250,168 @@ struct AggregationTests {
         #expect(store.periodInventoryByTool[.codex]?.eventCount == 3)
     }
 
+}
+
+/// Vao de separacao entre os segmentos empilhados: o BarMark nao tem contorno,
+/// entao a fronteira interna e descontada do desenho.
+extension AggregationTests {
+    @Test func stackedSegmentsReservamVaoSoNasFronteirasInternas() {
+        let dia = Date(timeIntervalSince1970: 1_700_000_000)
+        struct Item { let date: Date; let tokens: Int; let name: String }
+        let items = [
+            Item(date: dia, tokens: 100, name: "a"),
+            Item(date: dia, tokens: 50, name: "b"),
+            Item(date: dia, tokens: 10, name: "c"),
+        ]
+        let segmentos = Aggregation.stackedSegments(
+            items, date: \.date, name: \.name, tokens: \.tokens, gap: 2)
+        #expect(segmentos.map(\.name) == ["a", "b", "c"])
+        // Base no zero e topo no total: so as fronteiras internas perdem o vao.
+        #expect(segmentos[0].start == 0)
+        #expect(segmentos[0].end == 99)
+        #expect(segmentos[1].start == 101)
+        #expect(segmentos[1].end == 149)
+        #expect(segmentos[2].start == 151)
+        #expect(segmentos[2].end == 160)
+    }
+
+    @Test func stackedSegmentsDeUmaSerieNaoTemVao() {
+        let dia = Date(timeIntervalSince1970: 1_700_000_000)
+        struct Item { let date: Date; let tokens: Int; let name: String }
+        let segmentos = Aggregation.stackedSegments(
+            [Item(date: dia, tokens: 42, name: "a")], date: \.date, name: \.name, tokens: \.tokens, gap: 3)
+        #expect(segmentos.count == 1)
+        #expect(segmentos[0].start == 0)
+        #expect(segmentos[0].end == 42)
+    }
+}
+
+/// Intervalo proprio dos graficos empilhados: janela curta usa hora, o resto usa
+/// dia, para o empilhamento nao virar centenas de barras finas.
+extension AggregationTests {
+    @Test func intervaloAutomaticoUsaHoraSoEmJanelasCurtas() {
+        let base = Date(timeIntervalSince1970: 1_700_000_000)
+        #expect(SampleInterval.automatic(for: base...base.addingTimeInterval(86400)) == .hours1)
+        #expect(SampleInterval.automatic(for: base...base.addingTimeInterval(2 * 86400)) == .hours1)
+        #expect(SampleInterval.automatic(for: base...base.addingTimeInterval(3 * 86400)) == .days1)
+        #expect(SampleInterval.automatic(for: base...base.addingTimeInterval(28 * 86400)) == .days1)
+    }
+
+    @Test func bucketsComIntervaloExplicitoNaoSeguemORegraGeral() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let inicio = calendar.date(from: DateComponents(year: 2026, month: 9, day: 1))!
+        let fim = calendar.date(byAdding: .day, value: 28, to: inicio)!
+        // A regra geral daria hora nesta janela; o empilhamento pede dia.
+        #expect(Aggregation.granularity(for: inicio...fim) == .hour)
+        let eventos = (0..<3).map { dia in
+            TokenEvent(
+                date: calendar.date(byAdding: .day, value: dia, to: inicio)!.addingTimeInterval(3600 * 7),
+                tool: .codex, model: "glm-5.3", input: 10, output: 0, total: 10)
+        }
+        let porDia = Aggregation.buckets(
+            events: eventos, range: inicio...fim, tools: [.codex], calendar: calendar, interval: .days1)
+        #expect(porDia.count == 3)
+        let porHora = Aggregation.buckets(
+            events: eventos, range: inicio...fim, tools: [.codex], calendar: calendar, interval: .hours1)
+        #expect(porHora.count == 3)
+        #expect(porDia.map(\.date).sorted() != porHora.map(\.date).sorted())
+    }
+}
+
+extension AggregationTests {
+    @Test func intervaloAutomaticoUsaSemanaEmPeriodoLongo() {
+        let base = Date(timeIntervalSince1970: 1_700_000_000)
+        #expect(SampleInterval.automatic(for: base...base.addingTimeInterval(120 * 86400)) == .days1)
+        #expect(SampleInterval.automatic(for: base...base.addingTimeInterval(200 * 86400)) == .weeks1)
+    }
+
+    @Test func bucketSemanalAgrupaPorSemana() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let inicio = calendar.date(from: DateComponents(year: 2026, month: 9, day: 1))!
+        let fim = calendar.date(byAdding: .day, value: 28, to: inicio)!
+        let eventos = (0..<21).map { dia in
+            TokenEvent(
+                date: calendar.date(byAdding: .day, value: dia, to: inicio)!,
+                tool: .codex, model: "glm-5.3", input: 10, output: 0, total: 10)
+        }
+        let porSemana = Aggregation.buckets(
+            events: eventos, range: inicio...fim, tools: [.codex], calendar: calendar, interval: .weeks1)
+        #expect(porSemana.count == 3)
+        #expect(porSemana.allSatisfy { calendar.component(.weekday, from: $0.date) == 1 || $0.date == inicio })
+        #expect(porSemana.reduce(0) { $0 + $1.tokens } == 210)
+    }
+}
+
+/// Escada de intervalos dos graficos temporais: hora, 6 h, meio dia, dia e
+/// semanas, com piso alinhado ao calendario.
+extension AggregationTests {
+    var calendarioUTC: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        return calendar
+    }
+
+    @Test func escadaDeIntervalosTemOsValoresPedidos() {
+        #expect(SampleInterval.allCases.map(\.description) == [
+            "1 hora", "6 horas", "12 horas", "1 dia", "1 semana", "2 semanas", "4 semanas",
+        ])
+        #expect(SampleInterval.hours12.seconds == 43_200)
+        #expect(SampleInterval.weeks2.seconds == 1_209_600)
+    }
+
+    @Test func pisoDoIntervaloAlinhaAoCalendario() {
+        let calendar = calendarioUTC
+        let base = calendar.date(from: DateComponents(year: 2026, month: 9, day: 2, hour: 14, minute: 37))!
+        // Meio dia: 14h37 cai no bloco das 12h.
+        #expect(SampleInterval.hours12.floor(base, calendar: calendar)
+            == calendar.date(from: DateComponents(year: 2026, month: 9, day: 2, hour: 12)))
+        // Seis horas: 14h37 cai no bloco das 12h.
+        #expect(SampleInterval.hours6.floor(base, calendar: calendar)
+            == calendar.date(from: DateComponents(year: 2026, month: 9, day: 2, hour: 12)))
+        // Dia e semana: inicio do dia e inicio da semana.
+        #expect(SampleInterval.days1.floor(base, calendar: calendar)
+            == calendar.date(from: DateComponents(year: 2026, month: 9, day: 2)))
+        let semana = SampleInterval.weeks1.floor(base, calendar: calendar)
+        #expect(semana <= base)
+        #expect(calendar.date(byAdding: .day, value: 7, to: semana)! > base)
+    }
+
+    @Test func pisoDeDuasSemanasNaoDependeDaJanela() {
+        let calendar = calendarioUTC
+        let um = calendar.date(from: DateComponents(year: 2026, month: 9, day: 7, hour: 9))!
+        let outro = calendar.date(from: DateComponents(year: 2026, month: 9, day: 14, hour: 9))!
+        // Duas datas na mesma quinzena caem no mesmo inicio de bloco.
+        #expect(SampleInterval.weeks2.floor(um, calendar: calendar) == SampleInterval.weeks2.floor(outro, calendar: calendar))
+        // E o bloco seguinte comeca 14 dias depois.
+        let inicio = SampleInterval.weeks2.floor(um, calendar: calendar)
+        #expect(SampleInterval.weeks2.next(after: inicio, calendar: calendar)
+            == calendar.date(byAdding: .day, value: 14, to: inicio))
+    }
+}
+
+/// Centro da barra de um bloco: sem ele, bloco de uma ou duas semanas vazava
+/// meia barra para fora do periodo, na esquerda.
+extension AggregationTests {
+    @Test func centroDaBarraCaiNoMeioDoBlocoERespeitaOFimDoPeriodo() {
+        let calendar = calendarioUTC
+        let inicio = calendar.date(from: DateComponents(year: 2026, month: 9, day: 1))!
+        let fim = calendar.date(byAdding: .day, value: 28, to: inicio)!
+        let range = inicio...fim
+        // Primeiro bloco de duas semanas: centro 7 dias depois do inicio.
+        let centro = Aggregation.barCenter(
+            for: inicio, interval: .weeks2, range: range, width: Double(SampleInterval.weeks2.seconds) * 0.85)
+        #expect(centro == calendar.date(byAdding: .day, value: 7, to: inicio))
+        // Ultimo bloco: o centro e puxado para nao passar do fim do periodo.
+        let ultimo = calendar.date(byAdding: .day, value: 14, to: inicio)!
+        let centroFinal = Aggregation.barCenter(
+            for: ultimo, interval: .weeks2, range: range, width: Double(SampleInterval.weeks2.seconds) * 0.85)
+        let metade = Double(SampleInterval.weeks2.seconds) * 0.85 / 2
+        #expect(centroFinal.addingTimeInterval(metade) <= fim)
+        // Bloco de uma hora quase nao sai do lugar.
+        let hora = Aggregation.barCenter(
+            for: inicio, interval: .hours1, range: range, width: 3600 * 0.85)
+        #expect(hora.timeIntervalSince(inicio) == 1800)
+    }
 }

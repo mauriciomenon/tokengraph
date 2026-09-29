@@ -34,24 +34,30 @@ extension AggregationTests {
 }
 
 extension AggregationTests {
-    @Test func heatmapUsesSquareCells() {
+    @Test func heatmapCellsStretchHorizontallyUpToALimit() {
         let wide = HeatmapLayout.cell(availableWidth: 1800, availableHeight: 320, columns: 53, rows: 7)
-        #expect(wide.width == wide.height)
-        #expect(wide.width > 16)
+        // Retangulo: mais larga que alta, com a altura de sempre.
+        #expect(wide.width > wide.height)
+        #expect(wide.width <= HeatmapLayout.maxCellWidth)
+        #expect(wide.height == HeatmapLayout.maxCell)
         #expect(wide.width <= 1800 / 53)
+        // Painel apertado: volta a ser quadrada, encolhendo como antes.
         let tight = HeatmapLayout.cell(availableWidth: 400, availableHeight: 800, columns: 53, rows: 7)
         #expect(tight.width == tight.height)
         #expect(tight.width < wide.width)
         #expect(tight.width >= HeatmapLayout.minCell)
     }
 
-    @Test func heatmapShortRangesKeepFixedCellSize() {
-        // Tamanho de exibição fixo: semana e ano compartilham o mesmo teto maxCell.
+    @Test func heatmapCellHeightIsTheSameInEveryPeriod() {
+        // A altura nao muda entre semana, mes e ano; so a largura estica.
         let week = HeatmapLayout.cell(availableWidth: 1400, availableHeight: 0, columns: 7, rows: 6)
-        #expect(week.width == week.height)
-        #expect(week.width == HeatmapLayout.maxCell)
+        #expect(week.height == HeatmapLayout.maxCell)
+        #expect(week.width > week.height) // esticada, nao quadrada
+        #expect(week.width <= HeatmapLayout.maxCellWidth)
         let yearWide = HeatmapLayout.cell(availableWidth: 2000, availableHeight: 0, columns: 53, rows: 7)
-        #expect(yearWide.width == HeatmapLayout.maxCell)
+        #expect(yearWide.height == HeatmapLayout.maxCell)
+        #expect(yearWide.width >= HeatmapLayout.maxCell)
+        #expect(yearWide.width <= HeatmapLayout.maxCellWidth)
         let yearTight = HeatmapLayout.cell(availableWidth: 1400, availableHeight: 0, columns: 53, rows: 7)
         #expect(yearTight.width < HeatmapLayout.maxCell)
         #expect(yearTight.width == yearTight.height)
@@ -105,7 +111,7 @@ extension AggregationTests {
         #expect(grid.rowLabels == (0..<6).map { String(format: "%02dh", $0 * 4) })
         #expect(Aggregation.heatmapColumnCaption(columns: grid.columns, range: start...end) == "7 dias · 4h")
         let cell = HeatmapLayout.cell(availableWidth: 1400, availableHeight: 0, columns: grid.columns, rows: grid.rows)
-        #expect(cell.width == HeatmapLayout.maxCell)
+        #expect(cell.height == HeatmapLayout.maxCell)
         let filled = grid.cells.filter { $0.tokens > 0 }
         #expect(filled.count == 1)
         #expect(filled.first?.rowIndex == 2) // 08h–12h

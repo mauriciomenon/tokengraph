@@ -9,7 +9,9 @@ struct ModelBarChart: View {
     var body: some View {
         let tools = store.plottedTools(in: panel, range: range)
         let rows = store.modelBars(
-            range: range, tools: tools, limit: store.settings.modelBarLimit, pinned: panel.pinnedModels
+            range: range, tools: tools,
+            limit: min(store.settings.modelVisibleCount, VisibleCountControl.maxVisible),
+            pinned: panel.pinnedModels
         )
         let total = store.totals(range: range, tools: tools).total
         let shown = rows.reduce(0) { $0 + $1.tokens }
@@ -31,7 +33,7 @@ struct ModelBarChart: View {
             } else {
                 ForEach(rows, id: \.name) { row in
                     VStack(alignment: .leading, spacing: 4) {
-                        HStack {
+                        HStack(spacing: 8) {
                             Text(row.name).lineLimit(1).truncationMode(.middle)
                             Spacer(minLength: 12)
                             Text("\(compact(row.tokens)) | \(TokenFormat.percent(row.tokens, of: total))")
@@ -83,7 +85,9 @@ struct ModelLineChart: View {
     var body: some View {
         let tools = store.plottedTools(in: panel, range: range)
         let points = store.denseModelBuckets(
-            range: range, tools: tools, limit: store.settings.modelBarLimit, pinned: panel.pinnedModels
+            range: range, tools: tools, limit: store.settings.modelBarLimit,
+            pinned: panel.pinnedModels,
+            interval: panel.bucketInterval ?? SampleInterval.automatic(for: range)
         )
         if points.isEmpty {
             Text("Nenhum modelo com tokens neste período.")
@@ -177,18 +181,20 @@ struct ModelLineChart: View {
             }
         let dayTotal = rows.reduce(0) { $0 + $1.tokens }
         return VStack(alignment: .leading, spacing: 3) {
-            Text(Aggregation.hoverLabel(date, range: range))
-                .font(.caption2.weight(.semibold))
+            Text(Aggregation.hoverLabel(date, range: range, interval: panel.bucketInterval ?? SampleInterval.automatic(for: range)))
+                .font(.system(size: 11, weight: .semibold))
             ForEach(rows) { point in
                 HStack(spacing: 6) {
                     Text(point.model)
-                        .font(.caption2)
+                        .font(.system(size: 11))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                         .foregroundStyle(Color(hex: hexByModel[point.model] ?? Palette.fallbackModelHex))
                     Text(compact(point.tokens))
-                        .font(.caption2)
+                        .font(.system(size: 11))
                     if dayTotal > 0 {
                         Text(TokenFormat.percent(point.tokens, of: dayTotal))
-                            .font(.caption2)
+                            .font(.system(size: 11))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -208,25 +214,32 @@ struct StackedModelChart: View {
     var range: ClosedRange<Date>
     @Environment(\.colorScheme) private var colorScheme
     @State private var hoverDate: Date?
+    /// Altura real da area de plotagem: e o que converte o fio de separacao de
+    /// pontos para unidade do eixo, sem depender do tamanho do painel.
+    @State private var plotHeight: CGFloat = 0
+    /// Largura real da area de plotagem: define a largura da barra em pontos.
+    @State private var plotWidth: CGFloat = 0
 
     var body: some View {
         let tools = store.plottedTools(in: panel, range: range)
         let limit = store.settings.modelBarLimit
-        // Segmentos dentro de cada dia em ordem de uso do dia (Outros entra
-        // pela propria size, como no card de hover), igual a legenda.
-        let points = Aggregation.dayUsageOrder(
-            stackedPoints(tools: tools, limit: limit),
-            date: \.date, tokens: \.tokens, name: \.model
-        )
+        let rawPoints = stackedPoints(tools: tools, limit: limit)
         // Legenda em ordem de uso; "Outros" fecha a fila. Paleta
         // deterministica por modelo, a mesma dos paineis de barras.
-        let present = Set(points.map(\.model))
+        let present = Set(rawPoints.map(\.model))
         let topNames = store.modelBars(
             range: range, tools: tools, limit: limit, pinned: panel.pinnedModels
         ).map(\.name)
         let orderedNames = topNames.filter { present.contains($0) }
             + present.subtracting(topNames).subtracting(["Outros"]).sorted()
             + (present.contains("Outros") ? ["Outros"] : [])
+        // Uma UNICA ordem de empilhamento para o grafico inteiro: assim a mesma
+        // serie ocupa sempre a mesma faixa de altura e as cores formam bandas.
+        // Ordenar por uso DE CADA DIA fazia a cor pular de altura a cada barra e
+        // o grafico parecia dado sobreposto com so uma parte visivel. O card de
+        // hover continua listando os modelos por uso do dia.
+        let points = Aggregation.stackedOrder(
+            rawPoints, name: \.model, order: orderedNames, date: \.date)
         // Cores canonicas para os modelos; "Outros" (que nao e um modelo)
         // conserva a cor derivada da propria fila da legenda.
         let hexByModel = store.canonicalModelHexes()
@@ -241,24 +254,17 @@ struct StackedModelChart: View {
         let legendPlacement = ChartInlineLegendPlacement.forSeries(
             peaks, date: { $0.date }, tokens: { $0.tokens }, range: range
         )
+        // Empilhamento desenhado por nos: o BarMark nao tem contorno, entao a
+        // separacao de 0,75 pt entre as series vem do vao reservado em cada
+        // fronteira interna (aparece o fundo do cartao).
+        let dominio = chartYDomain(maxDailyModelSum(points), log: panel.logScale)
+        let alturaBase = plotHeight > 0 ? plotHeight : 320
+        let vao = 1.0 * (dominio.upperBound - dominio.lowerBound) / Double(alturaBase)
+        let segmentos = Aggregation.stackedSegments(
+            points, date: \.date, name: \.model, tokens: \.tokens, gap: vao)
         Chart {
-            ForEach(points) { point in
-                if point.tokens > 0 {
-                    if panel.logScale {
-                        BarMark(
-                            x: .value("Quando", max(point.date, range.lowerBound)),
-                            yStart: .value("Base", 1.0),
-                            yEnd: .value("Tokens", Double(point.tokens))
-                        )
-                        .foregroundStyle(by: .value("Modelo", point.model))
-                    } else {
-                        BarMark(
-                            x: .value("Quando", max(point.date, range.lowerBound)),
-                            y: .value("Tokens", point.tokens)
-                        )
-                        .foregroundStyle(by: .value("Modelo", point.model))
-                    }
-                }
+            ForEach(segmentos, id: \.self) { segmento in
+                segmentMark(segmento)
             }
             if let hoverDate {
                 RuleMark(x: .value("Quando", hoverDate))
@@ -266,10 +272,7 @@ struct StackedModelChart: View {
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
             }
         }
-        .chartYScale(
-            domain: chartYDomain(maxDailyModelSum(points), log: panel.logScale),
-            type: panel.logScale ? .log : .linear
-        )
+        .chartYScale(domain: dominio, type: panel.logScale ? .log : .linear)
         .chartXScale(domain: range)
         .modifier(ChartTimeAxis(range: range))
         .chartYAxis {
@@ -295,6 +298,10 @@ struct StackedModelChart: View {
         )
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { tamanho in
+                    plotHeight = tamanho.height
+                    plotWidth = tamanho.width
+                }
         }
         .modifier(TimeHoverOverlay(hoverDate: $hoverDate, dates: Array(Set(points.map(\.date))).sorted()) { date in
             modelDayCard(date: date, points: points, hexByModel: hexByModel)
@@ -303,8 +310,56 @@ struct StackedModelChart: View {
 
     /// Serie por dia: modelos de topo mais o resto do dia como "Outros", para
     /// a barra fechar com o TOTAL do periodo.
+    /// Marca de um segmento: largura um pouco menor que a faixa e, no modo log,
+    /// barras lado a lado (somar no log nao faz sentido).
+    /// Intervalo de cada barra: o escolhido no painel ou o automatico.
+    private var barInterval: SampleInterval {
+        panel.bucketInterval ?? SampleInterval.automatic(for: range)
+    }
+
+    /// Largura da barra em pontos: 85% da faixa, tirada da area de plotagem real.
+    /// No eixo de data o `ratio` do Swift Charts colapsa a barra, por isso a
+    /// medida vai fixa em pontos.
+    private var barWidth: Double {
+        let passo = Double(barInterval.seconds)
+        let faixas = max(1.0, range.upperBound.timeIntervalSince(range.lowerBound) / passo)
+        let base = plotWidth > 0 ? Double(plotWidth) : 900
+        return max(1, base / faixas * 0.85)
+    }
+
+    @ChartContentBuilder
+    private func segmentMark(_ segmento: Aggregation.StackedSegment) -> some ChartContent {
+        if panel.logScale {
+            BarMark(
+                x: .value(
+                    "Quando",
+                    Aggregation.barCenter(
+                        for: max(segmento.date, range.lowerBound), interval: barInterval,
+                        range: range, width: Double(barInterval.seconds) * 0.85)),
+                y: .value("Tokens", chartYValue(Int(segmento.end), log: true)),
+                width: .fixed(barWidth)
+            )
+            .position(by: .value("Modelo", segmento.name))
+            .foregroundStyle(by: .value("Modelo", segmento.name))
+        } else {
+            BarMark(
+                x: .value(
+                    "Quando",
+                    Aggregation.barCenter(
+                        for: max(segmento.date, range.lowerBound), interval: barInterval,
+                        range: range, width: Double(barInterval.seconds) * 0.85)),
+                yStart: .value("Base", segmento.start),
+                yEnd: .value("Tokens", segmento.end),
+                width: .fixed(barWidth)
+            )
+            .foregroundStyle(by: .value("Modelo", segmento.name))
+        }
+    }
+
     private func stackedPoints(tools: Set<ToolID>, limit: Int) -> [ModelPoint] {
-        let top = store.modelBuckets(range: range, tools: tools, limit: limit, pinned: panel.pinnedModels)
+        let top = store.modelBuckets(
+            range: range, tools: tools, limit: limit, pinned: panel.pinnedModels,
+            interval: barInterval)
         return top + otherPoints(tools: tools, topPoints: top)
     }
 
@@ -314,7 +369,8 @@ struct StackedModelChart: View {
             shownByDate[point.date, default: 0] += point.tokens
         }
         var totalByDate = [Date: Int]()
-        for bucket in store.buckets(range: range, tools: tools) {
+        for bucket in store.buckets(
+            range: range, tools: tools, interval: barInterval) {
             totalByDate[bucket.date, default: 0] += bucket.tokens
         }
         var others: [ModelPoint] = []
@@ -344,23 +400,26 @@ struct StackedModelChart: View {
         let rows = points.filter { $0.date == date && $0.tokens > 0 }.sorted { $0.tokens > $1.tokens }
         let dayTotal = rows.reduce(0) { $0 + $1.tokens }
         return VStack(alignment: .leading, spacing: 3) {
-            Text(Aggregation.hoverLabel(date, range: range))
-                .font(.caption2.weight(.semibold))
+            Text(Aggregation.hoverLabel(date, range: range, interval: barInterval))
+                .font(.system(size: 11, weight: .semibold))
             ForEach(rows) { point in
                 HStack(spacing: 6) {
+                    // Tamanho fixo e igual em toda linha: a fonte do rotulo nunca
+                    // muda de tamanho nem e comprimida pelo nome do modelo.
                     Text(point.model)
-                        .font(.caption2)
+                        .font(.system(size: 11))
                         .foregroundStyle(Color(hex: hexByModel[point.model] ?? Palette.fallbackModelHex))
                         .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                         .truncationMode(.middle)
                     Spacer(minLength: 4)
                     Text(compact(point.tokens))
-                        .font(.caption2)
+                        .font(.system(size: 11))
                 }
             }
             if rows.count > 1 {
                 Text("TOTAL \(compact(dayTotal))")
-                    .font(.caption2.weight(.semibold))
+                    .font(.system(size: 11, weight: .semibold))
             }
         }
         .padding(8)

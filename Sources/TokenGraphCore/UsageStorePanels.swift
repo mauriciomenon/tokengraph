@@ -109,6 +109,20 @@ extension UsageStore {
 
     /// Fixa ou solta um modelo neste painel. Fixados aparecem nos graficos de
     /// modelo mesmo abaixo do corte de importancia ou do limite de linhas.
+    /// Fixa ou solta uma ferramenta do painel. Mesma mecanica do modelo: entra
+    /// no grafico mesmo fora do numero de itens exibidos.
+    public func togglePinnedTool(_ tool: ToolID, in panelID: UUID) {
+        guard let index = panels.firstIndex(where: { $0.id == panelID }),
+              panels[index].kind.usesTools
+        else { return }
+        userChangedPanels = true
+        pushUndo()
+        if !panels[index].pinnedTools.insert(tool).inserted {
+            panels[index].pinnedTools.remove(tool)
+        }
+        persistPanelLayout()
+    }
+
     public func togglePinnedModel(_ model: String, in panelID: UUID) {
         guard let index = panels.firstIndex(where: { $0.id == panelID }),
               panels[index].kind.usesModels

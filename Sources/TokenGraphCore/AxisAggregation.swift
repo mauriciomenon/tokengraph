@@ -56,11 +56,17 @@ extension Aggregation {
         return ticks
     }
 
-    public static func hoverLabel(_ date: Date, range: ClosedRange<Date>, calendar: Calendar = .current) -> String {
+    public static func hoverLabel(
+        _ date: Date, range: ClosedRange<Date>, calendar: Calendar = .current,
+        interval: SampleInterval? = nil
+    ) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "pt_BR")
         formatter.timeZone = calendar.timeZone
-        formatter.dateFormat = granularity(for: range) == .hour ? "dd/MM HH:mm" : "dd/MM"
+        // O rotulo segue o intervalo DESENHADO: com amostra de um dia ou mais
+        // nao faz sentido mostrar hora no hover.
+        let amostra = interval ?? SampleInterval.automatic(for: range)
+        formatter.dateFormat = amostra.seconds < 86_400 ? "dd/MM HH:mm" : "dd/MM"
         return formatter.string(from: date)
     }
 

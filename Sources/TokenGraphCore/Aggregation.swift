@@ -40,12 +40,13 @@ public enum Aggregation {
         events: [TokenEvent],
         range: ClosedRange<Date>,
         tools: Set<ToolID>,
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        interval: SampleInterval? = nil
     ) -> [TimeBucket] {
-        let granularity = granularity(for: range)
+        let intervalo = interval ?? SampleInterval.automatic(for: range)
         var totals: [BucketKey: Int] = [:]
         var floorCache: [Int: Date] = [:]
-        let divisor: Double = granularity == .hour ? 3600 : 86400
+        let divisor = Double(intervalo.seconds)
         for event in lazyFiltered(events, range: range, tools: tools) {
             let offset = Double(calendar.timeZone.secondsFromGMT(for: event.date))
             let slot = Int((event.date.timeIntervalSince1970 + offset) / divisor)
@@ -53,7 +54,7 @@ public enum Aggregation {
             if let cached = floorCache[slot] {
                 floored = cached
             } else {
-                floored = floor(event.date, granularity: granularity, calendar: calendar)
+                floored = intervalo.floor(event.date, calendar: calendar)
                 floorCache[slot] = floored
             }
             let key = BucketKey(date: floored, tool: event.tool)
@@ -90,7 +91,8 @@ public enum Aggregation {
         from buckets: [TimeBucket],
         range: ClosedRange<Date>,
         tools: Set<ToolID>,
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        interval: SampleInterval? = nil
     ) -> [TimeBucket] {
         var byTool: [ToolID: [Date: Int]] = [:]
         for bucket in buckets where tools.contains(bucket.tool) {
@@ -98,7 +100,7 @@ public enum Aggregation {
         }
         let orderedTools = tools.sorted { $0.rawValue < $1.rawValue }
         guard !orderedTools.isEmpty else { return [] }
-        let dates = denseDates(range: range, calendar: calendar)
+        let dates = denseDates(range: range, calendar: calendar, interval: interval)
         var result: [TimeBucket] = []
         result.reserveCapacity(orderedTools.count * dates.count)
         for date in dates {
@@ -114,7 +116,8 @@ public enum Aggregation {
         from points: [ModelPoint],
         range: ClosedRange<Date>,
         models: Set<String>,
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        interval: SampleInterval? = nil
     ) -> [ModelPoint] {
         var byModel: [String: [Date: Int]] = [:]
         for point in points where models.contains(point.model) {
@@ -122,7 +125,7 @@ public enum Aggregation {
         }
         let ordered = models.sorted()
         guard !ordered.isEmpty else { return [] }
-        let dates = denseDates(range: range, calendar: calendar)
+        let dates = denseDates(range: range, calendar: calendar, interval: interval)
         var result: [ModelPoint] = []
         result.reserveCapacity(ordered.count * dates.count)
         for date in dates {
@@ -137,34 +140,31 @@ public enum Aggregation {
     public static func denseCumulative(
         from buckets: [TimeBucket],
         range: ClosedRange<Date>,
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        interval: SampleInterval? = nil
     ) -> [(date: Date, tokens: Int)] {
         var byDate: [Date: Int] = [:]
         for bucket in buckets {
             byDate[max(bucket.date, range.lowerBound), default: 0] += bucket.tokens
         }
         var running = 0
-        return denseDates(range: range, calendar: calendar).map { date in
+        return denseDates(range: range, calendar: calendar, interval: interval).map { date in
             running += byDate[date] ?? 0
             return (date, running)
         }
     }
 
-    private static func denseDates(range: ClosedRange<Date>, calendar: Calendar) -> [Date] {
-        let granularity = granularity(for: range)
-        var cursor = floor(range.lowerBound, granularity: granularity, calendar: calendar)
-        let end = floor(range.upperBound, granularity: granularity, calendar: calendar)
+    private static func denseDates(
+        range: ClosedRange<Date>, calendar: Calendar, interval: SampleInterval? = nil
+    ) -> [Date] {
+        let intervalo = interval ?? SampleInterval.automatic(for: range)
+        var cursor = intervalo.floor(range.lowerBound, calendar: calendar)
+        let end = intervalo.floor(range.upperBound, calendar: calendar)
         var dates: [Date] = []
         while cursor <= end {
             let date = max(cursor, range.lowerBound)
             if dates.last != date { dates.append(date) }
-            var parts = calendar.dateComponents([.year, .month, .day], from: cursor)
-            if granularity == .hour {
-                parts.hour = calendar.component(.hour, from: cursor) + 1
-            } else {
-                parts.day = calendar.component(.day, from: cursor) + 1
-            }
-            guard let next = calendar.date(from: parts), next > cursor else { break }
+            guard let next = intervalo.next(after: cursor, calendar: calendar), next > cursor else { break }
             cursor = next
         }
         return dates
@@ -238,23 +238,98 @@ public enum Aggregation {
     /// Ordem dentro de cada dia para segmentos empilhados e cards de hover:
     /// maior uso primeiro, desempate por nome e, por ultimo, ordem recebida.
     /// A data permanece o criterio primario (o grafico e uma serie temporal).
-    public static func dayUsageOrder<T>(
+    /// Ordem de empilhamento dos graficos de barra: a serie segue a posicao fixa
+    /// que ela tem na legenda e, dentro dela, as barras ficam em ordem de data.
+    /// Ordenar por uso de cada barra (o maior primeiro) fazia a mesma cor pular de
+    /// altura a cada barra, e o grafico parecia dado sobreposto com so uma parte
+    /// visivel: com a ordem fixa, a cor forma uma faixa continua de altura.
+    /// Serie que nao esta na lista vai para o fim da pilha.
+    public static func stackedOrder<T>(
+        _ items: [T],
+        name: (T) -> String,
+        order: [String],
+        date: (T) -> Date
+    ) -> [T] {
+        var rank: [String: Int] = [:]
+        for (position, entry) in order.enumerated() { rank[entry] = position }
+        return items.sorted { lhs, rhs in
+            let left = rank[name(lhs)] ?? order.count
+            let right = rank[name(rhs)] ?? order.count
+            if left != right { return left < right }
+            return date(lhs) < date(rhs)
+        }
+    }
+
+    /// Centro da barra de um bloco: o bloco cobre [inicio, inicio + intervalo) e a
+    /// barra e desenhada centrada nele. Centrar no INICIO fazia bloco largo (uma
+    /// ou duas semanas) vazar meia barra para fora do periodo, encavalando o
+    /// grafico no eixo da esquerda. O centro e limitado para a ultima barra nao
+    /// passar do fim do periodo.
+    public static func barCenter(
+        for bucket: Date,
+        interval: SampleInterval,
+        range: ClosedRange<Date>,
+        width: TimeInterval
+    ) -> Date {
+        let centro = bucket.addingTimeInterval(TimeInterval(interval.seconds) / 2)
+        let limite = range.upperBound.addingTimeInterval(-width / 2)
+        return min(centro, max(limite, range.lowerBound))
+    }
+
+    /// Segmento de uma barra empilhada, com o vao de separacao ja descontado nas
+    /// fronteiras internas. O BarMark do Swift Charts nao tem contorno: a
+    /// separacao entre as series vem do vao, que deixa aparecer o fundo do
+    /// cartao, com a espessura pedida convertida para unidade do eixo.
+    public struct StackedSegment: Sendable, Hashable {
+        public var date: Date
+        public var name: String
+        public var start: Double
+        public var end: Double
+
+        public init(date: Date, name: String, start: Double, end: Double) {
+            self.date = date
+            self.name = name
+            self.start = start
+            self.end = end
+        }
+    }
+
+    /// Empilha os itens na ordem recebida (que e a ordem das series no grafico) e
+    /// corta `gap` de cada lado das fronteiras internas, mantendo a base no zero e
+    /// o topo no total da barra.
+    public static func stackedSegments<T>(
         _ items: [T],
         date: (T) -> Date,
+        name: (T) -> String,
         tokens: (T) -> Int,
-        name: (T) -> String
-    ) -> [T] {
-        items.enumerated()
-            .sorted { lhs, rhs in
-                let left = date(lhs.element), right = date(rhs.element)
-                if left != right { return left < right }
-                let leftTokens = tokens(lhs.element), rightTokens = tokens(rhs.element)
-                if leftTokens != rightTokens { return leftTokens > rightTokens }
-                let leftName = name(lhs.element), rightName = name(rhs.element)
-                if leftName != rightName { return leftName < rightName }
-                return lhs.offset < rhs.offset
+        gap: Double
+    ) -> [StackedSegment] {
+        var porData: [Date: [T]] = [:]
+        var ordem: [Date] = []
+        for item in items where tokens(item) > 0 {
+            let dia = date(item)
+            if porData[dia] == nil { ordem.append(dia) }
+            porData[dia, default: []].append(item)
+        }
+        let vao = max(0, gap)
+        var segmentos: [StackedSegment] = []
+        for dia in ordem {
+            let doDia = porData[dia] ?? []
+            var base = 0.0
+            for (index, item) in doDia.enumerated() {
+                let valor = Double(tokens(item))
+                let primeiro = index == 0
+                let ultimo = index == doDia.count - 1
+                let inicio = base + (primeiro ? 0 : vao / 2)
+                let fim = base + valor - (ultimo ? 0 : vao / 2)
+                base += valor
+                segmentos.append(
+                    StackedSegment(date: dia, name: name(item), start: inicio, end: max(inicio, fim)))
             }
-            .map(\.element)
+        }
+        return segmentos.sorted { lhs, rhs in
+            lhs.date != rhs.date ? lhs.date < rhs.date : lhs.start < rhs.start
+        }
     }
 
     public static func floor(_ date: Date, granularity: BucketGranularity, calendar: Calendar) -> Date {

@@ -80,21 +80,20 @@ struct PanelCard: View {
             }
             if !panel.isCollapsed {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 12) { panelPickers; Spacer(minLength: 0); panelToggles }
-                    VStack(alignment: .leading, spacing: 10) { panelPickers; panelToggles }
+                    HStack(spacing: 12) {
+                        panelPickers
+                        visibleCountPicker
+                        bucketIntervalPicker
+                        Spacer(minLength: 0)
+                        panelToggles
+                    }
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 12) { panelPickers; visibleCountPicker; bucketIntervalPicker }
+                        panelToggles
+                    }
                 }
                 if panel.usesCustomScale { scaleFields }
-                if panel.kind == .line || panel.kind == .modelLines {
-                    Text(Aggregation.granularity(for: panelRange) == .hour ? "Tokens por hora" : "Tokens por dia")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .help(
-                            """
-                                Pontos marcam intervalos com consumo registrado. Intervalos sem \
-                                registros aparecem como zero.
-                                """
-                        )
-                }
+                intervalCaption
                 chart
                     .frame(maxWidth: .infinity)
                     // Skills mede o proprio conteudo (poucos itens = painel
@@ -122,21 +121,91 @@ struct PanelCard: View {
         })
     }
 
+    /// Legenda do intervalo de cada amostra: sem isso o eixo nao diz se cada
+    /// barra ou ponto cobre uma hora, meio dia, um dia ou uma semana.
+    @ViewBuilder private var intervalCaption: some View {
+        if panel.kind.isTimeSeries {
+            let intervalo = panel.bucketInterval ?? SampleInterval.automatic(for: panelRange)
+            Text(
+                (panel.kind.usesBars ? "Cada barra cobre " : "Cada ponto cobre ")
+                    + intervalo.description)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .help(
+                    """
+                        Intervalo escolhido no seletor Intervalo (ou o automatico do periodo). \
+                        Intervalos sem registros aparecem como zero.
+                        """
+                )
+        }
+    }
+
     private var panelPickers: some View {
         HStack(spacing: 12) {
             Picker("Tipo", selection: edit(\.kind)) {
                 ForEach(ChartKind.allCases) { Text($0.title).tag($0) }
             }
-            if !panel.kind.usesModels && ![.skillUsage, .skillByTool, .skillByModel].contains(panel.kind) {
-                Picker("Cores", selection: edit(\.colorMode)) {
-                    ForEach(ColorMode.allCases) { Text($0.title).tag($0) }
-                }
-            }
             if panel.kind.usesModels {
                 ModelPinMenu(store: store, panel: panel, range: panelRange)
+            } else if panel.kind.usesTools {
+                // Mesma mecanica do Adicionar modelo, adaptada para ferramenta.
+                // O seletor de cores saiu: ele mudava a paleta de TODAS as
+                // ferramentas de uma vez, sem desfazer.
+                ToolPinMenu(store: store, panel: panel, range: panelRange)
             }
         }
         .fixedSize(horizontal: true, vertical: false)
+    }
+
+    /// Controle "Visivel: N" dos paineis de barras: fica na linha do cabecalho,
+    /// a direita do ultimo seletor e a esquerda dos botoes, e usa o MESMO numero
+    /// da lista correspondente na sidebar (mudar num lugar vale no outro).
+    /// Seletor do intervalo de cada barra: so nos paineis empilhados, que sao os
+    /// que sofrem com intervalo apertado. "Automatico" e o valor que produz o
+    /// grafico legivel (hora em janela curta, dia no resto, semana em periodos
+    /// longos).
+    @ViewBuilder private var bucketIntervalPicker: some View {
+        if panel.kind.isTimeSeries {
+            Picker("Intervalo", selection: edit(\.bucketInterval)) {
+                Text("Automatico").tag(SampleInterval?.none)
+                ForEach(SampleInterval.allCases, id: \.self) { intervalo in
+                    Text(intervalo.description).tag(SampleInterval?.some(intervalo))
+                }
+            }
+            .fixedSize()
+            .help("Intervalo de cada barra do empilhamento. Automatico usa o intervalo que deixa o grafico legivel no periodo.")
+        }
+    }
+
+    @ViewBuilder private var visibleCountPicker: some View {
+        switch panel.kind {
+        case .models, .modelsVertical:
+            VisibleCountControl(
+                count: Binding(
+                    get: { min(store.settings.modelVisibleCount, VisibleCountControl.maxVisible) },
+                    set: { store.settings.modelVisibleCount = $0; store.saveSettings() }
+                ),
+                help: "Quantidade de modelos desenhados no painel, de 0 a \(VisibleCountControl.maxVisible). E o mesmo numero da lista de modelos da sidebar."
+            )
+        case .line, .bar, .cumulative, .stackedTools, .toolsVertical:
+            VisibleCountControl(
+                count: Binding(
+                    get: { min(store.settings.toolVisibleCount, VisibleCountControl.maxVisible) },
+                    set: { store.settings.toolVisibleCount = $0; store.saveSettings() }
+                ),
+                help: "Quantidade de ferramentas desenhadas no painel, de 0 a \(VisibleCountControl.maxVisible). E o mesmo numero da lista de ferramentas da sidebar."
+            )
+        case .skillUsage, .skillByTool, .skillByModel:
+            VisibleCountControl(
+                count: Binding(
+                    get: { min(store.settings.skillVisibleCount, VisibleCountControl.maxVisible) },
+                    set: { store.settings.skillVisibleCount = $0; store.saveSettings() }
+                ),
+                help: "Quantidade de linhas desenhadas no painel, de 0 a \(VisibleCountControl.maxVisible). O botao de exibir mais continua somando a partir dai."
+            )
+        default:
+            EmptyView()
+        }
     }
 
     private var panelToggles: some View {

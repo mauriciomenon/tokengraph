@@ -12,9 +12,18 @@ struct SkillUsageChart: View {
     /// PNG: sem ScrollView (o ImageRenderer nao renderiza) e sem espera pela
     /// carga assincrona; a lista sai inteira, com a altura do proprio conteudo.
     var isExport = false
-    @State private var visibleCount = 15
+    private let pageSize = 12
+    /// Altura real da lista, medida no layout: a estimativa por passo fixo
+    /// deixava folga entre a ultima linha e o botao de exibir mais.
+    @State private var measuredListHeight: CGFloat = 0
 
-    private let pageSize = 15
+    /// Linhas exibidas: mesmo numero do controle "Visivel" no cabecalho do
+    /// painel. O teto de 12 vale para o CONTROLE, nao para o desenho: o botao de
+    /// exibir mais soma 12 a cada clique e a lista precisa crescer, senao o
+    /// botao ficaria sem efeito.
+    private var visibleCount: Int {
+        max(store.settings.skillVisibleCount, 0)
+    }
 
     /// Passo vertical de uma linha da lista (rotulo + capsula + espaco).
     private static let rowPitch: CGFloat = 31
@@ -55,24 +64,31 @@ struct SkillUsageChart: View {
                 // no resto do app; antes ele era o ultimo item da lista e so
                 // aparecia depois de rolar ate o fim.
                 let alturaBotao: CGFloat = temMais ? 34 : 0
-                let listHeight = min(
-                    CGFloat(shown.count) * Self.rowPitch + 14, 420 - alturaBotao)
+                let tetoLista = 420 - alturaBotao
+                let estimativa = CGFloat(shown.count) * Self.rowPitch + 14
                 let list = VStack(alignment: .leading, spacing: 4) {
                     ForEach(shown) { stat in
                         barRow(stat: stat, hexes: hexes, reference: reference)
                     }
                 }
                 .padding(.vertical, 4)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { altura in
+                    measuredListHeight = altura
+                }
                 VStack(alignment: .leading, spacing: 8) {
                     if isExport {
                         list
                     } else {
                         ScrollView(.vertical, showsIndicators: false) { list }
-                            .frame(height: max(listHeight, 120))
+                            .frame(
+                                height: min(
+                                    max(measuredListHeight > 0 ? measuredListHeight : estimativa, 120),
+                                    tetoLista))
                     }
                     if temMais {
                         Button {
-                            visibleCount += pageSize
+                            store.settings.skillVisibleCount += pageSize
+                            store.saveSettings()
                         } label: {
                             Label(
                                 "Exibir mais \(min(pageSize, stats.count - visibleCount))",

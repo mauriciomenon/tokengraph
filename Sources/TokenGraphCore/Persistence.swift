@@ -78,7 +78,12 @@ struct UsageSnapshot: Codable, Sendable {
     /// 8: o Codex passou a preencher o modelo das primeiras respostas da
     /// sessao (turn_context vem depois dos primeiros token_count); a
     /// releitura unica abaixo de 8 conserta os eventos ja gravados.
-    static let currentVersion = 8
+    /// 9: rota/provedor do modelo e o sinal de redirecionamento declarado pela
+    /// ferramenta passaram a ser gravados no evento; o id completo da selecao
+    /// (rota, dono e build) fica em `qualifiedModel`. A base e recriada abaixo de
+    /// 9: esse dado existe apenas na fonte e nao pode ser deduzido dos eventos
+    /// antigos.
+    static let currentVersion = 10
     var version: Int = UsageSnapshot.currentVersion
     var savedAt: Date
     var stamps: [String: FileStamp]

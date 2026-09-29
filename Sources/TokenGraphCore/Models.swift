@@ -125,8 +125,25 @@ public struct TokenEvent: Sendable, Hashable, Codable {
     public var output: Int
     public var cache: Int
     public var total: Int
+    /// Rota ou provedor que a ferramenta gravou junto do consumo (por exemplo
+    /// `nvidia`, `openrouter`, `siliconflow`). A identidade de um modelo e por
+    /// provedor mais nome: o mesmo id pode apontar para modelos diferentes em
+    /// provedores diferentes, entao a rota nao pode ser descartada na leitura.
+    public var provider: String?
+    /// Id completo como a ferramenta gravou na selecao do modelo, com rota, dono
+    /// e build (por exemplo `nvidia/deepseek-ai/deepseek-v4-flash-0731`), quando
+    /// o consumo traz apenas o nome curto. Fica separado de `model` de proposito:
+    /// guardar a evidencia nao muda o rotulo exibido.
+    public var qualifiedModel: String?
+    /// Verdadeiro quando a propria ferramenta declarou ter resolvido o pedido em
+    /// outro modelo. E a evidencia de redirecionamento que o registro traz; nulo
+    /// quando nao ha informacao no registro.
+    public var modelFallback: Bool?
 
-    public init(date: Date, tool: ToolID, model: String = "", input: Int, output: Int, cache: Int = 0, total: Int) {
+    public init(
+        date: Date, tool: ToolID, model: String = "", input: Int, output: Int, cache: Int = 0, total: Int,
+        provider: String? = nil, qualifiedModel: String? = nil, modelFallback: Bool? = nil
+    ) {
         self.date = date
         self.tool = tool
         self.model = model
@@ -134,6 +151,9 @@ public struct TokenEvent: Sendable, Hashable, Codable {
         self.output = output
         self.cache = cache
         self.total = total
+        self.provider = provider
+        self.qualifiedModel = qualifiedModel
+        self.modelFallback = modelFallback
     }
 }
 
@@ -154,6 +174,12 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
     /// Modelos fixados pelo usuario no menu do painel: entram no grafico mesmo
     /// abaixo do corte de 1% ou do limite de linhas.
     public var pinnedModels: Set<String>
+    /// Ferramentas fixadas no painel: entram no grafico mesmo fora do numero
+    /// de itens exibidos, como os modelos fixados.
+    public var pinnedTools: Set<ToolID>
+    /// Intervalo de cada barra nos graficos empilhados. Nulo (padrao) usa o
+    /// intervalo automatico, escolhido para o grafico ficar legivel.
+    public var bucketInterval: SampleInterval?
 
     public init(
         id: UUID = UUID(),
@@ -169,7 +195,9 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         logScale: Bool = false,
         hideZeroTools: Bool = true,
         isCollapsed: Bool = false,
-        pinnedModels: Set<String> = []
+        pinnedModels: Set<String> = [],
+        pinnedTools: Set<ToolID> = [],
+        bucketInterval: SampleInterval? = nil
     ) {
         self.id = id
         self.title = title
@@ -185,6 +213,8 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         self.hideZeroTools = hideZeroTools
         self.isCollapsed = isCollapsed
         self.pinnedModels = pinnedModels
+        self.pinnedTools = pinnedTools
+        self.bucketInterval = bucketInterval
     }
 
     public init(from decoder: Decoder) throws {
@@ -205,6 +235,8 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         hideZeroTools = try container.decodeIfPresent(Bool.self, forKey: .hideZeroTools) ?? true
         isCollapsed = try container.decodeIfPresent(Bool.self, forKey: .isCollapsed) ?? false
         pinnedModels = try container.decodeIfPresent(Set<String>.self, forKey: .pinnedModels) ?? []
+        pinnedTools = try container.decodeIfPresent(Set<ToolID>.self, forKey: .pinnedTools) ?? []
+        bucketInterval = try container.decodeIfPresent(SampleInterval.self, forKey: .bucketInterval)
         if pinnedModels.remove("swe-2") != nil { pinnedModels.insert("swe-2 (kimi k3)") }
     }
 }
@@ -358,6 +390,83 @@ public struct HeatmapCell: Identifiable, Sendable, Hashable {
 public enum BucketGranularity: Sendable {
     case hour
     case day
+}
+
+/// Tamanho de cada amostra dos graficos temporais, escolhido no painel. A escada
+/// cobre de uma hora a quatro semanas, com alinhamento de calendario (hora dentro
+/// do dia, dia no inicio do dia, semanas contadas de uma segunda de 1970).
+public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStringConvertible {
+    case hours1, hours6, hours12, days1, weeks1, weeks2, weeks4
+
+    public var description: String {
+        switch self {
+        case .hours1: "1 hora"
+        case .hours6: "6 horas"
+        case .hours12: "12 horas"
+        case .days1: "1 dia"
+        case .weeks1: "1 semana"
+        case .weeks2: "2 semanas"
+        case .weeks4: "4 semanas"
+        }
+    }
+
+    public var seconds: Int {
+        switch self {
+        case .hours1: 3600
+        case .hours6: 21_600
+        case .hours12: 43_200
+        case .days1: 86_400
+        case .weeks1: 604_800
+        case .weeks2: 1_209_600
+        case .weeks4: 2_419_200
+        }
+    }
+
+    /// Bloco ao qual a data pertence.
+    public func floor(_ date: Date, calendar: Calendar = .current) -> Date {
+        switch self {
+        case .hours1, .hours6, .hours12:
+            let inicio = calendar.startOfDay(for: date)
+            let horas = calendar.dateComponents([.hour], from: inicio, to: date).hour ?? 0
+            let passo = max(1, seconds / 3600)
+            return calendar.date(byAdding: .hour, value: (horas / passo) * passo, to: inicio) ?? inicio
+        case .days1:
+            return calendar.startOfDay(for: date)
+        case .weeks1:
+            return calendar.dateInterval(of: .weekOfYear, for: date)?.start ?? calendar.startOfDay(for: date)
+        case .weeks2, .weeks4:
+            let semana = calendar.dateInterval(of: .weekOfYear, for: date)?.start
+                ?? calendar.startOfDay(for: date)
+            // Semanas contadas de uma segunda-feira fixa: o grupo e o mesmo em
+            // qualquer periodo mostrado, sem depender de onde a janela comeca.
+            guard let referencia = calendar.date(from: DateComponents(year: 1970, month: 1, day: 5)) else {
+                return semana
+            }
+            let passo = max(1, seconds / (7 * 86_400))
+            let indice = Int(semana.timeIntervalSince(referencia) / (7 * 86_400))
+            let inicio = (indice / passo) * passo
+            return calendar.date(byAdding: .day, value: inicio * 7, to: referencia) ?? semana
+        }
+    }
+
+    /// Inicio do bloco seguinte ao informado.
+    public func next(after inicio: Date, calendar: Calendar = .current) -> Date? {
+        switch self {
+        case .hours1, .hours6, .hours12:
+            return calendar.date(byAdding: .hour, value: max(1, seconds / 3600), to: inicio)
+        case .days1:
+            return calendar.date(byAdding: .day, value: 1, to: inicio)
+        case .weeks1, .weeks2, .weeks4:
+            return calendar.date(byAdding: .day, value: seconds / 86_400, to: inicio)
+        }
+    }
+
+    /// Regra automatica de cada familia de grafico.
+    public static func automatic(for range: ClosedRange<Date>) -> SampleInterval {
+        let segundos = range.upperBound.timeIntervalSince(range.lowerBound)
+        if segundos <= 2 * 86_400 { return .hours1 }
+        return segundos <= 120 * 86_400 ? .days1 : .weeks1
+    }
 }
 
 public struct UISnapshot: Equatable, Sendable {
