@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.129.0] - 2026-10-02
+
+### Alterado
+
+- O seletor Intervalo do painel passa a definir a grade do mapa de calor: uma coisa só define o painel. O intervalo escolhido (1 hora, 6 horas, 12 horas, 1 dia) define a largura da coluna quando cabe na área; quando não caberia (1 hora sobre 30 dias), engrossa na mesma escada (1 → 2 → 4 → 6 → 8 → 12 → 24 h) até caber — igual às barras. A legenda "X dias · Yh" conta o que está desenhado, e o seletor Intervalo agora aparece também no cabeçalho do mapa de calor. "Automatico" mantém o comportamento pela largura.
+
 ## [0.128.0] - 2026-10-02
 
 ### Corrigido

@@ -163,7 +163,8 @@ struct PanelCard: View {
     /// grafico decidia sozinho e a legenda divergia do desenho.
     private var intervaloEfetivo: SampleInterval {
         let escolhido = panel.bucketInterval ?? SampleInterval.automatic(for: panelRange)
-        // Linhas nao tem largura de barra: o escolhido vale.
+        // Linhas e mapa de calor: o escolhido vale (o heatmap aplica a propria
+        // escada de colunas dentro do Aggregation).
         guard panel.kind.usesBars else { return escolhido }
         let porBloco = panel.kind == .bar
             ? max(1, store.visibleTools(
@@ -222,7 +223,9 @@ struct PanelCard: View {
     /// grafico legivel (hora em janela curta, dia no resto, semana em periodos
     /// longos).
     @ViewBuilder private var bucketIntervalPicker: some View {
-        if panel.kind.isTimeSeries {
+        // O seletor Intervalo define a grade do mapa de calor tambem (uma so
+        // coisa define o painel inteiro).
+        if panel.kind.isTimeSeries || panel.kind == .heatmap {
             Picker("Intervalo", selection: edit(\.bucketInterval)) {
                 Text("Automatico").tag(SampleInterval?.none)
                 ForEach(SampleInterval.allCases, id: \.self) { intervalo in

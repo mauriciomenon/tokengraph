@@ -112,6 +112,19 @@ struct GuardaDePoliticaTests {
             #expect(texto.contains("var intervaloEfetivo: SampleInterval?"), "\(nome) sem o parametro de intervalo do painel")
             #expect(!texto.contains("let intervalo = panel.bucketInterval ?? SampleInterval.automatic"), "\(nome) decide o intervalo sozinho no corpo")
         }
+        // O mapa de calor segue o MESMO seletor: uma coisa define o painel.
+        let heat = (try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/HeatmapView.swift"),
+            encoding: .utf8)) ?? ""
+        #expect(heat.contains("var intervalo: SampleInterval?"), "heatmap sem o intervalo do painel")
+        #expect(heat.contains("escolhido: intervalo"), "grade do heatmap ignora o intervalo escolhido")
+        #expect(
+            heat.contains("maxColumns: maxColumns, intervalo: intervalo)"),
+            "grade do heatmap sem o intervalo na chamada do store")
+        let picker = (try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/PanelCard.swift"),
+            encoding: .utf8)) ?? ""
+        #expect(picker.contains("panel.kind == .heatmap"), "seletor de intervalo escondido no heatmap")
     }
 
     /// Falha se o desempate de cor voltar a rodar sobre o conjunto visivel do

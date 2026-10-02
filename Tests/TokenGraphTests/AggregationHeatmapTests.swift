@@ -487,3 +487,41 @@ struct HeatmapExportLayoutTests {
         }
     }
 }
+
+/// Uma coisa define a grade do mapa de calor: o seletor Intervalo do painel.
+/// O escolhido vale quando cabe na largura; quando nao caberia, engrossa na
+/// MESMA escada (1, 2, 4, 6, 8, 12, 24 h) ate caber. Nil = automatico pela
+/// largura (comportamento anterior).
+extension AggregationTests {
+    @Test func colunaDoHeatmapSegueOIntervaloEscolhido() {
+        let calendario = Calendar(identifier: .gregorian)
+        let tz = TimeZone(secondsFromGMT: 0)!
+        var cal = calendario; cal.timeZone = tz
+        func intervalo(_ dias: Int) -> ClosedRange<Date> {
+            let fim = cal.date(from: DateComponents(year: 2026, month: 10, day: 2, hour: 12))!
+            let inicio = cal.date(byAdding: .day, value: -dias, to: fim)!
+            return inicio...fim
+        }
+
+        // 1 dia x 1 hora: 24 colunas cabem em 52 — o escolhido vale.
+        #expect(Aggregation.heatmapColumnHours(for: intervalo(1), maxColumns: 52, calendar: cal, escolhido: .hours1) == 1)
+        // 9 dias x 1 hora = 216 colunas: nao cabe; engrossa ate caber (6 h).
+        #expect(Aggregation.heatmapColumnHours(for: intervalo(9), maxColumns: 52, calendar: cal, escolhido: .hours1) == 6)
+        // 9 dias x 6 horas = 36 colunas: cabe, fica 6.
+        #expect(Aggregation.heatmapColumnHours(for: intervalo(9), maxColumns: 52, calendar: cal, escolhido: .hours6) == 6)
+        // 30 dias x 12 h = 60 > 52: engrossa para 24 (30 colunas).
+        #expect(Aggregation.heatmapColumnHours(for: intervalo(30), maxColumns: 52, calendar: cal, escolhido: .hours12) == 24)
+        // 1 dia escolhido (coluna de 24 h): 30 dias = 30 colunas, cabe.
+        #expect(Aggregation.heatmapColumnHours(for: intervalo(30), maxColumns: 52, calendar: cal, escolhido: .days1) == 24)
+        // Sem escolha: automatico pela largura (9 dias -> 6 h no cap 52).
+        #expect(Aggregation.heatmapColumnHours(for: intervalo(9), maxColumns: 52, calendar: cal, escolhido: nil) == 6)
+
+        // A grade e o caption usam a MESMA resolucao (nao podem divergir).
+        let resultado = Aggregation.heatmapCells(
+            events: [], range: intervalo(9), tools: [.claude],
+            calendar: cal, maxColumns: 52, intervalo: .hours1)
+        let caption = Aggregation.heatmapColumnCaption(
+            columns: resultado.columns, range: intervalo(9), maxColumns: 52, escolhido: .hours1)
+        #expect(caption.contains("6h") || caption.contains("6 h") || caption.contains("· 6"))
+    }
+}

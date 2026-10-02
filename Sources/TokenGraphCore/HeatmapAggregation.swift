@@ -6,10 +6,13 @@ extension Aggregation {
         range: ClosedRange<Date>,
         tools: Set<ToolID>,
         calendar: Calendar = .current,
-        maxColumns: Int = 52
+        maxColumns: Int = 52,
+        intervalo: SampleInterval? = nil
     ) -> HeatmapResult {
         if granularity(for: range) == .hour {
-            return hourlyHeatmap(events: events, range: range, tools: tools, calendar: calendar, maxColumns: maxColumns)
+            return hourlyHeatmap(
+                events: events, range: range, tools: tools, calendar: calendar,
+                maxColumns: maxColumns, intervalo: intervalo)
         }
         // A grade daqui e de DIAS (7 linhas): o bloco tem de ser um dia. Sem
         // intervalo, `automatic` cai em semana acima de 120 dias e a grade
@@ -87,9 +90,10 @@ extension Aggregation {
 
     private static func hourlyHeatmap(
         events: [TokenEvent], range: ClosedRange<Date>, tools: Set<ToolID>,
-        calendar: Calendar, maxColumns: Int
+        calendar: Calendar, maxColumns: Int, intervalo: SampleInterval? = nil
     ) -> HeatmapResult {
-        let columnHours = heatmapColumnHours(for: range, maxColumns: maxColumns, calendar: calendar)
+        let columnHours = heatmapColumnHours(
+            for: range, maxColumns: maxColumns, calendar: calendar, escolhido: intervalo)
         let rowHours = heatmapRowHours(for: range, calendar: calendar)
         let rows = 24 / rowHours
         let lowerDay = calendar.startOfDay(for: range.lowerBound)
@@ -153,12 +157,31 @@ extension Aggregation {
 
     /// Horas por coluna no eixo X. Quadrado fixo; 1/2/4/6/8/12h conforme período e largura.
     public static func heatmapColumnHours(
-        for range: ClosedRange<Date>, maxColumns: Int = 52, calendar: Calendar = .current
+        for range: ClosedRange<Date>, maxColumns: Int = 52, calendar: Calendar = .current,
+        escolhido: SampleInterval? = nil
     ) -> Int {
         let totalHours = max(heatmapContentDays(for: range, calendar: calendar) * 24, 1)
         let cap = max(maxColumns, 8)
-        for hours in [1, 2, 4, 6, 8, 12] where (totalHours + hours - 1) / hours <= cap {
-            return hours
+        // UMA coisa define a grade: o seletor Intervalo do painel. O escolhido
+        // vale a partir de si mesmo e so engrossa (mesma escada) quando a
+        // coluna nao caberia na largura — 1 hora sobre 30 dias nao existe.
+        let escada = [1, 2, 4, 6, 8, 12, 24]
+        let inicio: Int
+        switch escolhido {
+        case .hours1: inicio = 1
+        case .hours6: inicio = 6
+        case .hours12: inicio = 12
+        case .days1, .weeks1, .weeks2, .weeks4: inicio = 24
+        case nil: inicio = 1
+        }
+        guard let escolhido else {
+            for hours in [1, 2, 4, 6, 8, 12] where (totalHours + hours - 1) / hours <= cap {
+                return hours
+            }
+            return 24
+        }
+        for hours in escada where hours >= inicio {
+            if (totalHours + hours - 1) / hours <= cap { return hours }
         }
         return 24
     }
@@ -234,13 +257,16 @@ extension Aggregation {
         return marks
     }
 
-    public static func heatmapColumnCaption(columns: Int, range: ClosedRange<Date>, maxColumns: Int = 52) -> String {
+    public static func heatmapColumnCaption(
+        columns: Int, range: ClosedRange<Date>, maxColumns: Int = 52,
+        escolhido: SampleInterval? = nil
+    ) -> String {
         if granularity(for: range) != .hour {
             return "\(columns) semanas"
         }
         let days = heatmapContentDays(for: range)
         let daysText = days == 1 ? "1 dia" : "\(days) dias"
-        let columnHours = heatmapColumnHours(for: range, maxColumns: maxColumns)
+        let columnHours = heatmapColumnHours(for: range, maxColumns: maxColumns, escolhido: escolhido)
         if columnHours < 24 {
             return "\(daysText) · \(columnHours)h"
         }

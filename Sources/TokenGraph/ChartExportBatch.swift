@@ -90,7 +90,7 @@ struct PanelChartBody: View {
         case .heatmap:
             HeatmapView(
                 store: store, range: range, tools: store.plottedTools(in: panel, range: range),
-                colorMode: panel.colorMode, settings: store.settings)
+                colorMode: panel.colorMode, settings: store.settings, intervalo: intervaloEfetivo)
         case .line:
             SeriesChart(store: store, panel: panel, range: range, mark: .line, intervaloEfetivo: intervaloEfetivo)
         case .bar:

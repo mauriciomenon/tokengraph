@@ -268,17 +268,20 @@ extension UsageStore {
     public func heatmapCells(
         range: ClosedRange<Date>,
         tools: Set<ToolID>,
-        maxColumns: Int = 52
+        maxColumns: Int = 52,
+        intervalo: SampleInterval? = nil
     ) -> HeatmapResult {
         let columnHours = Aggregation.granularity(for: range) == .hour
-            ? Aggregation.heatmapColumnHours(for: range, maxColumns: maxColumns) : 0
+            ? Aggregation.heatmapColumnHours(
+                for: range, maxColumns: maxColumns, escolhido: intervalo) : 0
         let key = aggKey("heatmap", range, tools, "\(columnHours)")
         if let cached = heatmapCache[key] { return cached }
         let value = Aggregation.heatmapCells(
             events: activeEvents,
             range: range,
             tools: tools,
-            maxColumns: maxColumns
+            maxColumns: maxColumns,
+            intervalo: intervalo
         )
         heatmapCache[key] = value
         return value

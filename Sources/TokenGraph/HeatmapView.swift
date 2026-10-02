@@ -9,6 +9,9 @@ struct HeatmapView: View {
     var tools: Set<ToolID>
     var colorMode: ColorMode
     var settings: AppSettings
+    /// Intervalo escolhido no painel: define a coluna da grade (coarse ate
+    /// caber na largura). nil = automatico pela largura.
+    var intervalo: SampleInterval? = nil
     /// Exportacao PNG: sem rolagem (o ImageRenderer nao laid-outiza
     /// ScrollView e a grade sairia vazia) e com fundo solido no cartao de
     /// modelos (materiais nao renderizam no export).
@@ -36,7 +39,7 @@ struct HeatmapView: View {
         let larguraLegenda: CGFloat = 250
         let usableWidth = max(160, effectiveWidth - labelWidth - 6 - larguraLegenda)
         let maxColumns = max(8, Int(usableWidth / (HeatmapLayout.maxCell + HeatmapLayout.gap)))
-        let grid = store.heatmapCells(range: range, tools: tools, maxColumns: maxColumns)
+        let grid = store.heatmapCells(range: range, tools: tools, maxColumns: maxColumns, intervalo: intervalo)
         // Degraus da escala com contraste garantido contra o FUNDO do tema: nos
         // temas de baixo contraste o primeiro degrau fica mais escuro que o
         // fundo e o dia com pouco uso parecia um buraco na grade.
@@ -195,7 +198,8 @@ struct HeatmapView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(Aggregation.heatmapColumnCaption(columns: grid.columns, range: range, maxColumns: maxColumns))
+                    Text(Aggregation.heatmapColumnCaption(
+                        columns: grid.columns, range: range, maxColumns: maxColumns, escolhido: intervalo))
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                     Text("pico \(compact(grid.max))")
@@ -394,7 +398,7 @@ struct HeatmapView: View {
     private func intervaloDoRotulo(maxColumns: Int) -> SampleInterval {
         guard Aggregation.granularity(for: range) == .hour else { return .days1 }
         let colunaHoras = Aggregation.heatmapColumnHours(
-            for: range, maxColumns: maxColumns, calendar: .current)
+            for: range, maxColumns: maxColumns, calendar: .current, escolhido: intervalo)
         return colunaHoras <= 1 ? .hours1 : (colunaHoras <= 6 ? .hours6 : .hours12)
     }
 
