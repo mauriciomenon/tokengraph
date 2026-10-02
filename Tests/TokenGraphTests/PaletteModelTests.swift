@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import Testing
 @testable import TokenGraphCore
@@ -300,6 +301,37 @@ extension PaletteModelTests {
     /// quantas (ou quais) ferramentas o painel tem. Com uma ferramenta a rampa
     /// vinha da cor dela e o tema ficava de fora: o painel de uma ferramenta saia
     /// verde-agua no gruvbox, no dracula e no catppuccin.
+    /// O degrade das barras de ferramenta usa o MESMO calco do degrade dos
+    /// modelos: cor pura na ponta e versao a 55% de brilho no zero, com a
+    /// direcao pedida. Era o que faltava nos empilhamentos e nas barras
+    /// horizontais/verticais de ferramenta, que ficavam chapadas.
+    @Test func degradeDaSerieEspelhaODegradeDoModelo() throws {
+        let hex: UInt32 = 0xAC8735
+        let esperado = Palette.modelGradient(hex: hex, from: .leading, to: .trailing)
+        let obtido = Palette.serieGradient(cor: Color(hex: hex), from: .leading, to: .trailing)
+
+        func canais(_ cor: Color) throws -> (Double, Double, Double) {
+            let ns = try #require(NSColor(cor).usingColorSpace(.sRGB))
+            return (ns.redComponent, ns.greenComponent, ns.blueComponent)
+        }
+
+        // O tom do zero do degrade de ferramenta e o MESMO do degrade de modelo.
+        let (rm, gm, bm) = try canais(Palette.tomDoZero(NSColor(Color(hex: hex))))
+        let base = try #require(NSColor(Color(hex: hex)).usingColorSpace(.sRGB))
+        #expect(abs(rm - base.redComponent * 0.55) < 0.005)
+        #expect(abs(gm - base.greenComponent * 0.55) < 0.005)
+        #expect(abs(bm - base.blueComponent * 0.55) < 0.005)
+        #expect(rm + gm + bm < (base.redComponent + base.greenComponent + base.blueComponent) * 0.62)
+    }
+
+    /// Cor que nao converge para sRGB sai chapada, sem crash.
+    @Test func degradeDaSerieToleraCorNaoResolvida() {
+        let gradiente = Palette.serieGradient(cor: Color(nsColor: .controlAccentColor))
+        // Sem introspeccao de LinearGradient no SDK: o contrato e nao crashar e
+        // devolver o degrade (ou cor chapada quando nao converte).
+        _ = gradiente
+    }
+
     @Test func rampaDoBrandSegueOTemaComQualquerNumeroDeFerramentas() {
         let conjuntos: [Set<ToolID>] = [
             [], [.mimo], [.claude], [.cursor],

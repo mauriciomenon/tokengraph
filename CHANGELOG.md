@@ -3,6 +3,13 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.123.0] - 2026-10-02
+
+### Alterado
+
+- O degradê das barras por modelo (cor pura na ponta do valor, versão a 55% de brilho no zero) passou a valer para TODOS os gráficos de barra: Empilhamento por ferramenta, Empilhamento por modelo, Barras por ferramenta (horizontais, escuro no zero à esquerda) e Barras verticais por ferramenta (que usava um gradiente implícito do SwiftUI, bem mais sutil). Linhas e Acumulado continuam linhas, onde não existe "ponta" para o degradê marcar.
+- Nas barras horizontais a direção acompanha o valor (escuro no zero, à esquerda; cor pura na ponta, à direita), como nas cápsulas por modelo.
+
 ## [0.122.0] - 2026-10-02
 
 ### Corrigido

@@ -93,13 +93,16 @@ struct SeriesChart: View {
                             // Barra natural do bloco, na posicao do calendario.
                             let centro = Aggregation.barSpan(
                                 for: point.date, interval: intervalo).center
+                            let cor = colorByTitle[tool.title] ?? Color.accentColor
+                            let degrade = Palette.serieGradient(
+                                cor: cor, from: .leading, to: .trailing)
                             BarMark(
                                 x: .value("Quando", centro),
                                 yStart: .value("Base", panel.logScale ? 1.0 : 0.0),
                                 yEnd: .value("Tokens", Double(point.tokens))
                             )
                             .position(by: .value("Ferramenta", tool.title))
-                            .foregroundStyle(by: .value("Ferramenta", tool.title))
+                            .foregroundStyle(degrade)
                         }
                     }
                 }
@@ -320,7 +323,7 @@ struct StackedToolChart: View {
             points, date: \.date, name: { $0.tool.title }, tokens: \.tokens, gap: vao)
         Chart {
             ForEach(segmentos, id: \.self) { segmento in
-                segmentMark(segmento, largura: barWidth(in: dominioX))
+                segmentMark(segmento, largura: barWidth(in: dominioX), cores: colorByTitle)
             }
             if let hoverDate {
                 // Barra desenhada no centro do bloco: a regua cai na barra.
@@ -399,11 +402,14 @@ struct StackedToolChart: View {
 
     @ChartContentBuilder
     private func segmentMark(
-        _ segmento: Aggregation.StackedSegment, largura: Double
+        _ segmento: Aggregation.StackedSegment, largura: Double, cores: [String: Color]
     ) -> some ChartContent {
         // Barra natural do bloco, sempre com a mesma largura: o eixo X e que se
         // estende para a do primeiro e do ultimo bloco caberem inteiras.
         let centro = Aggregation.barSpan(for: segmento.date, interval: barInterval).center
+        // Mesmo degrade dos verticais por modelo: escuro na base do segmento,
+        // cor pura na ponta.
+        let degrade = Palette.serieGradient(cor: cores[segmento.name] ?? Color.accentColor)
         if panel.logScale {
             BarMark(
                 x: .value("Quando", centro),
@@ -411,7 +417,7 @@ struct StackedToolChart: View {
                 width: .fixed(largura)
             )
             .position(by: .value("Ferramenta", segmento.name))
-            .foregroundStyle(by: .value("Ferramenta", segmento.name))
+            .foregroundStyle(degrade)
         } else {
             BarMark(
                 x: .value("Quando", centro),
@@ -419,7 +425,7 @@ struct StackedToolChart: View {
                 yEnd: .value("Tokens", segmento.end),
                 width: .fixed(largura)
             )
-            .foregroundStyle(by: .value("Ferramenta", segmento.name))
+            .foregroundStyle(degrade)
         }
     }
 }

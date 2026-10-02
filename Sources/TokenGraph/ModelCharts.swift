@@ -277,7 +277,7 @@ struct StackedModelChart: View {
             points, date: \.date, name: \.model, tokens: \.tokens, gap: vao)
         Chart {
             ForEach(segmentos, id: \.self) { segmento in
-                segmentMark(segmento, largura: barWidth(in: dominioX))
+                segmentMark(segmento, largura: barWidth(in: dominioX), hexes: hexByModel)
             }
             if let hoverDate {
                 // A barra e desenhada no CENTRO do bloco: a regua tem de cair na
@@ -350,11 +350,14 @@ struct StackedModelChart: View {
 
     @ChartContentBuilder
     private func segmentMark(
-        _ segmento: Aggregation.StackedSegment, largura: Double
+        _ segmento: Aggregation.StackedSegment, largura: Double, hexes: [String: UInt32]
     ) -> some ChartContent {
         // Barra natural do bloco, sempre com a mesma largura: o eixo X e que se
         // estende para a do primeiro e do ultimo bloco caberem inteiras.
         let centro = Aggregation.barSpan(for: segmento.date, interval: barInterval).center
+        // Mesmo degrade dos verticais por modelo: escuro na base do segmento,
+        // cor pura na ponta.
+        let degrade = Palette.modelGradient(hex: hexes[segmento.name] ?? Palette.fallbackModelHex)
         if panel.logScale {
             BarMark(
                 x: .value("Quando", centro),
@@ -362,7 +365,7 @@ struct StackedModelChart: View {
                 width: .fixed(largura)
             )
             .position(by: .value("Modelo", segmento.name))
-            .foregroundStyle(by: .value("Modelo", segmento.name))
+            .foregroundStyle(degrade)
         } else {
             BarMark(
                 x: .value("Quando", centro),
@@ -370,7 +373,7 @@ struct StackedModelChart: View {
                 yEnd: .value("Tokens", segmento.end),
                 width: .fixed(largura)
             )
-            .foregroundStyle(by: .value("Modelo", segmento.name))
+            .foregroundStyle(degrade)
         }
     }
 

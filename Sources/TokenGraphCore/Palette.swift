@@ -194,6 +194,27 @@ public enum Palette {
         return LinearGradient(colors: [Color(hex: hex), darker], startPoint: start, endPoint: end)
     }
 
+    /// Degrade das barras de FERRAMENTA (mesmo calco do `modelGradient`):
+    /// cor pura na ponta do valor e versao a 55% de brilho no zero. Aceita
+    /// Color para servir as series que resolvem a cor por modo (sem hex
+    /// canonico); se a cor nao converte para sRGB, sai chapada.
+    public static func serieGradient(
+        cor: Color, from start: UnitPoint = .top, to end: UnitPoint = .bottom
+    ) -> LinearGradient {
+        guard let rgb = NSColor(cor).usingColorSpace(.sRGB) else {
+            return LinearGradient(colors: [cor, cor], startPoint: start, endPoint: end)
+        }
+        return LinearGradient(colors: [cor, tomDoZero(rgb)], startPoint: start, endPoint: end)
+    }
+
+    /// Versao a 55 por cento de brilho: o tom que o degrade usa no zero. Mesma
+    /// conta do `modelGradient` (canal * 55 / 100), exposta para teste.
+    public static func tomDoZero(_ rgb: NSColor) -> Color {
+        Color(
+            .sRGB, red: rgb.redComponent * 0.55, green: rgb.greenComponent * 0.55,
+            blue: rgb.blueComponent * 0.55)
+    }
+
     public static func heatmapSteps(for tools: Set<ToolID>, mode: ColorMode, settings: AppSettings, scheme: ColorScheme)
         -> [Color] {
         switch mode {

@@ -241,7 +241,7 @@ struct VerticalToolBarChart: View {
                             yStart: .value("Base", 1.0),
                             yEnd: .value("Tokens", chartYValue(row.tokens, log: true))
                         )
-                        .foregroundStyle(color.gradient)
+                        .foregroundStyle(Palette.serieGradient(cor: color))
                         .annotation(position: .top, alignment: .center) {
                             valueLabel(row.tokens, color: color)
                         }
@@ -251,7 +251,7 @@ struct VerticalToolBarChart: View {
                             x: .value("Ferramenta", row.tool.title),
                             y: .value("Tokens", row.tokens)
                         )
-                        .foregroundStyle(color.gradient)
+                        .foregroundStyle(Palette.serieGradient(cor: color))
                         .annotation(position: .top, alignment: .center) {
                             valueLabel(row.tokens, color: color)
                         }
