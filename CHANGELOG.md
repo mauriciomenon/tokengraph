@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.125.0] - 2026-10-02
+
+### Alterado
+
+- Barras por ferramenta (agrupadas) com largura EXPLÍCITA: cada ferramenta recebe a fatia do bloco que lhe cabe (90% dela, piso de 3 pt), em vez do encaixe automático do Swift Charts, que espremia os grupos com o espaçamento dele — 30 dias com 6 ferramentas virava um espeto de barras de 2-3 pt. O intervalo só engrossa automaticamente quando a fatia fica abaixo do piso.
+
 ## [0.124.0] - 2026-10-02
 
 ### Alterado
