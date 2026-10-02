@@ -64,10 +64,7 @@ public enum SkillUsageLoader {
         var events: [SkillEvent]
     }
 
-    private static var cacheURL: URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".tokengraph/skill-usage-cache.json")
-    }
+    private static var cacheURL: URL { AppPaths.skillCacheFile }
 
     private static func loadCache() -> SkillCache {
         do {

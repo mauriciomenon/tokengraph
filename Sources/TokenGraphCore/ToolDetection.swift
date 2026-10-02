@@ -12,8 +12,7 @@ public struct ToolDetection: Identifiable, Sendable {
     /// as origens que o usuario adicionou na janela de ferramentas.
     public static func dataRoots(custom: [ToolID: [URL]]) -> [ToolID: [URL]] {
         var roots = Dictionary(uniqueKeysWithValues: ToolID.allCases.map { ($0, $0.discoveryRoots) })
-        roots[.cursor] = [FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/Cursor/User/globalStorage/state.vscdb")]
+        roots[.cursor] = [AppPaths.cursorStateDatabase]
         for (tool, extra) in custom {
             roots[tool, default: []].append(contentsOf: extra)
         }

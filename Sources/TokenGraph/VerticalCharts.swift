@@ -11,11 +11,11 @@ private func legendScroll<Content: View>(
     if scrolls {
         ScrollView(.horizontal, showsIndicators: false) {
             content()
-                .padding(.leading, 48)
+                .padding(.leading, ChartLegendMetrics.axisInset)
         }
     } else {
         content()
-            .padding(.leading, 48)
+            .padding(.leading, ChartLegendMetrics.axisInset)
     }
 }
 

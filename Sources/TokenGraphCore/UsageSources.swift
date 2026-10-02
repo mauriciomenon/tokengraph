@@ -7,10 +7,7 @@ enum UsageSources {
     /// customizadas definidas na janela de ferramentas.
     static func stampRoots(for tool: ToolID, custom: [URL] = []) -> [URL] {
         if tool == .cursor {
-            return [
-                FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
-                    "Library/Application Support/Cursor/User/globalStorage/state.vscdb")
-            ]
+            return [AppPaths.cursorStateDatabase]
         }
         // Canonico primeiro e dedupe pelo caminho resolvido: origem declarada
         // dentro de outra ja coberta (ou repetida) contava o mesmo arquivo duas

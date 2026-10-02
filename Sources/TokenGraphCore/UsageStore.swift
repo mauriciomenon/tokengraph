@@ -87,10 +87,8 @@ public final class UsageStore {
         }
     }
     public var redrawToken = UUID()
-    public var showingSettings = false
     public var showingAbout = false
     public var lastAddedPanelID: UUID?
-    public var isRedrawing = false
     var isRefreshingDetection = false
     private var didSeedPanels = false
     var userChangedPanels = false
@@ -217,10 +215,8 @@ public final class UsageStore {
 
     public func redraw() {
         redrawToken = UUID()
-        isRedrawing = true
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(350))
-            isRedrawing = false
         }
     }
 

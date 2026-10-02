@@ -261,6 +261,13 @@ struct VisibleCountControl: View {
 /// Legenda inferior alinhada com o zero do eixo Y: os rotulos comecam depois
 /// da calha dos valores (o recuo onde o zero do eixo fica) em vez de colar no
 /// canto esquerdo do quadro.
+/// Medidas compartilhadas das legendas desenhadas pelo app.
+enum ChartLegendMetrics {
+    /// Recuo para os rotulos comecarem depois da calha do eixo Y (o recuo onde
+    /// o zero do eixo fica). Era um 48 solto em tres arquivos.
+    static let axisInset: CGFloat = 48
+}
+
 struct ChartZeroLegend: View {
     let entries: [(name: String, color: Color)]
 
@@ -276,7 +283,7 @@ struct ChartZeroLegend: View {
                 }
             }
         }
-        .padding(.leading, 48)
+        .padding(.leading, ChartLegendMetrics.axisInset)
     }
 }
 
@@ -346,8 +353,13 @@ struct ChartInlineLegend: View {
     static let referencePlotHeight: CGFloat = 320
     static var guardFraction: Double { Double(guardHeight / referencePlotHeight) }
 
+    /// Esquema em uso: o tema `.system` nao define um, e sem isto o contorno
+    /// saia branco tambem no escuro (o halo sumia sobre as linhas).
+    @Environment(\.colorScheme) private var esquema
+
     private var textOutline: Color {
-        theme.colorScheme == .dark ? Color.black.opacity(0.55) : Color.white.opacity(0.9)
+        let escuro = (theme.colorScheme ?? esquema) == .dark
+        return escuro ? Color.black.opacity(0.55) : Color.white.opacity(0.9)
     }
 
     var body: some View {

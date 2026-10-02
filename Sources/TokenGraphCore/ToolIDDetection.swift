@@ -4,7 +4,7 @@ extension ToolID {
     public var isPresentOnDisk: Bool {
         if self == .cursor {
             let database = FileManager.default.homeDirectoryForCurrentUser
-                .appendingPathComponent("Library/Application Support/Cursor/User/globalStorage/state.vscdb")
+                AppPaths.cursorStateDatabase
             return FileManager.default.fileExists(atPath: database.path)
         }
         return sessionRoots.contains { FileManager.default.fileExists(atPath: $0.path) }

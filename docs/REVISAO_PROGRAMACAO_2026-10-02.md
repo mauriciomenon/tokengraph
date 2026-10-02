@@ -52,40 +52,15 @@ o que ja foi corrigido e o que fica aberto.
 - Rodape da sidebar comparava o total com o valor CRU do ajuste (escondia "Mais N") — compara com o numero desenhado.
 - As duas contradicoes de doc: celula do heatmap (altura fixa, largura esticada ate 2x) e denominador do percentual dos modelos (total do periodo; `modelGrandTotal` nao e denominador e nao tem consumidor).
 
-## Aberto (achado, ainda nao corrigido)
+## Aberto (o que sobrou, tudo pequeno)
 
-## Corrigido na 0.116
-
-- Origem customizada que CONTEM uma raiz canonica: a origem passa a ser lida com a subarvore canonica pulada (`coveredSubroots` + `skipInside`), em vez de ser descartada inteira. Teste cobre o dedupe, a marcacao do que esta coberto e o pulo na leitura; guarda de politica cobre o fio, provada por mutacao.
-
-## Aberto
-
-- Cor da bolinha no cartao de hover do heatmap e recalculada sobre o subconjunto
-  da celula, entao pode diferir da serie no grafico.
-- Fonte de skill JSONL (`jsonlSources()` devolve vazio) e codigo MORTO; a 0.113
-  atribuiu a ela a porta do `<nome>`, o que e falso (claim corrigido no CHANGELOG).
-
-P3:
-- `cardOffsetY` pode estourar o Canvas quando o cartao e mais alto que a grade.
-- `ChartZeroLegend` usa recuo fixo de 48 pt para alinhar com o zero do eixo
-  (numero magico; deveria medir a calha).
-- `ChartInlineLegend.textOutline` usa `theme.colorScheme`, que e nil em `.system`
-  (contorno branco sempre).
-- Swatch "Cor por ferramenta" no Settings mostra o hex base, nao a cor desenhada.
-- Limites duplicados: `8` do hover (4 lugares), `12` do modelo, `pageSize` do
-  comentario (diz 15, codigo 12), `regra` do cache no comentario (lista ate 5),
-  caminho do Cursor `state.vscdb` em 3 arquivos, caminho do cache de skills fora
-  do `AppPaths`.
-- Codigo morto: `emptyCellColor`, `topModel(in:)`, `cumulative(from:)` (so teste),
-  `showingSettings`, `isRedrawing`, ramo `.custom` do `sortCaption`,
-  `availableHeight` ignorado em `HeatmapLayout.cell`.
-- `snapshot currentVersion = 10` sem registro na doc; `HANDOFF` sem secao 0.113
-  (bullet estava sob o cabecalho 0.112).
-- `ExportModeTests.larguraDoExportEUmaSo` nao confere quem usa a largura: a
-  guarda de politica do export cobre isso (endurecida).
-
-## Metodo
-
-Quatro agentes independentes com lentes distintas, todos instruidos a so reportar
-defeito com caso concreto; as correcoes foram provadas por mutacao (reintroduzir
-o defeito reprova o teste) e por medicao nos bancos reais quando aplicavel.
+1. `cardOffsetY` (cartao do hover do heatmap) pode estourar o Canvas quando o
+   cartao e mais alto que a grade: falta clampar tambem a altura. Sem teste de
+   unidade (e geometria de view).
+2. Swatch "Cor por ferramenta" no Settings mostra o hex BASE da ferramenta, nao a
+   variante desenhada quando ha vizinhos desempatados (nome e cor do grafico
+   divergem nesse caso). Sem teste de unidade.
+3. `snapshot currentVersion = 10` sem registro na doc (o HANDOFF fala 8/9).
+4. `jsonlSources()` das skills devolve vazio: o caminho JSONL de skill e codigo
+   morto, mantido como slot desligado (Cursor/omp) conforme o HANDOFF. Ou se
+   apaga, ou se mantem com o comentario explicito de desligado.

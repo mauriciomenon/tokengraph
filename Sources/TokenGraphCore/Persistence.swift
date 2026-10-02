@@ -38,6 +38,17 @@ enum AppPaths {
     }
 
     static var settingsFile: URL { support.appendingPathComponent("settings.json") }
+    /// Banco de estado do Cursor (GUI): fonte unica para deteccao, carimbo e
+    /// leitura. O caminho estava repetido em tres arquivos.
+    static var cursorStateDatabase: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
+            "Library/Application Support/Cursor/User/globalStorage/state.vscdb")
+    }
+    /// Cache de skills: mora em `~/.tokengraph`, fora do par suporte/portatil
+    /// (mesmo caminho de antes, agora com uma fonte unica).
+    static var skillCacheFile: URL {
+        portable.appendingPathComponent("skill-usage-cache.json")
+    }
     static var cacheFile: URL { support.appendingPathComponent("usage-cache.plist") }
     static var portableCache: URL { portable.appendingPathComponent("usage-cache.plist") }
     static var cacheSources: [URL] {

@@ -326,9 +326,15 @@ struct HeatmapView: View {
         let limite = max(1, min(settings.heatmapHoverTop, HeatmapHover.maximumEntries))
         let modelos = Array(celula.hover.models.prefix(limite))
         let ferramentas = Array(celula.hover.tools.prefix(limite))
-        let ids = ferramentas.compactMap { ToolID(rawValue: $0.name) }
-        let cores = Palette.distinctSeriesColors(
-            for: ids, mode: colorMode, settings: settings, scheme: colorScheme)
+        // Cores resolvidas sobre as ferramentas do PAINEL em ordem alfabetica,
+        // como nas legendas e no hover dos outros graficos. Resolver sobre o
+        // subconjunto da celula dava variante diferente para a MESMA ferramenta
+        // (a cor depende da ordem e dos vizinhos do conjunto).
+        let alfabetica = tools.sorted { $0.title < $1.title }
+        let coresPorFerramenta = Dictionary(uniqueKeysWithValues: zip(
+            alfabetica,
+            Palette.distinctSeriesColors(
+                for: alfabetica, mode: colorMode, settings: settings, scheme: colorScheme)))
         let inicio = celula.spanStart ?? Calendar.current.startOfDay(for: celula.date)
         let hexes = store.canonicalModelHexes()
         return VStack(alignment: .leading, spacing: 4) {
@@ -352,9 +358,11 @@ struct HeatmapView: View {
             }
             if !ferramentas.isEmpty {
                 Text("Ferramentas").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
-                ForEach(Array(ferramentas.enumerated()), id: \.element.name) { indice, item in
+                ForEach(ferramentas, id: \.name) { item in
                     HStack(spacing: 6) {
-                        SeriesDot(color: indice < cores.count ? cores[indice] : settings.theme.text)
+                        SeriesDot(
+                            color: ToolID(rawValue: item.name).flatMap { coresPorFerramenta[$0] }
+                                ?? settings.theme.text)
                         Text(ToolID(rawValue: item.name)?.title ?? item.name).font(.system(size: 11))
                             .foregroundStyle(settings.theme.text)
                             .lineLimit(1).fixedSize(horizontal: true, vertical: false)
@@ -424,31 +432,4 @@ struct HeatmapView: View {
                 .textSelection(.enabled)
         }
     }
-}
-
-extension HeatmapView {
-    /// Cor do quadrado sem uso: parte do fundo do tema e afasta o suficiente
-    /// para o quadrado existir em qualquer tema (claro ou escuro).
-    static func emptyCellColor(background: Color, scheme: ColorScheme) -> Color {
-        guard let rgb = NSColor(background).usingColorSpace(.sRGB) else {
-            return Palette.empty(scheme: scheme)
-        }
-        let shift: Double = scheme == .dark ? 0.17 : -0.13
-        func channel(_ value: Double) -> Double {
-            let adjusted = shift >= 0 ? value + (1 - value) * shift : value * (1 + shift)
-            return min(1, max(0, adjusted))
-        }
-        return Color(
-            .sRGB,
-            red: channel(rgb.redComponent),
-            green: channel(rgb.greenComponent),
-            blue: channel(rgb.blueComponent),
-            opacity: 1
-        )
-    }
-}
-
-    /// Degraus da escala visiveis sobre o fundo do tema: cada tom e afastado do
-    /// fundo ate a diferenca minima de luminosidade, preservando o matiz.
-extension HeatmapView {
 }

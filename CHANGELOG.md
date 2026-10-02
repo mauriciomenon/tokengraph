@@ -3,6 +3,17 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.118.0] - 2026-10-02
+
+### Alterado
+
+- Limpeza e alinhamento (sem mudança de número ou de legibilidade):
+  - A bolinha do cartão de mouse over do mapa de calor resolve a cor sobre as ferramentas do PAINEL em ordem alfabética, como as legendas: antes ela usava o subconjunto da célula e a mesma ferramenta podia aparecer com tom diferente do gráfico.
+  - O contorno do texto da legenda flutuante usa o esquema em uso quando o tema é o do sistema (antes saía branco também no escuro).
+  - Caminho do banco do Cursor e do cache de skills passaram a ter fonte única (`AppPaths.cursorStateDatabase`, `AppPaths.skillCacheFile`), sem mudar o caminho em disco.
+  - Teto de itens e de itens do mouse over vêm da fonte única (`VisibleLimits.maximum`, `HeatmapHover.maximumEntries`); recuo da legenda virou uma constante (`ChartLegendMetrics.axisInset`); comentário da paginação de skills corrigido de 15 para 12.
+  - Removidos estado e código sem consumidor (`showingSettings`, `isRedrawing`, `emptyCellColor`, rampa de cor única).
+
 ## [0.117.0] - 2026-10-02
 
 ### Corrigido
