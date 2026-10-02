@@ -565,7 +565,7 @@ public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStrin
     /// grupo) ficar abaixo do piso, o intervalo engrossa um passo. Periodos
     /// longos com intervalo fino viravam fio de cabelo com espaco morto.
     public static func legivelParaBarras(
-        escolhido: SampleInterval, janela: Double, ferramentas: Int, largura: Double, piso: Double = 4
+        escolhido: SampleInterval, janela: Double, ferramentas: Int, largura: Double, piso: Double = 3
     ) -> SampleInterval {
         guard let indice = escadaLegivel.firstIndex(of: escolhido) else { return escolhido }
         var atual = escolhido

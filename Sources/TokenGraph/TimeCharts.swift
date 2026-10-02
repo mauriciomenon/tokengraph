@@ -30,7 +30,7 @@ struct SeriesChart: View {
             escolhido: panel.bucketInterval ?? SampleInterval.automatic(for: range),
             janela: range.upperBound.timeIntervalSince(range.lowerBound),
             ferramentas: max(1, tools.count),
-            largura: plotWidth > 0 ? Double(plotWidth) : 900)
+            largura: plotWidth > 0 ? Double(plotWidth) : 900, piso: 3)
         let points = mark == .line
             ? store.denseBuckets(range: range, tools: Set(tools), interval: intervalo)
             : store.buckets(range: range, tools: Set(tools), interval: intervalo)
@@ -76,6 +76,13 @@ struct SeriesChart: View {
         let legendPlacement = ChartInlineLegendPlacement.forSeries(
             peaks, date: { $0.date }, tokens: { $0.tokens }, range: range
         )
+        // Largura de cada barra agrupada: a fatia do bloco que cabe a cada
+        // ferramenta, com piso — o auto do Charts espremia os grupos com o
+        // espacamento dele e periodos longos viravam fios de cabelo.
+        let larguraAgrupada: Double = max(3, (plotWidth > 0 ? Double(plotWidth) : 900)
+            / max(1.0, dominioX.upperBound.timeIntervalSince(dominioX.lowerBound)
+                / Double(intervalo.seconds))
+            / Double(max(1, tools.count)) * 0.9)
         Chart {
             ForEach(tools, id: \.self) { tool in
                 ForEach(pointsByTool[tool] ?? []) { point in
@@ -106,7 +113,8 @@ struct SeriesChart: View {
                             BarMark(
                                 x: .value("Quando", centro),
                                 yStart: .value("Base", panel.logScale ? 1.0 : 0.0),
-                                yEnd: .value("Tokens", Double(point.tokens))
+                                yEnd: .value("Tokens", Double(point.tokens)),
+                                width: .fixed(larguraAgrupada)
                             )
                             .position(by: .value("Ferramenta", tool.title))
                             .foregroundStyle(degrade)
