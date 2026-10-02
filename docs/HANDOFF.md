@@ -2,6 +2,10 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.117
+
+- Heatmap no modo `brand`: a rampa e SEMPRE a do tema (`settings.theme.heatmapSteps(for:)`), com qualquer numero de ferramentas. A rampa derivada da cor de UMA ferramenta (em opacidades) foi removida: ela ignorava o tema e deixava a grade na cor da ferramenta (verde-agua do mimo em gruvbox/dracula/catppuccin). Teste cobre 21 temas x 6 conjuntos de ferramentas; `Palette.ramp` (mesma cor em opacidades) foi deletada.
+
 ## Rodada local 0.116
 
 - Origens customizadas: `UsageSources.stampRoots` descarta so raiz IGUAL ou DENTRO de outra (a que CONTEM a canonica fica), e `usageSources.coveredSubroots` marca as canonicas dentro de uma origem extra para `ExtraJSONLLoader.loadWithCoverage(..., skipInside:)` pular — ler a origem sem pular contaria o mesmo arquivo duas vezes. Guarda de politica cobre o fio (`skipInside: cobertas`).

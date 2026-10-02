@@ -198,9 +198,11 @@ public enum Palette {
         -> [Color] {
         switch mode {
         case .brand:
-            if tools.count == 1, let tool = tools.first {
-                return ramp(from: color(for: tool, settings: settings), dark: scheme == .dark)
-            }
+            // Rampa do TEMA, sempre. Antes, com UMA ferramenta, a rampa vinha da
+            // cor daquela ferramenta em opacidades: o painel de uma ferramenta
+            // ignorava o tema inteiro e, se a cor fosse o verde-agua do mimo, a
+            // grade ficava verde em gruvbox, dracula e catppuccin — justamente os
+            // temas de paleta bem definida.
             return settings.theme.heatmapSteps(for: scheme)
         case .discreteBlue:
             return scheme == .dark
@@ -359,11 +361,6 @@ public enum Palette {
         return steps[index]
     }
 
-    private static func ramp(from color: Color, dark: Bool) -> [Color] {
-        dark
-            ? [color.opacity(0.35), color.opacity(0.55), color.opacity(0.8), color]
-            : [color.opacity(0.25), color.opacity(0.45), color.opacity(0.7), color]
-    }
 }
 
 public extension Color {

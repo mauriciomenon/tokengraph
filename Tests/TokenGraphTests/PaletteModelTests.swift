@@ -296,6 +296,34 @@ extension PaletteModelTests {
         }
     }
 
+    /// A rampa do heatmap no modo padrao (`brand`) e a do TEMA, independente de
+    /// quantas (ou quais) ferramentas o painel tem. Com uma ferramenta a rampa
+    /// vinha da cor dela e o tema ficava de fora: o painel de uma ferramenta saia
+    /// verde-agua no gruvbox, no dracula e no catppuccin.
+    @Test func rampaDoBrandSegueOTemaComQualquerNumeroDeFerramentas() {
+        let conjuntos: [Set<ToolID>] = [
+            [], [.mimo], [.claude], [.cursor],
+            [.claude, .codex], [.mimo, .piCLI, .zcode],
+        ]
+        for tema in AppTheme.allCases {
+            for esquema in (tema.colorScheme.map { [$0] } ?? [.dark, .light]) {
+                var settings = AppSettings()
+                settings.theme = tema
+                let esperada = tema.heatmapSteps(for: esquema)
+                for tools in conjuntos {
+                    let rampa = Palette.heatmapSteps(
+                        for: tools, mode: .brand, settings: settings, scheme: esquema)
+                    #expect(
+                        rampa == esperada,
+                        "tema \(tema) com \(tools.count) ferramenta(s) nao usou a rampa do tema")
+                }
+                // E a rampa tem degraus de verdade (nao e uma cor chapada).
+                let distintos = Set(esperada.map { String(describing: $0) })
+                #expect(distintos.count == esperada.count, "rampa do tema \(tema) com cores repetidas")
+            }
+        }
+    }
+
     @Test func todoTemaTemContrasteEntreFundoEDegrausDoHeatmap() {
         // O contraste e resolvido em Palette.heatmapPalette a partir do fundo do
         // PAINEL (`theme.card`), que e onde a grade e desenhada; o teste percorre

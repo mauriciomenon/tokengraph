@@ -3,6 +3,13 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.117.0] - 2026-10-02
+
+### Corrigido
+
+- Mapa de calor ignorava o tema quando o painel tinha UMA ferramenta: a rampa vinha da cor daquela ferramenta em opacidades, então o painel de uma só ferramenta saía chapado na cor dela — verde-água do mimo no gruvbox, no dracula e no catppuccin, temas de paleta bem definida. No modo de cor padrão a rampa é sempre a do TEMA, com qualquer número de ferramentas.
+- Removida a rampa auxiliar que só produzia a mesma cor em opacidades (não era gradiente e mascarava o problema acima).
+
 ## [0.116.0] - 2026-10-02
 
 ### Corrigido
