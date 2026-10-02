@@ -3,6 +3,13 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.122.0] - 2026-10-02
+
+### Corrigido
+
+- Swatch "Cor por ferramenta" no Settings: a correção anterior calculava a cor sobre TODAS as ferramentas na ordem do ajuste (uso), enquanto sidebar e gráficos desenham sobre as ferramentas COM DADOS em ordem ALFABÉTICA — a variante por posição saía diferente e o swatch não batia. Agora o swatch repete as MESMAS entradas do toggle da sidebar (ferramentas com consumo no período, ordem alfabética, modo brand); ferramenta sem dado no período mostra o hex base configurado, porque não é desenhada. Os menus de fixar/adicionar ferramenta são só texto e não têm cor para bater.
+- Guarda de política impede o swatch de voltar a calcular sobre outra lista (provada por mutação).
+
 ## [0.121.0] - 2026-10-02
 
 ### Corrigido
@@ -14,7 +21,7 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 ### Corrigido
 
 - Cartão de mouse over do mapa de calor mais alto que a grade podia estourar o Canvas por cima da legenda "Menos/Mais" e do streak; agora encosta no topo da grade.
-- Swatch "Cor por ferramenta" no Settings mostrava o hex BASE; agora mostra a cor que o gráfico desenha para a ferramenta (variante por posição na lista), que é o objetivo do ajuste.
+- Swatch "Cor por ferramenta" no Settings mostrava o hex base; passou a mostrar a cor desenhada. (Corrigido de verdade na 0.122: a versão 0.118 calculava sobre a lista errada.)
 
 ### Documentação
 

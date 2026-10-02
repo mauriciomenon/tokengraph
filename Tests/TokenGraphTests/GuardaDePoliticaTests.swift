@@ -92,6 +92,19 @@ struct GuardaDePoliticaTests {
         #expect(texto.contains("private func commitTitle()"))
     }
 
+    /// Falha se o swatch "Cor por ferramenta" voltar a calcular a cor sobre
+    /// OUTRA lista que nao a desenhada (ferramentas com dados em ordem
+    /// alfabetica, modo brand, como na sidebar e nos graficos): a variante por
+    /// posicao depende do conjunto e da ordem, e swatch e grafico divergiam.
+    @Test func swatchDaCorUsaAsMesmasEntradasDoGrafico() {
+        let settings = (try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/SettingsViews.swift"),
+            encoding: .utf8)) ?? ""
+        #expect(settings.contains("store.sidebarTools(range: store.range).sorted"), "swatch nao usa as ferramentas com dados")
+        #expect(settings.contains("mode: .brand"), "swatch fora do modo brand")
+        #expect(!settings.contains("[min(\n indice"), "swatch indexa cor pela posicao da linha")
+    }
+
     /// Falha se a legenda inferior voltar a usar estilo hierarquico
     /// (`.secondary`/`.primary`): dentro de `chartLegend` o estilo hierarquico
     /// herda a cor de destaque do proprio Charts e o texto sai azul apagado,

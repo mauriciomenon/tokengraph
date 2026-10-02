@@ -229,18 +229,19 @@ struct SettingsView: View {
                 Text("Digite 6 caracteres HEX (0-9, A-F) e pressione Enter para aplicar.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                ForEach(Array(colorOrderedTools.enumerated()), id: \.element) { indice, tool in
+                ForEach(colorOrderedTools, id: \.self) { tool in
                     let present = store.statuses.first { $0.tool == tool }?.available ?? false
                     VStack(alignment: .leading) {
                         HStack {
-                            // A cor que o grafico DESENHA para a ferramenta
-                            // (variante por posicao na lista), nao o hex base:
-                            // o swatch tem de bater com o grafico, que e o
-                            // objetivo do ajuste.
-                            Circle().fill(Palette.distinctSeriesColors(
-                                for: colorOrderedTools, mode: .brand,
-                                settings: store.settings, scheme: colorScheme)[min(
-                                indice, colorOrderedTools.count - 1)]).frame(
+                            // A cor que a sidebar e os graficos DESENHAM para a
+                            // ferramenta: mesma regra do toggle da sidebar
+                            // (ferramentas COM DADOS, ordem alfabetica, modo
+                            // brand), porque a variante por posicao depende do
+                            // conjunto e da ordem. Ferramenta sem dado no periodo
+                            // nao e desenhada: mostra o hex base configurado.
+                            // Os menus de fixar/adicionar sao so texto, sem cor.
+                            Circle().fill(coresDoGrafico[tool] ?? Palette.color(
+                                for: tool, settings: store.settings)).frame(
                                 width: 10, height: 10)
                             Text(tool.title)
                             Spacer()
@@ -348,6 +349,21 @@ private extension SettingsView {
         case .custom:
             "A ordem que você montar abaixo. Use as setas para subir ou descer."
         }
+    }
+
+    /// Cor desenhada por sidebar e graficos: MESMAS entradas do toggle da
+    /// sidebar (ferramentas com consumo no periodo, ordem alfabetica, modo
+    /// brand). A variante por posicao depende do conjunto e da ordem, entao o
+    /// swatch tem de repetir as entradas, nao inventar outra lista.
+    private var coresDoGrafico: [ToolID: Color] {
+        let ferramentas = store.sidebarTools(range: store.range).sorted { $0.title < $1.title }
+        return Dictionary(uniqueKeysWithValues: zip(
+            ferramentas,
+            Palette.distinctSeriesColors(
+                for: ferramentas, mode: .brand,
+                settings: store.settings, scheme: colorScheme
+            )
+        ))
     }
 
     private var colorOrderedTools: [ToolID] {
