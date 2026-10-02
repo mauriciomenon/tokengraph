@@ -4,6 +4,8 @@ Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo m
 
 ## Rodada local 0.112
 
+- Nome de skill: `validSkillName` exige identificador (alfanumericos e `. _ : -`); placeholder `<nome>` de texto de ajuda, caminho citado em transcricao, aspas e espaco sao recusados. Cache de skills na regra 6 (descartado na primeira abertura). A extracao por acao de leitura do Codex ja excluia o placeholder; o caminho JSONL era a porta aberta.
+
 - Export PNG com DUAS opcoes no menu do painel ("com o tema" e "sem o tema, transparente") e um seletor "Exportar com" na janela de exportar graficos. `ExportMode`/`ExportCanvas` (Core) resolvem o fundo (tema ou nil) e o esquema.
 - O export fixa o esquema no AMBIENTE (`.environment(\.colorScheme, ...)`): o `ImageRenderer` nao herda o esquema da janela, entao titulo, eixos e legendas saiam na cor do tema CLARO sobre o cartao escuro. `.system` segue o esquema em uso no app. Nunca usar a preferencia de esquema da view no export.
 - Largura UNICA do PNG (`ExportCanvas.width`, 1400): o desenho dos paineis no modo export e a moldura usam o mesmo numero. Com duas larguras (1160 dentro de 1200) o conteudo passava da moldura e as bordas saiam cortadas.

@@ -104,6 +104,29 @@ struct SkillsCodexTests {
         #expect(SkillUsageLoader.codexSkillName(itemJSON: busca) == nil)
     }
 
+    /// Placeholder de documentacao e texto citado NUNCA sao nome de skill: o
+    /// `<nome>` vinha de um texto de ajuda (`.../skills/<nome>/SKILL.md`) e
+    /// aparecia no painel como skill chamada, em segundo lugar.
+    @Test func placeholderETextoCitadoNaoSaoNomeDeSkill() {
+        let recusados = ["<nome>", "${skill}", "a b", "\"aspas\"", "../etc", "*", "**", "r*", "[a-z]", "a/../b", "nome>", "{x}", "nome\t"]
+        for nome in recusados {
+            #expect(!SkillUsageLoader.validSkillName(nome), "aceitou nome invalido: \(nome)")
+        }
+        // E o caminho tambem recusa, que e por onde o placeholder entrava.
+        #expect(SkillUsageLoader.skillPath("leia ~/.agents/skills/<nome>/SKILL.md para saber") == nil)
+        #expect(SkillUsageLoader.skillPath("cat ~/.agents/skills/*/SKILL.md") == nil)
+
+        let aceitos = [
+            "adversarial-review", "code-review", "computer-use", "surgical-patch",
+            "superpowers:systematic-debugging", "computer-use:computer-use",
+            "coderabbit-review", "i-have-adhd", "w11arm-vm-access", "glm-5.3-tool",
+            "commit_2", "_legacy", "testing-qa", "caveman-evidence-review",
+        ]
+        for nome in aceitos {
+            #expect(SkillUsageLoader.validSkillName(nome), "recusou nome valido: \(nome)")
+        }
+    }
+
     @Test func nomeCuringaContinuaRecusado() {
         let json = item(acao: "read", caminho: "/Users/menon/.codex/skills/*/SKILL.md")
         #expect(SkillUsageLoader.codexSkillName(itemJSON: json) == nil)

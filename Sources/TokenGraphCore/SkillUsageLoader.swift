@@ -347,8 +347,12 @@ public enum SkillUsageLoader {
     /// outras.
     public static func load() throws -> [SkillEvent] {
         var cache = loadCache()
-        if cache.regra != 5 {
-            cache = SkillCache(regra: 5, stamps: [:], stamp: nil, events: [])
+        // 6: nome de skill so vale identificador (alfanumericos e . _ : -):
+        // placeholder `<nome>` de texto de ajuda e caminho citado em transcricao
+        // entravam como skill chamada. O cache antigo e descartado para a
+        // contagem ruim sair da tela sem depender de nova gravacao da fonte.
+        if cache.regra != 6 {
+            cache = SkillCache(regra: 6, stamps: [:], stamp: nil, events: [])
         }
         if cache.stamps == nil { cache.stamps = [:] }
         var changed = false
@@ -562,13 +566,24 @@ public enum SkillUsageLoader {
         return ""
     }
 
-    /// Nome de skill aceito: precisa de pelo menos dois caracteres
-    /// alfanumericos e nao pode ser glob. O Hermes registra `skill_view` com
-    /// argumento curinga ("*"), que aparecia como skill chamada "*" no grafico.
+    /// Nome de skill aceito: identificador de verdade, com pelo menos dois
+    /// caracteres alfanumericos. So valem alfanumericos (inclui acentuadas) e
+    /// `.`, `_`, `:`, `-`; qualquer outro caractere recusa o nome.
+    ///
+    /// A lista negra antiga (globs `*`, `?`, `[`) deixava passar placeholder de
+    /// documentacao e texto citado: `.../skills/<nome>/SKILL.md` de um texto de
+    /// ajuda entrava como uma skill chamada `<nome>`, e transcricao citando um
+    /// caminho virava chamada de skill. `skill_view` do Hermes com "*" tambem
+    /// aparecia como skill "*".
     static func validSkillName(_ name: String) -> Bool {
         let letras = name.filter { $0.isLetter || $0.isNumber }
         guard letras.count >= 2 else { return false }
-        return !name.contains("*") && !name.contains("?") && !name.contains("[")
+        for caractere in name.unicodeScalars {
+            if CharacterSet.alphanumerics.contains(caractere) { continue }
+            if "._:-".unicodeScalars.contains(caractere) { continue }
+            return false
+        }
+        return true
     }
 
     /// Nome da skill num caminho .../skills/<nome>/SKILL.md.

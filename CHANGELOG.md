@@ -3,6 +3,13 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.113.0] - 2026-10-02
+
+### Corrigido
+
+- Nome de skill só é aceito se for identificador de verdade: alfanuméricos (inclusive acentuados) e `.`, `_`, `:`, `-`. A lista negra anterior (apenas globs `*`, `?`, `[`) deixava passar placeholder de documentação e caminho citado, e o painel de skills mostrava uma skill chamada `<nome>` (o texto de ajuda `.../skills/<nome>/SKILL.md`), em segundo lugar na lista. O cache de skills sobe para a regra 6 e é descartado na primeira abertura, para a contagem ruim sair da tela sem depender de nova gravação das fontes.
+- A extração por ação de LEITURA do Codex já excluía o placeholder; a porta que ficava aberta era o caminho JSONL, que aceitava o nome por varredura de texto da transcrição.
+
 ## [0.112.0] - 2026-10-02
 
 ### Adicionado
