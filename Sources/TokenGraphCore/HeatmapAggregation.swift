@@ -254,7 +254,7 @@ extension Aggregation {
 
 public enum HeatmapLayout {
     public static let minCell = 8.0
-    /// Altura da linha (e largura minima da celula): nao muda entre semana,
+    /// Altura da celula (largura minima): nao muda entre semana,
     /// mes e ano, entao a grade tem sempre o mesmo formato entre datas.
     public static let maxCell = 24.0
     /// A celula e um retangulo: com largura sobrando ela estica na horizontal

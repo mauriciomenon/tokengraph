@@ -2,6 +2,12 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.115
+
+- Skills por ferramenta usa a paleta de FERRAMENTAS (`Palette.distinctToolHexes`), nao a de modelos. Evento de skill sem data valida e ignorado com log, nunca datado em "agora".
+- Rodape da sidebar compara e conta com o numero DESENHADO (`min(total, maximum)`), nao com o ajuste cru.
+- Doc alinhada ao codigo: celula do heatmap e de altura fixa com largura esticada (`AGENTS.md` e o handoff); percentual dos modelos e sobre o total do periodo e `modelGrandTotal` nao e denominador.
+
 ## Rodada local 0.114
 
 - Nome da skill do Codex sai da acao de LEITURA (`codexSkillName`), nunca de varredura do `item_json`. Hermes deduplicado (`active=0`); modelo vazio fora de `statsByModel`.
@@ -141,7 +147,7 @@ Estas regras substituem qualquer interpretação antiga que as contradiga.
 
 ### Quadrado
 
-- Tamanho de exibição **fixo**: `HeatmapLayout.maxCell = 24`. **Nunca** crescer o quadrado para “preencher” a tela.
+- Tamanho de exibição: ALTURA fixa em `HeatmapLayout.maxCell = 24` em qualquer período e LARGURA que estica ate 2x (48 pt, `maxCellWidth`) para a grade usar a largura do painel; painel apertado volta ao quadrado. **Nunca** crescer a ALTURA (o crescimento do quadrado ate 40 pt foi rejeitado pelo usuário).
 
 ### Escalas são independentes
 
@@ -238,7 +244,7 @@ open TokenGraph.app
 
 - X fecha o painel e conserva sua configuracao durante a sessao; menu permite reabrir. Lixeira remove configuracao, nunca dados de uso. Recolher/expandir e desfazer disponiveis.
 - Ao reabrir, periodo relativo usa o instante atual; intervalo personalizado permanece fixo. Filtros compartilhados atuais prevalecem se houver outro painel aberto. Layouts nao persistem entre execucoes.
-- Sidebar destaca TOTAL do periodo; eventos em disco ficam na ajuda. Modelos horizontais compactos usam denominador total, cobertura desconhecida e corte de 1% explicitos.
+- Sidebar destaca TOTAL do periodo; eventos em disco ficam na ajuda. Modelos horizontais compactos usam denominador total, cobertura desconhecida e corte de 1% explicitos. O percentual dos paineis de modelo e sobre o TOTAL DO PERIODO (`totals.total`), o mesmo numero do banner: modelo desligado continua no denominador. `UsageStore.modelGrandTotal` (que exclui desligado) NAO e o denominador e nao tem consumidor.
 - Heatmap conserva celulas de 24 pt e seis faixas na semana; viewport determina colunas e permite rolagem horizontal. Insights adaptam disposicao.
 - Cursor valida autenticacao, formato e integridade do CSV. Campos ausentes nao viram estimativas; detalhes informam cobertura. Prazo global de rede 30 segundos.
 - Na 0.19, cache v6 por ferramenta; comportamento de atualizacao substituido pela 0.20 abaixo. Falha de fonte preserva dados anteriores com aviso.
@@ -543,7 +549,7 @@ open TokenGraph.app
 
 - Nova secao "Modelos" na sidebar (Logo abaixo de Ferramentas neste Mac, mesmo gate showSidebarTools), copiada do seletor de ferramentas: Ordenar com DUAS opcoes (Por uso no periodo = padrao; Alfabetico; SEM Personalizada), linhas de 2 faixas (nome + TOTAL em cima; eventos a esquerda e IN/OUT a direita embaixo), toggle na cor do modelo (Palette.modelColor), compact prefix(6) + "Mais N com consumo" + Recolher.
 - TODOS os modelos nascem LIGADOS (pedido explicito). `AppSettings.disabledModels: [String]` (normalizados) e `modelSort: ToolSortMode` persistidos; `setModelEnabled`/`isModelEnabled` na store; undo via UISnapshot.disabledModels.
-- Desligar um modelo FILTRA eventos por nome cru (mapeamento raw->normalizado memoizado em disabledRawModelSet) ANTES das agregacoes: modelBars, allModelStats, modelBuckets, modelGrandTotal (denominador dos percentuais) e insights do heatmap ("Mais usados"/"Uso recente") perdem o modelo e suas variantes de esforco. Modelos fixados (pinned) desligados tambem saem: desligar vence. Inventario da sidebar (inventoryByModel) usa activeEvents: desligado continua listado, apagado; desligar FERRAMENTA tira os modelos dela da lista.
+- Desligar um modelo FILTRA eventos por nome cru (mapeamento raw->normalizado memoizado em disabledRawModelSet) ANTES das agregacoes: modelBars, allModelStats, modelBuckets e insights do heatmap ("Mais usados"/"Uso recente") perdem o modelo e suas variantes de esforco. Modelos fixados (pinned) desligados tambem saem: desligar vence. Inventario da sidebar (inventoryByModel) usa activeEvents: desligado continua listado, apagado; desligar FERRAMENTA tira os modelos dela da lista.
 - Agregacao nova: `Aggregation.inventoryByModel(events:range:tools:)` (passe unico, [String: TokenTotals] com eventCount) memoizada como store.inventoryByModel; `sidebarModels(range:)` ordena por modelSort. ToolSortMode reutilizado; .custom cai em uso para modelos.
 - Nao adicionar "Personalizada" ao seletor de modelos sem pedido (usuario questionou o que ela faz; la nas FERRAMENTAS ela usa a ordem manual de Settings > Ordem das ferramentas, com setas subir/descer).
 - Testes em SeletorModelosTests (nascem ligados; desligar tira de bars/insights/grandTotal e undo restaura; inventario soma variantes com eventCount/IN/OUT e respeita ferramenta desligada; ordem uso/alfabetica). 320 testes.

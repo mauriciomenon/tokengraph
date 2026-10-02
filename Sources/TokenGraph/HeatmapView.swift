@@ -52,7 +52,7 @@ struct HeatmapView: View {
                 for: tools, mode: colorMode, settings: settings, scheme: colorScheme, surface: superficie)
             : themePalette.steps
         let empty = themePalette.empty
-        // Celula retangular: mesma altura em qualquer periodo e largura que
+        // Celula retangular (entregue na 0.106): mesma ALTURA em qualquer periodo e largura que
         // estica na horizontal ate um teto, para a grade ocupar o painel em vez
         // de ficar um bloco quadrado sobrando espaco.
         let cell = HeatmapLayout.cell(

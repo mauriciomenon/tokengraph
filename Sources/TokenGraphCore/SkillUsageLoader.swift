@@ -544,7 +544,14 @@ public enum SkillUsageLoader {
             let model = daLinha.isEmpty
                 ? (modelos[row["thread_id"] ?? ""] ?? "")
                 : Aggregation.normalizedModel(daLinha)
-            let date = DatabaseUsage.date(row["created_at"]) ?? Date()
+            // Sem data valida o evento NAO vira "agora": data inventada entra no
+            // periodo corrente como se fosse de hoje. Os loaders de token
+            // descartam e contam; aqui a linha e pulada e o motivo vai ao log.
+            guard let date = DatabaseUsage.date(row["created_at"]) else {
+                AppLog.loader.notice(
+                    "fonte de skill \(source.id, privacy: .public): linha sem data valida ignorada")
+                continue
+            }
             events.append(SkillEvent(skill: name, model: model, date: date, tool: source.tool))
         }
         return events

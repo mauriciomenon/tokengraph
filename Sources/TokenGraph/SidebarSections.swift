@@ -193,13 +193,17 @@ private struct SidebarListFooter: View {
     var maximum: Int = VisibleLimits.maximum
 
     var body: some View {
+        // O desenho corta em `min(total, maximum)`: o rodape compara e conta com
+        // o MESMO numero. Com o valor cru, um ajuste acima do teto escondia o
+        // botao "Mais" com a lista ja cortada.
+        let exibido = min(max(visibleCount, 0), min(total, maximum))
         HStack {
             if expansion == .compact {
-                if total > visibleCount {
+                if total > exibido {
                     Button {
                         expansion = .installed
                     } label: {
-                        Label("Mais \(total - visibleCount)", systemImage: "chevron.down")
+                        Label("Mais \(total - exibido)", systemImage: "chevron.down")
                     }
                     .help(moreHelp)
                 }
@@ -216,7 +220,7 @@ private struct SidebarListFooter: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Picker("Exibir", selection: Binding(
-                    get: { min(max(visibleCount, 0), min(total, maximum)) },
+                    get: { exibido },
                     set: { visibleCount = $0; expansion = .compact }
                 )) {
                     ForEach(0...max(min(total, maximum), 0), id: \.self) { Text("\($0)").tag($0) }

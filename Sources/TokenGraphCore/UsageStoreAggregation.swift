@@ -241,7 +241,10 @@ extension UsageStore {
         modelHexesCache = hexes
         return hexes
     }
-
+    /// Soma de tokens dos modelos do periodo EXCLUINDO os desligados.
+    /// ATENCAO: nao e o denominador do percentual dos paineis de modelo (o
+    /// rotulo e "do TOTAL", sobre `totals.total`, que inclui desligado) e hoje
+    /// nao tem consumidor em producao: e diagnostico.
     public func modelGrandTotal(range: ClosedRange<Date>, tools: Set<ToolID>) -> Int {
         let key = aggKey("modelTotal", range, tools)
         if let cached = modelTotalCache[key] { return cached }

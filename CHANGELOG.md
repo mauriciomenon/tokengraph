@@ -3,6 +3,19 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.115.0] - 2026-10-02
+
+### Corrigido
+
+- "Skills por ferramenta" pintava o nome da FERRAMENTA com a paleta de MODELO, ignorando a coleção de cores por ferramenta: agora usa a mesma cor do toggle da sidebar e das barras por ferramenta.
+- Evento de skill sem data válida era datado no instante atual e entrava no período corrente como se fosse de hoje; a linha passa a ser ignorada com registro no log, como fazem os loaders de token.
+- Rodapé da sidebar comparava o total com o valor cru do ajuste enquanto a lista desenhava o valor com teto: um ajuste legado acima de 12 escondia o botão "Mais N" e o seletor mostrava um número diferente do desenhado.
+
+### Documentação
+
+- Mapa de calor: a regra escrita passa a ser a vigente (altura FIXA em 24 pt, largura esticada até 2x), no `AGENTS.md`, no handoff e nos comentários. A doc dizia "quadrado fixo" enquanto o código entrega a célula retangular pedida na 0.106.
+- Percentual dos painéis de modelo: a doc prometia `modelGrandTotal` (que exclui modelo desligado) como denominador; o denominador real é o TOTAL DO PERÍODO (`totals.total`, o mesmo número do banner, que inclui o desligado). Doc e comentário passam a dizer isso, sem mudar número visível.
+
 ## [0.114.0] - 2026-10-02
 
 ### Corrigido

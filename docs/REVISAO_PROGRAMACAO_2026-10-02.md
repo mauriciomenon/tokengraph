@@ -45,27 +45,25 @@ o que ja foi corrigido e o que fica aberto.
 10. Contador de skills nao tinha teto na LEITURA do arquivo (so no init), entao
     `9999` editado a mao inundava lista e seletor.
 
+## Corrigido tambem na 0.115
+
+- "Skills por ferramenta" usava a paleta de MODELO para nome de ferramenta (ignorava a colecao) — passou a usar a paleta de ferramentas.
+- Evento de skill sem data valida virava "agora" — agora e ignorado com log, como no loader de token.
+- Rodape da sidebar comparava o total com o valor CRU do ajuste (escondia "Mais N") — compara com o numero desenhado.
+- As duas contradicoes de doc: celula do heatmap (altura fixa, largura esticada ate 2x) e denominador do percentual dos modelos (total do periodo; `modelGrandTotal` nao e denominador e nao tem consumidor).
+
 ## Aberto (achado, ainda nao corrigido)
 
 P1/P2:
-- `PanelCard`/sidebar: o rodape compara o `total` com o valor CRU do ajuste
-  (settings legado com 20 esconde o botao "Mais N" e o Stepper le 20 mostrando 12).
-- `ModelCharts`: `UsageStore.modelGrandTotal` e documentado como denominador dos
-  percentuais, mas nao tem consumidor: o percentual usa `totals.total`, que
-  inclui modelo DESLIGADO. Ou liga, ou a doc muda.
-- `skillByTool` pinta nome de FERRAMENTA com a paleta de MODELO (ignora a colecao
-  ativa de cores por ferramenta).
-- Evento de skill sem data valida vira "agora" em silencio (os loaders de token
-  descartam e contam).
+- Fonte customizada que e PAI de uma raiz canonica (ex.: `~/.omp`): a validacao
+  aceita e o dedupe descarta a origem inteira, entao o conteudo fora da canonica
+  fica invisivel. A correcao e ler a pasta PULANDO as subarvores canonicas, o que
+  exige que leitura e carimbo usem o mesmo conjunto (foi mexendo nisso que a
+  contagem dupla apareceu na 0.110) — por isso nao foi feita com pressa.
 - Cor da bolinha no cartao de hover do heatmap e recalculada sobre o subconjunto
   da celula, entao pode diferir da serie no grafico.
-- Fonte customizada que e PAI de uma raiz canonica (ex.: `~/.omp`) e aceita na
-  validacao mas descartada no dedupe: o conteudo fora do canonico fica invisivel.
-- `HeatmapLayout.maxCellWidth = 48` (celula retangular) contradiz AGENTS.md e o
-  HANDOFF ("quadrado FIXO de 24"), que ainda pedem quadrado. Precisa de decisao.
 - Fonte de skill JSONL (`jsonlSources()` devolve vazio) e codigo MORTO; a 0.113
-  atribuiu a ela a porta do `<nome>`, o que e falso: o efeito veio do whitelist e
-  do reset do cache (regra 6). Claim corrigido no CHANGELOG.
+  atribuiu a ela a porta do `<nome>`, o que e falso (claim corrigido no CHANGELOG).
 
 P3:
 - `cardOffsetY` pode estourar o Canvas quando o cartao e mais alto que a grade.
@@ -83,8 +81,8 @@ P3:
   `availableHeight` ignorado em `HeatmapLayout.cell`.
 - `snapshot currentVersion = 10` sem registro na doc; `HANDOFF` sem secao 0.113
   (bullet estava sob o cabecalho 0.112).
-- Guardas fracas: `ExportModeTests.larguraDoExportEUmaSo` nao confere quem usa a
-  largura (endurecida na guarda de politica).
+- `ExportModeTests.larguraDoExportEUmaSo` nao confere quem usa a largura: a
+  guarda de politica do export cobre isso (endurecida).
 
 ## Metodo
 

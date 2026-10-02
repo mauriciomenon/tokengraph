@@ -150,6 +150,21 @@ struct SkillUsageChart: View {
             if !missing.isEmpty {
                 hexes.merge(Palette.distinctHexes(for: missing)) { current, _ in current }
             }
+        } else if kind == .skillByTool {
+            // Nome de FERRAMENTA: a cor sai da paleta de ferramentas (colecao
+            // ativa do usuario), igual ao toggle da sidebar e as barras por
+            // ferramenta. Antes caia na tabela de MODELOS, entao o painel pintava
+            // a ferramenta com a cor de um modelo e ignorava a colecao.
+            let ferramentas = names.compactMap { ToolID(rawValue: $0) }
+            let cores = Palette.distinctToolHexes(for: ferramentas, settings: store.settings)
+            hexes = [:]
+            for (indice, ferramenta) in ferramentas.enumerated() where indice < cores.count {
+                hexes[ferramenta.rawValue] = cores[indice]
+            }
+            let faltantes = names.filter { hexes[$0] == nil }
+            if !faltantes.isEmpty {
+                hexes.merge(Palette.distinctHexes(for: faltantes)) { current, _ in current }
+            }
         } else {
             hexes = Palette.distinctHexes(for: names)
         }
