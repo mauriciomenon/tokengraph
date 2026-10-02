@@ -414,7 +414,17 @@ struct StackedToolChart: View {
 
     /// Intervalo de cada barra: o escolhido no painel ou o automatico do periodo.
     private var barInterval: SampleInterval {
-        panel.bucketInterval ?? SampleInterval.automatic(for: range)
+        // Empilhado com intervalo fino em periodo longo = fio de cabelo (1 hora
+        // sobre 30 dias da barras de 1,6 pt). A escada engrossa ate a barra
+        // ficar acima do piso (a barra desenha 70% da faixa, entao a faixa
+        // precisa de 3/0,7 = 4,3 pt). A legenda "Cada barra cobre X" diz o
+        // intervalo FINAL desenhado.
+        SampleInterval.legivelParaBarras(
+            escolhido: panel.bucketInterval ?? SampleInterval.automatic(for: range),
+            janela: range.upperBound.timeIntervalSince(range.lowerBound),
+            ferramentas: 1,
+            largura: plotWidth > 0 ? Double(plotWidth) : 900,
+            piso: 4.3)
     }
 
     @ChartContentBuilder

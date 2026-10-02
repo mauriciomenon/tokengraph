@@ -332,7 +332,14 @@ struct StackedModelChart: View {
     /// barras lado a lado (somar no log nao faz sentido).
     /// Intervalo de cada barra: o escolhido no painel ou o automatico.
     private var barInterval: SampleInterval {
-        panel.bucketInterval ?? SampleInterval.automatic(for: range)
+        // Mesma escada do empilhado por ferramenta: intervalo fino em periodo
+        // longo engrossa ate a barra passar do piso de 3 pt (70% da faixa).
+        SampleInterval.legivelParaBarras(
+            escolhido: panel.bucketInterval ?? SampleInterval.automatic(for: range),
+            janela: range.upperBound.timeIntervalSince(range.lowerBound),
+            ferramentas: 1,
+            largura: plotWidth > 0 ? Double(plotWidth) : 900,
+            piso: 4.3)
     }
 
     /// Largura da barra em pontos: 85% da faixa, tirada da area de plotagem real

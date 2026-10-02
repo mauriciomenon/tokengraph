@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.127.0] - 2026-10-02
+
+### Corrigido
+
+- Empilhamento por modelo/ferramenta com intervalo fino em período longo (1 hora sobre 28 dias) virava um espeto de barras de 1,6 pt. A escada de legibilidade vale agora também para os empilhados, inclusive quando o intervalo foi escolhido no seletor: enquanto a barra ficaria abaixo do piso, o intervalo engrossa um passo (1 hora → 6 horas → 12 horas → dia → semana) e a legenda "Cada barra cobre X" diz o intervalo final desenhado. O seletor do painel continua mostrando a escolha gravada.
+
 ## [0.126.0] - 2026-10-02
 
 ### Corrigido
