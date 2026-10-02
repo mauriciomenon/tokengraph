@@ -60,9 +60,16 @@ extension Aggregation {
             var celula = HeatmapCell(date: cursor, tokens: inRange ? tokens : -1, weekIndex: column, rowIndex: row)
             celula.spanStart = cursor
             celula.spanEnd = calendar.date(byAdding: .day, value: 1, to: cursor)
+                .map { calendar.startOfDay(for: $0) }
             celula.hover = hover
             cells.append(celula)
-            cursor = calendar.date(byAdding: .day, value: 1, to: cursor) ?? endDay.addingTimeInterval(1)
+            // O cursor volta para a meia-noite a cada passo: em zona que vira o
+            // horario de verao a meia-noite, somar um dia a partir do startOfDay
+            // devolve 01:00 e, alimentando o proximo passo, TODOS os dias
+            // seguintes deixavam de casar com a chave do dia (a grade inteira
+            // reportava zero uso a partir da virada).
+            let seguinte = calendar.date(byAdding: .day, value: 1, to: cursor) ?? endDay.addingTimeInterval(1)
+            cursor = calendar.startOfDay(for: seguinte)
         }
         return HeatmapResult(
             cells: cells, max: maxTokens, rows: 7, columns: max(column + 1, 1),

@@ -265,6 +265,37 @@ extension PaletteModelTests {
 }
 
 extension PaletteModelTests {
+    /// O modo de cor PADRAO e `brand`: nele a rampa do heatmap vinha CRUA do
+    /// tema e, em 10 temas escuros, o primeiro degrau era exatamente a cor do
+    /// cartao — dia com pouco uso ficava igual a dia sem uso (a grade parecia
+    /// sem quadrados). Este teste cobre o caminho que o teste anterior nao
+    /// cobria.
+    @Test func degrausDoModoBrandTambemSeAfastamDoPainel() {
+        for tema in AppTheme.allCases {
+            for esquema in (tema.colorScheme.map { [$0] } ?? [.dark, .light]) {
+                var settings = AppSettings()
+                settings.theme = tema
+                let painel = Palette.luminance(Palette.resolvedTheme(tema, scheme: esquema).card)
+                var falhas: [String] = []
+                // Uma ferramenta (rampa da cor da ferramenta) e duas (rampa do
+                // tema): os dois ramos do modo brand.
+                for ferramentas in [Set([ToolID.claude]), Set([ToolID.claude, ToolID.codex])] {
+                    let degraus = Palette.heatmapDisplaySteps(
+                        for: ferramentas, mode: .brand, settings: settings, scheme: esquema)
+                    for (indice, degrau) in degraus.enumerated() {
+                        let delta = abs(Palette.luminance(degrau) - painel)
+                        if delta < 0.075 {
+                            falhas.append("\(ferramentas.count) ferramenta(s) degrau \(indice) delta \(delta)")
+                        }
+                    }
+                }
+                if !falhas.isEmpty {
+                    Issue.record("\(tema) \(esquema): \(falhas.joined(separator: ", "))")
+                }
+            }
+        }
+    }
+
     @Test func todoTemaTemContrasteEntreFundoEDegrausDoHeatmap() {
         // O contraste e resolvido em Palette.heatmapPalette a partir do fundo do
         // PAINEL (`theme.card`), que e onde a grade e desenhada; o teste percorre

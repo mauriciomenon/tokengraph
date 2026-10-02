@@ -135,6 +135,11 @@ struct ExportChartsWindow: View {
         .frame(minWidth: 760, minHeight: 420, idealHeight: 520)
         .navigationTitle("Exportar gráficos")
         .background(store.settings.theme.background)
+        // Janela propria nao herda o esquema da principal: sem isto o texto
+        // resolvia pelo esquema do macOS (tema claro com macOS escuro = texto
+        // branco sobre fundo claro). Fixado no ambiente, como no render.
+        .environment(
+            \.colorScheme, ExportCanvas.scheme(theme: store.settings.theme, current: colorScheme))
     }
 
     private var header: some View {

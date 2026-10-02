@@ -3,12 +3,28 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.114.0] - 2026-10-02
+
+### Corrigido
+
+- Skill do Codex: o nome passa a sair da ação tipada como leitura, não de varredura do texto do item. Um `ls` listando várias skills contava a primeira do texto (medido: `i-have-adhd` a mais, `coderabbit-review` a menos) e uma leitura real era perdida quando o primeiro caminho citado era inválido.
+- Hermes contava a mesma chamada duas vezes (o banco guarda cópias com `active=0`): 27 linhas para 25 chamadas.
+- Modelo sem nome não vira mais barra sem rótulo em Skills por modelo.
+- Horário de verão que vira à meia-noite (Santiago, Havana, Cairo, Beirute, Açores): a grade diária do mapa de calor zerava todos os dias a partir da virada (medido: 980 de 1830 tokens desenhados), o piso semanal dividia uma semana em duas, o bloco seguinte ficava em 01:00 e a sequência de dias era quebrada. O dia de 6 h e 12 h também usava horas decorridas em vez de hora de relógio.
+- Mapa de calor no modo de cor padrão (`brand`): a rampa crua do tema fazia o primeiro degrau ser igual à cor do painel em 10 temas escuros, então "pouco uso" ficava idêntico a "nenhum uso". Toda rampa passa pelo afastamento do painel.
+- Export do painel: o corpo tinha moldura própria (1200 contra 1352), fundo do tema incondicional (o modo transparente saía com bloco opaco) e esquema fixado na preferência da view, que o renderizador ignora. A janela Exportar gráficos também não fixava o esquema. A rampa do mapa de calor no export passa a ser ancorada no fundo que o PNG realmente pinta.
+- Contador de skills ganhou teto também na leitura do arquivo.
+
+### Notas
+
+- `docs/REVISAO_PROGRAMACAO_2026-10-02.md` lista o que foi corrigido e o que fica aberto.
+
 ## [0.113.0] - 2026-10-02
 
 ### Corrigido
 
 - Nome de skill só é aceito se for identificador de verdade: alfanuméricos (inclusive acentuados) e `.`, `_`, `:`, `-`. A lista negra anterior (apenas globs `*`, `?`, `[`) deixava passar placeholder de documentação e caminho citado, e o painel de skills mostrava uma skill chamada `<nome>` (o texto de ajuda `.../skills/<nome>/SKILL.md`), em segundo lugar na lista. O cache de skills sobe para a regra 6 e é descartado na primeira abertura, para a contagem ruim sair da tela sem depender de nova gravação das fontes.
-- A extração por ação de LEITURA do Codex já excluía o placeholder; a porta que ficava aberta era o caminho JSONL, que aceitava o nome por varredura de texto da transcrição.
+- A extração por ação de LEITURA do Codex já excluía o placeholder no formato atual; o ganho real veio da lista branca e do descarte do cache (regra 6). O caminho JSONL de skills está desligado (`jsonlSources()` devolve vazio), então não era ele que alimentava o painel.
 
 ## [0.112.0] - 2026-10-02
 

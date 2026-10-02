@@ -92,12 +92,25 @@ struct GuardaDePoliticaTests {
         #expect(texto.contains("private func commitTitle()"))
     }
 
+    /// Falha se a grade do heatmap voltar a usar a rampa CRUA do tema: no modo
+    /// de cor padrao (brand) com mais de uma ferramenta, o primeiro degrau da
+    /// rampa do tema e a cor do cartao em 10 temas escuros, e "pouco uso" fica
+    /// identico a "nenhum uso" (a grade parece sem quadrados).
+    @Test func heatmapNuncaUsaARampaCruaDoTema() {
+        let view = (try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/HeatmapView.swift"),
+            encoding: .utf8)) ?? ""
+        #expect(view.contains("Palette.heatmapDisplaySteps("), "grade do heatmap sem o afastamento do painel")
+        #expect(!view.contains("Palette.heatmapSteps("), "grade do heatmap usa a rampa crua do tema")
+    }
+
     /// Falha se o export voltar a depender de `preferredColorScheme` (o
     /// `ImageRenderer` nao tem cena: a preferencia e ignorada e o PNG saia com o
     /// esquema claro sobre fundo escuro) ou se as duas molduras voltarem (o
     /// conteudo passava da moldura e as bordas saiam cortadas).
     @Test func exportFixaOEsquemaNoAmbiente() {
         let raiz = Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph")
+        // Quem RENDERIZA fixa o esquema no ambiente e usa a largura unica.
         for nome in ["ChartExport.swift", "ChartExportBatch.swift"] {
             let texto = (try? String(contentsOf: raiz.appendingPathComponent(nome), encoding: .utf8)) ?? ""
             #expect(texto.contains("environment(\\.colorScheme"), "\(nome) nao fixa o esquema do render")
@@ -105,6 +118,15 @@ struct GuardaDePoliticaTests {
             #expect(!texto.contains("frame(width: 1200)"), "\(nome) tem moldura propria")
             #expect(texto.contains("ExportCanvas"), "\(nome) nao usa a largura unica do export")
         }
+        // Quem MONTA o corpo do painel nao pode ter moldura, fundo nem esquema
+        // proprios: era por ai que a largura duplicada (1200) e o fundo opaco no
+        // modo transparente escapavam da guarda anterior.
+        let painel = (try? String(
+            contentsOf: raiz.appendingPathComponent("PanelCard.swift"), encoding: .utf8)) ?? ""
+        #expect(!painel.contains("frame(width: 1200)"), "corpo do painel com moldura propria")
+        #expect(!painel.contains("preferredColorScheme"), "corpo do painel fixando esquema proprio")
+        #expect(painel.contains("ExportMode"), "menu do painel sem as duas opcoes de export")
+        #expect(!painel.contains("background(store.settings.theme.background)"), "corpo do painel pintando o fundo")
     }
 
     /// Falha se o Cursor voltar a ser consultado na recarga automatica (o TTL de

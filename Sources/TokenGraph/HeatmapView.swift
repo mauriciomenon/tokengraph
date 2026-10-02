@@ -37,12 +37,19 @@ struct HeatmapView: View {
         // Degraus da escala com contraste garantido contra o FUNDO do tema: nos
         // temas de baixo contraste o primeiro degrau fica mais escuro que o
         // fundo e o dia com pouco uso parecia um buraco na grade.
-        let themePalette = Palette.heatmapPalette(theme: settings.theme, scheme: colorScheme)
+        // No export nao ha cartao: a grade e desenhada direto no fundo do tema,
+        // entao a garantia de contraste tem de ser contra ELE.
+        let superficie: Color? = isExport ? settings.theme.background : nil
+        let themePalette = Palette.heatmapPalette(
+            theme: settings.theme, scheme: colorScheme, surface: superficie)
         // Envoltoria do quadrado sem uso: tom do tema com contraste garantido.
         let outline = themePalette.empty
         let outlineWidth: CGFloat = 1
+        // Qualquer rampa passa pelo afastamento do fundo do PAINEL: no modo
+        // brand a rampa crua do tema tem o primeiro degrau igual ao cartao.
         let steps = colorMode == .brand
-            ? Palette.heatmapSteps(for: tools, mode: colorMode, settings: settings, scheme: colorScheme)
+            ? Palette.heatmapDisplaySteps(
+                for: tools, mode: colorMode, settings: settings, scheme: colorScheme, surface: superficie)
             : themePalette.steps
         let empty = themePalette.empty
         // Celula retangular: mesma altura em qualquer periodo e largura que
@@ -168,6 +175,8 @@ struct HeatmapView: View {
                 // (periodo, largura do painel, ferramentas).
                 .onChange(of: range) { _, _ in hoveredCell = nil }
                 .onChange(of: grid.columns) { _, _ in hoveredCell = nil }
+                .onChange(of: tools) { _, _ in hoveredCell = nil }
+                .onChange(of: colorMode) { _, _ in hoveredCell = nil }
                 .onContinuousHover { fase in
                     switch fase {
                     case .active(let ponto):

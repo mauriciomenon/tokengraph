@@ -52,7 +52,8 @@ public enum SkillUsageLoader {
     }
 
     private struct SkillCache: Codable {
-        /// Versao da regra de leitura: mudou a validacao, o cache antigo e
+        /// Versao da regra de leitura (atual: 6, nome de skill so identificador):
+        /// mudou a validacao, o cache antigo e
         /// descartado (2 = nomes com glob fora, 3 = Codex pela acao de leitura,
         /// 4 = modelo do Codex pela tabela threads, 5 = -wal no carimbo).
         var regra: Int?
@@ -517,9 +518,24 @@ public enum SkillUsageLoader {
             rows.append(contentsOf: found)
         }
         var events: [SkillEvent] = []
+        var vistos = Set<String>()
         for row in rows {
-            if source.requiresRead, codexSkillName(itemJSON: row["payload"] ?? "") == nil { continue }
-            let name = skillName(row: row)
+            // O Hermes guarda copias da mesma mensagem (active=0/compacted=1):
+            // sem dedupe a MESMA chamada entrava duas vezes na contagem.
+            let chave = (row["created_at"] ?? "") + "|" + (row["payload"] ?? "")
+            guard vistos.insert(chave).inserted else { continue }
+            // Fonte cujo uso SO vale por acao tipada como leitura: o nome tem de
+            // sair DELA. Antes `codexSkillName` era so o portao e o nome era
+            // recalculado varrendo o `item_json` inteiro, entao um `ls` listando
+            // varias skills contava a PRIMEIRA do texto e a leitura real se
+            // perdia quando o primeiro caminho citado era invalido.
+            let name: String
+            if source.requiresRead {
+                guard let daAcao = codexSkillName(itemJSON: row["payload"] ?? "") else { continue }
+                name = daAcao
+            } else {
+                name = skillName(row: row)
+            }
             guard !name.isEmpty, validSkillName(name) else { continue }
             // Sem modelo conhecido fica vazio: rotulo inventado ("?") nao vai
             // para o grafico de modelos. Quando a ferramenta guarda o modelo em
@@ -614,7 +630,9 @@ public enum SkillUsageLoader {
 
     public static func statsByModel(_ events: [SkillEvent]) -> [SkillStat] {
         var counts: [String: Int] = [:]
-        for event in events { counts[event.model, default: 0] += 1 }
+        // Sem modelo conhecido nao entra: rotulo vazio virava barra sem nome no
+        // painel, ao contrario de toda agregacao de modelo do app.
+        for event in events where !event.model.isEmpty { counts[event.model, default: 0] += 1 }
         return counts.map { SkillStat(name: $0.key, calls: $0.value) }
             .sorted { $0.calls > $1.calls || ($0.calls == $1.calls && $0.name < $1.name) }
     }

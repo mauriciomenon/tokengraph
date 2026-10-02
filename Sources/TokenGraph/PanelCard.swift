@@ -324,10 +324,11 @@ struct PanelCard: View {
                 height: [.heatmap, .skillUsage, .skillByTool, .skillByModel].contains(panel.kind)
                     ? nil : 360)
         }
-        .padding(20)
-        .frame(width: 1200)
-        .background(store.settings.theme.background)
-        .preferredColorScheme(store.settings.theme.colorScheme)
+        // Sem moldura, fundo ou esquema proprios: quem decide largura, fundo
+        // (tema ou transparente) e esquema e o `ChartExport`, com a largura unica
+        // de `ExportCanvas`. Aqui havia 1200 com 20 de margem: o conteudo era
+        // desenhado para 1352 e passava da moldura, e o modo transparente saia
+        // com um bloco opaco do tema.
     }
 
     @ViewBuilder

@@ -229,6 +229,21 @@ public enum Palette {
         }
     }
 
+    /// Degraus do heatmap COMO SAO DESENHADOS: toda rampa passa pelo mesmo
+    /// afastamento do fundo do painel que `heatmapPalette` aplica. No modo
+    /// `brand` com mais de uma ferramenta a rampa vinha CRUA do tema e, em 10
+    /// temas escuros, o primeiro degrau era exatamente a cor do cartao: dia com
+    /// pouco uso ficava identico a dia sem uso e a escala perdia o primeiro nivel.
+    public static func heatmapDisplaySteps(
+        for tools: Set<ToolID>, mode: ColorMode, settings: AppSettings, scheme: ColorScheme,
+        surface: Color? = nil
+    ) -> [Color] {
+        let alvo = surface ?? resolvedTheme(settings.theme, scheme: scheme).card
+        return heatmapSteps(for: tools, mode: mode, settings: settings, scheme: scheme).map {
+            lifted($0, from: alvo, minimum: 0.09)
+        }
+    }
+
     /// Hex configurado da ferramenta: colecao ativa do usuario ou padrao.
     /// Rosa e trocado pelo mesmo tom fora da faixa proibida.
     private static func configuredHex(for tool: ToolID, settings: AppSettings) -> UInt32 {
@@ -366,7 +381,7 @@ extension Palette {
     /// claro). Cada tema e conferido por teste: nenhum tom pode ficar na cor do
     /// fundo, porque o dia com pouco uso virava buraco na grade (Everforest).
     public static func heatmapPalette(
-        theme: AppTheme, scheme: ColorScheme
+        theme: AppTheme, scheme: ColorScheme, surface: Color? = nil
     ) -> (empty: Color, steps: [Color]) {
         // Contraste ancorado no fundo do PAINEL (`theme.card`), que e onde a
         // grade realmente e desenhada: ancorar em `theme.background` garantia o
@@ -379,9 +394,13 @@ extension Palette {
         // do tema do sistema, onde a grade ficava invisivel). Resolve para o
         // tema concreto do esquema antes de calcular.
         let efetivo = resolvedTheme(theme, scheme: scheme)
-        let base = lifted(empty(scheme: scheme), from: efetivo.card, minimum: 0.09)
+        // `surface` e a superficie REALMENTE pintada: na tela e o cartao do
+        // painel, no PNG e o fundo do tema (o export nao desenha cartao).
+        // Derivar da superficie errada zera a garantia de contraste.
+        let alvo = surface ?? efetivo.card
+        let base = lifted(empty(scheme: scheme), from: alvo, minimum: 0.09)
         let degraus = efetivo.heatmapSteps(for: scheme).map {
-            lifted($0, from: efetivo.card, minimum: 0.09)
+            lifted($0, from: alvo, minimum: 0.09)
         }
         return (base, degraus)
     }

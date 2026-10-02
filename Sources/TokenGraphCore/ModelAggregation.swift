@@ -133,7 +133,11 @@ extension Aggregation {
         var running = 1
         var previous = first
         for day in days.dropFirst() {
-            if let next = calendar.date(byAdding: .day, value: 1, to: previous), next == day {
+            // Compara DIA do calendario: somar um dia e comparar INSTANTE falha
+            // entre o dia da virada de horario de verao e o seguinte (uma
+            // sequencia de 365 dias era contada como 249).
+            let seguinte = calendar.date(byAdding: .day, value: 1, to: previous) ?? previous
+            if calendar.isDate(seguinte, inSameDayAs: day) {
                 running += 1
                 longest = max(longest, running)
             } else {
@@ -146,13 +150,16 @@ extension Aggregation {
 
     private static func currentStreak(days: [Date], end: Date, calendar: Calendar) -> Int {
         guard let last = days.last else { return 0 }
-        if last != end, calendar.date(byAdding: .day, value: 1, to: last) != end {
+        let fimDoDia = calendar.startOfDay(for: end)
+        if !calendar.isDate(last, inSameDayAs: fimDoDia),
+           !calendar.isDate(last, inSameDayAs: calendar.date(byAdding: .day, value: -1, to: fimDoDia) ?? fimDoDia) {
             return 0
         }
         var current = 1
         var cursor = last
         for day in days.dropLast().reversed() {
-            guard calendar.date(byAdding: .day, value: 1, to: day) == cursor else { break }
+            let anterior = calendar.date(byAdding: .day, value: -1, to: cursor) ?? cursor
+            guard calendar.isDate(anterior, inSameDayAs: day) else { break }
             current += 1
             cursor = day
         }

@@ -2,6 +2,18 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.114
+
+- Nome da skill do Codex sai da acao de LEITURA (`codexSkillName`), nunca de varredura do `item_json`. Hermes deduplicado (`active=0`); modelo vazio fora de `statsByModel`.
+- Fuso: qualquer cursor de dia passa por `startOfDay` depois de somar (virada de horario de verao a meia-noite), hora de bloco de 6/12 h e hora de RELOGIO, `mondayStart` normaliza, sequencia de dias compara DIA e nao instante. Testes em `FusoHorarioTests` (America/Santiago).
+- Heatmap: TODA rampa (inclusive `brand`) passa por `Palette.heatmapDisplaySteps(..., surface:)`; `surface` e a superficie realmente pintada (cartao no app, fundo do tema no export). Guarda `heatmapNuncaUsaARampaCruaDoTema`.
+- Export: o corpo do painel nao tem moldura/fundo/esquema proprios (quem decide e `ChartExport`); janela de export fixa o esquema no ambiente; guarda de politica cobre `PanelCard`.
+- Lista completa de achados e pendencias: `docs/REVISAO_PROGRAMACAO_2026-10-02.md`.
+
+## Rodada local 0.113
+
+- Nome de skill: `validSkillName` exige identificador (alfanumericos e `. _ : -`); placeholder `<nome>` de texto de ajuda, caminho citado em transcricao, aspas e espaco sao recusados. Cache de skills na regra 6 (descartado na primeira abertura).
+
 ## Rodada local 0.112
 
 - Nome de skill: `validSkillName` exige identificador (alfanumericos e `. _ : -`); placeholder `<nome>` de texto de ajuda, caminho citado em transcricao, aspas e espaco sao recusados. Cache de skills na regra 6 (descartado na primeira abertura). A extracao por acao de leitura do Codex ja excluia o placeholder; o caminho JSONL era a porta aberta.

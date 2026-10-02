@@ -392,7 +392,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         modelVisibleCount = min(50, max(0, decodedModel))
         // Skills crescem pelo botao de exibir mais: aqui so o piso.
         let decodedSkill = try container.decodeIfPresent(Int.self, forKey: .skillVisibleCount) ?? 12
-        skillVisibleCount = max(0, decodedSkill)
+        // Mesmo teto sanitario do init memberwise: arquivo editado a mao com
+        // 9999 inundava a lista e o seletor.
+        skillVisibleCount = min(50, max(0, decodedSkill))
         let decodedAuto = try container.decodeIfPresent(Int.self, forKey: .autoRefreshMinutes)
         autoRefreshMinutes = decodedAuto.flatMap { $0 >= 10 ? $0 : nil }
         let decodedRows = try container.decodeIfPresent([ChartExportRow].self, forKey: .exportRows)
