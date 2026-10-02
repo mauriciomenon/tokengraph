@@ -109,6 +109,7 @@ struct PanelCard: View {
                 intervalCaption
                 chart
                     .frame(maxWidth: .infinity)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { larguraGrafico = $0 }
                     // Skills mede o proprio conteudo (poucos itens = painel
                     // curto, sem area vazia embaixo); heatmap e barras por
                     // modelo tambem dispensam altura minima.
@@ -152,11 +153,36 @@ struct PanelCard: View {
         })
     }
 
+    /// Largura do container do grafico, medida: alimenta a decisao de
+    /// intervalo (a mesma conta do desenho, para legenda e grafico baterem).
+    @State private var larguraGrafico: CGFloat = 0
+
+    /// Intervalo EFETIVO desenhado: o escolhido no painel, engrossado pela
+    /// escada de legibilidade quando a barra ficaria abaixo do piso. UMA
+    /// decisao por painel, usada pela legenda e pelo desenho — antes cada
+    /// grafico decidia sozinho e a legenda divergia do desenho.
+    private var intervaloEfetivo: SampleInterval {
+        let escolhido = panel.bucketInterval ?? SampleInterval.automatic(for: panelRange)
+        // Linhas nao tem largura de barra: o escolhido vale.
+        guard panel.kind.usesBars else { return escolhido }
+        let porBloco = panel.kind == .bar
+            ? max(1, store.visibleTools(
+                range: panelRange, panel: panel,
+                limit: VisibleLimits.tools(store.settings)).count)
+            : 1
+        return SampleInterval.legivelParaBarras(
+            escolhido: escolhido,
+            janela: panelRange.upperBound.timeIntervalSince(panelRange.lowerBound),
+            ferramentas: porBloco,
+            largura: larguraGrafico > 70 ? Double(larguraGrafico - 65) : 1_500,
+            piso: 4.3)
+    }
+
     /// Legenda do intervalo de cada amostra: sem isso o eixo nao diz se cada
     /// barra ou ponto cobre uma hora, meio dia, um dia ou uma semana.
     @ViewBuilder private var intervalCaption: some View {
         if panel.kind.isTimeSeries {
-            let intervalo = panel.bucketInterval ?? SampleInterval.automatic(for: panelRange)
+            let intervalo = intervaloEfetivo
             Text(
                 (panel.kind.usesBars ? "Cada barra cobre " : "Cada ponto cobre ")
                     + intervalo.description)
@@ -333,7 +359,7 @@ struct PanelCard: View {
 
     @ViewBuilder
     private var chart: some View {
-        PanelChartBody(store: store, panel: panel, range: panelRange)
+        PanelChartBody(store: store, panel: panel, range: panelRange, intervaloEfetivo: intervaloEfetivo)
     }
 }
 
@@ -355,7 +381,7 @@ extension PanelCard {
         case .skillUsage, .skillByTool, .skillByModel:
             SkillUsageChart(store: store, panel: panel, range: panelRange, isExport: true)
         default:
-            PanelChartBody(store: store, panel: panel, range: panelRange)
+            PanelChartBody(store: store, panel: panel, range: panelRange, intervaloEfetivo: intervaloEfetivo)
         }
     }
 

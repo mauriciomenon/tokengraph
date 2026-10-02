@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.128.0] - 2026-10-02
+
+### Corrigido
+
+- O intervalo dos gráficos temporais passou a ser UMA decisão por painel: `PanelCard.intervaloEfetivo` aplica a escada de legibilidade (largura medida do próprio gráfico) e repassa o MESMO intervalo ao desenho e à legenda "Cada barra cobre X". Antes cada gráfico decidia sozinho e o Empilhamento por modelo com intervalo manual "1 hora" sobre 28 dias desenhava barras de 1,6 pt enquanto a legenda dizia outra coisa. Vale para Linha, Barras por ferramenta, Acumulado e os dois Empilhamentos; o seletor do painel continua mostrando a escolha gravada.
+
 ## [0.127.0] - 2026-10-02
 
 ### Corrigido

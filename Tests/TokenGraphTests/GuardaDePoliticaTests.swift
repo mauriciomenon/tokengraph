@@ -92,6 +92,28 @@ struct GuardaDePoliticaTests {
         #expect(texto.contains("private func commitTitle()"))
     }
 
+    /// Falha se algum grafico temporal voltar a decidir o intervalo sozinho:
+    /// a decisao e do PANEL (`PanelCard.intervaloEfetivo`, mesma conta da
+    /// legenda "Cada barra cobre X"), repassada aos charts. Cada um decidir
+    /// por si era como a legenda divergia do desenho e o empilhado ficava
+    /// fora da escada de legibilidade.
+    @Test func intervaloDoPainelEUmaDecisaoSo() {
+        let painel = (try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/PanelCard.swift"),
+            encoding: .utf8)) ?? ""
+        #expect(painel.contains("private var intervaloEfetivo: SampleInterval"), "painei sem decisao unica de intervalo")
+        #expect(painel.contains("let intervalo = intervaloEfetivo"), "legenda sem o intervalo efetivo")
+        #expect(!painel.contains("let intervalo = panel.bucketInterval ?? SampleInterval.automatic(for: panelRange)"), "legenda usa o escolhido cru")
+        #expect(painel.contains("intervaloEfetivo: intervaloEfetivo"), "corpo do painel nao repassa o intervalo")
+        for nome in ["TimeCharts.swift", "ModelCharts.swift"] {
+            let texto = (try? String(
+                contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/\(nome)"),
+                encoding: .utf8)) ?? ""
+            #expect(texto.contains("var intervaloEfetivo: SampleInterval?"), "\(nome) sem o parametro de intervalo do painel")
+            #expect(!texto.contains("let intervalo = panel.bucketInterval ?? SampleInterval.automatic"), "\(nome) decide o intervalo sozinho no corpo")
+        }
+    }
+
     /// Falha se o desempate de cor voltar a rodar sobre o conjunto visivel do
     /// painel (o mesmo tool mudava de cor entre superficies) ou se a variante
     /// voltar a entrar sem colisao (listas grandes empurravam variantes em

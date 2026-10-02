@@ -12,6 +12,8 @@ struct SeriesChart: View {
     var panel: ChartPanel
     var range: ClosedRange<Date>
     var mark: SeriesMark
+    /// Intervalo decidido pelo painel (escada aplicada); nil decide aqui.
+    var intervaloEfetivo: SampleInterval? = nil
     @Environment(\.colorScheme) private var colorScheme
     @State private var hoverDate: Date?
     /// Largura real da area de plotagem: converte o recuo visual do eixo em
@@ -23,10 +25,9 @@ struct SeriesChart: View {
             range: range, panel: panel,
             limit: VisibleLimits.tools(store.settings)
         ).sorted { $0.title < $1.title }
-        // Barras agrupadas inteligentes: com muitas ferramentas em periodo
-        // longo, o intervalo engrossa um passo ate a barra nao virar fio de
-        // cabelo. A legenda "Cada barra cobre X" segue o intervalo final.
-        let intervalo = SampleInterval.legivelParaBarras(
+        // Intervalo decidido pelo PANEL (mesma conta da legenda "Cada barra
+        // cobre X"). Fallback local so quando chamado direto.
+        let intervalo = intervaloEfetivo ?? SampleInterval.legivelParaBarras(
             escolhido: panel.bucketInterval ?? SampleInterval.automatic(for: range),
             janela: range.upperBound.timeIntervalSince(range.lowerBound),
             ferramentas: max(1, tools.count),
@@ -193,6 +194,8 @@ struct CumulativeChart: View {
     var store: UsageStore
     var panel: ChartPanel
     var range: ClosedRange<Date>
+    /// Intervalo decidido pelo painel; nil decide aqui.
+    var intervaloEfetivo: SampleInterval? = nil
     @Environment(\.colorScheme) private var colorScheme
     @State private var hoverDate: Date?
 
@@ -200,7 +203,7 @@ struct CumulativeChart: View {
         let tools = Set(store.visibleTools(
             range: range, panel: panel,
             limit: VisibleLimits.tools(store.settings)))
-        let intervalo = panel.bucketInterval ?? SampleInterval.automatic(for: range)
+        let intervalo = intervaloEfetivo ?? (panel.bucketInterval ?? SampleInterval.automatic(for: range))
         let buckets = store.buckets(range: range, tools: tools, interval: intervalo)
         let points = store.denseCumulative(range: range, tools: tools, interval: intervalo)
         let orderedTools = tools.sorted { $0.title < $1.title }
@@ -268,6 +271,8 @@ struct StackedToolChart: View {
     var store: UsageStore
     var panel: ChartPanel
     var range: ClosedRange<Date>
+    /// Intervalo decidido pelo painel; nil decide aqui.
+    var intervaloEfetivo: SampleInterval? = nil
     @Environment(\.colorScheme) private var colorScheme
     @State private var hoverDate: Date?
     /// Altura real da area de plotagem: converte o fio de separacao de pontos
@@ -291,7 +296,8 @@ struct StackedToolChart: View {
         // ocupa sempre a mesma faixa de altura, entao as cores formam bandas.
         // Ordenar por uso DE CADA DIA fazia a cor pular de altura a cada barra e
         // o grafico parecia dado sobreposto com so uma parte visivel.
-        let intervalo = panel.bucketInterval ?? SampleInterval.automatic(for: range)
+        // Intervalo: o do PAINEL (barInterval honra intervaloEfetivo).
+        let intervalo = barInterval
         let points = Aggregation.stackedOrder(
             store.buckets(range: range, tools: Set(tools), interval: intervalo),
             name: { $0.tool.title },

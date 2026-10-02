@@ -215,6 +215,8 @@ struct StackedModelChart: View {
     var store: UsageStore
     var panel: ChartPanel
     var range: ClosedRange<Date>
+    /// Intervalo decidido pelo painel; nil decide aqui.
+    var intervaloEfetivo: SampleInterval? = nil
     @Environment(\.colorScheme) private var colorScheme
     @State private var hoverDate: Date?
     /// Altura real da area de plotagem: e o que converte o fio de separacao de

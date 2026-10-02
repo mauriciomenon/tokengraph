@@ -81,6 +81,9 @@ struct PanelChartBody: View {
     var store: UsageStore
     var panel: ChartPanel
     var range: ClosedRange<Date>
+    /// Intervalo EFETIVO decidido pelo painel (escada de legibilidade ja
+    /// aplicada); nil = os graficos usam a propria escolha.
+    var intervaloEfetivo: SampleInterval? = nil
 
     @ViewBuilder var body: some View {
         switch panel.kind {
@@ -89,13 +92,13 @@ struct PanelChartBody: View {
                 store: store, range: range, tools: store.plottedTools(in: panel, range: range),
                 colorMode: panel.colorMode, settings: store.settings)
         case .line:
-            SeriesChart(store: store, panel: panel, range: range, mark: .line)
+            SeriesChart(store: store, panel: panel, range: range, mark: .line, intervaloEfetivo: intervaloEfetivo)
         case .bar:
-            SeriesChart(store: store, panel: panel, range: range, mark: .bar)
+            SeriesChart(store: store, panel: panel, range: range, mark: .bar, intervaloEfetivo: intervaloEfetivo)
         case .cumulative:
-            CumulativeChart(store: store, panel: panel, range: range)
+            CumulativeChart(store: store, panel: panel, range: range, intervaloEfetivo: intervaloEfetivo)
         case .stackedTools:
-            StackedToolChart(store: store, panel: panel, range: range)
+            StackedToolChart(store: store, panel: panel, range: range, intervaloEfetivo: intervaloEfetivo)
         case .models:
             ModelBarChart(store: store, panel: panel, range: range)
         case .modelsVertical:
@@ -105,7 +108,7 @@ struct PanelChartBody: View {
         case .modelLines:
             ModelLineChart(store: store, panel: panel, range: range)
         case .stackedModels:
-            StackedModelChart(store: store, panel: panel, range: range)
+            StackedModelChart(store: store, panel: panel, range: range, intervaloEfetivo: intervaloEfetivo)
         case .skillUsage, .skillByTool, .skillByModel:
             SkillUsageChart(store: store, panel: panel, range: range)
         }

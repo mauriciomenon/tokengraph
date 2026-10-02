@@ -48,7 +48,6 @@ Os testes verificam a leitura das fontes, os totais, os filtros, o cache e as re
 ## Documentacao
 
 - [Historico de alteracoes](CHANGELOG.md)
-- [Validacao da versao 0.29](docs/VALIDACAO_0.29.md)
 - [Limitacoes conhecidas](RECOVERY_BACKLOG.md)
 
 ## Licenca
