@@ -73,7 +73,12 @@ struct GuardaDePoliticaTests {
         #expect(
             !texto.contains("case .weeks1:\n            return calendar.dateInterval(of: .weekOfYear"),
             "weeks1 precisa ancorar na segunda pelo proprio dia, nao pelo calendario")
-        #expect(texto.contains("let deslocamento = (calendar.component(.weekday, from: dia) + 5) % 7"))
+        // Ancora unica (`Calendar.mondayStart`): piso semanal, grade do heatmap e
+        // preset "Semana atual" leem a mesma regra (o deslocamento calculado no
+        // meio do codigo voltava a divergir).
+        #expect(texto.contains("func mondayStart(of date: Date) -> Date"))
+        #expect(texto.contains("calendar.mondayStart(of: date)"))
+        #expect(!texto.contains("dateInterval(of: .weekOfYear"))
     }
 
     /// Falha se o campo de titulo voltar a gravar no store a cada tecla.

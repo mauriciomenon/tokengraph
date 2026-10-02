@@ -118,11 +118,57 @@ extension PeriodPresetTests {
 
 extension PeriodPresetTests {
     @Test func ordemDoMenuAgrupaCorrentesAntesDoPersonalizado() {
-        // O seletor da sidebar e a escala propria dos paineis seguem allCases:
-        // moveis primeiro, correntes agrupadas no fim, antes de Personalizado.
+        // O seletor da sidebar e a escala propria dos paineis seguem allCases. A
+        // regra pedida: o valor "quebrado" (semana, mes e ano correntes) vem
+        // SEMPRE antes dos "ultimos X" equivalentes, e Personalizado fecha.
         #expect(PeriodPreset.allCases.map(\.rawValue) == [
-            "today", "last24h", "last7d", "fifteenDays", "last30d",
-            "threeMonths", "sixMonths", "last365d", "currentMonth", "currentYear", "custom"
+            "today", "last24h", "currentWeek", "last7d", "weeks2", "currentMonth", "last30d",
+            "threeMonths", "sixMonths", "currentYear", "last365d", "custom"
         ])
+        #expect(PeriodPreset.allCases.map(\.title) == [
+            "Hoje", "Últimas 24 h", "Semana atual", "Últimos 7 dias", "Últimas 2 semanas",
+            "Mês atual", "Últimos 30 dias", "Últimos 3 meses", "Últimos 6 meses", "Ano atual",
+            "Últimos 365 dias", "Personalizado",
+        ])
+    }
+
+    /// "Semana atual" e o valor quebrado da semana: segunda as 0h locais ate
+    /// agora. Nao pode depender do inicio de semana do calendario.
+    @Test func semanaAtualComecaNaSegundaAsZeroHora() {
+        var calendario = Calendar(identifier: .gregorian)
+        calendario.timeZone = TimeZone(secondsFromGMT: 0)!
+        calendario.firstWeekday = 1  // domingo: o padrao que causava o desvio
+        func data(_ dia: Int, hora: Int) -> Date {
+            calendario.date(from: DateComponents(year: 2026, month: 9, day: dia, hour: hora))!
+        }
+        // 2026-09-06 e domingo; 2026-09-07 segunda.
+        let domingo = data(6, hora: 23)
+        let segunda = calendario.mondayStart(of: domingo)
+        #expect(segunda == calendario.date(from: DateComponents(year: 2026, month: 8, day: 31))!)
+
+        for agora in [data(7, hora: 0), data(9, hora: 13), data(13, hora: 23)] {
+            let faixa = Aggregation.range(
+                preset: .currentWeek, from: agora, to: agora, now: agora, calendar: calendario)
+            #expect(
+                faixa.lowerBound == calendario.date(from: DateComponents(year: 2026, month: 9, day: 7))!,
+                "semana atual nao comecou na segunda")
+            #expect(faixa.upperBound == agora)
+        }
+        // No domingo anterior a faixa comeca na segunda da semana ANTERIOR.
+        let noDomingo = Aggregation.range(
+            preset: .currentWeek, from: domingo, to: domingo, now: domingo, calendar: calendario)
+        #expect(noDomingo.lowerBound == calendario.date(from: DateComponents(year: 2026, month: 8, day: 31))!)
+    }
+
+    /// "Ultimas 2 semanas" substitui o antigo 15 dias: janela movel de 14 dias.
+    @Test func ultimasDuasSemanasSubstituemQuinzeDias() {
+        var calendario = Calendar(identifier: .gregorian)
+        calendario.timeZone = TimeZone(secondsFromGMT: 0)!
+        let agora = Date(timeIntervalSince1970: 1_800_000_000)
+        let faixa = Aggregation.range(preset: .weeks2, from: agora, to: agora, now: agora, calendar: calendario)
+        #expect(faixa.upperBound == agora)
+        #expect(faixa.upperBound.timeIntervalSince(faixa.lowerBound) == 14 * 86_400)
+        // Preferencia gravada pela versao antiga vira o preset novo, nao o padrao.
+        #expect(PeriodPreset.migrated(rawValue: "fifteenDays") == .weeks2)
     }
 }

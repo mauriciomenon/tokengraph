@@ -25,9 +25,7 @@ extension Aggregation {
         calendar.firstWeekday = 2
         let startDay = calendar.startOfDay(for: range.lowerBound)
         let endDay = calendar.startOfDay(for: range.upperBound)
-        let weekday = calendar.component(.weekday, from: startDay)
-        let mondayOffset = (weekday + 5) % 7
-        let gridStart = calendar.date(byAdding: .day, value: -mondayOffset, to: startDay) ?? startDay
+        let gridStart = calendar.mondayStart(of: startDay)
         // Vai ate o DOMINGO da ultima semana: sem isso a coluna final saia
         // incompleta e a grade ficava assimetrica em relacao a coluna de rotulos.
         let ultimoDia = calendar.date(byAdding: .day, value: 6 - ((calendar.component(.weekday, from: endDay) + 5) % 7), to: endDay) ?? endDay

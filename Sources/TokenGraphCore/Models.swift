@@ -28,9 +28,21 @@ public enum ColorMode: String, CaseIterable, Identifiable, Codable, Sendable {
 /// a 0h local) e janelas moveis (Ultimas 24 h, 7, 30 ou 365 dias contam para
 /// tras a partir de agora). Os dois sao validos e ficam lado a lado no menu;
 /// correntes agrupam no fim, antes do Personalizado.
+extension Calendar {
+    /// Segunda-feira as 0h da semana local que contem a data: ancora unica do
+    /// produto (preset "Semana atual", piso do agrupamento semanal e grade do
+    /// heatmap), independente de `firstWeekday`. Com o inicio de semana do
+    /// calendario, segunda a sabado caia na semana anterior.
+    func mondayStart(of date: Date) -> Date {
+        let dia = startOfDay(for: date)
+        let deslocamento = (component(.weekday, from: dia) + 5) % 7
+        return self.date(byAdding: .day, value: -deslocamento, to: dia) ?? dia
+    }
+}
+
 public enum PeriodPreset: String, CaseIterable, Identifiable, Codable, Sendable {
-    case today, last24h, last7d, fifteenDays, last30d, threeMonths, sixMonths, last365d
-    case currentMonth, currentYear, custom
+    case today, last24h, currentWeek, last7d, weeks2, currentMonth, last30d
+    case threeMonths, sixMonths, currentYear, last365d, custom
 
     public var id: String { rawValue }
 
@@ -38,11 +50,12 @@ public enum PeriodPreset: String, CaseIterable, Identifiable, Codable, Sendable 
         switch self {
         case .today: "Hoje"
         case .last24h: "Últimas 24 h"
+        case .currentWeek: "Semana atual"
         case .last7d: "Últimos 7 dias"
-        case .fifteenDays: "15 dias"
+        case .weeks2: "Últimas 2 semanas"
         case .last30d: "Últimos 30 dias"
-        case .threeMonths: "3 meses"
-        case .sixMonths: "6 meses"
+        case .threeMonths: "Últimos 3 meses"
+        case .sixMonths: "Últimos 6 meses"
         case .currentMonth: "Mês atual"
         case .last365d: "Últimos 365 dias"
         case .currentYear: "Ano atual"
@@ -56,12 +69,12 @@ public enum PeriodPreset: String, CaseIterable, Identifiable, Codable, Sendable 
     public var duration: DateComponents? {
         switch self {
         case .last7d: DateComponents(day: -7)
-        case .fifteenDays: DateComponents(day: -15)
+        case .weeks2: DateComponents(day: -14)
         case .last30d: DateComponents(day: -30)
         case .threeMonths: DateComponents(month: -3)
         case .sixMonths: DateComponents(month: -6)
         case .last365d: DateComponents(day: -365)
-        case .today, .currentMonth, .currentYear, .custom, .last24h: nil
+        case .today, .currentWeek, .currentMonth, .currentYear, .custom, .last24h: nil
         }
     }
 
@@ -79,6 +92,8 @@ public enum PeriodPreset: String, CaseIterable, Identifiable, Codable, Sendable 
         switch self {
         case .today:
             calendar.startOfDay(for: now)
+        case .currentWeek:
+            calendar.mondayStart(of: now)
         case .currentMonth:
             calendar.date(from: calendar.dateComponents([.year, .month], from: now))
         case .currentYear:
@@ -96,6 +111,7 @@ public enum PeriodPreset: String, CaseIterable, Identifiable, Codable, Sendable 
         case "week": .last7d
         case "month": .last30d
         case "year": .last365d
+        case "fifteenDays": .weeks2
         default: PeriodPreset(rawValue: rawValue) ?? .last7d
         }
     }
@@ -497,8 +513,7 @@ public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStrin
             // calendario: era isso que jogava segunda a sabado para o grupo da
             // semana ANTERIOR (o piso nao era idempotente).
             let dia = calendar.startOfDay(for: date)
-            let deslocamento = (calendar.component(.weekday, from: dia) + 5) % 7
-            let segunda = calendar.date(byAdding: .day, value: -deslocamento, to: dia) ?? dia
+            let segunda = calendar.mondayStart(of: date)
             let passo = max(1, seconds / (7 * 86_400))
             guard passo > 1,
                   let referencia = calendar.date(from: DateComponents(year: 1970, month: 1, day: 5))

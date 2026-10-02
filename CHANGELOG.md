@@ -3,6 +3,22 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.111.0] - 2026-10-02
+
+### Alterado
+
+- Seletor de período reordenado com uma regra única: o valor "quebrado" do calendário vem sempre antes da janela móvel equivalente. A ordem é Hoje, Últimas 24 h, Semana atual, Últimos 7 dias, Últimas 2 semanas, Mês atual, Últimos 30 dias, Últimos 3 meses, Últimos 6 meses, Ano atual, Últimos 365 dias e Personalizado.
+- "Últimas 2 semanas" substitui "15 dias" (janela móvel de 14 dias). Um `settings.json` gravado com o preset antigo é migrado para o novo na leitura, em vez de cair no padrão.
+- Os rótulos "3 meses" e "6 meses" passam a "Últimos 3 meses" e "Últimos 6 meses", para dizer que são janelas móveis.
+
+### Adicionado
+
+- Período "Semana atual": da segunda-feira às 0h locais até agora, reancorando na virada do dia e da semana como os outros períodos correntes.
+
+### Corrigido
+
+- A âncora de segunda-feira virou uma única regra (`Calendar.mondayStart`), usada pelo preset Semana atual, pelo piso do agrupamento semanal e pela grade do mapa de calor. O deslocamento estava calculado em três lugares e podia divergir.
+
 ## [0.110.0] - 2026-10-02
 
 ### Corrigido

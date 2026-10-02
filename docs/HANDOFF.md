@@ -2,6 +2,12 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.111
+
+- Seletor de periodo: ordem unica em `PeriodPreset.allCases` com a regra "quebrado antes do ultimos X" (Hoje, Ultimas 24 h, Semana atual, Ultimos 7 dias, Ultimas 2 semanas, Mes atual, Ultimos 30 dias, Ultimos 3 meses, Ultimos 6 meses, Ano atual, Ultimos 365 dias, Personalizado). `weeks2` substitui `fifteenDays` (janela movel de 14 dias) e `migrated` traduz o preset aposentado.
+- "Semana atual" usa `calendar.mondayStart(of: now)` a `now`, como os demais correntes.
+- Ancora de segunda-feira unica: `Calendar.mondayStart` (Core) e usada pelo preset Semana atual, por `SampleInterval.floor` (semanas) e pela grade diaria do heatmap. Nunca recalcular `(weekday + 5) % 7` no meio do codigo.
+
 ## Rodada local 0.110
 
 - Mouse over do mapa de calor preso a celula: `HeatmapCell.hover` (modelos e ferramentas mais usados do bloco, teto `HeatmapHover.maximumEntries = 8`, ordem de uso) e `spanStart`/`spanEnd` mostram o bloco real. O cartao mede o proprio tamanho, escolhe abaixo ou acima da celula, fica preso a largura da grade e nao captura o ponteiro. Regra: o cartao nunca recalcula a janela por fora da grade.
@@ -627,7 +633,7 @@ open TokenGraph.app
 
 ## Periodos correntes e deteccao ampliada 0.36
 
-- Periodos tem duas semanticas explicitas: correntes (Hoje, Mes atual, Ano atual comecam a 0h local) e janelas moveis (Ultimas 24 h fixas em 86400 s, 7, 15, 30, 365 dias, 3 e 6 meses contados a partir de agora). PeriodPreset decodifica valores antigos (day, week, month, year) para os equivalentes novos e loga valor desconhecido; nunca lancar erro em raw desconhecido. Correntes reancoram sozinhos na virada do dia (slideCurrentPeriodIfNeeded, chamado pelo getter de range) e o menu agrupa correntes no fim, antes de Personalizado.
+- Periodos tem duas semanticas: correntes (Hoje, Semana atual, Mes atual, Ano atual ancorados a 0h local; a semana comeca na SEGUNDA) e janelas moveis (Ultimas 24 h fixas em 86400 s; 7 dias; 2 semanas = 14 dias; 30 dias; 3 e 6 meses; 365 dias, contados de agora). Ordem do menu = `allCases`: o valor QUEBRADO do calendario vem antes da janela movel equivalente (Hoje, 24 h, Semana atual, 7 dias, 2 semanas, Mes atual, 30 dias, 3 meses, 6 meses, Ano atual, 365 dias, Personalizado) e Personalizado fecha. `PeriodPreset.migrated` traduz valores antigos (day/week/month/year, e `fifteenDays` para `weeks2`) e loga valor desconhecido; nunca lancar erro em raw desconhecido. Correntes reancoram sozinhos na virada do dia via `slideCurrentPeriodIfNeeded`.
 - Bug do Devin corrigido em duas camadas: UsageSources.extensions(for: .devin) inclui db/vscdb com accepts de sessions.db e state.vscdb na raiz; e UsageCache.currentStamps trata raiz-arquivo como stampavel pela extensao (json, jsonl, db, sqlite, vscdb), sem depender do catalogo da ferramenta. Regra: raiz-arquivo declarada e fonte canonica, sempre stampavel. Sem stamp o canReuseTool compara vazio com vazio e reusa para sempre (foi o congelamento do Devin).
 - Ferramentas novas: antigravity (raiz ~/.gemini/antigravity, leitura alvo em conversations), dsh (comando dsh, apps DSH Desktop e Open DeepSeek Harness Desktop, dados ~/.dsh, ledger de uso em ~/.dsh/dsh-usage), codeamp e freeamp (raizes convencionais, sem instalacao na maquina). Qoder ganhou apps Qoder/Qoder IDE, comando qoder e leitura real em ~/.qoder/projects (nesta maquina o transcript registra usage zerado: 0 eventos e o valor correto da fonte); mimo ganhou o app Xiaomi MiMo AI. MiMo desktop e Electron sem banco de tokens legivel: deteccao de instalacao apenas.
 - scanForTools no menu Grafico (Procurar ferramentas instaladas): marca pendingDetectionRefresh e recarrega por stamps, sem consulta remota; bootstrap e refreshFromDisk semeiam paineis apos a deteccao completar (seed pos-deteccao), para ferramenta descoberta entrar nos paineis na propria passada.
