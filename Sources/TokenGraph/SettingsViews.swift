@@ -14,6 +14,7 @@ struct SettingsView: View {
         return hours == 1 ? "1 h" : "\(hours) h"
     }
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.colorScheme) private var colorScheme
     @State private var collectionName = "Minha coleção"
     @State private var hexDrafts: [ToolID: String] = [:]
     @State private var invalidHex: Set<ToolID> = []
@@ -228,11 +229,18 @@ struct SettingsView: View {
                 Text("Digite 6 caracteres HEX (0-9, A-F) e pressione Enter para aplicar.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                ForEach(colorOrderedTools) { tool in
+                ForEach(Array(colorOrderedTools.enumerated()), id: \.element) { indice, tool in
                     let present = store.statuses.first { $0.tool == tool }?.available ?? false
                     VStack(alignment: .leading) {
                         HStack {
-                            Circle().fill(Palette.color(for: tool, settings: store.settings)).frame(
+                            // A cor que o grafico DESENHA para a ferramenta
+                            // (variante por posicao na lista), nao o hex base:
+                            // o swatch tem de bater com o grafico, que e o
+                            // objetivo do ajuste.
+                            Circle().fill(Palette.distinctSeriesColors(
+                                for: colorOrderedTools, mode: .brand,
+                                settings: store.settings, scheme: colorScheme)[min(
+                                indice, colorOrderedTools.count - 1)]).frame(
                                 width: 10, height: 10)
                             Text(tool.title)
                             Spacer()

@@ -52,15 +52,9 @@ o que ja foi corrigido e o que fica aberto.
 - Rodape da sidebar comparava o total com o valor CRU do ajuste (escondia "Mais N") — compara com o numero desenhado.
 - As duas contradicoes de doc: celula do heatmap (altura fixa, largura esticada ate 2x) e denominador do percentual dos modelos (total do periodo; `modelGrandTotal` nao e denominador e nao tem consumidor).
 
-## Aberto (o que sobrou, tudo pequeno)
+## Fila esgotada
 
-1. `cardOffsetY` (cartao do hover do heatmap) pode estourar o Canvas quando o
-   cartao e mais alto que a grade: falta clampar tambem a altura. Sem teste de
-   unidade (e geometria de view).
-2. Swatch "Cor por ferramenta" no Settings mostra o hex BASE da ferramenta, nao a
-   variante desenhada quando ha vizinhos desempatados (nome e cor do grafico
-   divergem nesse caso). Sem teste de unidade.
-3. `snapshot currentVersion = 10` sem registro na doc (o HANDOFF fala 8/9).
-4. `jsonlSources()` das skills devolve vazio: o caminho JSONL de skill e codigo
-   morto, mantido como slot desligado (Cursor/omp) conforme o HANDOFF. Ou se
-   apaga, ou se mantem com o comentario explicito de desligado.
+Os quatro itens acima foram fechados na 0.120: clamp da altura do cartao, swatch
+com a cor desenhada, versoes do snapshot registradas no handoff e o slot JSONL
+marcado como DESLIGADO de proposito. Nao ha achado aberto desta revisao; novos
+achados entram por nova auditoria.

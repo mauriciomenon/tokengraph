@@ -112,6 +112,7 @@ Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo m
 ## Rodada local 0.79
 
 - Codex: o modelo da sessao vive no turn_context, que chega DEPOIS dos primeiros token_count; o modelo lido preenche tambem os eventos anteriores do arquivo. Sem isso, 36,5 bi de tokens do cache real ficavam fora dos paineis de modelo. `UsageSnapshot.currentVersion = 8` forca a releitura unica.
+- Versoes do snapshot (campo `version` de `UsageSnapshot`, releitura forcada abaixo da versao corrente): 8 = modelo do Codex via turn_context; 9 = rota/provedor por evento (`provider`, `qualifiedModel`, `modelFallback`, base recriada); 10 = versao corrente, leitura sequencial por sessao (SessionTracker).
 - Export de skills saia vazio: o ImageRenderer nao espera a carga assincrona nem renderiza ScrollView. Eventos de skill agora vivem no `UsageStore` (`ensureSkillEvents`, carga injetavel nos testes) e o grafico tem variante `isExport` sem rolagem, com a lista inteira e altura pelo conteudo. Os dois caminhos de export aguardam a carga antes de renderizar.
 - Titulo: `normalizePanelTitles` corrige titulo automatico de OUTRO grafico (painel que trocou de tipo antes da guarda) e `acceptedTitle` rejeita titulo com uma ou duas letras.
 - Menu Grafico com as tres variantes de skills.

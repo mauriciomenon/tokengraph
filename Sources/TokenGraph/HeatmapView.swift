@@ -318,8 +318,12 @@ struct HeatmapView: View {
     private func cardOffsetY(_ celula: HeatmapCell, cellHeight: CGFloat, gap: CGFloat, canvasHeight: CGFloat) -> CGFloat {
         let topo = CGFloat(celula.rowIndex) * (cellHeight + gap)
         let abaixo = topo + cellHeight + 6
+        // Cartao mais alto que a grade: encosta no topo em vez de estourar por
+        // cima da legenda "Menos/Mais" e do streak (o overlay nao corta).
         guard cardSize.height > 0, abaixo + cardSize.height > canvasHeight else { return abaixo }
-        return max(0, topo - cardSize.height - 6)
+        let acima = topo - cardSize.height - 6
+        if acima >= 0 { return acima }
+        return max(0, canvasHeight - cardSize.height)
     }
 
     /// Cartao do mouse over: bloco, modelos e ferramentas mais usados NAQUELE

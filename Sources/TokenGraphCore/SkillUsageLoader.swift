@@ -448,6 +448,10 @@ public enum SkillUsageLoader {
     /// padrao /skills/<nome>/SKILL.md) e o omp casou 453 contra ~104 validadas
     /// por dedupe, ou seja contava leitura repetida no historico. Regra so volta
     /// registrada depois de validada contra amostra conhecida.
+    /// DESLIGADO de proposito: nenhum fonte JSONL passa pela validacao hoje.
+    /// E o slot reservado para Cursor/omp, que exigem regra de leitura validada
+    /// (o omp casou 453 contra ~104 reais por dedupe). Enquanto devolve vazio,
+    /// `readJSONL` e o loop dele NAO executam — nao e caminho de producao.
     private static func jsonlSources() -> [JSONLSource] { [] }
 
     private static func readJSONL(_ source: JSONLSource) throws -> [SkillEvent] {

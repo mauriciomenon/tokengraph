@@ -3,6 +3,18 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.120.0] - 2026-10-02
+
+### Corrigido
+
+- Cartão de mouse over do mapa de calor mais alto que a grade podia estourar o Canvas por cima da legenda "Menos/Mais" e do streak; agora encosta no topo da grade.
+- Swatch "Cor por ferramenta" no Settings mostrava o hex BASE; agora mostra a cor que o gráfico desenha para a ferramenta (variante por posição na lista), que é o objetivo do ajuste.
+
+### Documentação
+
+- Handoff registra as versões do snapshot de cache (8 = modelo do Codex por turn_context; 9 = rota por evento; 10 = corrente, leitura por sessão).
+- O caminho JSONL de skills está marcado no código como DESLIGADO de propósito (slot de Cursor/omp), para ninguém reativar sem regra validada.
+
 ## [0.119.0] - 2026-10-02
 
 ### Corrigido
