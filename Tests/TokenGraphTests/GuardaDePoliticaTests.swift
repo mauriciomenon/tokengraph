@@ -92,6 +92,43 @@ struct GuardaDePoliticaTests {
         #expect(texto.contains("private func commitTitle()"))
     }
 
+    /// Falha se a legenda inferior voltar a usar estilo hierarquico
+    /// (`.secondary`/`.primary`): dentro de `chartLegend` o estilo hierarquico
+    /// herda a cor de destaque do proprio Charts e o texto sai azul apagado,
+    /// ilegivel, em todos os temas. So cor CONCRETA (`theme.text`).
+    @Test func legendaInferiorUsaCorConcretaDoTema() {
+        let support = (try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/ChartSupport.swift"),
+            encoding: .utf8)) ?? ""
+        // Confere DENTRO do corpo do ChartZeroLegend, nao no arquivo inteiro.
+        let corpo: Substring
+        if let faixa = support.range(of: "struct ChartZeroLegend") {
+            corpo = support[faixa.upperBound...]
+        } else {
+            corpo = support[...]
+        }
+        let bloco: String
+        if let fim = corpo.range(of: "struct ") {
+            bloco = String(corpo[..<fim.lowerBound])
+        } else {
+            bloco = String(corpo)
+        }
+        #expect(bloco.contains("foregroundStyle(theme.text)"), "ChartZeroLegend sem a cor do tema")
+        #expect(!bloco.contains(".foregroundStyle(.secondary)"), "ChartZeroLegend com estilo hierarquico")
+        for nome in ["TimeCharts.swift", "ModelCharts.swift"] {
+            let texto = (try? String(
+                contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/\(nome)"),
+                encoding: .utf8)) ?? ""
+            #expect(texto.contains("ChartZeroLegend(entries: legendEntries, theme:"), "\(nome) nao passa o tema")
+        }
+        // Os outros usos de ChartZeroLegend sao proibidos (sem tema = default escuro).
+        for (nome, texto) in Self.fontes() where nome != "ChartSupport.swift" {
+            for padrao in ["ChartZeroLegend(entries: legendEntries)"] {
+                #expect(!texto.contains(padrao), "\(nome) usa ChartZeroLegend sem o tema")
+            }
+        }
+    }
+
     /// Falha se o export voltar a reservar ZERO para a coluna do cartao de
     /// insights: a grade ocupava a largura toda, o cartao ficava numa tira de
     /// poucos pontos e as pontas da grade saiam cortadas no PNG.

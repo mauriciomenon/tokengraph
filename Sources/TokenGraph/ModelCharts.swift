@@ -157,7 +157,7 @@ struct ModelLineChart: View {
                 alignment: legendPlacement.chartAlignment
             ) {
                 if legendPlacement == .none {
-                    ChartZeroLegend(entries: legendEntries)
+                    ChartZeroLegend(entries: legendEntries, theme: store.settings.theme)
                 } else {
                     ChartInlineLegend(entries: legendEntries, theme: store.settings.theme)
                 }
@@ -305,7 +305,7 @@ struct StackedModelChart: View {
             alignment: legendPlacement.chartAlignment
         ) {
             if legendPlacement == .none {
-                ChartZeroLegend(entries: legendEntries)
+                ChartZeroLegend(entries: legendEntries, theme: store.settings.theme)
             } else {
                 ChartInlineLegend(entries: legendEntries, theme: store.settings.theme)
             }

@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.121.0] - 2026-10-02
+
+### Corrigido
+
+- Legenda inferior dos gráficos ilegível em TODOS os temas: o texto usava o estilo hierárquico `.secondary`, e dentro de `chartLegend` o Swift Charts troca a cor herdada — o texto saía azul apagado (medido: `315E9D` sobre o fundo do painel) no app e no PNG. A cor agora é a CONCRETA do tema (`theme.text`: branco nos temas escuros, preto nos claros), com a bolinha na cor da série — o padrão das legendas flutuantes e dos cartões de hover. Diagnóstico por amostragem de pixels da janela viva e das capturas; as quatro legendas (Linha/Barras por ferramenta, Acumulado, Barras por modelo, Empilhamentos) usam a mesma regra, com guarda de política no corpo exato da view, provada por mutação.
+
 ## [0.120.0] - 2026-10-02
 
 ### Corrigido

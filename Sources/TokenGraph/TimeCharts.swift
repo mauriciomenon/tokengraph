@@ -143,7 +143,7 @@ struct SeriesChart: View {
             alignment: legendPlacement.chartAlignment
         ) {
             if legendPlacement == .none {
-                ChartZeroLegend(entries: legendEntries)
+                ChartZeroLegend(entries: legendEntries, theme: store.settings.theme)
             } else {
                 ChartInlineLegend(entries: legendEntries, theme: store.settings.theme)
             }
@@ -350,7 +350,7 @@ struct StackedToolChart: View {
             alignment: legendPlacement.chartAlignment
         ) {
             if legendPlacement == .none {
-                ChartZeroLegend(entries: legendEntries)
+                ChartZeroLegend(entries: legendEntries, theme: store.settings.theme)
             } else {
                 ChartInlineLegend(entries: legendEntries, theme: store.settings.theme)
             }

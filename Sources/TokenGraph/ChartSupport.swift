@@ -270,6 +270,7 @@ enum ChartLegendMetrics {
 
 struct ChartZeroLegend: View {
     let entries: [(name: String, color: Color)]
+    var theme: AppTheme = .dark
 
     var body: some View {
         HStack(spacing: 14) {
@@ -278,7 +279,11 @@ struct ChartZeroLegend: View {
                     SeriesDot(color: entry.color)
                     Text(entry.name)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        // Cor CONCRETA do tema, nunca `.secondary`: estilo
+                        // hierarquico dentro de `chartLegend` herda a cor de
+                        // destaque do proprio Charts e o texto sai azul
+                        // apagado, ilegivel, em todos os temas escuros.
+                        .foregroundStyle(theme.text)
                         .lineLimit(1)
                 }
             }
