@@ -12,7 +12,23 @@ enum UsageSources {
                     "Library/Application Support/Cursor/User/globalStorage/state.vscdb")
             ]
         }
-        return tool.sessionRoots + custom
+        // Canonico primeiro e dedupe pelo caminho resolvido: origem declarada
+        // dentro de outra ja coberta (ou repetida) contava o mesmo arquivo duas
+        // vezes e dobrava o total da ferramenta.
+        var vistos = Set<String>()
+        var saida: [URL] = []
+        for url in tool.sessionRoots + custom {
+            let chave = url.resolvingSymlinksInPath().path
+            // Repetida ou aninhada em QUALQUER sentido: origem que e pai de uma
+            // canonica (ex.: `~/.omp` para a canonica `~/.omp/agent/sessions`)
+            // tambem faria a varredura somar os mesmos arquivos duas vezes.
+            guard !vistos.contains(where: {
+                $0 == chave || chave.hasPrefix($0 + "/") || $0.hasPrefix(chave + "/")
+            }) else { continue }
+            vistos.insert(chave)
+            saida.append(url)
+        }
+        return saida
     }
 
     static func excludedDirectories(for tool: ToolID) -> Set<String> {
@@ -34,6 +50,7 @@ enum UsageSources {
         case .opencode: ["db", "json"]
         case .devin: ["db", "vscdb"]
         case .mimo: ["db"]
+        case .bito: ["db"]
         case .cursor: ["vscdb"]
         default: ["json", "jsonl"]
         }

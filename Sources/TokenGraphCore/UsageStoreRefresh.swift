@@ -45,9 +45,23 @@ extension UsageStore {
     }
 
     public func refreshFromDisk(force: Bool, refreshRemote: Bool = false) async {
-        guard !isRefreshingDisk else { return }
+        guard !isRefreshingDisk else {
+            // Recarga em andamento: o pedido do usuario nao pode sumir em
+            // silencio (a janela de uma recarga chega a dezenas de segundos).
+            // Guarda o pedido e roda uma vez ao terminar.
+            if force { pendingForcedRefresh = true }
+            return
+        }
         isRefreshingDisk = true
         defer { isRefreshingDisk = false }
+        repeat {
+            let forcado = force || pendingForcedRefresh
+            pendingForcedRefresh = false
+            await runRefresh(force: forcado, refreshRemote: refreshRemote)
+        } while pendingForcedRefresh && !Task.isCancelled
+    }
+
+    private func runRefresh(force: Bool, refreshRemote: Bool) async {
         // A varredura de programas custa centenas de stats: roda na abertura,
         // em recarga forcada, depois de mudar fontes customizadas e no botao de
         // Settings. Recargas leves reutilizam a ultima deteccao.
@@ -66,6 +80,10 @@ extension UsageStore {
     /// das ferramentas suportadas agora, mesmo em recarga leve, e recarrega as
     /// fontes por stamps. Nao consulta API remota: e uma varredura local.
     public func scanForTools() async {
+        // A deteccao entra no passe com force: se houver recarga em andamento, a
+        // fila de um pedido forcado garante que ela rode em seguida, em vez de
+        // ficar so no flag e esperar o proximo ciclo (10 min ou mais).
+        pendingForcedRefresh = true
         pendingDetectionRefresh = true
         await refreshFromDisk(force: false, refreshRemote: false)
     }
@@ -98,9 +116,11 @@ extension UsageStore {
         let outcome = await Task.detached(priority: .userInitiated) {
             var result: RefreshOutcome
             do {
-                result = UsageRefresh.run(previous: previous, stamps: try refresh.stamps(refresh.customRoots),
+                let scan = try refresh.stamps(refresh.customRoots)
+                result = UsageRefresh.run(previous: previous, stamps: scan.stamps,
+                                          failedTools: scan.failedTools,
                                           force: force,
-                                        refreshRemote: refreshRemote, now: started, io: refresh)
+                                          refreshRemote: refreshRemote, now: started, io: refresh)
             } catch {
                 AppLog.refresh.error("falha ao verificar fontes: \(error.localizedDescription, privacy: .public)")
                 result = RefreshOutcome(snapshot: previous ?? UsageSnapshot(savedAt: started, stamps: [:], events: []),

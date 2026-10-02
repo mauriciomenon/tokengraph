@@ -99,6 +99,20 @@ struct TituloEPeriodoTests {
     }
 }
 
+/// Titulo do painel: rabinho colado no nome do tipo volta ao nome do tipo (a
+/// familia do "np" da 0.49 e do "cil" da 0.93); sufixo deliberado continua.
+extension TituloEPeriodoTests {
+    @Test func tituloColadoNoNomeDoTipoVoltaAoNomeDoTipo() {
+        #expect(ChartPanel.acceptedTitle("Mapa de caloreixe", kind: .heatmap) == "Mapa de calor")
+        #expect(ChartPanel.acceptedTitle("Mapa de calor", kind: .heatmap) == "Mapa de calor")
+        // Com espaco (numero) ou maiuscula (sigla) o sufixo e do usuario.
+        #expect(ChartPanel.acceptedTitle("Mapa de calor 2", kind: .heatmap) == "Mapa de calor 2")
+        #expect(ChartPanel.acceptedTitle("Mapa de calor API", kind: .heatmap) == "Mapa de calor API")
+        // O titulo do tipo nao e mexido.
+        #expect(ChartPanel.acceptedTitle("Barras por modelo", kind: .models) == "Barras por modelo")
+    }
+}
+
 extension TituloEPeriodoTests {
     @Test @MainActor func trocaDeTipoRenomeiaTituloAutomatico() {
         // Trocar o tipo no seletor nao pode deixar o cabecalho com o nome do

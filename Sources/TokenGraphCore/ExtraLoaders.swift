@@ -22,13 +22,29 @@ enum ExtraJSONLLoader {
     static func loadWithCoverage(_ tool: ToolID, roots: [URL]? = nil) throws -> LoadResult {
         var result = LoadResult()
         var undated = 0
+        // Extensoes do catalogo da ferramenta que este loader sabe ler: a lista
+        // fixa fazia uma origem valida (`.json`, por exemplo) passar na validacao
+        // e nao entrar na leitura.
+        let lidas = UsageSources.extensions(for: tool).intersection(["json", "jsonl"])
+        let gerenciador = FileManager.default
         for root in roots ?? tool.sessionRoots {
-            if root.pathExtension == "jsonl" {
-                try collect(file: root, tool: tool, into: &result.events, onUndated: { undated += 1 })
+            var ehPasta: ObjCBool = false
+            gerenciador.fileExists(atPath: root.path, isDirectory: &ehPasta)
+            if !ehPasta.boolValue {
+                // Raiz que e ARQUIVO: le pela extensao. Antes so `jsonl` tinha
+                // caminho proprio e um `.json` (ou banco) validado derrubava a
+                // ferramenta inteira na enumeracao.
+                let ext = root.pathExtension.lowercased()
+                if lidas.contains(ext) {
+                    try collect(file: root, tool: tool, into: &result.events, onUndated: { undated += 1 })
+                } else {
+                    AppLog.loader.notice(
+                        "origem em arquivo ignorada \(root.path, privacy: .public): extensao \(ext, privacy: .public)")
+                }
                 continue
             }
             for file in try FileWalker.filesChecked(
-                in: root, extensions: ["jsonl", "json"],
+                in: root, extensions: lidas,
                 excludingDirectories: UsageSources.excludedDirectories(for: tool)
             ) {
                 guard UsageSources.accepts(file, tool: tool, in: root) else { continue }

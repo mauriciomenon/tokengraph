@@ -14,11 +14,14 @@ struct SeriesChart: View {
     var mark: SeriesMark
     @Environment(\.colorScheme) private var colorScheme
     @State private var hoverDate: Date?
+    /// Largura real da area de plotagem: converte o recuo visual do eixo em
+    /// unidade de tempo, sem depender do tamanho do painel.
+    @State private var plotWidth: CGFloat = 0
 
     var body: some View {
         let tools = store.visibleTools(
             range: range, panel: panel,
-            limit: min(store.settings.toolVisibleCount, VisibleCountControl.maxVisible)
+            limit: VisibleLimits.tools(store.settings)
         ).sorted { $0.title < $1.title }
         let intervalo = panel.bucketInterval ?? SampleInterval.automatic(for: range)
         let points = mark == .line
@@ -46,10 +49,23 @@ struct SeriesChart: View {
             ($0.title, colorByTitle[$0.title] ?? .accentColor)
         }
         // Legenda economizando linha: flutua no topo do plot quando o comeco
-        // (ou o fim) do periodo tem folga; senao fica embaixo, como sempre.
-        let peaks = Dictionary(grouping: points, by: \.date).map {
-            (date: $0.key, tokens: $0.value.map(\.tokens).max() ?? 0)
-        }
+        // (ou o fim) do periodo tem folga; senao fica embaixo, como sempre. So no
+        // modo BARRA o pico vale pela posicao desenhada (centro do bloco); no modo
+        // linha o ponto esta na data real e deslocar mudaria o lado escolhido.
+        let peaks: [(date: Date, tokens: Int)] = mark == .bar
+            ? Aggregation.drawnPeaks(
+                points, date: \.date, tokens: \.tokens, interval: intervalo, combine: max)
+            : Dictionary(grouping: points, by: \.date).map {
+                (date: $0.key, tokens: $0.value.map(\.tokens).max() ?? 0)
+            }
+        // No modo barra o eixo acompanha a barra do primeiro e do ultimo bloco,
+        // que sao desenhados inteiros mesmo caindo em parte fora do periodo.
+        let dominioX = mark == .bar
+            ? Aggregation.xDomainWithPadding(
+                Aggregation.drawnRange(
+                    buckets: Array(Set(points.map(\.date))), interval: intervalo, range: range),
+                points: 8, plotWidth: plotWidth)
+            : range
         let legendPlacement = ChartInlineLegendPlacement.forSeries(
             peaks, date: { $0.date }, tokens: { $0.tokens }, range: range
         )
@@ -74,12 +90,11 @@ struct SeriesChart: View {
                         }
                     case .bar:
                         if point.tokens > 0 {
+                            // Barra natural do bloco, na posicao do calendario.
+                            let centro = Aggregation.barSpan(
+                                for: point.date, interval: intervalo).center
                             BarMark(
-                                x: .value(
-                                    "Quando",
-                                    Aggregation.barCenter(
-                                        for: max(point.date, range.lowerBound), interval: intervalo,
-                                        range: range, width: Double(intervalo.seconds))),
+                                x: .value("Quando", centro),
                                 yStart: .value("Base", panel.logScale ? 1.0 : 0.0),
                                 yEnd: .value("Tokens", Double(point.tokens))
                             )
@@ -90,7 +105,13 @@ struct SeriesChart: View {
                 }
             }
             if let hoverDate {
-                RuleMark(x: .value("Quando", hoverDate))
+                // No modo barra a regua acompanha a barra (centro do bloco); no
+                // modo linha fica no proprio ponto.
+                RuleMark(x: .value(
+                    "Quando",
+                    mark == .bar
+                        ? Aggregation.barSpan(for: hoverDate, interval: intervalo).center
+                        : hoverDate))
                     .foregroundStyle(.secondary)
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
             }
@@ -100,10 +121,15 @@ struct SeriesChart: View {
             range: usageTools.map { colorByTitle[$0.title]! }
         )
         .chartYScale(
-            domain: chartYDomain((points.map(\.tokens).max() ?? 0), log: panel.logScale),
+            domain: chartYDomain(
+                (points.map(\.tokens).max() ?? 0), log: panel.logScale,
+                inlineLegend: legendPlacement != .none),
             type: panel.logScale ? .log : .linear
         )
-        .chartXScale(domain: range)
+        .chartXScale(domain: dominioX)
+        // Eixo com o PERIODO: o dominioX pode ser mais largo (bloco parcial) e o
+        // rotulo da borda cairia num instante fora do periodo. Vale para o
+        // empilhado por ferramenta; o SeriesChart segue no trecho acima.
         .modifier(ChartTimeAxis(range: range))
         .chartYAxis {
             AxisMarks(position: .leading) { value in
@@ -124,6 +150,9 @@ struct SeriesChart: View {
         }
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { largura in
+                    plotWidth = largura
+                }
         }
         .modifier(TimeHoverOverlay(hoverDate: $hoverDate, dates: Array(Set(points.map(\.date))).sorted()) { date in
             ToolHoverCard(
@@ -152,7 +181,7 @@ struct CumulativeChart: View {
     var body: some View {
         let tools = Set(store.visibleTools(
             range: range, panel: panel,
-            limit: min(store.settings.toolVisibleCount, VisibleCountControl.maxVisible)))
+            limit: VisibleLimits.tools(store.settings)))
         let intervalo = panel.bucketInterval ?? SampleInterval.automatic(for: range)
         let buckets = store.buckets(range: range, tools: tools, interval: intervalo)
         let points = store.denseCumulative(range: range, tools: tools, interval: intervalo)
@@ -232,7 +261,7 @@ struct StackedToolChart: View {
     var body: some View {
         let tools = store.visibleTools(
             range: range, panel: panel,
-            limit: min(store.settings.toolVisibleCount, VisibleCountControl.maxVisible)
+            limit: VisibleLimits.tools(store.settings)
         ).sorted { $0.title < $1.title }
         let totals = store.totalsByTool(range: range)
         let usageTools = tools.sorted {
@@ -244,7 +273,7 @@ struct StackedToolChart: View {
         // ocupa sempre a mesma faixa de altura, entao as cores formam bandas.
         // Ordenar por uso DE CADA DIA fazia a cor pular de altura a cada barra e
         // o grafico parecia dado sobreposto com so uma parte visivel.
-        let intervalo = panel.bucketInterval ?? panel.bucketInterval ?? SampleInterval.automatic(for: range)
+        let intervalo = panel.bucketInterval ?? SampleInterval.automatic(for: range)
         let points = Aggregation.stackedOrder(
             store.buckets(range: range, tools: Set(tools), interval: intervalo),
             name: { $0.tool.title },
@@ -264,18 +293,26 @@ struct StackedToolChart: View {
         let legendEntries: [(name: String, color: Color)] = usageTools.map {
             ($0.title, colorByTitle[$0.title] ?? .accentColor)
         }
-        // Legenda flutuante no topo quando ha folga; senao embaixo.
-        let peaks = Dictionary(grouping: points, by: \.date).map {
-            (date: $0.key, tokens: $0.value.map(\.tokens).reduce(0, +))
-        }
+        // Legenda flutuante no topo quando ha folga; senao embaixo. O pico vale
+        // pela posicao DESENHADA da barra (bloco parcial fica sobre a parte
+        // visivel), nao pelo inicio do bloco.
+        let peaks = Aggregation.drawnPeaks(
+            points, date: \.date, tokens: \.tokens, interval: intervalo, combine: +)
+        let dominioX = Aggregation.xDomainWithPadding(
+            Aggregation.drawnRange(
+                buckets: Array(Set(points.map(\.date))), interval: intervalo, range: range),
+            points: 8, plotWidth: plotWidth)
         let legendPlacement = ChartInlineLegendPlacement.forSeries(
-            peaks, date: { $0.date }, tokens: { $0.tokens }, range: range
+            peaks, date: { $0.date }, tokens: { $0.tokens }, range: dominioX
         )
         // Mesma separacao do empilhamento por modelo: o BarMark nao tem
         // contorno, entao o fio de 0,75 pt vem do vao entre os segmentos.
+        // Segmento empilhado acumula: o teto e o total do dia (maxDailySum) nas
+        // duas escalas. Com o maior ponto isolado no modo log, a barra mais alta
+        // era cortada pelo eixo.
         let dominio = chartYDomain(
-            panel.logScale ? (points.map(\.tokens).max() ?? 0) : maxDailySum(points),
-            log: panel.logScale
+            maxDailySum(points),
+            log: panel.logScale, inlineLegend: legendPlacement != .none
         )
         let alturaBase = plotHeight > 0 ? plotHeight : 320
         let vao = 1.0 * (dominio.upperBound - dominio.lowerBound) / Double(alturaBase)
@@ -283,10 +320,13 @@ struct StackedToolChart: View {
             points, date: \.date, name: { $0.tool.title }, tokens: \.tokens, gap: vao)
         Chart {
             ForEach(segmentos, id: \.self) { segmento in
-                segmentMark(segmento)
+                segmentMark(segmento, largura: barWidth(in: dominioX))
             }
             if let hoverDate {
-                RuleMark(x: .value("Quando", hoverDate))
+                // Barra desenhada no centro do bloco: a regua cai na barra.
+                RuleMark(x: .value(
+                    "Quando",
+                    Aggregation.barSpan(for: hoverDate, interval: barInterval).center))
                     .foregroundStyle(.secondary)
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
             }
@@ -296,8 +336,8 @@ struct StackedToolChart: View {
             range: usageTools.map { colorByTitle[$0.title]! }
         )
         .chartYScale(domain: dominio, type: panel.logScale ? .log : .linear)
-        .chartXScale(domain: range)
-        .modifier(ChartTimeAxis(range: range))
+        .chartXScale(domain: dominioX)
+        .modifier(ChartTimeAxis(range: dominioX))
         .chartYAxis {
             AxisMarks(position: .leading) { value in
                 AxisGridLine()
@@ -339,13 +379,15 @@ struct StackedToolChart: View {
 
     /// Marca de um segmento: largura um pouco menor que a faixa e, no modo log,
     /// barras lado a lado (somar no log nao faz sentido).
-    /// Largura da barra em pontos: 85% da faixa, tirada da area de plotagem real.
-    /// No eixo de data o `ratio` do Swift Charts colapsa a barra, por isso a
-    /// medida vai fixa em pontos.
-    private var barWidth: Double {
-        let intervalo = panel.bucketInterval ?? panel.bucketInterval ?? SampleInterval.automatic(for: range)
-        let passo = Double(intervalo.seconds)
-        let faixas = max(1.0, range.upperBound.timeIntervalSince(range.lowerBound) / passo)
+    /// Largura da barra em pontos: 85% da faixa, tirada da area de plotagem real
+    /// e do MESMO intervalo X que o grafico desenha (o eixo pode ser um pouco
+    /// maior que o periodo, para a barra do primeiro e do ultimo bloco caberem
+    /// inteiras; medir pelo periodo encolheria o vao entre as barras). No eixo de
+    /// data o `ratio` do Swift Charts colapsa a barra, por isso a medida vai fixa
+    /// em pontos.
+    private func barWidth(in dominioX: ClosedRange<Date>) -> Double {
+        let passo = Double(barInterval.seconds)
+        let faixas = max(1.0, dominioX.upperBound.timeIntervalSince(dominioX.lowerBound) / passo)
         let base = plotWidth > 0 ? Double(plotWidth) : 900
         return max(1, base / faixas * 0.85)
     }
@@ -356,29 +398,26 @@ struct StackedToolChart: View {
     }
 
     @ChartContentBuilder
-    private func segmentMark(_ segmento: Aggregation.StackedSegment) -> some ChartContent {
+    private func segmentMark(
+        _ segmento: Aggregation.StackedSegment, largura: Double
+    ) -> some ChartContent {
+        // Barra natural do bloco, sempre com a mesma largura: o eixo X e que se
+        // estende para a do primeiro e do ultimo bloco caberem inteiras.
+        let centro = Aggregation.barSpan(for: segmento.date, interval: barInterval).center
         if panel.logScale {
             BarMark(
-                x: .value(
-                    "Quando",
-                    Aggregation.barCenter(
-                        for: max(segmento.date, range.lowerBound), interval: barInterval,
-                        range: range, width: Double(barInterval.seconds) * 0.85)),
+                x: .value("Quando", centro),
                 y: .value("Tokens", chartYValue(Int(segmento.end), log: true)),
-                width: .fixed(barWidth)
+                width: .fixed(largura)
             )
             .position(by: .value("Ferramenta", segmento.name))
             .foregroundStyle(by: .value("Ferramenta", segmento.name))
         } else {
             BarMark(
-                x: .value(
-                    "Quando",
-                    Aggregation.barCenter(
-                        for: max(segmento.date, range.lowerBound), interval: barInterval,
-                        range: range, width: Double(barInterval.seconds) * 0.85)),
+                x: .value("Quando", centro),
                 yStart: .value("Base", segmento.start),
                 yEnd: .value("Tokens", segmento.end),
-                width: .fixed(barWidth)
+                width: .fixed(largura)
             )
             .foregroundStyle(by: .value("Ferramenta", segmento.name))
         }

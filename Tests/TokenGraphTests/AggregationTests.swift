@@ -339,7 +339,9 @@ extension AggregationTests {
         let porSemana = Aggregation.buckets(
             events: eventos, range: inicio...fim, tools: [.codex], calendar: calendar, interval: .weeks1)
         #expect(porSemana.count == 3)
-        #expect(porSemana.allSatisfy { calendar.component(.weekday, from: $0.date) == 1 || $0.date == inicio })
+        // Grade ancorada em segunda-feira (2); a primeira data vem limitada ao
+        // inicio do periodo.
+        #expect(porSemana.allSatisfy { calendar.component(.weekday, from: $0.date) == 2 || $0.date == inicio })
         #expect(porSemana.reduce(0) { $0 + $1.tokens } == 210)
     }
 }
@@ -382,36 +384,104 @@ extension AggregationTests {
         let calendar = calendarioUTC
         let um = calendar.date(from: DateComponents(year: 2026, month: 9, day: 7, hour: 9))!
         let outro = calendar.date(from: DateComponents(year: 2026, month: 9, day: 14, hour: 9))!
-        // Duas datas na mesma quinzena caem no mesmo inicio de bloco.
-        #expect(SampleInterval.weeks2.floor(um, calendar: calendar) == SampleInterval.weeks2.floor(outro, calendar: calendar))
-        // E o bloco seguinte comeca 14 dias depois.
+        // Datas dentro do MESMO bloco (a grade ancora na segunda e agrupa de 2
+        // em 2 semanas a partir de uma segunda fixa) caem no mesmo inicio.
         let inicio = SampleInterval.weeks2.floor(um, calendar: calendar)
+        let dentroDoBloco = calendar.date(byAdding: .day, value: 3, to: inicio)!
+        #expect(SampleInterval.weeks2.floor(dentroDoBloco, calendar: calendar) == inicio)
+        // E o bloco seguinte comeca 14 dias depois.
         #expect(SampleInterval.weeks2.next(after: inicio, calendar: calendar)
             == calendar.date(byAdding: .day, value: 14, to: inicio))
     }
 }
 
-/// Centro da barra de um bloco: sem ele, bloco de uma ou duas semanas vazava
-/// meia barra para fora do periodo, na esquerda.
+/// Barra natural do bloco (centro no meio, 85% da largura do intervalo) e o
+/// eixo X que se estende para a barra do primeiro e do ultimo bloco caberem
+/// inteiras, em vez de cortar a barra na borda do periodo.
 extension AggregationTests {
-    @Test func centroDaBarraCaiNoMeioDoBlocoERespeitaOFimDoPeriodo() {
+    /// Data ancorada na GRADE semanal do calendario do teste, sem depender de
+    /// qual dia da semana o calendario considera o primeiro.
+    private func blocoSemanal(_ dia: Int) -> Date {
         let calendar = calendarioUTC
-        let inicio = calendar.date(from: DateComponents(year: 2026, month: 9, day: 1))!
-        let fim = calendar.date(byAdding: .day, value: 28, to: inicio)!
-        let range = inicio...fim
-        // Primeiro bloco de duas semanas: centro 7 dias depois do inicio.
-        let centro = Aggregation.barCenter(
-            for: inicio, interval: .weeks2, range: range, width: Double(SampleInterval.weeks2.seconds) * 0.85)
-        #expect(centro == calendar.date(byAdding: .day, value: 7, to: inicio))
-        // Ultimo bloco: o centro e puxado para nao passar do fim do periodo.
-        let ultimo = calendar.date(byAdding: .day, value: 14, to: inicio)!
-        let centroFinal = Aggregation.barCenter(
-            for: ultimo, interval: .weeks2, range: range, width: Double(SampleInterval.weeks2.seconds) * 0.85)
-        let metade = Double(SampleInterval.weeks2.seconds) * 0.85 / 2
-        #expect(centroFinal.addingTimeInterval(metade) <= fim)
+        let base = calendar.date(from: DateComponents(year: 2026, month: 9, day: dia))!
+        return SampleInterval.weeks1.floor(base, calendar: calendar)
+    }
+
+    @Test func barraDoBlocoFicaNoMeioComLarguraDe85PorCento() {
+        let calendar = calendarioUTC
+        let bloco = blocoSemanal(8)
+        let span = Aggregation.barSpan(for: bloco, interval: .weeks1, calendar: calendar)
+        #expect(span.center == bloco.addingTimeInterval(3.5 * 86400))
+        #expect(abs(span.halfWidth - 7 * 86400 * 0.85 / 2) < 0.001)
         // Bloco de uma hora quase nao sai do lugar.
-        let hora = Aggregation.barCenter(
-            for: inicio, interval: .hours1, range: range, width: 3600 * 0.85)
-        #expect(hora.timeIntervalSince(inicio) == 1800)
+        let hora = Aggregation.barSpan(for: bloco, interval: .hours1, calendar: calendar)
+        #expect(hora.center == bloco.addingTimeInterval(1800))
+        #expect(abs(hora.halfWidth - 3600 * 0.85 / 2) < 0.001)
+    }
+
+    /// O defeito do print: o periodo comeca no meio da semana de 30/08, entao a
+    /// barra do primeiro bloco caia em parte antes do inicio do periodo e
+    /// aparecia cortada. O eixo passa a recuar ate a borda esquerda dela.
+    @Test func eixoDesenhadoCobreABarraInteiraDoPrimeiroBloco() {
+        let calendar = calendarioUTC
+        let grade = blocoSemanal(6)
+        let inicioDoPeriodo = grade.addingTimeInterval(-5 * 86400)
+        let range = inicioDoPeriodo...inicioDoPeriodo.addingTimeInterval(28 * 86400)
+        let blocos = [inicioDoPeriodo, grade, grade.addingTimeInterval(7 * 86400)]
+        let dominio = Aggregation.drawnRange(
+            buckets: blocos, interval: .weeks1, range: range, calendar: calendar)
+        let primeiro = Aggregation.barSpan(
+            for: grade.addingTimeInterval(-7 * 86400), interval: .weeks1, calendar: calendar)
+        let borda = primeiro.center.addingTimeInterval(-primeiro.halfWidth)
+        #expect(abs(dominio.lowerBound.timeIntervalSince(borda)) < 1)
+        #expect(dominio.lowerBound < range.lowerBound)
+        // A barra do primeiro bloco fica inteira dentro do eixo desenhado.
+        #expect(dominio.lowerBound <= borda)
+        #expect(primeiro.center <= dominio.upperBound)
+    }
+
+    /// Recuo visual: alguns pontos de folga na ponta esquerda do eixo, so no
+    /// desenho. Nenhum dado muda e nenhuma barra e cortada.
+    @Test func recuoVisualDoEixoSoMudaODesenho() {
+        let calendar = calendarioUTC
+        let base = blocoSemanal(6)
+        let dominio = base...base.addingTimeInterval(28 * 86400)
+        let comRecuo = Aggregation.xDomainWithPadding(dominio, points: 8, plotWidth: 1600)
+        #expect(comRecuo.lowerBound < dominio.lowerBound)
+        #expect(comRecuo.upperBound > dominio.upperBound)
+        // 8 pt em 1600 pt de area de plotagem = 0,5% da duracao do dominio.
+        let recuo = dominio.lowerBound.timeIntervalSince(comRecuo.lowerBound)
+        #expect(abs(recuo - 28 * 86400 * 0.005) < 1)
+        #expect(Aggregation.xDomainWithPadding(dominio, points: 0, plotWidth: 1600) == dominio)
+    }
+
+    @Test func eixoDesenhadoNaoCresceQuandoOsBlocosCabemNoPeriodo() {
+        let calendar = calendarioUTC
+        let grade = blocoSemanal(6)
+        let range = grade...grade.addingTimeInterval(3 * 7 * 86400)
+        let blocos = [grade, grade.addingTimeInterval(7 * 86400), grade.addingTimeInterval(14 * 86400)]
+        let dominio = Aggregation.drawnRange(
+            buckets: blocos, interval: .weeks1, range: range, calendar: calendar)
+        #expect(dominio.lowerBound == range.lowerBound)
+        #expect(dominio.upperBound == range.upperBound)
+    }
+}
+
+/// Teto do eixo nos empilhamentos: o segmento acumula, entao o pico do dia e a
+/// SOMA dos tokens das series (e nao o maior ponto isolado, como era no modo
+/// log do empilhamento por ferramenta, que cortava a barra mais alta).
+extension AggregationTests {
+    @Test func topoDoEmpilhadoEhASomaDoSeriaisNoDiaENaoOMaiorPonto() {
+        let calendar = calendarioUTC
+        let dia = calendar.date(from: DateComponents(year: 2026, month: 9, day: 8))!
+        let pontos = [
+            ModelPoint(date: dia, model: "a", tokens: 100),
+            ModelPoint(date: dia, model: "b", tokens: 100),
+        ]
+        let segmentos = Aggregation.stackedSegments(
+            pontos, date: \.date, name: \.model, tokens: \.tokens, gap: 0)
+        let topo = segmentos.map(\.end).max() ?? 0
+        #expect(topo == 200)
+        #expect(topo > Double(pontos.map(\.tokens).max() ?? 0))
     }
 }

@@ -41,14 +41,20 @@ public enum SkillUsageLoader {
         }
     }
 
-    private struct StampEntry: Codable, Equatable {
+    struct StampEntry: Codable, Equatable {
         var size: Int64
         var mtime: TimeInterval
+        /// Gravacao que ainda esta no -wal (sem checkpoint) tem de invalidar o
+        /// cache: sem isso o painel de skills congela com a contagem antiga.
+        /// Opcional para o cache antigo decodificar.
+        var walSize: Int64?
+        var walMtime: TimeInterval?
     }
 
     private struct SkillCache: Codable {
         /// Versao da regra de leitura: mudou a validacao, o cache antigo e
-        /// descartado (2 = nomes com glob fora).
+        /// descartado (2 = nomes com glob fora, 3 = Codex pela acao de leitura,
+        /// 4 = modelo do Codex pela tabela threads, 5 = -wal no carimbo).
         var regra: Int?
         /// Stamps por fonte (id da fonte -> tamanho/mtime do banco). Opcional
         /// para o cache antigo (uma fonte so) decodificar sem quebrar.
@@ -87,6 +93,16 @@ public enum SkillUsageLoader {
         /// todos entram na mesma fonte e no mesmo stamp combinado.
         var databases: [URL]
         var query: String
+        /// Exige que a chamada seja uma LEITURA do SKILL.md (Codex): o caminho
+        /// tambem aparece em grep e listagem, que nao sao uso de skill.
+        var requiresRead = false
+        /// Bancos que entram so no carimbo (nao na consulta): o modelo do Codex
+        /// vem do state_N.sqlite, e o carimbo precisa acompanhar esse arquivo.
+        var stampExtras: [URL] = []
+        /// Modelo por thread quando ele mora em OUTRO banco da ferramenta
+        /// (Codex: o item do historico nao guarda modelo, a tabela threads
+        /// guarda). A coluna thread_id do item e a chave.
+        var modelLookup: (() -> [String: String])?
     }
 
     /// Fontes de invocacao de skill: zcode, Devin (CLI e CLI Next, mesma
@@ -139,11 +155,30 @@ public enum SkillUsageLoader {
                     WHERE tc.tool_call_json LIKE '%cognition.ai/inferenceToolName":"skill"%'
                     ORDER BY s.created_at
                     """),
-            // Codex ficou de fora: o filtro por execucao de comando lendo
-            // skills/<nome>/SKILL.md casou 965 itens, muito acima das ~24
-            // chamadas validadas por dedupe (o texto do caminho aparece em
-            // grep/listagem dentro de comandos). Volta quando a regra estiver
-            // validada contra amostra conhecida.
+            // Codex: o proprio indice do app (thread_history_N.sqlite) guarda
+            // cada execucao de comando com commandActions tipadas, entao o uso
+            // de skill e a acao de LEITURA do .../skills/<nome>/SKILL.md. A
+            // regra foi validada contra os rollouts em 2026-09-29 (718 leituras
+            // em 1.545 sessoes; grep/listagem e o eco da chamada ficam de fora).
+            // Nao existe modelo na base do Codex: o evento sai sem modelo, e o
+            // painel por modelo nao recebe rotulo inventado.
+            DatabaseSource(
+                id: "codex", tool: "codex",
+                databases: codexThreadHistory(),
+                query: """
+                    SELECT
+                    created_at_ms AS created_at,
+                    item_json AS payload,
+                    thread_id AS thread_id
+                    FROM thread_items
+                    WHERE item_type = 'commandExecution'
+                    AND item_json LIKE '%"type":"read"%'
+                    AND item_json LIKE '%SKILL.md%'
+                    ORDER BY created_at_ms
+                    """,
+                requiresRead: true,
+                stampExtras: codexStateDatabase().map { [$0] } ?? [],
+                modelLookup: { codexThreadModels() }),
             DatabaseSource(
                 id: "hermes", tool: "hermes",
                 databases: [home.appendingPathComponent(".hermes/state.db")],
@@ -215,14 +250,75 @@ public enum SkillUsageLoader {
         ]
     }
 
+    /// Banco de historico do Codex: o nome carrega versao
+    /// (thread_history_1.sqlite), entao a fonte pega a maior que existir.
+    static func codexThreadHistory() -> [URL] {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let pasta = home.appendingPathComponent(".codex")
+        let arquivos = (try? FileManager.default.contentsOfDirectory(at: pasta, includingPropertiesForKeys: nil))
+            ?? []
+        let historicos = arquivos.filter {
+            $0.lastPathComponent.hasPrefix("thread_history_")
+                && $0.pathExtension == "sqlite"
+        }
+        guard let escolhido = historicos.max(by: { $0.lastPathComponent < $1.lastPathComponent }) else {
+            return []
+        }
+        return [escolhido]
+    }
+
+    /// Banco de estado do Codex (nome com versao, como o do historico): e onde
+    /// vive a coluna `model` por thread.
+    static func codexStateDatabase() -> URL? {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let pasta = home.appendingPathComponent(".codex")
+        let arquivos = (try? FileManager.default.contentsOfDirectory(at: pasta, includingPropertiesForKeys: nil))
+            ?? []
+        return arquivos
+            .filter { $0.lastPathComponent.hasPrefix("state_") && $0.pathExtension == "sqlite" }
+            .max { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    /// Modelo por thread do Codex. O item do historico nao guarda modelo; a
+    /// tabela `threads` do banco de estado guarda (model selecionado da sessao),
+    /// e o `thread_id` e a mesma chave nos dois bancos.
+    static func codexThreadModels() -> [String: String] {
+        guard let banco = codexStateDatabase() else { return [:] }
+        return threadModels(in: banco)
+    }
+
+    /// Mapa thread -> modelo de um banco do Codex. Linha sem modelo (ou com
+    /// modelo vazio) fica de fora: o evento sai sem rotulo em vez de inventado.
+    static func threadModels(in banco: URL) -> [String: String] {
+        let linhas = (try? SQLite.query(
+            banco, sql: "SELECT id, model FROM threads WHERE model IS NOT NULL AND model <> ''"))
+            ?? []
+        var modelos: [String: String] = [:]
+        for linha in linhas {
+            guard let id = linha["id"], !id.isEmpty,
+                  let modelo = linha["model"], !modelo.isEmpty else { continue }
+            modelos[id] = Aggregation.normalizedModel(modelo)
+        }
+        return modelos
+    }
+
+    /// Item de execucao do Codex: nome da skill quando o comando LE o SKILL.md.
+    /// A acao precisa estar tipada como leitura em `commandActions` e o caminho
+    /// precisa ser .../skills/<nome>/SKILL.md; grep, listagem e o eco do comando
+    /// no historico nao contam como uso.
+    static func codexSkillName(itemJSON: String) -> String? {
+        guard itemJSON.contains("\"type\":\"read\""), itemJSON.contains("SKILL.md") else { return nil }
+        return skillPath(itemJSON)
+    }
+
     /// Le as invocacoes de skill de todas as fontes conhecidas. Cada banco e
     /// lido por snapshot consistente (WAL) e cacheado pelo proprio stamp: so a
     /// fonte alterada e relida, e uma fonte ausente ou com erro nao derruba as
     /// outras.
     public static func load() throws -> [SkillEvent] {
         var cache = loadCache()
-        if cache.regra != 2 {
-            cache = SkillCache(regra: 2, stamps: [:], stamp: nil, events: [])
+        if cache.regra != 5 {
+            cache = SkillCache(regra: 5, stamps: [:], stamp: nil, events: [])
         }
         if cache.stamps == nil { cache.stamps = [:] }
         var changed = false
@@ -238,7 +334,7 @@ public enum SkillUsageLoader {
                 }
                 continue
             }
-            let stamp = Self.stamp(for: present)
+            let stamp = Self.stamp(for: present + source.stampExtras)
             if cache.stamps?[source.id] == stamp { continue }
             do {
                 let events = try read(source, databases: present)
@@ -276,9 +372,11 @@ public enum SkillUsageLoader {
     }
 
     /// Stamp combinado das bases da fonte: soma dos tamanhos e maior mtime.
-    private static func stamp(for databases: [URL]) -> StampEntry {
+    static func stamp(for databases: [URL]) -> StampEntry {
         var size: Int64 = 0
         var mtime: TimeInterval = 0
+        var walSize: Int64 = 0
+        var walMtime: TimeInterval = 0
         for database in databases {
             if (try? database.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
                 // Fonte por pasta: o stamp tem de olhar o conteudo, nao so o
@@ -294,8 +392,14 @@ public enum SkillUsageLoader {
             let values = try? database.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
             size += Int64(values?.fileSize ?? 0)
             mtime = max(mtime, values?.contentModificationDate?.timeIntervalSince1970 ?? 0)
+            // Mesma regra do cache de tokens: o banco fica em WAL e a gravacao do
+            // dia costuma ficar no arquivo ao lado.
+            let wal = URL(fileURLWithPath: database.path + "-wal")
+            let walValues = try? wal.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+            walSize += Int64(walValues?.fileSize ?? 0)
+            walMtime = max(walMtime, walValues?.contentModificationDate?.timeIntervalSince1970 ?? 0)
         }
-        return StampEntry(size: size, mtime: mtime)
+        return StampEntry(size: size, mtime: mtime, walSize: walSize, walMtime: walMtime)
     }
 
     /// Fonte por arquivos JSONL onde a invocacao e a LEITURA do SKILL.md
@@ -370,6 +474,7 @@ public enum SkillUsageLoader {
     }
 
     private static func read(_ source: DatabaseSource, databases: [URL]) throws -> [SkillEvent] {
+        let modelos = source.modelLookup?() ?? [:]
         var rows: [[String: String]] = []
         for database in databases {
             let found = try SQLite.withSnapshot(of: database, timeout: .seconds(60)) { snapshot in
@@ -379,11 +484,16 @@ public enum SkillUsageLoader {
         }
         var events: [SkillEvent] = []
         for row in rows {
+            if source.requiresRead, codexSkillName(itemJSON: row["payload"] ?? "") == nil { continue }
             let name = skillName(row: row)
             guard !name.isEmpty, validSkillName(name) else { continue }
             // Sem modelo conhecido fica vazio: rotulo inventado ("?") nao vai
-            // para o grafico de modelos.
-            let model = Aggregation.normalizedModel(row["model_id"] ?? "")
+            // para o grafico de modelos. Quando a ferramenta guarda o modelo em
+            // outro banco (Codex), ele entra pela thread do item.
+            let daLinha = row["model_id"] ?? ""
+            let model = daLinha.isEmpty
+                ? (modelos[row["thread_id"] ?? ""] ?? "")
+                : Aggregation.normalizedModel(daLinha)
             let date = DatabaseUsage.date(row["created_at"]) ?? Date()
             events.append(SkillEvent(skill: name, model: model, date: date, tool: source.tool))
         }
@@ -432,7 +542,7 @@ public enum SkillUsageLoader {
     }
 
     /// Nome da skill num caminho .../skills/<nome>/SKILL.md.
-    private static func skillPath(_ text: String) -> String? {
+    static func skillPath(_ text: String) -> String? {
         guard let range = text.range(of: "/skills/") else { return nil }
         let rest = text[range.upperBound...]
         guard let end = rest.range(of: "/SKILL.md") else { return nil }

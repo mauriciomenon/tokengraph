@@ -75,7 +75,13 @@ struct ToolsWindow: View {
             .toggleStyle(.switch)
             .controlSize(.mini)
             .tint(color)
-            .disabled(!installed || period.total <= 0)
+            // Historico em disco sem programa instalado tambem pode ser
+            // desligado: antes a linha ficava esmaecida e travada, e o usuario
+            // nao conseguia tirar a ferramenta dos paineis.
+            // Trava pelo que NAO esta disponivel (sem programa e sem historico):
+            // depender do periodo escolhido travava a linha so por nao ter uso
+            // hoje, mesmo com historico em disco.
+            .disabled(!installed && !store.isToolAvailable(tool))
             Text(tool.title)
                 .frame(width: 150, alignment: .leading)
             Text("TOTAL \(compact(period.total))")

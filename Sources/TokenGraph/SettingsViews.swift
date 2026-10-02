@@ -43,9 +43,6 @@ struct SettingsView: View {
         .preferredColorScheme(store.settings.theme.colorScheme)
         .frame(minWidth: 640, idealWidth: 860, maxWidth: .infinity,
                minHeight: 460, idealHeight: 600, maxHeight: .infinity)
-        .onChange(of: store.settings) { _, _ in
-            store.saveSettings()
-        }
         .onChange(of: store.settings.activeCollectionID) { _, _ in
             hexDrafts.removeAll()
             invalidHex.removeAll()
@@ -93,19 +90,26 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Section("Linhas visíveis na barra lateral") {
-                Stepper("Ferramentas: \(store.settings.toolVisibleCount)", value: Binding(
+            Section("Itens exibidos (sidebar e paineis)") {
+                Stepper("Ferramentas: \(VisibleLimits.tools(store.settings))", value: Binding(
                     get: { store.settings.toolVisibleCount },
                     set: { store.settings.toolVisibleCount = $0; store.saveSettings() }
-                ), in: 0...50)
-                Stepper("Modelos: \(store.settings.modelVisibleCount)", value: Binding(
+                ), in: 0...VisibleLimits.maximum)
+                Stepper("Modelos: \(VisibleLimits.modelBars(store.settings))", value: Binding(
                     get: { store.settings.modelVisibleCount },
                     set: { store.settings.modelVisibleCount = $0; store.saveSettings() }
-                ), in: 0...50)
+                ), in: 0...VisibleLimits.maximum)
+                // Teto acompanha o "Exibir mais" das skills: sem isto o campo
+                // mostrava 24 e qualquer clique devolvia o desenho para 12.
+                Stepper("Skills: \(store.settings.skillVisibleCount)", value: Binding(
+                    get: { store.settings.skillVisibleCount },
+                    set: { store.settings.skillVisibleCount = $0; store.saveSettings() }
+                ), in: 0...max(VisibleLimits.maximum, store.settings.skillVisibleCount))
                 Text(
                     """
-                        Quantidade de linhas exibidas de início nas seções Ferramentas e Modelos \
-                        (0 esconde a lista até escolher outro número).
+                        Quantidade desenhada em toda superfície (sidebar, cabeçalho do painel, gráfico e menu \
+                        de fixar), com teto de \(VisibleLimits.maximum). Nas skills o botão de exibir mais \
+                        continua somando 12 por clique. 0 esconde a lista.
                         """
                 )
                     .font(.caption)
@@ -187,6 +191,23 @@ struct SettingsView: View {
                     "Modelos visiveis: \(store.settings.modelBarLimit)", value: $store.settings.modelBarLimit,
                     in: 5...12)
                 Text("Modelos abaixo de 1% do total do período nunca aparecem.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Section("Mapa de calor") {
+                Stepper(
+                    "Itens no mouse over: \(store.settings.heatmapHoverTop)",
+                    value: Binding(
+                        get: { store.settings.heatmapHoverTop },
+                        set: { store.settings.heatmapHoverTop = $0; store.saveSettings() }
+                    ),
+                    in: 0...8)
+                Text(
+                    """
+                        Quantos modelos e ferramentas aparecem no cartão ao passar o mouse sobre um dia \
+                        (0 desliga). Ordem por uso do dia.
+                        """
+                )
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

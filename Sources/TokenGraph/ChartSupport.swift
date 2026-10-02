@@ -124,12 +124,10 @@ struct ToolHoverCard: View {
                     scheme: scheme
                 )
                 HStack(spacing: 6) {
-                    Circle()
-                        .fill(color)
-                        .frame(width: 7, height: 7)
+                    SeriesDot(color: color)
                     Text(point.tool.title)
                         .font(.system(size: 11))
-                        .foregroundStyle(color)
+                        .foregroundStyle(settings.theme.text)
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
                     Text(compact(point.tokens))
@@ -148,6 +146,21 @@ struct ToolHoverCard: View {
     }
 }
 
+/// Bolinha da cor da serie. E ela que carrega a cor nas legendas e nos cartoes
+/// de hover, sempre ao lado do nome no texto do TEMA: nome colorido ficava com
+/// contraste baixo nos tons escuros sobre cartao escuro (e o usuario lia como
+/// fonte menor) e sumia nos tons claros.
+struct SeriesDot: View {
+    let color: Color
+    var diameter: CGFloat = 9
+
+    var body: some View {
+        Circle()
+            .fill(color)
+            .frame(width: diameter, height: diameter)
+    }
+}
+
 func peopleAxisText(_ value: AxisValue) -> Text {
     if let number = value.as(Int.self) {
         return Text(TokenFormat.people(number))
@@ -158,10 +171,13 @@ func peopleAxisText(_ value: AxisValue) -> Text {
     return Text("")
 }
 
-/// Domínio Y com 10% de folga acima do maior valor; log começa em 1.
-func chartYDomain(_ maxValue: Int, log: Bool) -> ClosedRange<Double> {
-    let upper = max(Double(maxValue) * 1.1, log ? 10.0 : 1.0)
-    return log ? 1...upper : 0...upper
+/// Domínio Y com 10% de folga acima do maior valor; log começa em 1. Com a
+/// legenda flutuando dentro da area de plotagem, o teto ganha tambem a folga da
+/// altura dela: sem isso a barra mais alta encosta na caixa da legenda.
+func chartYDomain(_ maxValue: Int, log: Bool, inlineLegend: Bool = false) -> ClosedRange<Double> {
+    let top = Aggregation.chartTop(
+        maxValue, log: log, legendGuard: inlineLegend ? ChartInlineLegend.guardFraction : 0)
+    return log ? 1...top : 0...top
 }
 
 /// Em escala log, 0 vira 1 (chão do domínio); em linear permanece 0.
@@ -213,9 +229,16 @@ func maxDailySum(_ points: [TimeBucket]) -> Int {
 struct VisibleCountControl: View {
     @Binding var count: Int
     let help: String
+    /// Piso do seletor. Os paineis de modelo que desenham a partir do ajuste de
+    /// Settings ("Modelos visiveis") comecam em 5, o mesmo piso do ajuste.
+    var minimum: Int = 0
+    /// Teto do seletor. O padrao e o teto global; as skills passam um teto maior
+    /// quando o botao de exibir mais ja somou paginas, para o controle nao
+    /// reportar 12 com 24 linhas na tela.
+    var maximum: Int = VisibleCountControl.maxVisible
 
     /// Teto de itens exibidos nos graficos, igual para todo painel.
-    static let maxVisible = 12
+    static let maxVisible = VisibleLimits.maximum
 
     var body: some View {
         HStack(spacing: 4) {
@@ -223,10 +246,10 @@ struct VisibleCountControl: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Picker("Exibir", selection: Binding(
-                get: { min(max(count, 0), VisibleCountControl.maxVisible) },
-                set: { count = min(max($0, 0), VisibleCountControl.maxVisible) }
+                get: { min(max(count, minimum), max(minimum, maximum)) },
+                set: { count = min(max($0, minimum), max(minimum, maximum)) }
             )) {
-                ForEach(0...VisibleCountControl.maxVisible, id: \.self) { Text("\($0)").tag($0) }
+                ForEach(minimum...max(minimum, maximum), id: \.self) { Text("\($0)").tag($0) }
             }
             .labelsHidden()
             .frame(width: 56)
@@ -245,9 +268,7 @@ struct ChartZeroLegend: View {
         HStack(spacing: 14) {
             ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
                 HStack(spacing: 5) {
-                    Circle()
-                        .fill(entry.color)
-                        .frame(width: 9, height: 9)
+                    SeriesDot(color: entry.color)
                     Text(entry.name)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -317,6 +338,14 @@ struct ChartInlineLegend: View {
     let entries: [(name: String, color: Color)]
     let theme: AppTheme
 
+    /// Altura da caixa da legenda (texto .footnote mais o padding) e altura de
+    /// referencia da area de plotagem. A razao entre as duas e a folga que o
+    /// teto do eixo reserva enquanto a legenda flutua dentro do grafico: a barra
+    /// mais alta fica em ~85% da altura e a legenda cabe acima dela.
+    static let guardHeight: CGFloat = 24
+    static let referencePlotHeight: CGFloat = 320
+    static var guardFraction: Double { Double(guardHeight / referencePlotHeight) }
+
     private var textOutline: Color {
         theme.colorScheme == .dark ? Color.black.opacity(0.55) : Color.white.opacity(0.9)
     }
@@ -325,9 +354,7 @@ struct ChartInlineLegend: View {
         WrapLayout(spacing: 12, lineSpacing: 5) {
             ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
                 HStack(spacing: 5) {
-                    Circle()
-                        .fill(entry.color)
-                        .frame(width: 9, height: 9)
+                    SeriesDot(color: entry.color)
                     Text(entry.name)
                         .font(.footnote)
                         .foregroundStyle(theme.text)

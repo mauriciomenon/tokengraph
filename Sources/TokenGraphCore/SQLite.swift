@@ -68,20 +68,34 @@ enum SQLite {
     }
 
     private static func withDatabase(_ path: URL, _ body: (OpaquePointer) throws -> Void) throws {
-        var database: OpaquePointer?
-        let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_FULLMUTEX
-        let open = sqlite3_open_v2(path.path, &database, flags, nil)
-        guard open == SQLITE_OK, let database else {
-            sqlite3_close(database)
-            if open == SQLITE_BUSY || open == SQLITE_LOCKED {
-                throw SQLiteError.busy(path.lastPathComponent)
+        // Banco em WAL nao abre em modo somente-leitura quando o `-shm` nao
+        // existe (banco parado, com o `-wal` ja checkpointado): o proprio SQLite
+        // recusa, porque o open precisa poder criar o arquivo compartilhado.
+        // Por isso a primeira tentativa e leitura-escrita com `PRAGMA
+        // query_only` (a consulta nao grava nada); somente-leitura fica como
+        // reserva para arquivo sem permissao de escrita.
+        var ultimoErro: Int32 = SQLITE_ERROR
+        for flags in [
+            SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX,
+            SQLITE_OPEN_READONLY | SQLITE_OPEN_FULLMUTEX,
+        ] {
+            var database: OpaquePointer?
+            let open = sqlite3_open_v2(path.path, &database, flags, nil)
+            guard open == SQLITE_OK, let database else {
+                sqlite3_close(database)
+                ultimoErro = open
+                continue
             }
-            throw SQLiteError.open(path.lastPathComponent)
+            defer { sqlite3_close(database) }
+            sqlite3_busy_timeout(database, 5_000)
+            applyQueryOnly(database)
+            try body(database)
+            return
         }
-        defer { sqlite3_close(database) }
-        sqlite3_busy_timeout(database, 5_000)
-        applyQueryOnly(database)
-        try body(database)
+        if ultimoErro == SQLITE_BUSY || ultimoErro == SQLITE_LOCKED {
+            throw SQLiteError.busy(path.lastPathComponent)
+        }
+        throw SQLiteError.open(path.lastPathComponent)
     }
 
     private static func applyQueryOnly(_ database: OpaquePointer) {

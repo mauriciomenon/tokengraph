@@ -2,6 +2,28 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.109
+
+- Barra de bloco (`Aggregation.barSpan` + `Aggregation.drawnRange`): a barra e sempre a mesma (85% do intervalo, centrada no bloco do calendario) e e desenhada INTEIRA. Quando o primeiro ou o ultimo bloco nao caem inteiros dentro do periodo, quem cede e o EIXO X, que recua/avanca ate a borda da barra (`drawnRange`), com 8 pt de recuo visual na ponta esquerda (`xDomainWithPadding`, so desenho). A grade do calendario e restaurada com `SampleInterval.floor` antes de posicionar, porque a data do primeiro bloco chega limitada ao inicio do periodo. Cortar a barra na borda (aparecia pela metade) e deslocar o centro para dentro (encostava uma na outra) foram recusados pelo usuario.
+- Cartoes de hover: bolinha na cor da serie (`SeriesDot`) e nome no texto do tema, o mesmo padrao das legendas. Nunca colorir o nome: nos tons escuros o contraste cai sobre o cartao escuro e o usuario le como fonte menor.
+- Recuo visual de 8 pt na ponta esquerda do eixo X dos graficos de barra (`Aggregation.xDomainWithPadding`), para a barra do primeiro bloco nao encostar na calha do eixo Y. E so desenho: os dados e as larguras nao mudam.
+- Legenda flutuante decide o lado livre pelo pico das barras DESENHADAS (`Aggregation.drawnPeaks`), nao pela data do bloco. Num periodo de quatro semanas com barra semanal o ultimo ponto tem data tres dias e meio antes do centro da barra, entao o ultimo quarto parecia vazio e a legenda ia justamente para cima da barra mais alta; com muitos itens, a ponta direita dela passava da borda da janela.
+- Teto do eixo com folga para a legenda (`Aggregation.chartTop`): com a legenda flutuando dentro do plot, o pico fica em no maximo `1 - 2 * folga` da altura (folga = altura da legenda / 320 pt, hoje 24/320), deixando a caixa dela inteira livre acima da maior barra. Sem legenda flutuante o teto continua `max * 1.1` nas duas escalas; em log a folga entra no espaco dos logaritmos.
+- Skills: fonte Codex entrou pela acao de LEITURA do `.../skills/<nome>/SKILL.md` no indice do proprio app (`~/.codex/thread_history_N.sqlite`, tabela `thread_items`, campo `commandActions` com `type = read`), sem varrer os 7 GB de rollout e sem heuristica de texto: `grep`, listagem e o eco do comando no historico nao contam. Validado contra os rollouts em 2026-09-29 (718 leituras em 1.545 sessoes; 663 itens na consulta do banco). O modelo vem da coluna `model` da tabela `threads` do banco de estado do Codex (`state_N.sqlite`), pela mesma `thread_id` (661 de 663 itens tem modelo; o da sessao e o rotulo, como nas outras fontes). A tela de uso do Codex mostra outros numeros: aquela contagem vem do servico remoto, nao do disco.
+- Falha de origem e por FERRAMENTA: `UsageCache.scanStamps` devolve `failedTools`; a recarga preserva os eventos das que falharam e segue com as outras. `UsageCache.currentStamps` continua estrito (lanca) e e o caminho dos testes de permissao.
+- Periodo: `store.range` e getter PURO. A reancoragem de Hoje/Mes/Ano acontece em `performRefresh` e no `scenePhase == .active`; nunca dentro do getter.
+- Carimbo das fontes de skill inclui o `-wal` (e o banco de estado do Codex), senao gravacao sem checkpoint nao invalida o cache e o painel congela. Abertura de banco: leitura-escrita com `PRAGMA query_only` e somente-leitura como reserva, porque banco em WAL sem `-shm` nao abre em modo somente-leitura.
+- Modo injetado (testes) neutraliza `detectionScan`, `unsupportedScan` e `skillEventsLoader`; o guarda confere cache de tokens e de skills. Suite roda em ~2,6 s.
+- Semanas (`SampleInterval.weeks1/2/4`) ancoradas em SEGUNDA-feira pelo proprio dia: `deslocamento = (weekday + 5) % 7`. Nunca usar `dateInterval(.weekOfYear)` como inicio de bloco sem esse ajuste (dava grupo da semana anterior para segunda a sabado).
+- Preferencias: decode TOLERANTE campo a campo (`tolerante(_:padrao:)` em Theme, `ChartPanel.init(from:)` para tipo e ferramentas). Valor desconhecido cai no padrao e loga; arquivo invalido vai para `settings.corrupt-<carimbo>.json` antes do reset.
+- Cursor: export remoto so em pedido explicito (`force`/`refreshRemote`). `UsageCache.canReuse(..., requiresFreshCursor:)` aceita o cache do Cursor vencido na recarga de fundo.
+- Origens customizadas entram em qualquer ferramenta via complemento no `collect`, lendo SO as raizes extras (`ExtraJSONLLoader.loadWithCoverage(tool, roots: extras)`), com dedupe nos dois sentidos em `UsageSources.stampRoots`.
+- Mapa de calor: `heatmapHoverTop` (0 a 8, default 3) define quantos modelos e ferramentas aparecem no cartao do mouse over; em grade horaria a janela e a faixa da celula.
+- Campo de titulo grava so ao sair do foco (`titleDraft`/`commitTitle`); guarda `acceptedTitle` devolve o nome do tipo para rabinho colado em minusculas.
+- Itens exibidos: `VisibleLimits` (Core) e a fonte unica (`maximum = 12`; `tools`, `modelBars`, `modelSeries`; `skills` cresce com o botao de exibir mais). Sidebar, rodape, cabecalho, grafico e menu de fixar leem o mesmo acesso, e o menu "Adicionar modelo" usa o limite da familia do painel. Contadores do settings.json tem clamp na leitura e os steppers vao ate 12. Regra: nunca escrever `min(store.settings.toolVisibleCount, 12)` espalhado; use `VisibleLimits`.
+- Skills seguem o periodo do painel via `UsageStore.skillStats(range:kind:)` (memoizado). A lista de eventos continua sendo carregada all-time; o recorte acontece na agregacao.
+- Controle "Visivel: N" tambem no cabecalho dos paineis Empilhamento por modelo e Linhas por modelo, ligado no MESMO ajuste de "Modelos visiveis" (Settings, piso 5, teto 12). Os paineis que desenham pelo numero da sidebar (barras por modelo na horizontal e na vertical) seguem ligados na lista da sidebar.
+
 ## Rodada local 0.85
 
 - Skills no ciclo normal: `performRefresh` chama `ensureSkillEvents(force: true)` — abrir, Atualizar dados e recarga de fundo releem as fontes (stamp por banco). Sem rotulo inventado: modelo desconhecido fica vazio, nunca "?".
@@ -119,7 +141,7 @@ API relevante: `heatmapContentDays`, `heatmapColumnHours`, `heatmapRowHours`, `h
 
 ## Gráficos (não heatmap)
 
-- Dominio Y linear `0...max*1.1`; Log por painel usa dominio positivo e barras agrupadas com base 1. Eixo X `chartXScale(domain: range)`.
+- Dominio Y linear `0...max*1.1`; Log por painel usa dominio positivo e barras agrupadas com base 1. Eixo X `chartXScale(domain: range)`. Com a legenda flutuando dentro do plot o teto ganha a folga da altura dela (o pico fica em ~85%), para a maior barra nao encostar na caixa da legenda.
 - Hover: RuleMark + cartão via `chartOverlay` (nunca annotation).
 - Linhas com interpolação linear; buracos viram 0 (sem diagonal falsa).
 - Modelos: cores neutras/theme.accent; sem nulos; corte 1%; limite 5–12 em Settings.

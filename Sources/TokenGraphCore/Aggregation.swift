@@ -217,7 +217,12 @@ public enum Aggregation {
             base = global
         }
         guard panel.bestFit else { return base }
-        return trimLeadingEmpty(events: events, range: base, tools: panel.tools)
+        // As ferramentas do corte sao as que DESENHAM algo no periodo. Com a
+        // lista crua (ferramenta desligada, sem consumo ou so com dado fora da
+        // janela), o "Cortar inicio vazio" nao cortava nada e o painel abria com
+        // dias vazios na frente.
+        let desenhadas = Set(lazyFiltered(events, range: base, tools: panel.tools).map(\.tool))
+        return trimLeadingEmpty(events: events, range: base, tools: desenhadas)
     }
 
     public static func trimLeadingEmpty(
@@ -260,20 +265,121 @@ public enum Aggregation {
         }
     }
 
-    /// Centro da barra de um bloco: o bloco cobre [inicio, inicio + intervalo) e a
-    /// barra e desenhada centrada nele. Centrar no INICIO fazia bloco largo (uma
-    /// ou duas semanas) vazar meia barra para fora do periodo, encavalando o
-    /// grafico no eixo da esquerda. O centro e limitado para a ultima barra nao
-    /// passar do fim do periodo.
-    public static func barCenter(
+    /// Barra natural de um bloco: centro no meio do bloco e largura de 85% do
+    /// intervalo (a folga que separa uma barra da outra). A barra e desenhada
+    /// INTEIRA mesmo quando o bloco comeca antes do periodo ou termina depois
+    /// dele; quem cobre isso e o dominio X (`drawnRange`), que estende o periodo
+    /// ate a borda dessas barras.
+    ///
+    /// Cortar a barra na borda do periodo (ou encolhe-la) deixava a primeira
+    /// barra pela metade; deslocar o centro para dentro do periodo encostava uma
+    /// barra na outra.
+    public static func barSpan(
         for bucket: Date,
         interval: SampleInterval,
+        calendar: Calendar = .current
+    ) -> (center: Date, halfWidth: TimeInterval) {
+        let passo = TimeInterval(interval.seconds)
+        let grade = interval.floor(bucket, calendar: calendar)
+        return (grade.addingTimeInterval(passo / 2), passo * 0.85 / 2)
+    }
+
+    /// Intervalo X desenhado: o periodo estendido ate a borda da barra do
+    /// primeiro e do ultimo bloco com dados, quando eles nao caem inteiros
+    /// dentro do periodo. Mantem a barra do primeiro bloco inteira, na posicao
+    /// do calendario, sem empurrar as outras nem abrir mao do vao entre elas.
+    public static func drawnRange(
+        buckets: [Date],
+        interval: SampleInterval,
         range: ClosedRange<Date>,
-        width: TimeInterval
-    ) -> Date {
-        let centro = bucket.addingTimeInterval(TimeInterval(interval.seconds) / 2)
-        let limite = range.upperBound.addingTimeInterval(-width / 2)
-        return min(centro, max(limite, range.lowerBound))
+        calendar: Calendar = .current
+    ) -> ClosedRange<Date> {
+        guard let primeiro = buckets.min(), let ultimo = buckets.max() else { return range }
+        let faixaInicial = barSpan(for: primeiro, interval: interval, calendar: calendar)
+        let faixaFinal = barSpan(for: ultimo, interval: interval, calendar: calendar)
+        let inicio = min(
+            range.lowerBound, faixaInicial.center.addingTimeInterval(-faixaInicial.halfWidth))
+        let fim = max(range.upperBound, faixaFinal.center.addingTimeInterval(faixaFinal.halfWidth))
+        return inicio...fim
+    }
+
+    /// Recuo visual nas pontas do eixo X: alguns pontos de folga entre a barra e
+    /// a borda da area de plotagem. Vale so para o desenho (nenhum dado muda e
+    /// nenhuma barra e cortada): sem ele a primeira barra encosta na calha do
+    /// eixo Y.
+    public static func xDomainWithPadding(
+        _ domain: ClosedRange<Date>,
+        points: Double,
+        plotWidth: Double
+    ) -> ClosedRange<Date> {
+        guard points > 0 else { return domain }
+        // Largura nao medida (sentinela 0) nao pode virar recuo gigante: piso
+        // plausivel em vez de 1.
+        let largura = max(40, plotWidth)
+        let duracao = domain.upperBound.timeIntervalSince(domain.lowerBound)
+        let recuo = duracao * (points / largura)
+        // Nas DUAS pontas: a primeira barra nao encosta na calha do eixo Y e a
+        // ultima nao encosta na borda direita.
+        let inicio = domain.lowerBound.addingTimeInterval(-recuo)
+        let fim = domain.upperBound.addingTimeInterval(recuo)
+        return inicio...fim
+    }
+
+    /// Pico por barra DESENHADA no periodo: agrupa os itens pelo centro que a
+    /// barra ocupa, nao pelo inicio do bloco. A legenda flutuante decide o lado
+    /// livre por onde as barras aparecem: num periodo de quatro semanas com barra
+    /// semanal o ultimo quarto parecia vazio (o ultimo bloco comeca tres dias e
+    /// meio antes do centro da barra) e a legenda ia justamente para o lado da
+    /// barra mais alta.
+    public static func drawnPeaks<T>(
+        _ items: [T],
+        date: (T) -> Date,
+        tokens: (T) -> Int,
+        interval: SampleInterval,
+        calendar: Calendar = .current,
+        combine: (Int, Int) -> Int
+    ) -> [(date: Date, tokens: Int)] {
+        var posicao: [Date: Date] = [:]
+        var total: [Date: Int] = [:]
+        var ordem: [Date] = []
+        for item in items {
+            let bloco = date(item)
+            if posicao[bloco] == nil {
+                ordem.append(bloco)
+                posicao[bloco] = barSpan(
+                    for: bloco, interval: interval, calendar: calendar).center
+                total[bloco] = tokens(item)
+            } else {
+                total[bloco] = combine(total[bloco] ?? 0, tokens(item))
+            }
+        }
+        return ordem.map { bloco in
+            (date: posicao[bloco] ?? bloco, tokens: total[bloco] ?? 0)
+        }
+    }
+
+    /// Teto do eixo Y dos graficos temporais: `pico * 1.1`, o respiro padrao.
+    /// `legendGuard` e a fracao da altura da area de plotagem que a legenda
+    /// flutuante ocupa: a folga entra na mesma proporcao para a barra mais alta
+    /// nao encostar na caixa dela. Em escala log a folga e resolvida no espaco
+    /// dos logaritmos, nao multiplicando o teto.
+    /// Teto do eixo Y dos graficos temporais: `pico * 1.1`, o respiro padrao.
+    /// `legendGuard` e a fracao da altura da area de plotagem que a legenda
+    /// flutuante ocupa no topo: nesse caso o teto tambem respeita um pico de no
+    /// maximo `1 - 2 * folga` da altura, que deixa a caixa da legenda inteira
+    /// livre acima da maior barra. Sem folga (0) o resultado e o de sempre, nas
+    /// duas escalas; em escala log a folga entra no espaco dos logaritmos.
+    public static func chartTop(_ maxValue: Int, log isLog: Bool, legendGuard: Double = 0) -> Double {
+        let folga = min(0.4, max(0, legendGuard))
+        let peak = Double(max(maxValue, 1))
+        if isLog {
+            let padrao = log(max(peak * 1.1, 10))
+            guard folga > 0 else { return exp(padrao) }
+            return exp(max(padrao, log(peak) / (1 - 2 * folga)))
+        }
+        let padrao = max(peak * 1.1, 1)
+        guard folga > 0, peak > 1 else { return padrao }
+        return max(padrao, peak / (1 - 2 * folga))
     }
 
     /// Segmento de uma barra empilhada, com o vao de separacao ja descontado nas

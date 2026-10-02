@@ -46,9 +46,9 @@ struct CursorLoaderTests {
         #expect(restored.events == snapshot.events)
         #expect(!UsageCache.canReuse(restored, stamps: [:], now: now))
         #expect(!UsageCache.canReuseTool(.codex, snapshot: restored, stamps: [:], now: now))
-        #expect(
-            UsageCache.mergePreservingFailedTools(loaded: [], previous: restored.events, failed: [.cursor])
-                == snapshot.events)
+        // Snapshot de versao antiga: nao e reutilizado, mas o conteudo volta
+        // intacto do disco (a preservacao por ferramenta mora no RefreshState).
+        #expect(restored.failedTools.contains("cursor") == false)
     }
 
     @Test func invalidResponsesNeverBecomeSuccessfulEmptyExports() throws {

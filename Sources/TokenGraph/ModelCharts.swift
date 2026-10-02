@@ -10,7 +10,7 @@ struct ModelBarChart: View {
         let tools = store.plottedTools(in: panel, range: range)
         let rows = store.modelBars(
             range: range, tools: tools,
-            limit: min(store.settings.modelVisibleCount, VisibleCountControl.maxVisible),
+            limit: VisibleLimits.modelBars(store.settings),
             pinned: panel.pinnedModels
         )
         let total = store.totals(range: range, tools: tools).total
@@ -85,7 +85,7 @@ struct ModelLineChart: View {
     var body: some View {
         let tools = store.plottedTools(in: panel, range: range)
         let points = store.denseModelBuckets(
-            range: range, tools: tools, limit: store.settings.modelBarLimit,
+            range: range, tools: tools, limit: VisibleLimits.modelSeries(store.settings),
             pinned: panel.pinnedModels,
             interval: panel.bucketInterval ?? SampleInterval.automatic(for: range)
         )
@@ -99,7 +99,7 @@ struct ModelLineChart: View {
             // Legenda em ordem de uso, com a paleta deterministica por modelo
             // (mesma familia dos paineis de barras por modelo).
             let usageNames = store.modelBars(
-                range: range, tools: tools, limit: store.settings.modelBarLimit, pinned: panel.pinnedModels
+                range: range, tools: tools, limit: VisibleLimits.modelSeries(store.settings), pinned: panel.pinnedModels
             ).map(\.name)
             let orderedNames = usageNames.filter { denseByModel[$0] != nil }
                 + denseByModel.keys.filter { !usageNames.contains($0) }.sorted()
@@ -138,7 +138,9 @@ struct ModelLineChart: View {
                 }
             }
             .chartYScale(
-                domain: chartYDomain(dense.map(\.tokens).max() ?? 0, log: panel.logScale),
+                domain: chartYDomain(
+                    dense.map(\.tokens).max() ?? 0, log: panel.logScale,
+                    inlineLegend: legendPlacement != .none),
                 type: panel.logScale ? .log : .linear
             )
             .chartXScale(domain: range)
@@ -185,11 +187,12 @@ struct ModelLineChart: View {
                 .font(.system(size: 11, weight: .semibold))
             ForEach(rows) { point in
                 HStack(spacing: 6) {
+                    SeriesDot(color: Color(hex: hexByModel[point.model] ?? Palette.fallbackModelHex))
                     Text(point.model)
                         .font(.system(size: 11))
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
-                        .foregroundStyle(Color(hex: hexByModel[point.model] ?? Palette.fallbackModelHex))
+                        .foregroundStyle(store.settings.theme.text)
                     Text(compact(point.tokens))
                         .font(.system(size: 11))
                     if dayTotal > 0 {
@@ -222,7 +225,7 @@ struct StackedModelChart: View {
 
     var body: some View {
         let tools = store.plottedTools(in: panel, range: range)
-        let limit = store.settings.modelBarLimit
+        let limit = VisibleLimits.modelSeries(store.settings)
         let rawPoints = stackedPoints(tools: tools, limit: limit)
         // Legenda em ordem de uso; "Outros" fecha a fila. Paleta
         // deterministica por modelo, a mesma dos paineis de barras.
@@ -247,33 +250,48 @@ struct StackedModelChart: View {
         let legendEntries: [(name: String, color: Color)] = orderedNames.map {
             ($0, Color(hex: hexByModel[$0] ?? Palette.fallbackModelHex))
         }
-        // Pico por data (barras empilhadas somam): decide se a legenda flutua.
-        let peaks = Dictionary(grouping: points, by: \.date).map {
-            (date: $0.key, tokens: $0.value.map(\.tokens).reduce(0, +))
-        }
+        // Pico por barra DESENHADA: a legenda flutua no lado livre do plot, e o
+        // lado livre e onde as barras aparecem, nao onde o bloco comeca.
+        let peaks = Aggregation.drawnPeaks(
+            points, date: \.date, tokens: \.tokens, interval: barInterval, combine: +)
+        // O eixo acompanha a barra do primeiro e do ultimo bloco: os dois sao
+        // desenhados inteiros, mesmo caindo em parte fora do periodo.
+        let dominioX = Aggregation.xDomainWithPadding(
+            Aggregation.drawnRange(
+                buckets: Array(Set(points.map(\.date))), interval: barInterval, range: range),
+            points: 8, plotWidth: plotWidth)
+        // Quartos medidos no dominio DESENHADO: dominioX pode ser mais largo que o
+        // periodo (bloco parcial inteiro), e os quartos do periodo nao seriam os do
+        // grafico.
         let legendPlacement = ChartInlineLegendPlacement.forSeries(
-            peaks, date: { $0.date }, tokens: { $0.tokens }, range: range
+            peaks, date: { $0.date }, tokens: { $0.tokens }, range: dominioX
         )
         // Empilhamento desenhado por nos: o BarMark nao tem contorno, entao a
         // separacao de 0,75 pt entre as series vem do vao reservado em cada
         // fronteira interna (aparece o fundo do cartao).
-        let dominio = chartYDomain(maxDailyModelSum(points), log: panel.logScale)
+        let dominio = chartYDomain(
+            maxDailyModelSum(points), log: panel.logScale, inlineLegend: legendPlacement != .none)
         let alturaBase = plotHeight > 0 ? plotHeight : 320
         let vao = 1.0 * (dominio.upperBound - dominio.lowerBound) / Double(alturaBase)
         let segmentos = Aggregation.stackedSegments(
             points, date: \.date, name: \.model, tokens: \.tokens, gap: vao)
         Chart {
             ForEach(segmentos, id: \.self) { segmento in
-                segmentMark(segmento)
+                segmentMark(segmento, largura: barWidth(in: dominioX))
             }
             if let hoverDate {
-                RuleMark(x: .value("Quando", hoverDate))
+                // A barra e desenhada no CENTRO do bloco: a regua tem de cair na
+                // barra, nao no inicio do bloco (que fica no vao entre barras).
+                RuleMark(x: .value(
+                    "Quando", Aggregation.barSpan(for: hoverDate, interval: barInterval).center))
                     .foregroundStyle(.secondary)
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
             }
         }
         .chartYScale(domain: dominio, type: panel.logScale ? .log : .linear)
-        .chartXScale(domain: range)
+        .chartXScale(domain: dominioX)
+        // Eixo com o periodo: o dominioX pode ser mais largo (bloco parcial
+        // inteiro) e o rotulo da borda cairia num instante fora do periodo.
         .modifier(ChartTimeAxis(range: range))
         .chartYAxis {
             AxisMarks(position: .leading) { value in
@@ -317,40 +335,40 @@ struct StackedModelChart: View {
         panel.bucketInterval ?? SampleInterval.automatic(for: range)
     }
 
-    /// Largura da barra em pontos: 85% da faixa, tirada da area de plotagem real.
-    /// No eixo de data o `ratio` do Swift Charts colapsa a barra, por isso a
-    /// medida vai fixa em pontos.
-    private var barWidth: Double {
+    /// Largura da barra em pontos: 85% da faixa, tirada da area de plotagem real
+    /// e do MESMO intervalo X que o grafico desenha (o eixo pode ser um pouco
+    /// maior que o periodo, para a barra do primeiro e do ultimo bloco caberem
+    /// inteiras; medir pelo periodo encolheria o vao entre as barras). No eixo de
+    /// data o `ratio` do Swift Charts colapsa a barra, por isso a medida vai fixa
+    /// em pontos.
+    private func barWidth(in dominioX: ClosedRange<Date>) -> Double {
         let passo = Double(barInterval.seconds)
-        let faixas = max(1.0, range.upperBound.timeIntervalSince(range.lowerBound) / passo)
+        let faixas = max(1.0, dominioX.upperBound.timeIntervalSince(dominioX.lowerBound) / passo)
         let base = plotWidth > 0 ? Double(plotWidth) : 900
         return max(1, base / faixas * 0.85)
     }
 
     @ChartContentBuilder
-    private func segmentMark(_ segmento: Aggregation.StackedSegment) -> some ChartContent {
+    private func segmentMark(
+        _ segmento: Aggregation.StackedSegment, largura: Double
+    ) -> some ChartContent {
+        // Barra natural do bloco, sempre com a mesma largura: o eixo X e que se
+        // estende para a do primeiro e do ultimo bloco caberem inteiras.
+        let centro = Aggregation.barSpan(for: segmento.date, interval: barInterval).center
         if panel.logScale {
             BarMark(
-                x: .value(
-                    "Quando",
-                    Aggregation.barCenter(
-                        for: max(segmento.date, range.lowerBound), interval: barInterval,
-                        range: range, width: Double(barInterval.seconds) * 0.85)),
+                x: .value("Quando", centro),
                 y: .value("Tokens", chartYValue(Int(segmento.end), log: true)),
-                width: .fixed(barWidth)
+                width: .fixed(largura)
             )
             .position(by: .value("Modelo", segmento.name))
             .foregroundStyle(by: .value("Modelo", segmento.name))
         } else {
             BarMark(
-                x: .value(
-                    "Quando",
-                    Aggregation.barCenter(
-                        for: max(segmento.date, range.lowerBound), interval: barInterval,
-                        range: range, width: Double(barInterval.seconds) * 0.85)),
+                x: .value("Quando", centro),
                 yStart: .value("Base", segmento.start),
                 yEnd: .value("Tokens", segmento.end),
-                width: .fixed(barWidth)
+                width: .fixed(largura)
             )
             .foregroundStyle(by: .value("Modelo", segmento.name))
         }
@@ -405,10 +423,12 @@ struct StackedModelChart: View {
             ForEach(rows) { point in
                 HStack(spacing: 6) {
                     // Tamanho fixo e igual em toda linha: a fonte do rotulo nunca
-                    // muda de tamanho nem e comprimida pelo nome do modelo.
+                    // muda de tamanho nem e comprimida pelo nome do modelo. A cor
+                    // vai na bolinha; o nome fica no texto do tema.
+                    SeriesDot(color: Color(hex: hexByModel[point.model] ?? Palette.fallbackModelHex))
                     Text(point.model)
                         .font(.system(size: 11))
-                        .foregroundStyle(Color(hex: hexByModel[point.model] ?? Palette.fallbackModelHex))
+                        .foregroundStyle(store.settings.theme.text)
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
                         .truncationMode(.middle)

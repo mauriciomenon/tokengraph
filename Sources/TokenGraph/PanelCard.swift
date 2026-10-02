@@ -7,6 +7,11 @@ struct PanelCard: View {
 
     @FocusState private var titleFocused: Bool
     @State private var titleEditCaptured = false
+    /// Rascunho do titulo. O campo escreve AQUI e so grava no store ao sair do
+    /// foco ou no Enter: antes cada tecla virava uma edicao do painel (undo,
+    /// debounce de layout e gravacao) e campo e store podiam divergir no meio da
+    /// digitacao, que e como nasceu um titulo colado como "Mapa de caloreixe".
+    @State private var titleDraft = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -18,17 +23,24 @@ struct PanelCard: View {
                 }
                 .buttonStyle(.borderless)
                 .help(panel.isCollapsed ? "Expandir painel" : "Recolher painel")
-                TextField("Titulo", text: Binding(
-                    get: { panel.title },
-                    set: { value in
-                        guard value != panel.title else { return }
-                        store.editPanel(panel.id, keyPath: \.title, value: value, captureUndo: !titleEditCaptured)
-                        titleEditCaptured = true
+                TextField("Titulo", text: $titleDraft)
+                    .focused($titleFocused)
+                    .onSubmit {
+                        commitTitle()
+                        titleFocused = false
                     }
-                ))
-                .focused($titleFocused)
-                .onChange(of: titleFocused) { _, _ in titleEditCaptured = false }
-                .onSubmit { titleFocused = false }
+                    .onChange(of: titleFocused) { _, focado in
+                        if !focado { commitTitle() }
+                    }
+                    .onAppear { titleDraft = panel.title }
+                    .onChange(of: panel.title) { antigo, novo in
+                        // O guard `acceptedTitle` pode recusar o rascunho e o
+                        // store voltar ao nome do tipo: o campo acompanha. Com o
+                        // campo em foco, so acompanha se o rascunho ainda for o
+                        // titulo anterior (renomeacao externa nao pode ser
+                        // sobrescrita pela digitacao em andamento).
+                        if !titleFocused || titleDraft == antigo { titleDraft = novo }
+                    }
                 .font(.headline)
                 .textFieldStyle(.plain)
                 .frame(minWidth: 80, maxWidth: .infinity)
@@ -113,6 +125,15 @@ struct PanelCard: View {
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(store.settings.theme.cardBorder, lineWidth: 1))
     }
 
+    /// Grava o titulo digitado (uma edicao por sessao de foco, nao por tecla) e
+    /// sincroniza o campo com o valor aceito.
+    private func commitTitle() {
+        guard titleDraft != panel.title else { return }
+        store.editPanel(panel.id, keyPath: \.title, value: titleDraft, captureUndo: !titleEditCaptured)
+        titleEditCaptured = false
+        titleDraft = panel.title
+    }
+
     private func edit<Value: Equatable>(_ keyPath: WritableKeyPath<ChartPanel, Value>) -> Binding<Value> {
         Binding(get: { panel[keyPath: keyPath] }, set: { value in
             guard panel[keyPath: keyPath] != value else { return }
@@ -182,15 +203,30 @@ struct PanelCard: View {
         case .models, .modelsVertical:
             VisibleCountControl(
                 count: Binding(
-                    get: { min(store.settings.modelVisibleCount, VisibleCountControl.maxVisible) },
+                    get: { VisibleLimits.modelBars(store.settings) },
                     set: { store.settings.modelVisibleCount = $0; store.saveSettings() }
                 ),
                 help: "Quantidade de modelos desenhados no painel, de 0 a \(VisibleCountControl.maxVisible). E o mesmo numero da lista de modelos da sidebar."
             )
+        case .modelLines, .stackedModels:
+            // Estes dois desenham pelo ajuste "Modelos visiveis" (Settings), entao
+            // o seletor do cabecalho mexe no MESMO numero, com o mesmo piso de 5.
+            VisibleCountControl(
+                count: Binding(
+                    get: { VisibleLimits.modelSeries(store.settings) },
+                    set: { store.settings.modelBarLimit = $0; store.saveSettings() }
+                ),
+                help: """
+                    Quantidade de modelos desenhados no painel, de 5 a \
+                    \(VisibleCountControl.maxVisible). E o mesmo ajuste de Modelos visiveis, \
+                    em Settings. Modelos abaixo de 1% do total do periodo nao aparecem.
+                    """,
+                minimum: 5
+            )
         case .line, .bar, .cumulative, .stackedTools, .toolsVertical:
             VisibleCountControl(
                 count: Binding(
-                    get: { min(store.settings.toolVisibleCount, VisibleCountControl.maxVisible) },
+                    get: { VisibleLimits.tools(store.settings) },
                     set: { store.settings.toolVisibleCount = $0; store.saveSettings() }
                 ),
                 help: "Quantidade de ferramentas desenhadas no painel, de 0 a \(VisibleCountControl.maxVisible). E o mesmo numero da lista de ferramentas da sidebar."
@@ -198,10 +234,11 @@ struct PanelCard: View {
         case .skillUsage, .skillByTool, .skillByModel:
             VisibleCountControl(
                 count: Binding(
-                    get: { min(store.settings.skillVisibleCount, VisibleCountControl.maxVisible) },
+                    get: { VisibleLimits.skills(store.settings) },
                     set: { store.settings.skillVisibleCount = $0; store.saveSettings() }
                 ),
-                help: "Quantidade de linhas desenhadas no painel, de 0 a \(VisibleCountControl.maxVisible). O botao de exibir mais continua somando a partir dai."
+                help: "Quantidade de linhas desenhadas no painel. O botao de exibir mais soma 12 a cada clique, e o seletor acompanha o total desenhado.",
+                maximum: max(VisibleCountControl.maxVisible, VisibleLimits.skills(store.settings))
             )
         default:
             EmptyView()

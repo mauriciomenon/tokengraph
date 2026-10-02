@@ -209,7 +209,7 @@ struct ToolDetectionTests {
     @Test @MainActor func refreshDeDiscoAtualizaDeteccaoEAgentesSemIntegracao() async {
         let store = UsageStore(settings: AppSettings(), installedTools: [])
         store.refreshIO = UsageRefreshIO(
-            loadCache: { nil }, stamps: { _ in [:] }, save: { _ in }, size: { 0 },
+            loadCache: { nil }, stamps: { _ in .empty }, save: { _ in }, size: { 0 },
             load: { _, _, _, _, _ in
                 UsageLoadResult(events: [], status: ToolStatus(tool: .devin, available: true, eventCount: 0))
             }
@@ -226,5 +226,13 @@ struct ToolDetectionTests {
         await store.refreshFromDisk(force: true)
         #expect(store.isToolInstalled(.devin))
         #expect(store.unsupportedAgents.isEmpty)
+    }
+
+    /// O Bito herdava os aliases do OpenCodex: com OpenCodex instalado, o Bito
+    /// aparecia como instalado sem existir nenhum arquivo dele.
+    @Test func bitoNaoCompartilhaDiretorioComOpenCodex() {
+        #expect(ToolID.bito.directoryAliases == ["bitowingman"])
+        #expect(!ToolID.bito.directoryAliases.contains("opencodex"))
+        #expect(ToolID.opencodex.directoryAliases == ["opencodex"])
     }
 }

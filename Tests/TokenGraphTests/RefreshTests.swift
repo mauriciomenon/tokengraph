@@ -92,7 +92,7 @@ struct RefreshTests {
     }
 
     private func refreshIO() -> UsageRefreshIO {
-        UsageRefreshIO(loadCache: { nil }, stamps: { _ in [:] }, save: { _ in }, size: { 0 },
+        UsageRefreshIO(loadCache: { nil }, stamps: { _ in .empty }, save: { _ in }, size: { 0 },
                        load: { tool, _, _, _, _ in
                            UsageLoadResult(
                                events: [],

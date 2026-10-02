@@ -241,7 +241,7 @@ extension AggregationTests {
         let snapshot = UsageSnapshot(savedAt: now, stamps: [:], events: [], statuses: [],
                                      cursorSavedAt: now, fileRanges: [:])
         store.refreshIO.loadCache = { snapshot }
-        store.refreshIO.stamps = { _ in [:] }
+        store.refreshIO.stamps = { _ in .empty }
         store.refreshIO.size = { 0 }
         store.refreshIO.save = { _ in Issue.record("Bootstrap com cache fresco nao deve gravar") }
         store.refreshIO.load = { tool, _, _, _, _ in
@@ -271,7 +271,7 @@ extension AggregationTests {
         #expect(second.panels == expectedPanels)
         #expect(second.closedPanels == expectedClosed)
         second.refreshIO.loadCache = { nil }
-        second.refreshIO.stamps = { _ in [:] }
+        second.refreshIO.stamps = { _ in .empty }
         second.refreshIO.size = { 0 }
         second.refreshIO.save = { _ in }
         second.refreshIO.load = { tool, _, _, _, _ in

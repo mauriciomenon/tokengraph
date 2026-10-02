@@ -22,7 +22,7 @@ struct SkillUsageChart: View {
     /// exibir mais soma 12 a cada clique e a lista precisa crescer, senao o
     /// botao ficaria sem efeito.
     private var visibleCount: Int {
-        max(store.settings.skillVisibleCount, 0)
+        VisibleLimits.skills(store.settings)
     }
 
     /// Passo vertical de uma linha da lista (rotulo + capsula + espaco).
@@ -45,10 +45,10 @@ struct SkillUsageChart: View {
     }
 
     private func chart(for events: [SkillEvent]) -> some View {
-        let stats = aggregatedStats(events)
+        let stats = store.skillStats(range: range, kind: panel.kind)
         return Group {
             if stats.isEmpty {
-                Text("Nenhuma invocação de skill encontrada no banco do zcode.")
+                Text("Nenhuma invocação de skill no período.")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 140, alignment: .leading)
             } else {
@@ -177,11 +177,4 @@ struct SkillUsageChart: View {
         return hexes
     }
 
-    private func aggregatedStats(_ events: [SkillEvent]) -> [SkillUsageLoader.SkillStat] {
-        switch panel.kind {
-        case .skillByTool: return SkillUsageLoader.statsByTool(events)
-        case .skillByModel: return SkillUsageLoader.statsByModel(events)
-        default: return SkillUsageLoader.statsBySkill(events)
-        }
-    }
 }

@@ -4,8 +4,8 @@ struct UsageRefreshIO: Sendable {
     var loadCache: @Sendable () -> UsageSnapshot? = { UsageCache.load() }
     /// Stamps cobrem as raizes canonicas mais as customizadas: mudanca em
     /// pasta adicionada pelo usuario precisa invalidar o cache.
-    var stamps: @Sendable ([ToolID: [URL]]) throws -> [String: FileStamp] = { custom in
-        try UsageCache.currentStamps(roots: { tool in
+    var stamps: @Sendable ([ToolID: [URL]]) throws -> UsageCache.StampScan = { custom in
+        UsageCache.scanStamps(roots: { tool in
             UsageSources.stampRoots(for: tool, custom: custom[tool] ?? [])
         })
     }
@@ -26,7 +26,8 @@ struct RefreshOutcome: Sendable {
 }
 
 enum UsageRefresh {
-    static func run(previous: UsageSnapshot?, stamps: [String: FileStamp], force: Bool,
+    static func run(previous: UsageSnapshot?, stamps: [String: FileStamp], failedTools: Set<ToolID> = [],
+                    force: Bool,
                     refreshRemote: Bool, now: Date = Date(), io storage: UsageRefreshIO) -> RefreshOutcome {
         var cache = previous
         var diagnostics: [String] = []
@@ -40,12 +41,16 @@ enum UsageRefresh {
         let invalidIndex = !diagnostics.isEmpty
         if invalidIndex { AppLog.refresh.notice("\(diagnostics[0], privacy: .public)") }
         if !force, !refreshRemote, !invalidIndex, let cache, cache.fileRanges != nil,
-           UsageCache.canReuse(cache, stamps: stamps, now: now) {
+           // Recarga de fundo nao busca Cursor remoto: o cache dele vencido nao
+           // impede o caminho leve.
+           UsageCache.canReuse(
+               cache, stamps: stamps, now: now, requiresFreshCursor: force || refreshRemote) {
             var reused = cache
             if reused.statuses == nil { reused.statuses = UsageStore.makeStatuses(from: reused.events) }
             return RefreshOutcome(snapshot: reused, fromCache: true)
         }
-        var refresh = RefreshState(cache: cache, stamps: stamps, now: now, diagnostics: diagnostics)
+        var refresh = RefreshState(
+            cache: cache, stamps: stamps, now: now, diagnostics: diagnostics, failedTools: failedTools)
         refresh.events.reserveCapacity(cache?.events.count ?? 0)
         for tool in ToolID.allCases {
             refresh.load(tool, force: force, refreshRemote: refreshRemote, invalidIndex: invalidIndex, storage: storage)
@@ -57,6 +62,9 @@ private struct RefreshState {
     let cache: UsageSnapshot?
     let stamps: [String: FileStamp]
     let now: Date
+    /// Ferramentas cujo passe de stamps falhou (pasta ilegivel): os dados delas
+    /// sao preservados e a recarga das outras segue normalmente.
+    var failedTools: Set<ToolID> = []
     var diagnostics: [String]
     var spans: [ToolID: [Range<Int>]]
     var oldStatuses: [ToolStatus]
@@ -68,11 +76,15 @@ private struct RefreshState {
     var cursorSavedAt: Date?
     var acceptedStamps: [String: FileStamp]
 
-    init(cache: UsageSnapshot?, stamps: [String: FileStamp], now: Date, diagnostics: [String]) {
+    init(
+        cache: UsageSnapshot?, stamps: [String: FileStamp], now: Date, diagnostics: [String],
+        failedTools: Set<ToolID> = []
+    ) {
         self.cache = cache
         self.stamps = stamps
         self.now = now
         self.diagnostics = diagnostics
+        self.failedTools = failedTools
         self.oldStatuses = cache?.statuses ?? UsageStore.makeStatuses(from: cache?.events ?? [])
         self.cursorSavedAt = cache?.cursorSavedAt
         self.acceptedStamps = stamps
@@ -95,6 +107,28 @@ private struct RefreshState {
         _ tool: ToolID, force: Bool, refreshRemote: Bool, invalidIndex: Bool, storage: UsageRefreshIO
     ) {
         let oldStatus = oldStatuses.first { $0.tool == tool }
+        // Cursor na recarga de fundo: o cache da ferramenta vence em 300 s e o
+        // piso do timer e 10 min, entao o caminho leve SEMPRE caia no export
+        // remoto, contra o contrato escrito ("recarga de fundo sem Cursor
+        // remoto"). Sem pedido explicito do usuario (nem force, nem refreshRemote)
+        // e com cache em maos, os eventos do Cursor sao preservados; o primeiro
+        // carregamento (sem cache) continua buscando normalmente.
+        if tool == .cursor, !force, !refreshRemote, cache != nil {
+            var status = oldStatus ?? ToolStatus(tool: tool, available: true, eventCount: 0)
+            preserveEvents(tool, offset: events.count)
+            preserveStamps(tool, customRoots: storage.customRoots[tool] ?? [])
+            statuses.append(status)
+            return
+        }
+        if failedTools.contains(tool) {
+            var status = oldStatus ?? ToolStatus(tool: tool, available: false, eventCount: 0)
+            preserveEvents(tool, offset: events.count)
+            failed.append(tool.rawValue)
+            preserveStamps(tool, customRoots: storage.customRoots[tool] ?? [])
+            status.warning = "Origem com falha no passe de arquivos: dados anteriores preservados."
+            statuses.append(status)
+            return
+        }
         let toolForce =
             force || (tool == .cursor && refreshRemote)
             || (tool == .codex

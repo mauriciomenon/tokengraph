@@ -9,6 +9,16 @@ struct ModelPinMenu: View {
     var panel: ChartPanel
     var range: ClosedRange<Date>
 
+    /// Limite da familia do painel: linha e empilhamento desenham por "Modelos
+    /// visiveis" (Settings); barras e verticais, pelo numero da sidebar. O menu
+    /// usa o mesmo, senao oferece para fixar modelo que ja aparece.
+    private static func limit(for panel: ChartPanel, settings: AppSettings) -> Int {
+        switch panel.kind {
+        case .modelLines, .stackedModels: return VisibleLimits.modelSeries(settings)
+        default: return VisibleLimits.modelBars(settings)
+        }
+    }
+
     var body: some View {
         Menu {
             let tools = store.plottedTools(in: panel, range: range)
@@ -16,7 +26,8 @@ struct ModelPinMenu: View {
             let shown = Set(
                 store.modelBars(
                     range: range, tools: tools,
-                    limit: store.settings.modelBarLimit, pinned: panel.pinnedModels
+                    limit: Self.limit(for: panel, settings: store.settings),
+                    pinned: panel.pinnedModels
                 ).map(\.name)
             )
             let hidden = all.filter { !shown.contains($0.name) && !panel.pinnedModels.contains($0.name) }

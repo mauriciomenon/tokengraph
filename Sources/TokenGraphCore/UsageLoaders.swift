@@ -49,9 +49,12 @@ enum UsageLoaders {
         tool: ToolID, previous: UsageSnapshot?, stamps: [String: FileStamp], force: Bool, customRoots: [URL]
     ) throws -> CollectedLoad {
         var collected = CollectedLoad()
-        let events: [TokenEvent]
+        var events: [TokenEvent]
         var detail: String?
         var fileRanges: [String: Range<Int>] = [:]
+        /// Os arm que ja varrem as origens customizadas (catch-all) marcam aqui,
+        /// para o complemento abaixo nao contar a mesma pasta duas vezes.
+        var customJaCobertas = false
         switch tool {
             case .claude, .opencode, .piCLI, .gemini:
                 events = try localEvents(tool)
@@ -82,17 +85,37 @@ enum UsageLoaders {
                 let loaded = try DevinLoader.load()
                 events = loaded.events
                 detail = loaded.detail
-            case .mimo, .opencodex:
+            case .mimo, .opencodex, .bito:
                 let loaded = try databaseBackedEvents(tool)
                 events = loaded.0
                 detail = loaded.1
             case .omp, .agy, .codewhale, .antigravity, .dsh, .codeamp, .freeamp, .vscode,
                 .cursorAgent, .qcoder, .minicode, .kimi, .ccswitch, .openclaude, .cline, .continueAgent,
                 .factory, .kiro, .openclaw, .roo, .copilot, .aider, .kilocode,
-                .minimax, .augment, .codeium, .ccMirror, .windsurf, .amp, .bito:
+                .minimax, .augment, .codeium, .ccMirror, .windsurf, .amp:
                 let loaded = try extraUsage(tool, customRoots: customRoots)
                 events = loaded.events
                 detail = loaded.detail
+                customJaCobertas = true
+            }
+            // Origens customizadas valem para TODA ferramenta: o loader dedicado
+            // le o caminho canonico e as pastas declaradas entram pela varredura
+            // generica. Antes elas eram aceitas na interface e descartadas aqui.
+            if !customJaCobertas, !customRoots.isEmpty {
+                let canonico = Set(tool.sessionRoots.map { $0.resolvingSymlinksInPath().path })
+                let extras = customRoots.filter {
+                    !canonico.contains($0.resolvingSymlinksInPath().path)
+                }
+                // Direto no loader com as raizes EXTRAS: passar por `extraUsage`
+                // traria `stampRoots` (canonico + custom) e a raiz canonica seria
+                // lida duas vezes, dobrando o consumo da ferramenta.
+                if !extras.isEmpty,
+                   let carregado = try? ExtraJSONLLoader.loadWithCoverage(tool, roots: extras) {
+                    events.append(contentsOf: carregado.events)
+                    if detail == nil, carregado.undatedEventCount > 0 {
+                        detail = "\(carregado.undatedEventCount) eventos sem data ignorados."
+                    }
+                }
             }
             collected.events = events
             collected.detail = detail

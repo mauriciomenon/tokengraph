@@ -22,7 +22,7 @@ struct ToolPinMenu: View {
                 }
             let shown = Set(
                 store.visibleTools(
-                    range: range, panel: panel, limit: store.settings.toolVisibleCount
+                    range: range, panel: panel, limit: VisibleLimits.tools(store.settings)
                 )
             )
             let hidden = all.filter { !shown.contains($0) && !panel.pinnedTools.contains($0) }

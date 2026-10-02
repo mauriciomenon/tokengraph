@@ -34,7 +34,7 @@ struct VerticalModelBarChart: View {
         let tools = store.plottedTools(in: panel, range: range)
         let rows = store.modelBars(
             range: range, tools: tools,
-            limit: min(store.settings.modelVisibleCount, VisibleCountControl.maxVisible),
+            limit: VisibleLimits.modelBars(store.settings),
             pinned: panel.pinnedModels
         )
         let totalModels = store.allModelStats(range: range, tools: tools).count
@@ -185,7 +185,7 @@ struct VerticalToolBarChart: View {
     var body: some View {
         let tools = Set(store.visibleTools(
             range: range, panel: panel,
-            limit: min(store.settings.toolVisibleCount, VisibleCountControl.maxVisible)))
+            limit: VisibleLimits.tools(store.settings)))
         let totals = store.totalsByTool(range: range)
         let alphabetical = tools.sorted { $0.title < $1.title }
         // Mesma resolucao de cores do Linha/Barras por ferramenta (ordem
@@ -208,7 +208,7 @@ struct VerticalToolBarChart: View {
             }
         // Mesmo numero da lista de ferramentas da sidebar: um so controle nas
         // duas superficies.
-        let rows = Array(todas.prefix(max(0, store.settings.toolVisibleCount)))
+        let rows = Array(todas.prefix(VisibleLimits.tools(store.settings)))
         if rows.isEmpty {
             Text(
                 todas.isEmpty

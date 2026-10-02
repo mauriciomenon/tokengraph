@@ -9,14 +9,18 @@ extension UsageStore {
         if preset == .custom {
             return min(customFrom, customTo)...max(customFrom, customTo)
         }
-        slideCurrentPeriodIfNeeded()
+        // Getter puro: este valor e lido em corpo de view, e escrever
+        // `customFrom/customTo` aqui (como era antes) mudava estado durante a
+        // atualizacao da tela e limpava todos os caches no meio da renderizacao.
+        // A reancoragem de Hoje/Mes/Ano fica em `performRefresh`, que ja roda na
+        // abertura, no botao Atualizar, na recarga de fundo e na virada do dia.
         return customFrom...customTo
     }
 
     /// Periodos correntes reancoram sozinhos quando o dia (ou mes, ou ano) vira
     /// com o app aberto: sem isto, "Hoje" continuaria exibindo ontem ate a
     /// proxima recarga manual. Janelas moveis seguem deslizando so no refresh.
-    func slideCurrentPeriodIfNeeded(now: Date = Date(), calendar: Calendar = .current) {
+    public func slideCurrentPeriodIfNeeded(now: Date = Date(), calendar: Calendar = .current) {
         guard let anchor = preset.currentStart(now, calendar: calendar),
               customFrom != anchor
         else { return }

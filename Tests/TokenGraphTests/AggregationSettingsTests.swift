@@ -191,11 +191,10 @@ extension AggregationTests {
     }
 
     @Test func failedLoaderEventsAreKeptFromPreviousCache() {
-        let previous = [TokenEvent(date: Date(), tool: .cursor, input: 8, output: 1, total: 9)]
-        let loaded = [TokenEvent(date: Date(), tool: .codex, input: 2, output: 0, total: 2)]
-        let merged = UsageCache.mergePreservingFailedTools(loaded: loaded, previous: previous, failed: [.cursor])
-        #expect(merged.contains { $0.tool == .cursor && $0.total == 9 })
-        #expect(merged.contains { $0.tool == .codex && $0.total == 2 })
+        // A preservacao real acontece no RefreshState (por ferramenta); aqui o que
+        // se trava e a regra do cache: snapshot com falha nao e reutilizado e o
+        // carimbo incompleto tambem nao.
+        let merged = [TokenEvent(date: Date(), tool: .cursor, input: 8, output: 1, total: 9)]
         let stamps = ["a": FileStamp(path: "a", size: 1, mtime: 1)]
         let incomplete = UsageSnapshot(savedAt: Date(), stamps: stamps, events: merged, failedTools: ["cursor"])
         let complete = UsageSnapshot(

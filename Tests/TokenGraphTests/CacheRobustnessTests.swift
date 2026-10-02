@@ -12,15 +12,21 @@ struct CacheRobustnessTests {
         #expect(!store.persistsUserData)
 
         let cache = AppPaths.cacheFile
+        // O cache de skills mora fora do AppPaths; o guarda agora cobre os dois.
+        let skills = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".tokengraph/skill-usage-cache.json")
         let before = try? FileManager.default.attributesOfItem(atPath: cache.path)[.modificationDate] as? Date
-        store.refreshIO.stamps = { _ in [:] }
+        let skillsBefore = try? FileManager.default.attributesOfItem(atPath: skills.path)[.modificationDate] as? Date
+        store.refreshIO.stamps = { _ in .empty }
         store.refreshIO.size = { 0 }
         store.refreshIO.load = { tool, _, _, _, _ in
             UsageLoadResult(events: [], status: ToolStatus(tool: tool, available: false, eventCount: 0))
         }
         await store.refreshFromDisk(force: true)
         let after = try? FileManager.default.attributesOfItem(atPath: cache.path)[.modificationDate] as? Date
+        let skillsAfter = try? FileManager.default.attributesOfItem(atPath: skills.path)[.modificationDate] as? Date
         #expect(before == after, "Teste escreveu no cache real do usuario")
+        #expect(skillsBefore == skillsAfter, "Teste escreveu no cache de skills do usuario")
     }
 
     @Test @MainActor func cacheComStatusRepetidoEhSanitizadoERelido() async {
@@ -32,7 +38,7 @@ struct CacheRobustnessTests {
         let store = UsageStore(settings: AppSettings(), installedTools: [])
         let flag = Flag()
         store.refreshIO.loadCache = { snapshot }
-        store.refreshIO.stamps = { _ in [:] }
+        store.refreshIO.stamps = { _ in .empty }
         store.refreshIO.size = { 0 }
         store.refreshIO.save = { _ in }
         store.refreshIO.load = { tool, _, _, force, _ in

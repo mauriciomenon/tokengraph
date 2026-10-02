@@ -9,7 +9,7 @@ struct ScanToolsTests {
         let store = UsageStore(settings: AppSettings(), installedTools: [])
         var injected = UsageRefreshIO()
         injected.loadCache = { nil }
-        injected.stamps = { _ in [:] }
+        injected.stamps = { _ in .empty }
         injected.save = { _ in }
         injected.size = { 0 }
         injected.load = { tool, _, _, _, _ in

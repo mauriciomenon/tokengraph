@@ -31,6 +31,16 @@ public final class UsageStore {
     /// O export precisa dos dados prontos: o ImageRenderer nao espera a tarefa
     /// assincrona da view, e a lista saia vazia no PNG.
     public private(set) var skillEvents: [SkillEvent]?
+
+    /// Cache das estatisticas de skill por (kind, periodo). Invalidado quando os
+    /// eventos chegam e nas trocas de periodo/ferramenta (clearAggregationCaches).
+    var skillStatsCache: [String: [SkillUsageLoader.SkillStat]] = [:]
+
+    /// Pedido de recarga forcada que chegou com uma recarga em andamento.
+    var pendingForcedRefresh = false
+    /// Carga de skills em voo: chamadas concorrentes esperam a MESMA carga, em
+    /// vez de abrir os bancos de novo (tres paineis de skill abrem juntos).
+    var skillLoadTask: Task<[SkillEvent], Never>?
     /// Carga injetada (testes): o padrao le o banco do zcode e o cache de
     /// disco do usuario, que teste nenhum deve tocar.
     var skillEventsLoader: (@Sendable () async -> [SkillEvent])?
@@ -141,10 +151,14 @@ public final class UsageStore {
         restorePersistedPeriod()
         updateCustomRoots()
         if !persistSettings {
-            // Modo injetado (testes): nao escrever nem ler o cache real do
-            // usuario. Sem isto, um teste pode corromper o cache da maquina.
+            // Modo injetado (testes): nao escrever nem ler NADA do usuario.
+            // Sem isto um teste corrompe o cache real (ja aconteceu) e ainda
+            // varre os bancos de todas as ferramentas para contar skills.
             refreshIO.save = { _ in }
             refreshIO.loadCache = { nil }
+            detectionScan = { [] }
+            unsupportedScan = { [] }
+            skillEventsLoader = { [] }
         }
     }
 
@@ -343,16 +357,27 @@ extension UsageStore {
     @discardableResult
     public func ensureSkillEvents(force: Bool = false) async -> [SkillEvent] {
         if !force, let skillEvents { return skillEvents }
+        // Coalescencia: quem chega durante uma carga espera a mesma Task. Sem
+        // isto, abrir tres paineis de skill disparava tres leituras completas dos
+        // bancos (com copia de snapshot) e tres gravacoes concorrentes do cache.
+        if let emAndamento = skillLoadTask {
+            let atual = await emAndamento.value
+            // Nao-forcado: a carga em voo serve. Forcado (fim de recarga): espera
+            // ela terminar e refaz, senao a recarga mostraria o estado anterior.
+            if !force { return atual }
+        }
         let loader = skillEventsLoader
-        let loaded: [SkillEvent]
-        if let loader {
-            loaded = await loader()
-        } else {
-            loaded = await Task.detached(priority: .utility) {
+        let task = Task { () -> [SkillEvent] in
+            if let loader { return await loader() }
+            return await Task.detached(priority: .utility) {
                 (try? SkillUsageLoader.load()) ?? []
             }.value
         }
+        skillLoadTask = task
+        let loaded = await task.value
+        skillLoadTask = nil
         skillEvents = loaded
+        skillStatsCache.removeAll()
         return loaded
     }
 

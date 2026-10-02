@@ -22,7 +22,7 @@ struct SidebarToolsSection: View {
         ))
         // Linha com 2 faixas (era 3): 6 cabem onde cabiam 4, sem mudar fontes.
         let tools = expansion == .compact
-            ? Array(sidebar.prefix(min(store.settings.toolVisibleCount, sidebar.count))) : sidebar
+            ? Array(sidebar.prefix(VisibleLimits.tools(store.settings))) : sidebar
         let counts = store.statuses.reduce(into: [ToolID: Int]()) { $0[$1.tool] = max($1.eventCount, $0[$1.tool] ?? 0) }
         Section("Ferramentas neste Mac") {
             Picker("Ordenar", selection: Binding(
@@ -109,7 +109,7 @@ struct SidebarModelsSection: View {
         // series em qualquer painel.
         let hexByModel = store.canonicalModelHexes()
         let rows = expansion == .compact
-            ? Array(models.prefix(min(store.settings.modelVisibleCount, models.count))) : models
+            ? Array(models.prefix(max(0, VisibleLimits.modelBars(store.settings)))) : models
         Section("Modelos") {
             Picker("Ordenar", selection: Binding(
                 get: { store.settings.modelSort },
@@ -188,6 +188,9 @@ private struct SidebarListFooter: View {
     @Binding var visibleCount: Int
     let total: Int
     let moreHelp: String
+    /// Mesmo teto dos graficos: o rodape nao pode oferecer um numero que o
+    /// painel nao vai desenhar.
+    var maximum: Int = VisibleLimits.maximum
 
     var body: some View {
         HStack {
@@ -213,15 +216,15 @@ private struct SidebarListFooter: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Picker("Exibir", selection: Binding(
-                    get: { min(visibleCount, total) },
+                    get: { min(max(visibleCount, 0), min(total, maximum)) },
                     set: { visibleCount = $0; expansion = .compact }
                 )) {
-                    ForEach(0...max(total, 0), id: \.self) { Text("\($0)").tag($0) }
+                    ForEach(0...max(min(total, maximum), 0), id: \.self) { Text("\($0)").tag($0) }
                 }
                 .labelsHidden()
                 .frame(width: 56)
             }
-            .help("Quantidade de linhas exibidas, de 0 ao total")
+            .help("Quantidade de linhas exibidas, de 0 a \(min(total, maximum))")
         }
     }
 }

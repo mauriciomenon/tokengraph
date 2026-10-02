@@ -272,5 +272,51 @@ extension PersistenceTests {
             #expect(UsageCache.load(sources: [binary]) == nil)
         }
     }
-}
 
+    /// settings.json invalido nao pode virar reset silencioso: o codigo REAL de
+    /// carga copia o arquivo para `settings.corrupt-<carimbo>.json` antes de
+    /// seguir com os padroes.
+    @Test func settingsCorrompidoEhPreservadoAntesDoResetPadrao() throws {
+        let pasta = FileManager.default.temporaryDirectory
+            .appendingPathComponent("tg-settings-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: pasta, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: pasta) }
+        let arquivo = pasta.appendingPathComponent("settings.json")
+        // JSON ESTRUTURALMENTE invalido (o caso que gera copia de seguranca); um
+        // enum desconhecido nao invalida mais o arquivo inteiro (o decode ficou
+        // tolerante campo a campo, coberto em outro teste).
+        let invalido = Data("{ isto nao e json".utf8)
+        try invalido.write(to: arquivo)
+
+        let settings = SettingsStore.load(from: arquivo)
+        // Voltou aos padroes...
+        #expect(settings.theme == AppSettings().theme)
+        // ...e o arquivo invalido foi guardado com carimbo, sem sobrescrever.
+        let copias = try FileManager.default.contentsOfDirectory(atPath: pasta.path)
+            .filter { $0.hasPrefix("settings.corrupt-") }
+        #expect(copias.count == 1)
+        let copia = pasta.appendingPathComponent(try #require(copias.first))
+        #expect(try Data(contentsOf: copia) == invalido)
+    }
+
+    /// Enum desconhecido NAO pode derrubar o arquivo inteiro: o campo cai no
+    /// padrao e o resto das preferencias continua valendo.
+    @Test func valorDesconhecidoNaoResetaAsOutrasPreferencias() throws {
+        let pasta = FileManager.default.temporaryDirectory
+            .appendingPathComponent("tg-settings-tol-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: pasta, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: pasta) }
+        let arquivo = pasta.appendingPathComponent("settings.json")
+        let json = #"{"theme":"tema-que-nao-existe","toolVisibleCount":9,"modelBarLimit":7,"heatmapHoverTop":5}"#
+        try Data(json.utf8).write(to: arquivo)
+        let settings = SettingsStore.load(from: arquivo)
+        #expect(settings.theme == AppSettings().theme)
+        #expect(settings.toolVisibleCount == 9)
+        #expect(settings.modelBarLimit == 7)
+        #expect(settings.heatmapHoverTop == 5)
+        // Sem copia de corrupcao: o arquivo e valido, so tem valor fora do catalogo.
+        let copias = try FileManager.default.contentsOfDirectory(atPath: pasta.path)
+            .filter { $0.hasPrefix("settings.corrupt-") }
+        #expect(copias.isEmpty)
+    }
+}

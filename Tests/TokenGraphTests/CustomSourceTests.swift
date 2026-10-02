@@ -73,13 +73,13 @@ struct CustomSourceTests {
         io.customRoots = [.omp: [root]]
         io.stamps = { custom in
             box.stamps = custom
-            return [:]
+            return .empty
         }
         io.load = { tool, _, _, _, custom in
             box.loadByTool[tool] = custom
             return UsageLoadResult(events: [], status: ToolStatus(tool: tool, available: false, eventCount: 0))
         }
-        _ = UsageRefresh.run(previous: nil, stamps: try io.stamps(io.customRoots), force: false,
+        _ = UsageRefresh.run(previous: nil, stamps: try io.stamps(io.customRoots).stamps, force: false,
                              refreshRemote: false, io: io)
         #expect(box.stamps[.omp] == [root])
         #expect(box.loadByTool[.omp] == [root])

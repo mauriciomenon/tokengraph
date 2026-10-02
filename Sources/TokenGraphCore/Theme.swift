@@ -226,6 +226,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var toolSort: ToolSortMode
     public var customToolOrder: [String]
     public var modelBarLimit: Int
+    /// Itens de modelo e de ferramenta mostrados no mouse over do mapa de calor
+    /// (0 desliga). Default 3 para nao poluir a celula.
+    public var heatmapHoverTop: Int
     public var defaultColorMode: ColorMode
     public var defaultBestFit: Bool
     public var defaultChartKind: ChartKind
@@ -272,6 +275,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         toolSort: ToolSortMode = .usage,
         customToolOrder: [String] = ToolID.allCases.map(\.rawValue),
         modelBarLimit: Int = 12,
+        heatmapHoverTop: Int = 3,
         defaultColorMode: ColorMode = .brand,
         defaultBestFit: Bool = false,
         defaultChartKind: ChartKind = .line,
@@ -301,6 +305,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.toolSort = toolSort
         self.customToolOrder = customToolOrder.isEmpty ? ToolID.allCases.map(\.rawValue) : customToolOrder
         self.modelBarLimit = min(12, max(5, modelBarLimit))
+        self.heatmapHoverTop = min(8, max(0, heatmapHoverTop))
         self.defaultColorMode = defaultColorMode
         self.defaultBestFit = defaultBestFit
         self.defaultChartKind = defaultChartKind
@@ -332,8 +337,25 @@ public struct AppSettings: Codable, Equatable, Sendable {
     }
 
     public init(from decoder: Decoder) throws {
+        // Decode TOLERANTE dos campos de enum: `decodeIfPresent` so cobre chave
+        // ausente; com chave presente e valor desconhecido (tema removido, painel
+        // escrito por versao mais nova, config copiada entre maquinas) o decode
+        // lancava, o `try?` do SettingsStore engolia e TODO o arquivo voltava ao
+        // padrao: tema, colecoes, layout e periodo sem nenhum aviso.
+        func tolerante<T: RawRepresentable>(_ chave: CodingKeys, _ padrao: T) -> T
+        where T.RawValue == String {
+            guard let bruto = try? container.decodeIfPresent(String.self, forKey: chave),
+                  let valor = T(rawValue: bruto) else {
+                if let bruto = try? container.decodeIfPresent(String.self, forKey: chave) {
+                    AppLog.cache.notice(
+                        "preferencia \(chave.stringValue, privacy: .public) com valor desconhecido (\(bruto, privacy: .public)); usando o padrao")
+                }
+                return padrao
+            }
+            return valor
+        }
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        theme = try container.decodeIfPresent(AppTheme.self, forKey: .theme) ?? .system
+        theme = tolerante(.theme, .system)
         let decoded =
             try container.decodeIfPresent([ColorCollection].self, forKey: .collections) ?? [
                 ColorCollection.factoryDefaults()
@@ -341,7 +363,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         collections = decoded.isEmpty ? [ColorCollection.factoryDefaults()] : decoded
         activeCollectionID = try container.decodeIfPresent(UUID.self, forKey: .activeCollectionID) ?? collections[0].id
         showSidebarTools = try container.decodeIfPresent(Bool.self, forKey: .showSidebarTools) ?? true
-        toolSort = try container.decodeIfPresent(ToolSortMode.self, forKey: .toolSort) ?? .usage
+        toolSort = tolerante(.toolSort, .usage)
         // Personalizada saiu das opcoes de ordenacao: valor antigo persistido
         // cai no padrao em vez de sobrar um modo sem entrada no seletor.
         if toolSort == .custom {
@@ -351,18 +373,26 @@ public struct AppSettings: Codable, Equatable, Sendable {
             try container.decodeIfPresent([String].self, forKey: .customToolOrder) ?? ToolID.allCases.map(\.rawValue)
         let decodedLimit = try container.decodeIfPresent(Int.self, forKey: .modelBarLimit) ?? 12
         modelBarLimit = min(12, max(5, decodedLimit))
-        defaultColorMode = try container.decodeIfPresent(ColorMode.self, forKey: .defaultColorMode) ?? .brand
+        let decodedHover = try container.decodeIfPresent(Int.self, forKey: .heatmapHoverTop) ?? 3
+        heatmapHoverTop = min(8, max(0, decodedHover))
+        defaultColorMode = tolerante(.defaultColorMode, .brand)
         defaultBestFit = try container.decodeIfPresent(Bool.self, forKey: .defaultBestFit) ?? false
-        defaultChartKind = try container.decodeIfPresent(ChartKind.self, forKey: .defaultChartKind) ?? .line
+        defaultChartKind = tolerante(.defaultChartKind, .line)
         disabledTools = try container.decodeIfPresent([String].self, forKey: .disabledTools) ?? []
         enabledTools = try container.decodeIfPresent([String].self, forKey: .enabledTools) ?? []
         disabledModels = try container.decodeIfPresent([String].self, forKey: .disabledModels) ?? []
         // Renomeacao swe-2 -> swe-2 (kimi k3): chaves antigas migram.
         disabledModels = disabledModels.map { $0 == "swe-2" ? "swe-2 (kimi k3)" : $0 }
-        modelSort = try container.decodeIfPresent(ToolSortMode.self, forKey: .modelSort) ?? .usage
-        toolVisibleCount = try container.decodeIfPresent(Int.self, forKey: .toolVisibleCount) ?? 5
-        modelVisibleCount = try container.decodeIfPresent(Int.self, forKey: .modelVisibleCount) ?? 6
-        skillVisibleCount = try container.decodeIfPresent(Int.self, forKey: .skillVisibleCount) ?? 12
+        modelSort = tolerante(.modelSort, .usage)
+        let decodedTool = try container.decodeIfPresent(Int.self, forKey: .toolVisibleCount) ?? 5
+        // Mesmo clamp do init memberwise: arquivo editado a mao com numero
+        // negativo derrubava a sidebar em prefix(-1).
+        toolVisibleCount = min(50, max(0, decodedTool))
+        let decodedModel = try container.decodeIfPresent(Int.self, forKey: .modelVisibleCount) ?? 6
+        modelVisibleCount = min(50, max(0, decodedModel))
+        // Skills crescem pelo botao de exibir mais: aqui so o piso.
+        let decodedSkill = try container.decodeIfPresent(Int.self, forKey: .skillVisibleCount) ?? 12
+        skillVisibleCount = max(0, decodedSkill)
         let decodedAuto = try container.decodeIfPresent(Int.self, forKey: .autoRefreshMinutes)
         autoRefreshMinutes = decodedAuto.flatMap { $0 >= 10 ? $0 : nil }
         let decodedRows = try container.decodeIfPresent([ChartExportRow].self, forKey: .exportRows)

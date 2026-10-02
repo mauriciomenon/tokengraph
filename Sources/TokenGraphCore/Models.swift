@@ -221,9 +221,23 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(UUID.self, forKey: .id)
         title = try container.decode(String.self, forKey: .title)
-        kind = try container.decode(ChartKind.self, forKey: .kind)
-        tools = try container.decode(Set<ToolID>.self, forKey: .tools)
-        colorMode = try container.decode(ColorMode.self, forKey: .colorMode)
+        // Tolerante de proposito: um tipo de grafico aposentado (ou ferramenta
+        // renomeada) dentro do layout derrubava o decode do settings.json
+        // INTEIRO, e o app voltava ao padrao de fabrica sem aviso.
+        if let bruto = try container.decodeIfPresent(String.self, forKey: .kind),
+           let tipo = ChartKind(rawValue: bruto) {
+            kind = tipo
+        } else {
+            if let bruto = try container.decodeIfPresent(String.self, forKey: .kind) {
+                AppLog.cache.notice("tipo de painel desconhecido \(bruto, privacy: .public); usando Linha")
+            }
+            kind = .line
+        }
+        tools = Set(
+            (try container.decodeIfPresent([String].self, forKey: .tools) ?? [])
+                .compactMap { ToolID(rawValue: $0) })
+        colorMode = (try container.decodeIfPresent(String.self, forKey: .colorMode))
+            .flatMap { ColorMode(rawValue: $0) } ?? .brand
         usesCustomScale = try container.decodeIfPresent(Bool.self, forKey: .usesCustomScale) ?? false
         scalePreset = try container.decodeIfPresent(PeriodPreset.self, forKey: .scalePreset) ?? .last7d
         scaleFrom = try container.decodeIfPresent(Date.self, forKey: .scaleFrom)
@@ -235,7 +249,9 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         hideZeroTools = try container.decodeIfPresent(Bool.self, forKey: .hideZeroTools) ?? true
         isCollapsed = try container.decodeIfPresent(Bool.self, forKey: .isCollapsed) ?? false
         pinnedModels = try container.decodeIfPresent(Set<String>.self, forKey: .pinnedModels) ?? []
-        pinnedTools = try container.decodeIfPresent(Set<ToolID>.self, forKey: .pinnedTools) ?? []
+        pinnedTools = Set(
+            (try container.decodeIfPresent([String].self, forKey: .pinnedTools) ?? [])
+                .compactMap { ToolID(rawValue: $0) })
         bucketInterval = try container.decodeIfPresent(SampleInterval.self, forKey: .bucketInterval)
         if pinnedModels.remove("swe-2") != nil { pinnedModels.insert("swe-2 (kimi k3)") }
     }
@@ -330,7 +346,15 @@ extension ChartPanel {
         // real ficou com "np" e depois com "cil"); sigla curta ("API", "IA") e
         // nome valido e passa.
         let fragmento = cleaned.count < 5 && cleaned == cleaned.lowercased()
-        return cleaned.isEmpty || cleaned.count >= limit || fragmento
+        // Rabinho colado no nome do tipo ("Mapa de caloreixe" = "Mapa de calor" +
+        // "eixe"): acidente de digitacao/colagem no campo do titulo, mesma
+        // familia do "np" e do "cil". Volta ao nome do tipo. Nao pega sufixo
+        // deliberado, que comeca com espaco ("Mapa de calor 2") ou tem maiuscula.
+        let rabinho = String(cleaned.dropFirst(kind.title.count))
+        let colado = cleaned.hasPrefix(kind.title) && !rabinho.isEmpty
+            && rabinho.count <= 6 && rabinho.first != " "
+            && rabinho.allSatisfy { $0.isLowercase }
+        return cleaned.isEmpty || cleaned.count >= limit || fragmento || colado
             ? kind.title : cleaned
     }
 
@@ -432,20 +456,22 @@ public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStrin
             return calendar.date(byAdding: .hour, value: (horas / passo) * passo, to: inicio) ?? inicio
         case .days1:
             return calendar.startOfDay(for: date)
-        case .weeks1:
-            return calendar.dateInterval(of: .weekOfYear, for: date)?.start ?? calendar.startOfDay(for: date)
-        case .weeks2, .weeks4:
-            let semana = calendar.dateInterval(of: .weekOfYear, for: date)?.start
-                ?? calendar.startOfDay(for: date)
-            // Semanas contadas de uma segunda-feira fixa: o grupo e o mesmo em
-            // qualquer periodo mostrado, sem depender de onde a janela comeca.
-            guard let referencia = calendar.date(from: DateComponents(year: 1970, month: 1, day: 5)) else {
-                return semana
-            }
+        case .weeks1, .weeks2, .weeks4:
+            // Grade de semanas ancorada em SEGUNDA-feira, igual para 1, 2 e 4
+            // semanas e igual a grade do heatmap. O deslocamento sai do proprio
+            // dia (0 = segunda ... 6 = domingo) e nao do inicio de semana do
+            // calendario: era isso que jogava segunda a sabado para o grupo da
+            // semana ANTERIOR (o piso nao era idempotente).
+            let dia = calendar.startOfDay(for: date)
+            let deslocamento = (calendar.component(.weekday, from: dia) + 5) % 7
+            let segunda = calendar.date(byAdding: .day, value: -deslocamento, to: dia) ?? dia
             let passo = max(1, seconds / (7 * 86_400))
-            let indice = Int(semana.timeIntervalSince(referencia) / (7 * 86_400))
-            let inicio = (indice / passo) * passo
-            return calendar.date(byAdding: .day, value: inicio * 7, to: referencia) ?? semana
+            guard passo > 1,
+                  let referencia = calendar.date(from: DateComponents(year: 1970, month: 1, day: 5))
+            else { return segunda }
+            let semanas = Int((segunda.timeIntervalSince(referencia) / (7 * 86_400)).rounded())
+            let inicio = (semanas / passo) * passo
+            return calendar.date(byAdding: .day, value: inicio * 7, to: referencia) ?? segunda
         }
     }
 

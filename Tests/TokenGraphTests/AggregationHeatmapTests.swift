@@ -34,6 +34,32 @@ extension AggregationTests {
 }
 
 extension AggregationTests {
+    /// Periodo longo usa grade de DIAS (7 linhas). O bloco precisa ser de um
+    /// dia: com `automatic` (que vira semana acima de 120 dias) o heatmap
+    /// colapsava tudo numa linha so.
+    @Test func heatmapDePeriodoLongoMantemGradeDiaria() throws {
+        let calendar = calendarioUTC
+        let inicio = try #require(calendar.date(from: DateComponents(year: 2026, month: 1, day: 5)))
+        let range = inicio...inicio.addingTimeInterval(200 * 86400)
+        // Um evento em cada um de 20 dias espalhados pelo periodo.
+        var events: [TokenEvent] = []
+        for dia in stride(from: 0, to: 200, by: 10) {
+            events.append(TokenEvent(
+                date: inicio.addingTimeInterval(Double(dia) * 86400 + 3600),
+                tool: .codex, input: 10, output: 2, total: 12))
+        }
+        let grade = Aggregation.heatmapCells(
+            events: events, range: range, tools: [.codex], calendar: calendar)
+        let comUso = grade.cells.filter { $0.tokens > 0 }
+        #expect(comUso.count == 20)
+        // Cada dia com uso cai numa celula unica e em LINHAS diferentes (nao
+        // colapsadas no mesmo dia do inicio da semana).
+        #expect(Set(comUso.map(\.date)).count == 20)
+        #expect(Set(comUso.map(\.rowIndex)).count > 1)
+        // O pico e do dia, nao da semana: 12 tokens por evento.
+        #expect(grade.max == 12)
+    }
+
     @Test func heatmapCellsStretchHorizontallyUpToALimit() {
         let wide = HeatmapLayout.cell(availableWidth: 1800, availableHeight: 320, columns: 53, rows: 7)
         // Retangulo: mais larga que alta, com a altura de sempre.

@@ -11,7 +11,11 @@ extension Aggregation {
         if granularity(for: range) == .hour {
             return hourlyHeatmap(events: events, range: range, tools: tools, calendar: calendar, maxColumns: maxColumns)
         }
-        let combined = combinedBuckets(from: buckets(events: events, range: range, tools: tools, calendar: calendar))
+        // A grade daqui e de DIAS (7 linhas): o bloco tem de ser um dia. Sem
+        // intervalo, `automatic` cai em semana acima de 120 dias e a grade
+        // inteira colapsa numa linha so.
+        let combined = combinedBuckets(from: buckets(
+            events: events, range: range, tools: tools, calendar: calendar, interval: .days1))
         // Dois buckets podem cair no mesmo dia civil (transicao de horario de
         // verao); somar em vez de supor chave unica evita derrubar o app.
         let byDate = combined.reduce(into: [Date: Int]()) { totals, bucket in
@@ -24,11 +28,14 @@ extension Aggregation {
         let weekday = calendar.component(.weekday, from: startDay)
         let mondayOffset = (weekday + 5) % 7
         let gridStart = calendar.date(byAdding: .day, value: -mondayOffset, to: startDay) ?? startDay
+        // Vai ate o DOMINGO da ultima semana: sem isso a coluna final saia
+        // incompleta e a grade ficava assimetrica em relacao a coluna de rotulos.
+        let ultimoDia = calendar.date(byAdding: .day, value: 6 - ((calendar.component(.weekday, from: endDay) + 5) % 7), to: endDay) ?? endDay
         var cells: [HeatmapCell] = []
         var maxTokens = 0
         var cursor = gridStart
         var column = 0
-        while cursor <= endDay {
+        while cursor <= ultimoDia {
             let row = (calendar.component(.weekday, from: cursor) + 5) % 7
             if row == 0 && cursor != gridStart {
                 column += 1

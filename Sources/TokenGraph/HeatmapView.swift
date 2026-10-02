@@ -15,6 +15,9 @@ struct HeatmapView: View {
     var isExport = false
     @Environment(\.colorScheme) private var colorScheme
     @State private var width: CGFloat = 900
+    /// Celula sob o mouse: o cartao mostra os modelos e as ferramentas do dia,
+    /// no limite configurado em Settings (0 desliga).
+    @State private var hoveredCell: HeatmapCell?
 
     var body: some View {
         let labelWidth = CGFloat(HeatmapLayout.labelWidth)
@@ -119,6 +122,12 @@ struct HeatmapView: View {
                         // e que diz se houve uso e quanto — dia sem uso fica so
                         // com a borda.
                         let shape = Path(roundedRect: rect, cornerRadius: 2)
+                        if item.tokens < 0 {
+                            // Fora do periodo (preenchimento das pontas): tom leve,
+                            // para nao parecer dia do periodo sem consumo (que
+                            // fica so com a borda).
+                            context.fill(shape, with: .color(empty.opacity(0.35)))
+                        }
                         if item.tokens > 0 {
                             context.fill(
                                 shape,
@@ -132,6 +141,28 @@ struct HeatmapView: View {
                     }
                 }
                 .frame(width: gridWidth, height: canvasHeight)
+                .overlay(alignment: .topLeading) {
+                    if let celula = hoveredCell, settings.heatmapHoverTop > 0 {
+                        heatmapHoverCard(celula, cellWidth: cellWidth, cellHeight: cellHeight, maxColumns: maxColumns)
+                            .offset(
+                                x: min(
+                                    CGFloat(celula.weekIndex) * (cellWidth + gap),
+                                    max(0, gridWidth - 260)),
+                                y: CGFloat(celula.rowIndex) * (cellHeight + gap) + cellHeight + 6)
+                    }
+                }
+                .onChange(of: range) { _, _ in
+            // Celula sob o ponteiro deixa de existir quando a grade muda.
+            hoveredCell = nil
+        }
+        .onContinuousHover { fase in
+                    switch fase {
+                    case .active(let ponto):
+                        hoveredCell = heatmapCell(at: ponto, grid: grid, cellWidth: cellWidth, cellHeight: cellHeight, gap: gap)
+                    case .ended:
+                        hoveredCell = nil
+                    }
+                }
             }
         }
         VStack(alignment: .leading, spacing: 12) {
@@ -232,6 +263,92 @@ struct HeatmapView: View {
         .padding(EdgeInsets(top: 20, leading: 8, bottom: 8, trailing: 8))
     }
 
+    /// Celula sob o ponteiro: a grade e desenhada em Canvas a partir da origem,
+    /// entao a coluna e a linha saem da mesma conta do desenho.
+    private func heatmapCell(
+        at ponto: CGPoint, grid: HeatmapResult, cellWidth: CGFloat, cellHeight: CGFloat, gap: CGFloat
+    ) -> HeatmapCell? {
+        guard ponto.x >= 0, ponto.y >= 0 else { return nil }
+        let coluna = Int(ponto.x / (cellWidth + gap))
+        let linha = Int(ponto.y / (cellHeight + gap))
+        return grid.cells.first {
+            $0.weekIndex == coluna && $0.rowIndex == linha && $0.tokens >= 0
+        }
+    }
+
+    /// Cartao do mouse over: dia, modelos e ferramentas mais usados naquele dia,
+    /// no limite de Settings. Mesmas cores e mesmo padrao do resto do app
+    /// (bolinha na cor da serie, nome no texto do tema).
+    private func heatmapHoverCard(
+        _ celula: HeatmapCell, cellWidth: CGFloat, cellHeight: CGFloat, maxColumns: Int
+    ) -> some View {
+        // Grade HORARIA: o cartao vale pela faixa da celula (hora x coluna), nao
+        // pelo dia civil inteiro. Sem isto o mouse over sobre as 08h-16h mostrava
+        // os modelos do dia todo e o titulo vinha sem hora.
+        let calendario = Calendar.current
+        let horaria = Aggregation.granularity(for: range) == .hour
+        let dia = calendario.startOfDay(for: celula.date)
+        let inicio: Date
+        let faixa: ClosedRange<Date>
+        let intervaloCelula: SampleInterval
+        if horaria {
+            let linhaHoras = Aggregation.heatmapRowHours(for: range, calendar: calendario)
+            let colunaHoras = Aggregation.heatmapColumnHours(
+                for: range, maxColumns: maxColumns, calendar: calendario)
+            inicio = dia.addingTimeInterval(Double(celula.rowIndex * linhaHoras) * 3600)
+            faixa = inicio...inicio.addingTimeInterval(Double(colunaHoras) * 3600 - 1)
+            intervaloCelula = colunaHoras <= 1 ? .hours1 : (colunaHoras <= 6 ? .hours6 : .hours12)
+        } else {
+            inicio = dia
+            faixa = dia...dia.addingTimeInterval(86_400 - 1)
+            intervaloCelula = .days1
+        }
+        let limite = max(1, min(settings.heatmapHoverTop, 8))
+        let modelos = store.modelBars(range: faixa, tools: tools, limit: limite)
+        let porFerramenta = store.totalsByTool(range: faixa)
+            .filter { tools.contains($0.key) && ($0.value.total > 0) }
+            .sorted { $0.value.total > $1.value.total }
+            .prefix(limite)
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(Aggregation.hoverLabel(inicio, range: range, interval: intervaloCelula))
+                .font(.system(size: 11, weight: .semibold))
+            if modelos.isEmpty && porFerramenta.isEmpty {
+                Text("Sem uso neste dia").font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+            if !modelos.isEmpty {
+                Text("Modelos").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+                ForEach(modelos, id: \.name) { modelo in
+                    HStack(spacing: 6) {
+                        SeriesDot(color: Color(hex: store.canonicalModelHexes()[modelo.name] ?? Palette.fallbackModelHex))
+                        Text(modelo.name).font(.system(size: 11))
+                            .foregroundStyle(settings.theme.text)
+                            .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                        Spacer(minLength: 8)
+                        Text(compact(modelo.tokens)).font(.system(size: 11))
+                    }
+                }
+            }
+            if !porFerramenta.isEmpty {
+                Text("Ferramentas").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+                ForEach(Array(porFerramenta), id: \.key) { item in
+                    HStack(spacing: 6) {
+                        SeriesDot(color: Palette.seriesColor(
+                            for: item.key, index: 0, mode: colorMode, settings: settings, scheme: colorScheme))
+                        Text(item.key.title).font(.system(size: 11))
+                            .foregroundStyle(settings.theme.text)
+                            .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                        Spacer(minLength: 8)
+                        Text(compact(item.value.total)).font(.system(size: 11))
+                    }
+                }
+            }
+        }
+        .padding(8)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(settings.theme.cardBorder, lineWidth: 0.5))
+        .shadow(radius: 2)
+    }
+
     private func heatmapModelsColumn(_ title: String, _ models: [ModelStat]) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
@@ -305,42 +422,4 @@ extension HeatmapView {
     /// Degraus da escala visiveis sobre o fundo do tema: cada tom e afastado do
     /// fundo ate a diferenca minima de luminosidade, preservando o matiz.
 extension HeatmapView {
-    static func visibleSteps(_ steps: [Color], background: Color, scheme: ColorScheme) -> [Color] {
-        guard let base = NSColor(background).usingColorSpace(.sRGB) else { return steps }
-        func luminance(_ color: NSColor) -> Double {
-            func channel(_ value: Double) -> Double {
-                value <= 0.03928 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
-            }
-            return 0.2126 * channel(color.redComponent) + 0.7152 * channel(color.greenComponent)
-                + 0.0722 * channel(color.blueComponent)
-        }
-        let fundo = luminance(base)
-        return steps.map { step in
-            guard let rgb = NSColor(step).usingColorSpace(.sRGB) else { return step }
-            var red = rgb.redComponent
-            var green = rgb.greenComponent
-            var blue = rgb.blueComponent
-            var passos = 0
-            let cresce = scheme == .dark
-            func atual() -> Double {
-                luminance(NSColor(srgbRed: red, green: green, blue: blue, alpha: 1))
-            }
-            while passos < 14 {
-                let delta = atual() - fundo
-                if cresce ? delta >= 0.055 : delta <= -0.055 { break }
-                let fator = 0.12
-                if cresce {
-                    red += (1 - red) * fator
-                    green += (1 - green) * fator
-                    blue += (1 - blue) * fator
-                } else {
-                    red *= (1 - fator)
-                    green *= (1 - fator)
-                    blue *= (1 - fator)
-                }
-                passos += 1
-            }
-            return Color(.sRGB, red: red, green: green, blue: blue, opacity: 1)
-        }
-    }
 }

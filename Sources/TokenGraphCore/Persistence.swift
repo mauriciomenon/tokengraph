@@ -1,24 +1,38 @@
 import Foundation
 
 enum AppPaths {
-    static var support: URL {
-        let neu = FileManager.default.homeDirectoryForCurrentUser
+    /// Migracao roda UMA vez por processo. `support`/`portable` sao avaliados de
+    /// varios lugares, inclusive de `Task.detached`, e no primeiro acesso depois
+    /// da renomeacao duas avaliacoes concorrentes mexiam nos mesmos arquivos.
+    private static let migrateSupportOnce: Void = migrate(
+        from: FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/TokenGrafos"),
+        to: supportDirectory
+    )
+    private static let migratePortableOnce: Void = migrate(
+        from: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".tokengrafos"),
+        to: portableDirectory
+    )
+
+    private static var supportDirectory: URL {
+        FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/TokenGraph")
-        migrate(
-            from: FileManager.default.homeDirectoryForCurrentUser
-                .appendingPathComponent("Library/Application Support/TokenGrafos"),
-            to: neu
-        )
+    }
+
+    private static var portableDirectory: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".tokengraph")
+    }
+
+    static var support: URL {
+        _ = migrateSupportOnce
+        let neu = supportDirectory
         try? FileManager.default.createDirectory(at: neu, withIntermediateDirectories: true)
         return neu
     }
 
     static var portable: URL {
-        let neu = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".tokengraph")
-        migrate(
-            from: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".tokengrafos"),
-            to: neu
-        )
+        _ = migratePortableOnce
+        let neu = portableDirectory
         try? FileManager.default.createDirectory(at: neu, withIntermediateDirectories: true)
         return neu
     }
@@ -53,11 +67,25 @@ enum AppPaths {
 
 public enum SettingsStore {
     public static func load() -> AppSettings {
-        if let data = try? Data(contentsOf: AppPaths.settingsFile),
-           let settings = try? JSONDecoder().decode(AppSettings.self, from: data) {
-            return settings
+        load(from: AppPaths.settingsFile)
+    }
+
+    /// Caminho testavel: mesma decodificacao e mesma copia de seguranca.
+    static func load(from url: URL) -> AppSettings {
+        guard let data = try? Data(contentsOf: url) else { return AppSettings() }
+        do {
+            return try JSONDecoder().decode(AppSettings.self, from: data)
+        } catch {
+            // Arquivo invalido NAO pode virar reset silencioso: guarda uma copia
+            // com carimbo antes de o app regravar por cima com os padroes.
+            let carimbo = Int(Date().timeIntervalSince1970)
+            let copia = url.deletingLastPathComponent()
+                .appendingPathComponent("settings.corrupt-\(carimbo).json")
+            try? FileManager.default.copyItem(at: url, to: copia)
+            AppLog.cache.error(
+                "settings.json invalido (\(error.localizedDescription, privacy: .public)); copia em \(copia.lastPathComponent, privacy: .public)")
+            return AppSettings()
         }
-        return AppSettings()
     }
 
     public static func save(_ settings: AppSettings, to destination: URL? = nil) throws {
@@ -111,13 +139,20 @@ struct UsageSnapshot: Codable, Sendable {
 
 enum UsageCache {
     static func load(sources: [URL]? = nil) -> UsageSnapshot? {
+        var eleito: UsageSnapshot?
         for url in sources ?? AppPaths.cacheSources {
             do {
                 let data = try Data(contentsOf: url)
                 let snapshot = try data.starts(with: Data("bplist00".utf8))
                     ? PropertyListDecoder().decode(UsageSnapshot.self, from: data)
                     : JSONDecoder().decode(UsageSnapshot.self, from: data)
-                if (4...UsageSnapshot.currentVersion).contains(snapshot.version) { return snapshot }
+                if (4...UsageSnapshot.currentVersion).contains(snapshot.version) {
+                    // Duas copias do cache (suporte e portatil): vale a MAIS NOVA,
+                    // nao a primeira que decodifica. Antes uma copia principal
+                    // velha vencia a portatil fresca e o app varria tudo de novo.
+                    if eleito == nil || snapshot.savedAt > eleito!.savedAt { eleito = snapshot }
+                    continue
+                }
                 AppLog.cache.notice("versao de cache nao suportada em \(url.path, privacy: .public): \(snapshot.version, privacy: .public)")
             } catch CocoaError.fileReadNoSuchFile {
                 continue
@@ -125,21 +160,18 @@ enum UsageCache {
                 AppLog.cache.error("falha ao ler cache em \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
             }
         }
-        return nil
+        return eleito
     }
 
-    static func mergePreservingFailedTools(
-        loaded: [TokenEvent],
-        previous: [TokenEvent]?,
-        failed: Set<ToolID>
-    ) -> [TokenEvent] {
-        guard let previous, !failed.isEmpty else { return loaded }
-        return loaded + previous.filter { failed.contains($0.tool) }
-    }
-
-    static func canReuse(_ snapshot: UsageSnapshot, stamps: [String: FileStamp], now: Date = Date()) -> Bool {
+    /// `requiresFreshCursor` falso (recarga de fundo, que nao busca o export do
+    /// Cursor) aceita o cache do Cursor vencido: o TTL de 300 s dele sempre vence
+    /// o piso de 10 min do timer, e sem isso a recarga leve nunca era leve.
+    static func canReuse(
+        _ snapshot: UsageSnapshot, stamps: [String: FileStamp], now: Date = Date(),
+        requiresFreshCursor: Bool = true
+    ) -> Bool {
         snapshot.version == UsageSnapshot.currentVersion && snapshot.failedTools.isEmpty && snapshot.stamps == stamps
-            && cursorIsFresh(snapshot, now: now)
+            && (!requiresFreshCursor || cursorIsFresh(snapshot, now: now))
     }
 
     static func cursorIsFresh(_ snapshot: UsageSnapshot, now: Date) -> Bool {
@@ -179,10 +211,13 @@ enum UsageCache {
     }
 
     static func sizeOnDisk() -> Int64 {
-        AppPaths.cacheSources.reduce(0) { sum, url in
-            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
-            return sum + Int64(size)
-        }
+        // Uma copia so: o cache vive em dois arquivos identicos (suporte e
+        // portatil) e os `usage-cache.json` legados nunca mais sao escritos.
+        // Somar tudo inflava o indicador para cerca do dobro.
+        [AppPaths.cacheFile, AppPaths.portableCache]
+            .compactMap { (try? $0.resourceValues(forKeys: [.fileSizeKey]))?.fileSize }
+            .map(Int64.init)
+            .max() ?? 0
     }
 
     static func stamp(for url: URL) -> FileStamp? {
@@ -202,6 +237,39 @@ enum UsageCache {
             walSize: walValues?.fileSize.map(Int64.init),
             walMtime: walValues?.contentModificationDate?.timeIntervalSince1970
         )
+    }
+
+    /// Resultado do passe de stamps: o que foi lido e quais ferramentas
+    /// falharam. Falha de uma origem (pasta ilegivel, volume sumindo) e
+    /// registrada por FERRAMENTA para a recarga preservar os eventos dela, em
+    /// vez de derrubar o snapshot inteiro.
+    struct StampScan: Sendable {
+        var stamps: [String: FileStamp]
+        var failedTools: Set<ToolID>
+
+        static let empty = StampScan(stamps: [:], failedTools: [])
+    }
+
+    /// Passe tolerante: cada ferramenta e enumerada e carimbada dentro do
+    /// proprio try; quem falha entra em `failedTools` e as demais seguem.
+    static func scanStamps(
+        roots: (ToolID) -> [URL],
+        readStamp: (URL) throws -> FileStamp = { try checkedStamp(for: $0) }
+    ) -> StampScan {
+        var stamps: [String: FileStamp] = [:]
+        var failed: Set<ToolID> = []
+        for tool in ToolID.allCases {
+            do {
+                let parciais = try currentStamps(
+                    roots: { $0 == tool ? roots(tool) : [] }, readStamp: readStamp)
+                stamps.merge(parciais) { atual, _ in atual }
+            } catch {
+                failed.insert(tool)
+                AppLog.cache.notice(
+                    "ferramenta \(tool.rawValue, privacy: .public) falhou no passe de stamps: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        return StampScan(stamps: stamps, failedTools: failed)
     }
 
     static func currentStamps(

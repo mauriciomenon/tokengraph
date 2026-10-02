@@ -18,6 +18,27 @@ extension UsageStore {
         disabledRawModelsCache = nil
         resolvedCache.removeAll()
         cumulativeCache.removeAll()
+        skillStatsCache.removeAll()
+    }
+
+    /// Estatisticas de skill do PERIODO do painel, memoizadas como as demais
+    /// agregacoes. A lista de eventos e carregada all-time (o cache de disco nao
+    /// tem recorte); o corte por periodo acontece aqui, senao o painel mostrava
+    /// o historico inteiro e ainda imprimia o periodo no rodape.
+    public func skillStats(
+        range: ClosedRange<Date>, kind: ChartKind
+    ) -> [SkillUsageLoader.SkillStat] {
+        let key = aggKey("skills", range, [], kind.rawValue)
+        if let cached = skillStatsCache[key] { return cached }
+        let events = (skillEvents ?? []).filter { range.contains($0.date) }
+        let value: [SkillUsageLoader.SkillStat]
+        switch kind {
+        case .skillByTool: value = SkillUsageLoader.statsByTool(events)
+        case .skillByModel: value = SkillUsageLoader.statsByModel(events)
+        default: value = SkillUsageLoader.statsBySkill(events)
+        }
+        skillStatsCache[key] = value
+        return value
     }
 
     private func aggKey(

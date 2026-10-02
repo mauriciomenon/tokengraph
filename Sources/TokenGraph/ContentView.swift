@@ -1,4 +1,5 @@
 import Charts
+import AppKit
 import SwiftUI
 import TokenGraphCore
 
@@ -129,7 +130,18 @@ public struct ContentView: View {
             if phase != .active {
                 store.flushPanelLayout()
                 store.flushSettings()
+            } else {
+                // "Hoje"/"Mes atual"/"Ano atual" reancoram ao voltar para o
+                // primeiro plano: o getter de periodo e puro, entao a virada do
+                // dia so entra aqui ou na proxima recarga.
+                store.slideCurrentPeriodIfNeeded()
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+            // Encerrar pelo menu (Cmd+Q) nao passa por scenePhase: grava o que
+            // estiver pendente do debounce antes do processo terminar.
+            store.flushPanelLayout()
+            store.flushSettings()
         }
         .sheet(isPresented: $store.showingAbout) {
             AboutView()

@@ -99,6 +99,29 @@ struct SourceSelectionTests {
         try body(source, healthy)
     }
 
+    /// Passe tolerante: a ferramenta com pasta ilegivel entra em `failedTools`
+    /// (a recarga preserva os eventos dela) e as outras continuam sendo lidas.
+    @Test(.enabled(if: geteuid() != 0, "Requer usuario sem privilegios de root."))
+    func passeDeStampsIsolaFalhaPorFerramenta() throws {
+        try withBlockedDirectory("sessions") { source, healthy in
+            let scan = UsageCache.scanStamps(roots: { tool in
+                switch tool {
+                case .agy: [source]
+                case .omp: [healthy]
+                default: []
+                }
+            })
+            #expect(scan.failedTools.contains(.agy))
+            #expect(!scan.failedTools.contains(.omp))
+            let caminhos = scan.stamps.keys.map {
+                URL(fileURLWithPath: $0).resolvingSymlinksInPath().path
+            }
+            let esperado = healthy.appendingPathComponent("session.jsonl")
+                .resolvingSymlinksInPath().path
+            #expect(caminhos.contains(esperado))
+        }
+    }
+
     @Test(.enabled(if: geteuid() != 0, "Requer usuario sem privilegios de root."),
           arguments: ["plugins", "node_modules"])
     func excludedUnreadableDirectoriesDoNotBlockHealthySources(directory: String) throws {
