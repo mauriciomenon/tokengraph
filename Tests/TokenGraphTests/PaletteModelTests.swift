@@ -172,11 +172,39 @@ extension PaletteModelTests {
                 minimum = min(minimum, rgbDistance(assigned[first], assigned[second]))
             }
         }
-        #expect(minimum >= 70)
+        // Com o limiar de colisao, pares separados por variante ficam a pelo
+        // menos o limiar de distancia.
+        #expect(minimum >= Palette.limiarColisaoHex)
         // Determinismo.
         #expect(assigned == Palette.distinctToolHexes(for: tools, settings: settings))
-        // A primeira continua com o hex configurado (sem vizinhos, sem motivo).
-        #expect(assigned.first == UInt32("3B6EA5", radix: 16))
+        // Ordem canonica: a MESMA ferramenta tem a MESMA cor em qualquer
+        // conjunto pedido (o defeito que o meio termo fecha).
+        #expect(
+            Palette.distinctToolHexes(for: [.codex], settings: settings).first
+                == assigned[0])
+        #expect(
+            Palette.distinctToolHexes(for: [.qwen, .codex, .grok], settings: settings)[1]
+                == assigned[0])
+    }
+
+    /// A condicao das listas grandes, avaliada antes de aplicar: ferramenta
+    /// tardia na ordem canonica com tom configurado UNICO nao recebe variante
+    /// so por estar no fim da fila — o hex configurado vence quando nao ha
+    /// colisao (distancia >= limiar de todas as ja atribuidas).
+    @Test func tomUnicoDeFerramentaTardiaMantemOHexConfigurado() {
+        var settings = AppSettings()
+        var collection = settings.activeCollection
+        collection.hexByTool[ToolID.zcode.rawValue] = "A17C4B"
+        settings.collections = [collection]
+        settings.activeCollectionID = collection.id
+        // zcode e tardio na ordem alfabetica; o pedido inclui muitas ferramentas.
+        let assigned = Palette.distinctToolHexes(
+            for: [.codex, .devin, .cursor, .claude, .mimo, .grok, .qwen, .zcode],
+            settings: settings)
+        let esperado = UInt32("A17C4B", radix: 16)
+        #expect(assigned.last == esperado, "tom unico tardio recebeu variante")
+        // E a cor e a mesma num pedido so dele.
+        #expect(Palette.distinctToolHexes(for: [.zcode], settings: settings).first == esperado)
     }
 }
 
@@ -217,15 +245,16 @@ extension PaletteModelTests {
         settings.collections = [collection]
         settings.activeCollectionID = collection.id
         let tools: [ToolID] = [.codex, .devin, .kimi, .omp, .openclaw, .kilocode, .cursor, .qwen]
-        for (indice, par) in zip(tools, Palette.distinctToolHexes(for: tools, settings: settings))
-            .enumerated()
-        where indice < Palette.safeHighlightCount {
+        // Com cor fixa por ferramenta, a proibicao de rosa e GLOBAL: a mesma
+        // ferramenta pode ser destaque num periodo e pouco usada noutro, entao
+        // o rosa nao pode depender da posicao de exibicao.
+        for par in zip(tools, Palette.distinctToolHexes(for: tools, settings: settings)) {
             #expect(
                 !Palette.isPinkHex(par.1),
-                "\(par.0.rawValue) saiu rosa em destaque (\(String(format: "%06X", par.1)))"
+                "\(par.0.rawValue) saiu rosa (\(String(format: "%06X", par.1)))"
             )
         }
-        // Ferramenta isolada (primeira posicao, destaque): rosa nao passa.
+        // Ferramenta isolada: rosa nao passa.
         let isolada = Palette.distinctToolHexes(for: [.kimi], settings: settings)
         #expect(isolada.first.map { !Palette.isPinkHex($0) } == true)
         #expect(Palette.dePinked(0xDB2777) != 0xDB2777)

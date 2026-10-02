@@ -92,6 +92,19 @@ struct GuardaDePoliticaTests {
         #expect(texto.contains("private func commitTitle()"))
     }
 
+    /// Falha se o desempate de cor voltar a rodar sobre o conjunto visivel do
+    /// painel (o mesmo tool mudava de cor entre superficies) ou se a variante
+    /// voltar a entrar sem colisao (listas grandes empurravam variantes em
+    /// ferramentas tardias com tom unico).
+    @Test func corDaFerramentaECanonicaComLimiarDeColisao() {
+        let palette = (try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraphCore/Palette.swift"),
+            encoding: .utf8)) ?? ""
+        #expect(palette.contains("canonicalToolHexes(settings:"), "desempate fora da ordem canonica")
+        #expect(palette.contains("nearestDistance(base, to: used) < limiarColisaoHex"), "variante sem limiar de colisao")
+        #expect(!palette.contains("let allowPink = position >="), "rosa posicional de volta nas ferramentas")
+    }
+
     /// Falha se o swatch "Cor por ferramenta" voltar a calcular a cor sobre
     /// OUTRA lista que nao a desenhada (ferramentas com dados em ordem
     /// alfabetica, modo brand, como na sidebar e nos graficos): a variante por

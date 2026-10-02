@@ -303,47 +303,60 @@ public enum Palette {
         return distinctToolHexes(for: tools, settings: settings).map { Color(hex: $0) }
     }
 
-    /// Hexes por ferramenta com separacao GLOBAL na ordem recebida. Prioriza
-    /// o hex configurado do usuario; quando nao abre espaco, varia
-    /// luminosidade do proprio tom e, como ultimo recurso, roda o matiz em
-    /// passos curtos — duas ferramentas com tons configurados parecidos
-    /// (codex/qwen) nao podem sair irmaas no mesmo grafico. A escolha
-    /// maximiza a distancia a TODAS as cores ja atribuidas, nao so aos tres
-    /// vizinhos anteriores.
+    /// Hexes por ferramenta com desempate deterministico GLOBAL: a atribuicao
+    /// roda sobre a ordem CANONICA de todas as ferramentas (alfabetica por
+    /// identificador), nunca sobre o conjunto visivel do painel. Assim o mesmo
+    /// tool tem a mesma cor em qualquer superficie (grafico com 3 ou 30 itens,
+    /// sidebar, swatch, menu), atendendo ao pedido de cores condizentes.
+    ///
+    /// Regra da variante: o hex configurado VENCE; a variante (luminosidade e,
+    /// como ultimo recurso, matiz) so entra quando o tom colide com uma cor ja
+    /// atribuida (distancia RGB abaixo do limiar). Era o problema das listas
+    /// grandes: maximizar distancia sempre empurrava variante em ferramentas
+    /// tardias cujo tom base ja era distinguivel.
     public static func distinctToolHexes(for tools: [ToolID], settings: AppSettings) -> [UInt32] {
+        let atribuido = canonicalToolHexes(settings: settings)
+        return tools.map { atribuido[$0] ?? configuredHex(for: $0, settings: settings) }
+    }
+
+    /// Limiar de colisao na distancia RGB: abaixo disso o tom configurado
+    /// enfrenta outro ja atribuido e a variante entra.
+    static let limiarColisaoHex: Double = 50
+
+    private static func canonicalToolHexes(settings: AppSettings) -> [ToolID: UInt32] {
         let variantFactors: [Double] = [0, 0.3, -0.3, 0.5, -0.5, 0.65, -0.65]
         let hueSteps: [Double] = [0, 22, -22, 44, -44, 66, -66]
-        var hexes: [UInt32] = []
+        var atribuido: [ToolID: UInt32] = [:]
         var used: [UInt32] = []
-        for (position, tool) in tools.enumerated() {
-            let allowPink = position >= safeHighlightCount
-            let base = allowPink
-                ? (settings.activeCollection.hexByTool[tool.rawValue].flatMap { UInt32($0, radix: 16) }
-                    ?? tool.defaultHex)
-                : configuredHex(for: tool, settings: settings)
-            var candidates: [UInt32] = []
-            for hueStep in hueSteps {
-                let hueBase = hueStep == 0 ? base : rotatedHue(base, degrees: hueStep)
-                for factor in variantFactors {
-                    let candidate = shadedVariant(hueBase, factor: factor)
-                    // Indigo rodado 66 graus cai exatamente no magenta: era
-                    // dai que saia o "codex rosa" nas barras por ferramenta.
-                    if !allowPink, isPinkHex(candidate) { continue }
-                    candidates.append(candidate)
+        for tool in ToolID.allCases.sorted(by: { $0.rawValue < $1.rawValue }) {
+            // Rosa banido GLOBAL: com cor fixa por ferramenta, a mesma
+            // ferramenta pode ser destaque num periodo e pouco usada noutro, e
+            // o rosa nao pode depender da posicao de exibicao.
+            let base = configuredHex(for: tool, settings: settings)
+            var candidate = base
+            if !used.isEmpty, nearestDistance(base, to: used) < limiarColisaoHex {
+                var candidates: [UInt32] = []
+                for hueStep in hueSteps {
+                    let hueBase = hueStep == 0 ? base : rotatedHue(base, degrees: hueStep)
+                    for factor in variantFactors {
+                        let variant = shadedVariant(hueBase, factor: factor)
+                        // Indigo rodado 66 graus cai exatamente no magenta: era
+                        // dai que saia o "codex rosa" nas barras por ferramenta.
+                        if isPinkHex(variant) { continue }
+                        candidates.append(variant)
+                    }
                 }
-            }
-            let candidate = used.isEmpty
-                ? base
-                : candidates
+                candidate = candidates
                     .drop { used.contains($0) }
                     .max { first, second in
                         nearestDistance(first, to: used) < nearestDistance(second, to: used)
                     } ?? base
-            let safe = allowPink ? candidate : dePinked(candidate)
-            hexes.append(safe)
+            }
+            let safe = dePinked(candidate)
+            atribuido[tool] = safe
             used.append(safe)
         }
-        return hexes
+        return atribuido
     }
 
     /// Rotaciona o matiz mantendo saturacao e luminancia (ultimo recurso de
