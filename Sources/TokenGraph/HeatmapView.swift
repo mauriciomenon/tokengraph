@@ -381,6 +381,10 @@ struct HeatmapView: View {
             }
         }
         .padding(8)
+        // Largura do CONTEUDO com folga de 8 pt (o padding), nunca a largura
+        // toda do painel: a overlay propoe a area inteira e o Spacer das linhas
+        // aceita, esticando o cartao de ponta a ponta.
+        .fixedSize(horizontal: true, vertical: false)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(settings.theme.cardBorder, lineWidth: 0.5))
         .shadow(radius: 2)

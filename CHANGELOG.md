@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.126.0] - 2026-10-02
+
+### Corrigido
+
+- Cartão de mouse over do mapa de calor esticava a largura TODA do painel: a overlay propõe a área inteira e o espaçador das linhas aceita, então o cartão ia de ponta a ponta com o valor jogado para a borda direita. Agora o cartão tem a largura do conteúdo (nomes e valores juntos) com a folga de 8 pt do padding.
+
 ## [0.125.0] - 2026-10-02
 
 ### Alterado
