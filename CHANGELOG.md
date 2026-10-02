@@ -3,6 +3,15 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.124.0] - 2026-10-02
+
+### Alterado
+
+- Cor por ferramenta FIXA em todas as superfícies: o desempate roda sobre a ordem canônica de todas as ferramentas, não sobre o conjunto visível do painel. O mesmo tool tem a mesma cor no gráfico com 3 ou 30 itens, na sidebar, no swatch do Settings e nos menus. O hex configurado continua vencendo; a variante só entra quando o tom colide com uma cor já atribuída (distância RGB abaixo de 50) — antes, listas grandes empurravam variante em ferramentas tardias com tom único.
+- Rosa banido globalmente das cores de ferramenta: com cor fixa, a mesma ferramenta pode ser destaque num período e pouco usada noutro, então o rosa não pode depender da posição de exibição. A regra posicional continua na paleta de modelos.
+- Barras agrupadas inteligentes em relação ao período: quando a largura estimada de cada barra fica abaixo de 4 pt (muitas ferramentas em período longo), o intervalo engrossa um passo (hora → 6 h → 12 h → dia → semana) e a legenda "Cada barra cobre X" acompanha.
+- Empilhados com respiro: a barra passa de 85% para 70% da faixa do bloco (piso de 3 pt), para os dias deixarem de colar.
+
 ## [0.123.0] - 2026-10-02
 
 ### Alterado
