@@ -23,7 +23,14 @@ struct SeriesChart: View {
             range: range, panel: panel,
             limit: VisibleLimits.tools(store.settings)
         ).sorted { $0.title < $1.title }
-        let intervalo = panel.bucketInterval ?? SampleInterval.automatic(for: range)
+        // Barras agrupadas inteligentes: com muitas ferramentas em periodo
+        // longo, o intervalo engrossa um passo ate a barra nao virar fio de
+        // cabelo. A legenda "Cada barra cobre X" segue o intervalo final.
+        let intervalo = SampleInterval.legivelParaBarras(
+            escolhido: panel.bucketInterval ?? SampleInterval.automatic(for: range),
+            janela: range.upperBound.timeIntervalSince(range.lowerBound),
+            ferramentas: max(1, tools.count),
+            largura: plotWidth > 0 ? Double(plotWidth) : 900)
         let points = mark == .line
             ? store.denseBuckets(range: range, tools: Set(tools), interval: intervalo)
             : store.buckets(range: range, tools: Set(tools), interval: intervalo)
@@ -392,7 +399,9 @@ struct StackedToolChart: View {
         let passo = Double(barInterval.seconds)
         let faixas = max(1.0, dominioX.upperBound.timeIntervalSince(dominioX.lowerBound) / passo)
         let base = plotWidth > 0 ? Double(plotWidth) : 900
-        return max(1, base / faixas * 0.85)
+        // Piso: nunca um fio de cabelo; respiro: 70% da faixa, para os dias
+        // nao colarem (o 0.85 deixava os empilhados grudados).
+        return max(3, base / faixas * 0.70)
     }
 
     /// Intervalo de cada barra: o escolhido no painel ou o automatico do periodo.

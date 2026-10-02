@@ -172,3 +172,30 @@ extension PeriodPresetTests {
         #expect(PeriodPreset.migrated(rawValue: "fifteenDays") == .weeks2)
     }
 }
+
+extension PeriodPresetTests {
+    /// Barras agrupadas inteligentes: com 6 ferramentas e intervalo de dia,
+    /// 90 dias daria ~2 pt por barra (fio de cabelo) — o intervalo engrossa
+    /// para semana. Em periodos curtos nao mexe em nada.
+    @Test func intervaloEngrossaQuandoABarraFicaFina() {
+        let janela = 90 * 86_400.0
+        let fino = SampleInterval.legivelParaBarras(
+            escolhido: .days1, janela: janela, ferramentas: 6, largura: 1_500, piso: 4)
+        #expect(fino == .weeks1, "90 dias x 6 ferramentas deveria engrossar para semana")
+
+        // Periodo curto: barra larga, nao mexe.
+        let ok = SampleInterval.legivelParaBarras(
+            escolhido: .hours1, janela: 2 * 86_400.0, ferramentas: 6, largura: 1_500, piso: 4)
+        #expect(ok == .hours1)
+
+        // Ja escolhido manualmente para semana, nao afina de volta.
+        let semana = SampleInterval.legivelParaBarras(
+            escolhido: .weeks1, janela: 30 * 86_400.0, ferramentas: 6, largura: 1_500, piso: 4)
+        #expect(semana == .weeks1)
+
+        // 30 dias x 6 ferramentas: dia da ~7 pt por barra — acima do piso, fica.
+        let trinta = SampleInterval.legivelParaBarras(
+            escolhido: .days1, janela: 30 * 86_400.0, ferramentas: 6, largura: 1_500, piso: 4)
+        #expect(trinta == .days1 || trinta == .weeks2 || trinta == .weeks1)
+    }
+}

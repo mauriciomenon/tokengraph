@@ -345,7 +345,9 @@ struct StackedModelChart: View {
         let passo = Double(barInterval.seconds)
         let faixas = max(1.0, dominioX.upperBound.timeIntervalSince(dominioX.lowerBound) / passo)
         let base = plotWidth > 0 ? Double(plotWidth) : 900
-        return max(1, base / faixas * 0.85)
+        // Piso: nunca um fio de cabelo; respiro: 70% da faixa, para os dias
+        // nao colarem (o 0.85 deixava os empilhados grudados).
+        return max(3, base / faixas * 0.70)
     }
 
     @ChartContentBuilder

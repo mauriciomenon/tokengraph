@@ -555,6 +555,28 @@ public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStrin
         if segundos <= 2 * 86_400 { return .hours1 }
         return segundos <= 120 * 86_400 ? .days1 : .weeks1
     }
+
+    /// Escada de intervalos para engrossar barras agrupadas.
+    static let escadaLegivel: [SampleInterval] =
+        [.hours1, .hours6, .hours12, .days1, .weeks1, .weeks2, .weeks4]
+
+    /// Barras agrupadas inteligentes em relacao ao periodo: enquanto a largura
+    /// estimada de cada barra (faixa do bloco dividida pelas ferramentas do
+    /// grupo) ficar abaixo do piso, o intervalo engrossa um passo. Periodos
+    /// longos com intervalo fino viravam fio de cabelo com espaco morto.
+    public static func legivelParaBarras(
+        escolhido: SampleInterval, janela: Double, ferramentas: Int, largura: Double, piso: Double = 4
+    ) -> SampleInterval {
+        guard let indice = escadaLegivel.firstIndex(of: escolhido) else { return escolhido }
+        var atual = escolhido
+        for passo in indice..<escadaLegivel.count {
+            atual = escadaLegivel[passo]
+            let blocos = max(1.0, janela / Double(atual.seconds))
+            let larguraBarra = largura / blocos / Double(max(1, ferramentas))
+            if larguraBarra >= piso { return atual }
+        }
+        return atual
+    }
 }
 
 public struct UISnapshot: Equatable, Sendable {
