@@ -92,6 +92,17 @@ struct GuardaDePoliticaTests {
         #expect(texto.contains("private func commitTitle()"))
     }
 
+    /// Falha se o export voltar a reservar ZERO para a coluna do cartao de
+    /// insights: a grade ocupava a largura toda, o cartao ficava numa tira de
+    /// poucos pontos e as pontas da grade saiam cortadas no PNG.
+    @Test func exportReservaALarguraDoCartao() {
+        let view = (try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/HeatmapView.swift"),
+            encoding: .utf8)) ?? ""
+        #expect(view.contains("let larguraLegenda: CGFloat = 250"), "export sem a coluna do cartao reservada")
+        #expect(!view.contains("isExport ? 0 : 250"), "export reservando zero para o cartao")
+    }
+
     /// Falha se a grade do heatmap voltar a usar a rampa CRUA do tema: no modo
     /// de cor padrao (brand) com mais de uma ferramenta, o primeiro degrau da
     /// rampa do tema e a cor do cartao em 10 temas escuros, e "pouco uso" fica

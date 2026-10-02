@@ -30,7 +30,10 @@ struct HeatmapView: View {
         let effectiveWidth: CGFloat = isExport ? ExportCanvas.width - ExportCanvas.padding * 2 : width
         // A legenda fica ao lado da grade, fora da area dos quadrados: a largura
         // dela sai do calculo das colunas, que encolhem ate o periodo caber.
-        let larguraLegenda: CGFloat = isExport ? 0 : 250
+        // A largura da coluna de legenda/insights sai do calculo das colunas nos
+        // DOIS caminhos: sem reservar no export, a grade ocupava a largura toda e
+        // o cartao nao tinha espaco (saia numa tira ou fora da moldura).
+        let larguraLegenda: CGFloat = 250
         let usableWidth = max(160, effectiveWidth - labelWidth - 6 - larguraLegenda)
         let maxColumns = max(8, Int(usableWidth / (HeatmapLayout.maxCell + HeatmapLayout.gap)))
         let grid = store.heatmapCells(range: range, tools: tools, maxColumns: maxColumns)
@@ -215,10 +218,11 @@ struct HeatmapView: View {
                 // Legenda na posicao de sempre: sobre a grade, no canto
                 // superior direito (mesma composicao do export, lado a lado).
                 if isExport {
-                    // Export: grade com a largura toda e os insights ABAIXO.
-                    // Lado a lado o cartao ficava com a sobra (uma tira de
-                    // poucos pontos) e as palavras quebravam letra a letra.
-                    VStack(alignment: .leading, spacing: 14) {
+                    // Export: grade e cartao LADO A LADO, como no app, com a
+                    // largura do cartao reservada no calculo das colunas. Antes a
+                    // grade ocupava tudo e o cartao ficava numa tira de poucos
+                    // pontos; abaixo, ficava longe da grade.
+                    HStack(alignment: .top, spacing: 24) {
                         gridBody
                         heatmapModelsOverlay(info)
                     }

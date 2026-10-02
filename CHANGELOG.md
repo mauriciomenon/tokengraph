@@ -3,6 +3,13 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.119.0] - 2026-10-02
+
+### Corrigido
+
+- PNG do mapa de calor: o conteúdo passava da moldura e a grade saía cortada nas duas pontas. O item do lote ainda aplicava 20 pt de margem por conta própria (o `ChartExport` já aplica a margem única), então o painel era desenhado para a largura cheia dentro de uma área menor.
+- PNG do mapa de calor: a coluna do cartão de insights voltou a ser RESERVADA no cálculo das colunas, com grade e cartão lado a lado como no app. Sem a reserva a grade ocupava a largura toda e o cartão ficava numa tira de poucos pontos; com os insights abaixo, o cartão ficava longe da grade.
+
 ## [0.118.0] - 2026-10-02
 
 ### Alterado

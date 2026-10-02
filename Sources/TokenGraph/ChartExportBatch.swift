@@ -28,7 +28,10 @@ struct ChartExportItemView: View {
                 .foregroundStyle(.secondary)
             ChartExportSwitch(store: store, panel: panel, range: range)
         }
-        .padding(20)
+        // Largura UNICA do export (a margem fica so no `ChartExport`, que ja
+        // aplica `ExportCanvas.padding`): com margem aqui tambem, o painel era
+        // desenhado para a largura cheia dentro de uma area menor e as pontas da
+        // grade saiam cortadas.
         // Largura UNICA do export: o mesmo numero alimenta o desenho dos
         // paineis no modo export e a moldura do PNG (antes eram 1160 dentro de
         // 1200 e o conteudo passava da moldura, cortando as bordas).

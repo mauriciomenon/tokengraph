@@ -464,3 +464,26 @@ struct HeatmapHoverTests {
         #expect(celula?.hover.models.map(\.tokens) == [100, 90, 80, 70, 60, 50, 40, 30])
     }
 }
+
+/// Composicao do heatmap no export: grade + coluna de rotulos + coluna
+/// RESERVADA do cartao de insights tem de caber na largura do PNG. Sem a reserva
+/// o cartao ficava numa tira de poucos pontos e a grade passava da moldura (as
+/// duas pontas saiam cortadas no PNG).
+struct HeatmapExportLayoutTests {
+    @Test func composicaoDoExportCabeNaLarguraDoPng() {
+        let largura = ExportCanvas.width - ExportCanvas.padding * 2
+        let reservada = 250.0
+        for colunas in [8, 12, 21, 30, 45] {
+            for linhas in [1, 6, 7] {
+                let disponivel = largura - HeatmapLayout.labelWidth - 6 - reservada
+                let celula = HeatmapLayout.cell(
+                    availableWidth: Double(disponivel), availableHeight: 0,
+                    columns: colunas, rows: linhas)
+                let ocupado = HeatmapLayout.labelWidth + 6
+                    + Double(colunas) * (celula.width + HeatmapLayout.gap) + reservada
+                #expect(ocupado <= largura + 0.5, "\(colunas)x\(linhas): ocupado \(ocupado) > \(largura)")
+                #expect(celula.width >= HeatmapLayout.minCell, "celula abaixo do minimo em \(colunas)x\(linhas)")
+            }
+        }
+    }
+}
