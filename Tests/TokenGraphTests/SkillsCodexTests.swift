@@ -82,6 +82,28 @@ struct SkillsCodexTests {
         #expect(SkillUsageLoader.stamp(for: [banco]) != comWal)
     }
 
+    /// O caminho citado DENTRO do conteudo lido (ou do proprio comando) nao e
+    /// invocacao: so a acao tipada como leitura do SKILL.md conta. Sem isso, ler
+    /// `config.toml` que cita uma skill virava uso dela.
+    @Test func caminhoCitadoNoConteudoNaoConta() {
+        let json = """
+        {"type":"commandExecution","id":"exec-2","command":"sed -n '1,220p' ~/.codex/config.toml",\
+        "commandActions":[{"type":"read","command":"sed -n '1,220p' ~/.codex/config.toml",\
+        "name":"config.toml","path":"/Users/menon/.codex/config.toml"}],\
+        "aggregatedOutput":"# veja /Users/menon/.agents/skills/render-deploy/SKILL.md"}
+        """
+        #expect(SkillUsageLoader.codexSkillName(itemJSON: json) == nil)
+    }
+
+    /// Sem `commandActions` estruturado, vale o comando, e ele precisa ser uma
+    /// leitura do caminho da skill.
+    @Test func semAcoesValeOComando() {
+        let leitura = #"{"type":"commandExecution","command":"cat /Users/menon/.agents/skills/deslop/SKILL.md"}"#
+        #expect(SkillUsageLoader.codexSkillName(itemJSON: leitura) == "deslop")
+        let busca = #"{"type":"commandExecution","command":"rg -n SKILL.md /Users/menon/.agents/skills"}"#
+        #expect(SkillUsageLoader.codexSkillName(itemJSON: busca) == nil)
+    }
+
     @Test func nomeCuringaContinuaRecusado() {
         let json = item(acao: "read", caminho: "/Users/menon/.codex/skills/*/SKILL.md")
         #expect(SkillUsageLoader.codexSkillName(itemJSON: json) == nil)

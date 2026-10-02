@@ -31,6 +31,15 @@ extension Aggregation {
         // Vai ate o DOMINGO da ultima semana: sem isso a coluna final saia
         // incompleta e a grade ficava assimetrica em relacao a coluna de rotulos.
         let ultimoDia = calendar.date(byAdding: .day, value: 6 - ((calendar.component(.weekday, from: endDay) + 5) % 7), to: endDay) ?? endDay
+        var modelosPorDia: [Date: [String: Int]] = [:]
+        var toolsPorDia: [Date: [ToolID: Int]] = [:]
+        for event in lazyFiltered(events, range: range, tools: tools) {
+            let dia = calendar.startOfDay(for: event.date)
+            if !event.model.isEmpty {
+                modelosPorDia[dia, default: [:]][Aggregation.normalizedModel(event.model), default: 0] += event.total
+            }
+            toolsPorDia[dia, default: [:]][event.tool, default: 0] += event.total
+        }
         var cells: [HeatmapCell] = []
         var maxTokens = 0
         var cursor = gridStart
@@ -43,13 +52,32 @@ extension Aggregation {
             let inRange = cursor >= startDay && cursor <= endDay
             let tokens = inRange ? (byDate[cursor] ?? 0) : 0
             maxTokens = max(maxTokens, tokens)
-            cells.append(HeatmapCell(date: cursor, tokens: inRange ? tokens : -1, weekIndex: column, rowIndex: row))
+            // O mouse over de um dia fala SO daquele dia: horas e modelos saem
+            // da mesma chave do total, nao de uma janela recalculada por fora.
+            let hover = inRange
+                ? HeatmapHover(
+                    models: hoverEntries(modelosPorDia[cursor] ?? [:]),
+                    tools: hoverEntries((toolsPorDia[cursor] ?? [:]).reduce(into: [String: Int]()) { $0[$1.key.rawValue] = $1.value }))
+                : HeatmapHover()
+            var celula = HeatmapCell(date: cursor, tokens: inRange ? tokens : -1, weekIndex: column, rowIndex: row)
+            celula.spanStart = cursor
+            celula.spanEnd = calendar.date(byAdding: .day, value: 1, to: cursor)
+            celula.hover = hover
+            cells.append(celula)
             cursor = calendar.date(byAdding: .day, value: 1, to: cursor) ?? endDay.addingTimeInterval(1)
         }
         return HeatmapResult(
             cells: cells, max: maxTokens, rows: 7, columns: max(column + 1, 1),
             rowLabels: ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
         )
+    }
+
+    /// Ordem de uso das entradas do mouse over, limitada ao teto guardado.
+    private static func hoverEntries(_ totals: [String: Int]) -> [HeatmapHoverEntry] {
+        totals.map { HeatmapHoverEntry(name: $0.key, tokens: $0.value) }
+            .sorted { $0.tokens > $1.tokens || ($0.tokens == $1.tokens && $0.name < $1.name) }
+            .prefix(HeatmapHover.maximumEntries)
+            .map { $0 }
     }
 
     private static func hourlyHeatmap(
@@ -75,10 +103,15 @@ extension Aggregation {
             let end = calendar.date(from: components) ?? date
             let outside = date > range.upperBound || end <= range.lowerBound
             return (0..<rows).map { row in
-                HeatmapCell(date: date, tokens: outside ? -1 : 0, weekIndex: column, rowIndex: row)
+                var celula = HeatmapCell(date: date, tokens: outside ? -1 : 0, weekIndex: column, rowIndex: row)
+                celula.spanStart = date
+                celula.spanEnd = end
+                return celula
             }
         }
         var maxTokens = 0
+        var modelosPorCelula: [Int: [String: Int]] = [:]
+        var toolsPorCelula: [Int: [ToolID: Int]] = [:]
         for event in lazyFiltered(events, range: range, tools: tools) {
             let civilSeconds =
                 event.date.timeIntervalSince1970 + Double(calendar.timeZone.secondsFromGMT(for: event.date))
@@ -89,6 +122,15 @@ extension Aggregation {
             let index = column * rows + hour / rowHours
             cells[index].tokens = max(0, cells[index].tokens) + event.total
             maxTokens = max(maxTokens, cells[index].tokens)
+            if !event.model.isEmpty {
+                modelosPorCelula[index, default: [:]][Aggregation.normalizedModel(event.model), default: 0] += event.total
+            }
+            toolsPorCelula[index, default: [:]][event.tool, default: 0] += event.total
+        }
+        for index in cells.indices where cells[index].tokens > 0 {
+            cells[index].hover = HeatmapHover(
+                models: hoverEntries(modelosPorCelula[index] ?? [:]),
+                tools: hoverEntries((toolsPorCelula[index] ?? [:]).reduce(into: [String: Int]()) { $0[$1.key.rawValue] = $1.value }))
         }
         return HeatmapResult(
             cells: cells, max: maxTokens, rows: rows, columns: columns,

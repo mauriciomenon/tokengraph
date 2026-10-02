@@ -52,6 +52,10 @@ enum SQLite {
             return try body(path)
         } catch {
             let first = error
+            // Erro de SQL (tabela ausente depois de uma mudanca de esquema)
+            // falha identico na copia: copiar centenas de MB para isso repetia a
+            // copia a cada recarga.
+            if case SQLiteError.prepare = first { throw first }
             do {
                 let snapshot = try onlineBackup(of: path, timeout: timeout)
                 defer { try? FileManager.default.removeItem(at: snapshot.deletingLastPathComponent()) }
@@ -68,16 +72,18 @@ enum SQLite {
     }
 
     private static func withDatabase(_ path: URL, _ body: (OpaquePointer) throws -> Void) throws {
-        // Banco em WAL nao abre em modo somente-leitura quando o `-shm` nao
-        // existe (banco parado, com o `-wal` ja checkpointado): o proprio SQLite
-        // recusa, porque o open precisa poder criar o arquivo compartilhado.
-        // Por isso a primeira tentativa e leitura-escrita com `PRAGMA
-        // query_only` (a consulta nao grava nada); somente-leitura fica como
-        // reserva para arquivo sem permissao de escrita.
+        // Somente-leitura primeiro: abrir um banco de OUTRA ferramenta em
+        // leitura-escrita faz o SQLite recuperar o WAL na abertura e, ao fechar a
+        // ultima conexao, checkpointar o `-wal` dentro do banco e apagar os
+        // auxiliares — ou seja, a leitura alteraria o arquivo do usuario e ainda
+        // invalidaria o proprio carimbo. Leitura-escrita com `PRAGMA query_only`
+        // fica como reserva para o caso que motivou a escada: banco em WAL sem o
+        // `-shm` (banco parado), em pasta onde o arquivo compartilhado nao pode
+        // ser criado pelo open somente-leitura.
         var ultimoErro: Int32 = SQLITE_ERROR
         for flags in [
-            SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX,
             SQLITE_OPEN_READONLY | SQLITE_OPEN_FULLMUTEX,
+            SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX,
         ] {
             var database: OpaquePointer?
             let open = sqlite3_open_v2(path.path, &database, flags, nil)
@@ -88,7 +94,9 @@ enum SQLite {
             }
             defer { sqlite3_close(database) }
             sqlite3_busy_timeout(database, 5_000)
-            applyQueryOnly(database)
+            if flags & SQLITE_OPEN_READWRITE != 0, !applyQueryOnly(database) {
+                AppLog.loader.error("PRAGMA query_only falhou em \(path.lastPathComponent, privacy: .public)")
+            }
             try body(database)
             return
         }
@@ -98,10 +106,11 @@ enum SQLite {
         throw SQLiteError.open(path.lastPathComponent)
     }
 
-    private static func applyQueryOnly(_ database: OpaquePointer) {
+    @discardableResult
+    private static func applyQueryOnly(_ database: OpaquePointer) -> Bool {
         let pragma = "PRAGMA query_only=ON;"
-        pragma.withCString { pointer in
-            _ = sqlite3_exec(database, pointer, nil, nil, nil)
+        return pragma.withCString { pointer in
+            sqlite3_exec(database, pointer, nil, nil, nil) == SQLITE_OK
         }
     }
 

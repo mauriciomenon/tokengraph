@@ -46,17 +46,9 @@ public enum Aggregation {
         let intervalo = interval ?? SampleInterval.automatic(for: range)
         var totals: [BucketKey: Int] = [:]
         var floorCache: [Int: Date] = [:]
-        let divisor = Double(intervalo.seconds)
         for event in lazyFiltered(events, range: range, tools: tools) {
-            let offset = Double(calendar.timeZone.secondsFromGMT(for: event.date))
-            let slot = Int((event.date.timeIntervalSince1970 + offset) / divisor)
-            let floored: Date
-            if let cached = floorCache[slot] {
-                floored = cached
-            } else {
-                floored = intervalo.floor(event.date, calendar: calendar)
-                floorCache[slot] = floored
-            }
+            let floored = blockFloor(
+                for: event.date, interval: intervalo, calendar: calendar, cache: &floorCache)
             let key = BucketKey(date: floored, tool: event.tool)
             totals[key, default: 0] += event.total
         }
@@ -68,6 +60,28 @@ public enum Aggregation {
                 }
                 return lhs.tool.rawValue < rhs.tool.rawValue
             }
+    }
+
+    /// Piso do bloco, memoizado pelo indice do bloco. O quociente pelo epoch so
+    /// vale quando a grade do intervalo coincide com ele (hora e dia); a grade de
+    /// SEMANAS e ancorada na segunda e o epoch cai numa quinta, entao o piso sai
+    /// direto — com o cache por quociente um slot continha dois pisos e segunda a
+    /// quarta era somada na semana anterior.
+    static func blockFloor(
+        for date: Date, interval: SampleInterval, calendar: Calendar, cache: inout [Int: Date]
+    ) -> Date {
+        switch interval {
+        case .hours1, .hours6, .hours12, .days1:
+            let divisor = Double(interval.seconds)
+            let offset = Double(calendar.timeZone.secondsFromGMT(for: date))
+            let slot = Int((date.timeIntervalSince1970 + offset) / divisor)
+            if let cached = cache[slot] { return cached }
+            let calculado = interval.floor(date, calendar: calendar)
+            cache[slot] = calculado
+            return calculado
+        case .weeks1, .weeks2, .weeks4:
+            return interval.floor(date, calendar: calendar)
+        }
     }
 
     public static func combinedBuckets(from buckets: [TimeBucket]) -> [(date: Date, tokens: Int)] {
@@ -358,11 +372,6 @@ public enum Aggregation {
         }
     }
 
-    /// Teto do eixo Y dos graficos temporais: `pico * 1.1`, o respiro padrao.
-    /// `legendGuard` e a fracao da altura da area de plotagem que a legenda
-    /// flutuante ocupa: a folga entra na mesma proporcao para a barra mais alta
-    /// nao encostar na caixa dela. Em escala log a folga e resolvida no espaco
-    /// dos logaritmos, nao multiplicando o teto.
     /// Teto do eixo Y dos graficos temporais: `pico * 1.1`, o respiro padrao.
     /// `legendGuard` e a fracao da altura da area de plotagem que a legenda
     /// flutuante ocupa no topo: nesse caso o teto tambem respeita um pico de no

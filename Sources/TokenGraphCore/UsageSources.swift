@@ -31,6 +31,18 @@ enum UsageSources {
         return saida
     }
 
+    /// Origens customizadas que a leitura canonica NAO cobre. Passa pelo mesmo
+    /// dedupe de `stampRoots` (repetida, dentro ou acima de outra raiz) e depois
+    /// descarta o que e a propria raiz canonica: sem isso a varredura generica,
+    /// que e recursiva, leria de novo os arquivos ja lidos pelo carregador
+    /// dedicado, dobrando o consumo — e o carimbo nunca veria essa leitura.
+    static func extraRoots(for tool: ToolID, custom: [URL]) -> [URL] {
+        let canonicas = Set(tool.sessionRoots.map { $0.resolvingSymlinksInPath().path })
+        return stampRoots(for: tool, custom: custom).filter {
+            !canonicas.contains($0.resolvingSymlinksInPath().path)
+        }
+    }
+
     static func excludedDirectories(for tool: ToolID) -> Set<String> {
         switch tool {
         case .claude, .codex, .piCLI, .qwen, .grok, .gemini, .zcode, .hermes, .opencode, .cursor:

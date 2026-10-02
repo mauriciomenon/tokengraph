@@ -1,0 +1,140 @@
+import Foundation
+import Testing
+@testable import TokenGraphCore
+
+/// Guardas de politica: varrem o codigo-fonte atras dos padroes que ja causaram
+/// defeito neste projeto. Cada teste diz, no comentario, qual mudanca de
+/// producao o faz falhar — e foi conferido por mutacao (padrao reintroduzido de
+/// proposito, teste reprovando, padrao removido).
+struct GuardaDePoliticaTests {
+    private static var raizDoRepositorio: URL {
+        // Tests/TokenGraphTests/<arquivo> -> raiz
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+    }
+
+    private static func fontes() -> [(nome: String, texto: String)] {
+        let pasta = raizDoRepositorio.appendingPathComponent("Sources")
+        let enumerador = FileManager.default.enumerator(at: pasta, includingPropertiesForKeys: nil)
+        var arquivos: [(String, String)] = []
+        while let url = enumerador?.nextObject() as? URL {
+            guard url.pathExtension == "swift" else { continue }
+            guard let texto = try? String(contentsOf: url, encoding: .utf8) else { continue }
+            arquivos.append((url.lastPathComponent, texto))
+        }
+        return arquivos
+    }
+
+    /// Falha se alguem voltar a cortar contador de itens direto no chamador em vez
+    /// de usar `VisibleLimits` (foi o que deixou sidebar, cabecalho e menu com
+    /// numeros diferentes).
+    @Test func contadorDeItensSoVemDoVisibleLimits() {
+        let proibido = [
+            "min(store.settings.toolVisibleCount",
+            "min(store.settings.modelVisibleCount",
+            "store.settings.modelBarLimit, pinned",
+            "limit: store.settings.toolVisibleCount",
+        ]
+        for (nome, texto) in Self.fontes() where nome != "VisibleLimits.swift" {
+            for padrao in proibido {
+                #expect(!texto.contains(padrao), "\(nome) corta o contador direto: \(padrao)")
+            }
+        }
+    }
+
+    /// Falha se o settings voltar a decodificar enum com `decode(T.self)` (um valor
+    /// desconhecido derrubava o arquivo inteiro e resetava as preferencias).
+    @Test func preferenciasDecodificamEnumComTolerancia() {
+        let theme = try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraphCore/Theme.swift"),
+            encoding: .utf8)
+        let panel = try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraphCore/Models.swift"),
+            encoding: .utf8)
+        for texto in [theme, panel].compactMap({ $0 }) {
+            for campo in ["AppTheme", "ColorMode", "ChartKind", "ToolSortMode"] {
+                #expect(
+                    !texto.contains("decode(\(campo).self, forKey: ."),
+                    "campo \(campo) precisa passar pelo decode tolerante")
+            }
+        }
+    }
+
+    /// Falha se o bloco semanal voltar a usar o inicio de semana do CALENDARIO:
+    /// com firstWeekday domingo, segunda a sabado caia no grupo anterior (piso nao
+    /// idempotente).
+    @Test func blocoSemanalNaoUsaInicioDeSemanaDoCalendario() {
+        let models = try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraphCore/Models.swift"),
+            encoding: .utf8)
+        let texto = models ?? ""
+        #expect(
+            !texto.contains("case .weeks1:\n            return calendar.dateInterval(of: .weekOfYear"),
+            "weeks1 precisa ancorar na segunda pelo proprio dia, nao pelo calendario")
+        #expect(texto.contains("let deslocamento = (calendar.component(.weekday, from: dia) + 5) % 7"))
+    }
+
+    /// Falha se o campo de titulo voltar a gravar no store a cada tecla.
+    @Test func campoDeTituloNaoEscrevePorTecla() {
+        let painel = try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/PanelCard.swift"),
+            encoding: .utf8)
+        let texto = painel ?? ""
+        #expect(!texto.contains("TextField(\"Titulo\", text: Binding("))
+        #expect(texto.contains("@State private var titleDraft"))
+        #expect(texto.contains("private func commitTitle()"))
+    }
+
+    /// Falha se o Cursor voltar a ser consultado na recarga automatica (o TTL de
+    /// 300 s sempre vence o piso de 10 min do timer).
+    @Test func cursorNaoEntraNaRecargaDeFundo() {
+        let refresh = try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraphCore/UsageRefresh.swift"),
+            encoding: .utf8)
+        let texto = refresh ?? ""
+        #expect(texto.contains("if tool == .cursor, !force, !refreshRemote, cache != nil"))
+        #expect(texto.contains("requiresFreshCursor: force || refreshRemote"))
+    }
+
+    /// Falha se o complemento das origens customizadas voltar a passar por
+    /// `extraUsage` (que reune as raizes canonicas e dobrava o consumo).
+    @Test func complementoDeOrigemCustomLeSoOsExtras() {
+        let loaders = try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraphCore/UsageLoaders.swift"),
+            encoding: .utf8)
+        let texto = loaders ?? ""
+        #expect(!texto.contains("extraUsage(tool, customRoots: extras)"))
+        // As extras vem do MESMO dedupe do carimbo (repetida, dentro ou acima de
+        // uma raiz canonica nao entra); filtrar so por igualdade de caminho
+        // duplicava a leitura de uma origem aninhada.
+        #expect(texto.contains("UsageSources.extraRoots(for: tool, custom: customRoots)"))
+        #expect(!texto.contains("!canonico.contains($0.resolvingSymlinksInPath().path)"))
+        #expect(texto.contains("ExtraJSONLLoader.loadWithCoverage(tool, roots: extras)"))
+    }
+
+    /// Falha se alguem reintroduzir o case duplicado de ferramenta no catch-all
+    /// (o compilador avisa, mas o codigo morto mascara a intencao).
+    @Test func semCaseDeFerramentaDuplicado() {
+        let loaders = try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraphCore/UsageLoaders.swift"),
+            encoding: .utf8)
+        let texto = loaders ?? ""
+        // No switch da coleta, .bito aparece UMA vez (loader por banco). Quando
+        // aparecia tambem na lista do catch-all, o segundo case era codigo morto.
+        #expect(texto.components(separatedBy: "case .bito").count - 1 == 1)
+        #expect(!texto.contains(".windsurf, .amp, .bito:"))
+    }
+
+    /// Falha se alguem usar `prefix(` com contador vindo do settings sem piso:
+    /// contador negativo derrubava a sidebar em `prefix(-1)`.
+    @Test func prefixoDeListaNuncaRecebeNumeroCru() {
+        for (nome, texto) in Self.fontes() {
+            guard nome == "SidebarSections.swift" || nome == "VerticalCharts.swift" else { continue }
+            #expect(
+                !texto.contains("prefix(store.settings."),
+                "\(nome) usa prefix com o ajuste cru; passe por VisibleLimits/max(0,)")
+        }
+    }
+}

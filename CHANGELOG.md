@@ -3,6 +3,26 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.110.0] - 2026-10-02
+
+### Corrigido
+
+- Mapa de calor: o cartão de mouse over passa a mostrar os modelos e as ferramentas da célula em que o ponteiro está, com os números somando exatamente os tokens daquela célula. Antes o cartão refazia a janela por fora da grade (dia + faixa de hora) e mostrava o consumo da hora ao lado, ou de um dia inteiro numa célula de duas horas, ou nada no período de um dia. O conteúdo agora é calculado na mesma passada da grade e viaja na célula.
+- Cartão de mouse over: mede o próprio tamanho e fica dentro da grade (desce abaixo da célula quando cabe, sobe quando a última linha estouraria a área), não captura mais o ponteiro (o hover pulava para a célula coberta pelo cartão) e sai de cena quando a grade muda por período, largura ou ferramentas. A bolinha da ferramenta usa a mesma cor da série naquele conjunto, e o texto sem uso diz bloco, não dia.
+- Semanas no agrupamento: os blocos de 1, 2 e 4 semanas usavam um índice de cache preso ao epoch (uma quinta-feira) para reaproveitar o piso, então segunda a quarta caíam no bloco da semana anterior e 21 dias viravam 3 barras. O piso agora é sempre o da grade ancorada na segunda, no gráfico por ferramenta e na série por modelo.
+- Skills do Codex: só a ação tipada como leitura do `.../skills/<nome>/SKILL.md` conta como uso. O caminho citado dentro do conteúdo lido (ou no próprio comando) deixava de virar uma skill que nunca foi invocada, como ler o `config.toml` que menciona uma skill.
+- Bancos de terceiros: a leitura volta a abrir os bancos em modo somente-leitura primeiro. Abrir em leitura-escrita, como última conexão, fazia o SQLite recuperar o WAL na abertura e, ao fechar, gravar o `-wal` dentro do banco do dono e apagar os arquivos auxiliares, alterando dados de outras ferramentas e invalidando o próprio carimbo de cache. A leitura-escrita com `PRAGMA query_only` continua como reserva para o banco em WAL sem `-shm`.
+- Origens customizadas: as raízes extras passam pelo mesmo dedupe do carimbo (igual, dentro ou acima de uma raiz canônica não entra), porque a varredura é recursiva e uma origem aninhada lia os mesmos arquivos duas vezes. Uma pasta declarada pelo usuário também passa a ser lida em ferramentas cujo catálogo não tem `json`/`jsonl`, como as de banco.
+- Bancos com versão no nome: vale o maior número, não a maior string. `state_10.sqlite` perdeu para `state_9.sqlite` na ordem alfabética, e o Codex podia ser lido do banco errado.
+- Cópia de snapshot do SQLite só para falha de abertura: um erro de SQL (tabela ausente depois de mudança de esquema) disparava a cópia de centenas de megabytes antes de falhar de novo.
+- Fila de recarga guarda também o pedido da fonte remota: um pedido de releitura atrás de uma recarga de fundo terminava sem buscar o export do Cursor.
+- Falhas que ficavam mudas agora vão para o log: cache de skills ilegível ou não gravado, e migração de pasta que não completou. Falha de carimbo por ferramenta e de fonte de skill passam a usar nível de erro.
+- Duas guardas de teste que passavam sem verificar nada foram reescritas: a fila de recarga (agora com ponto de suspensão determinístico em `UsageRefreshIO.beforeRun`) e a reutilização de cache de ferramenta marcada como falha.
+
+### Testes
+
+- 440 testes (eram 421), com fixtures novos para eleição do cache entre as duas cópias, `sizeOnDisk` sem dobrar, dedupe de raízes sobrepostas, raiz-arquivo pela extensão, falha isolada por ferramenta no passe de carimbos, leitura que não altera o banco do dono, piso semanal nos sete dias e idempotente, grade do mapa de calor (segunda a domingo, fora do período com sentinela) e soma do cartão de hover. As guardas de política foram conferidas por mutação: reintroduzir o defeito reprova o teste.
+
 ## [0.109.0] - 2026-09-29
 
 ### Adicionado

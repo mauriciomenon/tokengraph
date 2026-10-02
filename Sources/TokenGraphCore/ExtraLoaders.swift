@@ -25,7 +25,11 @@ enum ExtraJSONLLoader {
         // Extensoes do catalogo da ferramenta que este loader sabe ler: a lista
         // fixa fazia uma origem valida (`.json`, por exemplo) passar na validacao
         // e nao entrar na leitura.
-        let lidas = UsageSources.extensions(for: tool).intersection(["json", "jsonl"])
+        // Raizes EXPLICITAS (origens customizadas) valem para qualquer
+        // ferramenta: o catalogo de uma ferramenta de banco nao tem json/jsonl e
+        // a pasta declarada pelo usuario era aceita na tela e nao lida.
+        let catalogo = UsageSources.extensions(for: tool).intersection(["json", "jsonl"])
+        let lidas = roots != nil && catalogo.isEmpty ? Set(["json", "jsonl"]) : catalogo
         let gerenciador = FileManager.default
         for root in roots ?? tool.sessionRoots {
             var ehPasta: ObjCBool = false

@@ -379,3 +379,88 @@ extension AggregationTests {
     }
 
 }
+
+/// O mouse over da celula tem de falar do bloco DA CELULA: os numeros do cartao
+/// (modelos e ferramentas) somam exatamente os tokens daquela celula, e a janela
+/// guardada (span) contem os eventos contados. Refazer a janela por fora da grade
+/// (dia + faixa) mostrava os modelos da hora ao lado.
+struct HeatmapHoverTests {
+    private var calendario: Calendar {
+        var calendario = Calendar(identifier: .gregorian)
+        calendario.timeZone = TimeZone(secondsFromGMT: 0)!
+        return calendario
+    }
+
+    private func data(_ mes: Int, _ dia: Int, hora: Int) -> Date {
+        calendario.date(from: DateComponents(year: 2026, month: mes, day: dia, hour: hora))!
+    }
+
+    private func evento(_ data: Date, modelo: String, tokens: Int, tool: ToolID = .claude) -> TokenEvent {
+        TokenEvent(date: data, tool: tool, model: modelo, input: tokens, output: 0, total: tokens)
+    }
+
+    @Test func hoverSomaOsTokensDaPropriaCelula() {
+        let eventos = [
+            evento(data(3, 4, hora: 1), modelo: "alfa", tokens: 10),
+            evento(data(3, 4, hora: 13), modelo: "beta", tokens: 20),
+            evento(data(3, 5, hora: 7), modelo: "gama", tokens: 30, tool: .codex),
+        ]
+        let resultado = Aggregation.heatmapCells(
+            events: eventos, range: data(3, 4, hora: 0)...data(3, 9, hora: 0),
+            tools: [.claude, .codex], calendar: calendario, maxColumns: 52)
+
+        for celula in resultado.cells where celula.tokens > 0 {
+            let modelos = celula.hover.models.reduce(0) { $0 + $1.tokens }
+            let tools = celula.hover.tools.reduce(0) { $0 + $1.tokens }
+            #expect(modelos == celula.tokens, "modelos do cartao nao fecham com a celula")
+            #expect(tools == celula.tokens, "ferramentas do cartao nao fecham com a celula")
+            #expect(!celula.hover.isEmpty)
+        }
+        // Todo evento caiu numa celula cujo span o contem.
+        for evento in eventos {
+            let contem = resultado.cells.filter { celula in
+                guard let inicio = celula.spanStart, let fim = celula.spanEnd else { return false }
+                return evento.date >= inicio && evento.date < fim && celula.tokens > 0
+            }
+            #expect(!contem.isEmpty, "nenhuma celula com uso cobre a data do evento")
+            #expect(contem.allSatisfy { celula in celula.hover.models.contains { $0.name == evento.model } })
+        }
+    }
+
+    @Test func hoverDoDiaNaoMisturaDiasVizinhos() {
+        let quarto = evento(data(3, 4, hora: 9), modelo: "alfa", tokens: 10)
+        let quinto = evento(data(3, 5, hora: 9), modelo: "beta", tokens: 20)
+        let resultado = Aggregation.heatmapCells(
+            events: [quarto, quinto], range: data(3, 4, hora: 0)...data(7, 15, hora: 0),
+            tools: [.claude], calendar: calendario)
+
+        let celulaQuarto = resultado.cells.first { calendario.isDate($0.date, inSameDayAs: quarto.date) }
+        let celulaQuinto = resultado.cells.first { calendario.isDate($0.date, inSameDayAs: quinto.date) }
+        #expect(celulaQuarto?.hover.models.map(\.name) == ["alfa"])
+        #expect(celulaQuinto?.hover.models.map(\.name) == ["beta"])
+        #expect(celulaQuarto?.hover.tools.first?.name == ToolID.claude.rawValue)
+    }
+
+    @Test func hoverForaDoPeriodoVemVazio() {
+        let resultado = Aggregation.heatmapCells(
+            events: [evento(data(3, 4, hora: 9), modelo: "alfa", tokens: 10)],
+            range: data(3, 4, hora: 0)...data(7, 15, hora: 0),
+            tools: [.claude], calendar: calendario)
+        for celula in resultado.cells where celula.tokens < 0 {
+            #expect(celula.hover.isEmpty, "celula fora do periodo carregou conteudo de cartao")
+        }
+    }
+
+    @Test func hoverRespeitaOTetoGuardadoEOrdemDeUso() {
+        let eventos = (0..<10).map { indice in
+            evento(data(3, 4, hora: 9), modelo: "modelo\(indice)", tokens: 10 * (indice + 1))
+        }
+        let resultado = Aggregation.heatmapCells(
+            events: eventos, range: data(3, 4, hora: 0)...data(7, 15, hora: 0),
+            tools: [.claude], calendar: calendario, maxColumns: 52)
+        let celula = resultado.cells.first { calendario.isDate($0.date, inSameDayAs: data(3, 4, hora: 0)) }
+        #expect(celula?.hover.models.count == HeatmapHover.maximumEntries)
+        #expect(celula?.hover.models.first?.name == "modelo9")
+        #expect(celula?.hover.models.map(\.tokens) == [100, 90, 80, 70, 60, 50, 40, 30])
+    }
+}

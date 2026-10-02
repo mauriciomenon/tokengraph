@@ -102,13 +102,10 @@ enum UsageLoaders {
             // le o caminho canonico e as pastas declaradas entram pela varredura
             // generica. Antes elas eram aceitas na interface e descartadas aqui.
             if !customJaCobertas, !customRoots.isEmpty {
-                let canonico = Set(tool.sessionRoots.map { $0.resolvingSymlinksInPath().path })
-                let extras = customRoots.filter {
-                    !canonico.contains($0.resolvingSymlinksInPath().path)
-                }
                 // Direto no loader com as raizes EXTRAS: passar por `extraUsage`
-                // traria `stampRoots` (canonico + custom) e a raiz canonica seria
-                // lida duas vezes, dobrando o consumo da ferramenta.
+                // traria as raizes canonicas de novo, e a varredura e recursiva,
+                // entao uma origem acima de uma canonica tambem dobraria.
+                let extras = UsageSources.extraRoots(for: tool, custom: customRoots)
                 if !extras.isEmpty,
                    let carregado = try? ExtraJSONLLoader.loadWithCoverage(tool, roots: extras) {
                     events.append(contentsOf: carregado.events)

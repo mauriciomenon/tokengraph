@@ -6,7 +6,6 @@ struct PanelCard: View {
     @Binding var panel: ChartPanel
 
     @FocusState private var titleFocused: Bool
-    @State private var titleEditCaptured = false
     /// Rascunho do titulo. O campo escreve AQUI e so grava no store ao sair do
     /// foco ou no Enter: antes cada tecla virava uma edicao do painel (undo,
     /// debounce de layout e gravacao) e campo e store podiam divergir no meio da
@@ -125,19 +124,17 @@ struct PanelCard: View {
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(store.settings.theme.cardBorder, lineWidth: 1))
     }
 
-    /// Grava o titulo digitado (uma edicao por sessao de foco, nao por tecla) e
+    /// Grava o titulo digitado (no fim da edicao, nao a cada tecla) e
     /// sincroniza o campo com o valor aceito.
     private func commitTitle() {
         guard titleDraft != panel.title else { return }
-        store.editPanel(panel.id, keyPath: \.title, value: titleDraft, captureUndo: !titleEditCaptured)
-        titleEditCaptured = false
+        store.editPanel(panel.id, keyPath: \.title, value: titleDraft, captureUndo: true)
         titleDraft = panel.title
     }
 
     private func edit<Value: Equatable>(_ keyPath: WritableKeyPath<ChartPanel, Value>) -> Binding<Value> {
         Binding(get: { panel[keyPath: keyPath] }, set: { value in
             guard panel[keyPath: keyPath] != value else { return }
-            titleEditCaptured = false
             store.editPanel(panel.id, keyPath: keyPath, value: value)
         })
     }

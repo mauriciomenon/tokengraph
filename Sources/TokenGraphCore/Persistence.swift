@@ -52,14 +52,16 @@ enum AppPaths {
         let fileManager = FileManager.default
         guard fileManager.fileExists(atPath: old.path) else { return }
         if !fileManager.fileExists(atPath: neu.path) {
-            try? fileManager.moveItem(at: old, to: neu)
+            do { try fileManager.moveItem(at: old, to: neu) }
+            catch { AppLog.cache.error("falha ao migrar \(old.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)") }
             return
         }
         for name in ["settings.json", "usage-cache.plist", "usage-cache.json"] {
             let destination = neu.appendingPathComponent(name)
             let source = old.appendingPathComponent(name)
             if !fileManager.fileExists(atPath: destination.path), fileManager.fileExists(atPath: source.path) {
-                try? fileManager.copyItem(at: source, to: destination)
+                do { try fileManager.copyItem(at: source, to: destination) }
+                catch { AppLog.cache.error("falha ao migrar \(name, privacy: .public): \(error.localizedDescription, privacy: .public)") }
             }
         }
     }
@@ -210,11 +212,11 @@ enum UsageCache {
         if let failure { throw failure }
     }
 
-    static func sizeOnDisk() -> Int64 {
+    static func sizeOnDisk(paths: [URL] = [AppPaths.cacheFile, AppPaths.portableCache]) -> Int64 {
         // Uma copia so: o cache vive em dois arquivos identicos (suporte e
         // portatil) e os `usage-cache.json` legados nunca mais sao escritos.
         // Somar tudo inflava o indicador para cerca do dobro.
-        [AppPaths.cacheFile, AppPaths.portableCache]
+        paths
             .compactMap { (try? $0.resourceValues(forKeys: [.fileSizeKey]))?.fileSize }
             .map(Int64.init)
             .max() ?? 0
@@ -265,7 +267,7 @@ enum UsageCache {
                 stamps.merge(parciais) { atual, _ in atual }
             } catch {
                 failed.insert(tool)
-                AppLog.cache.notice(
+                AppLog.cache.error(
                     "ferramenta \(tool.rawValue, privacy: .public) falhou no passe de stamps: \(error.localizedDescription, privacy: .public)")
             }
         }

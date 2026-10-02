@@ -292,22 +292,14 @@ extension Aggregation {
     ) -> [ModelPoint] {
         guard !topModels.isEmpty else { return [] }
         let intervalo = interval ?? SampleInterval.automatic(for: range)
-        let divisor = Double(intervalo.seconds)
         var floorCache: [Int: Date] = [:]
         var normCache: [String: String] = [:]
         var totals: [ModelBucketKey: Int] = [:]
         for event in lazyFiltered(events, range: range, tools: tools) {
             let name = cachedNormalizedModel(event.model, cache: &normCache)
             guard topModels.contains(name) else { continue }
-            let offset = Double(calendar.timeZone.secondsFromGMT(for: event.date))
-            let slot = Int((event.date.timeIntervalSince1970 + offset) / divisor)
-            let floored: Date
-            if let cached = floorCache[slot] {
-                floored = cached
-            } else {
-                floored = intervalo.floor(event.date, calendar: calendar)
-                floorCache[slot] = floored
-            }
+            let floored = blockFloor(
+                for: event.date, interval: intervalo, calendar: calendar, cache: &floorCache)
             totals[ModelBucketKey(date: floored, model: name), default: 0] += event.total
         }
         return totals

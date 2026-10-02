@@ -38,9 +38,14 @@ public final class UsageStore {
 
     /// Pedido de recarga forcada que chegou com uma recarga em andamento.
     var pendingForcedRefresh = false
+    /// O pedido enfileirado pedia tambem a fonte remota (export do Cursor).
+    var pendingRemoteRefresh = false
     /// Carga de skills em voo: chamadas concorrentes esperam a MESMA carga, em
     /// vez de abrir os bancos de novo (tres paineis de skill abrem juntos).
     var skillLoadTask: Task<[SkillEvent], Never>?
+    /// Geracao das cargas de skill: a carga que chegou depois instala a propria
+    /// Task e a anterior nao pode zero-a-la ao terminar (ver `ensureSkillEvents`).
+    var skillLoadGeneration = 0
     /// Carga injetada (testes): o padrao le o banco do zcode e o cache de
     /// disco do usuario, que teste nenhum deve tocar.
     var skillEventsLoader: (@Sendable () async -> [SkillEvent])?
@@ -373,11 +378,18 @@ extension UsageStore {
                 (try? SkillUsageLoader.load()) ?? []
             }.value
         }
+        // Geracao: uma carga forcada que chegou depois NAO pode ser apagada pela
+        // que terminou antes (a segunda instalava a propria Task e a primeira
+        // zerava o registro, deixando duas leituras concorrentes do mesmo banco).
+        let geracao = skillLoadGeneration + 1
+        skillLoadGeneration = geracao
         skillLoadTask = task
         let loaded = await task.value
-        skillLoadTask = nil
-        skillEvents = loaded
-        skillStatsCache.removeAll()
+        if skillLoadGeneration == geracao {
+            skillLoadTask = nil
+            skillEvents = loaded
+            skillStatsCache.removeAll()
+        }
         return loaded
     }
 

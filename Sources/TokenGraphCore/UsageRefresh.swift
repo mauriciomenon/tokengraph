@@ -17,6 +17,9 @@ struct UsageRefreshIO: Sendable {
         -> UsageLoadResult = {
             UsageLoaders.load($0, previous: $1, stamps: $2, force: $3, customRoots: $4)
         }
+    /// Suspensao opcional no inicio de cada passada: deixa o teste colocar uma
+    /// recarga "em andamento" de forma deterministica, sem depender de corrida.
+    var beforeRun: (@Sendable () async -> Void)?
 }
 
 struct RefreshOutcome: Sendable {

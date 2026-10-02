@@ -18,6 +18,9 @@ struct HeatmapView: View {
     /// Celula sob o mouse: o cartao mostra os modelos e as ferramentas do dia,
     /// no limite configurado em Settings (0 desliga).
     @State private var hoveredCell: HeatmapCell?
+    /// Tamanho real do cartao do mouse over: a posicao (abaixo ou acima da
+    /// celula, limitada a grade) sai dele, nunca de um numero fixo.
+    @State private var cardSize: CGSize = .zero
 
     var body: some View {
         let labelWidth = CGFloat(HeatmapLayout.labelWidth)
@@ -143,22 +146,34 @@ struct HeatmapView: View {
                 .frame(width: gridWidth, height: canvasHeight)
                 .overlay(alignment: .topLeading) {
                     if let celula = hoveredCell, settings.heatmapHoverTop > 0 {
-                        heatmapHoverCard(celula, cellWidth: cellWidth, cellHeight: cellHeight, maxColumns: maxColumns)
+                        heatmapHoverCard(celula, maxColumns: maxColumns)
+                            .background(
+                                GeometryReader { proxy in
+                                    Color.clear
+                                        .onAppear { cardSize = proxy.size }
+                                        .onChange(of: proxy.size) { _, novo in cardSize = novo }
+                                }
+                            )
                             .offset(
-                                x: min(
-                                    CGFloat(celula.weekIndex) * (cellWidth + gap),
-                                    max(0, gridWidth - 260)),
-                                y: CGFloat(celula.rowIndex) * (cellHeight + gap) + cellHeight + 6)
+                                x: cardOffsetX(celula, cellWidth: cellWidth, gap: gap, gridWidth: gridWidth),
+                                y: cardOffsetY(celula, cellHeight: cellHeight, gap: gap, canvasHeight: canvasHeight)
+                            )
+                            // O cartao nao pode capturar o ponteiro: ele cobre
+                            // celulas vizinhas e o hover pulava para a celula
+                            // debaixo dele.
+                            .allowsHitTesting(false)
                     }
                 }
-                .onChange(of: range) { _, _ in
-            // Celula sob o ponteiro deixa de existir quando a grade muda.
-            hoveredCell = nil
-        }
-        .onContinuousHover { fase in
+                // A celula sob o ponteiro deixa de existir quando a grade muda
+                // (periodo, largura do painel, ferramentas).
+                .onChange(of: range) { _, _ in hoveredCell = nil }
+                .onChange(of: grid.columns) { _, _ in hoveredCell = nil }
+                .onContinuousHover { fase in
                     switch fase {
                     case .active(let ponto):
-                        hoveredCell = heatmapCell(at: ponto, grid: grid, cellWidth: cellWidth, cellHeight: cellHeight, gap: gap)
+                        let nova = heatmapCell(
+                            at: ponto, grid: grid, cellWidth: cellWidth, cellHeight: cellHeight, gap: gap)
+                        if nova != hoveredCell { hoveredCell = nova }
                     case .ended:
                         hoveredCell = nil
                     }
@@ -276,50 +291,45 @@ struct HeatmapView: View {
         }
     }
 
-    /// Cartao do mouse over: dia, modelos e ferramentas mais usados naquele dia,
-    /// no limite de Settings. Mesmas cores e mesmo padrao do resto do app
-    /// (bolinha na cor da serie, nome no texto do tema).
-    private func heatmapHoverCard(
-        _ celula: HeatmapCell, cellWidth: CGFloat, cellHeight: CGFloat, maxColumns: Int
-    ) -> some View {
-        // Grade HORARIA: o cartao vale pela faixa da celula (hora x coluna), nao
-        // pelo dia civil inteiro. Sem isto o mouse over sobre as 08h-16h mostrava
-        // os modelos do dia todo e o titulo vinha sem hora.
-        let calendario = Calendar.current
-        let horaria = Aggregation.granularity(for: range) == .hour
-        let dia = calendario.startOfDay(for: celula.date)
-        let inicio: Date
-        let faixa: ClosedRange<Date>
-        let intervaloCelula: SampleInterval
-        if horaria {
-            let linhaHoras = Aggregation.heatmapRowHours(for: range, calendar: calendario)
-            let colunaHoras = Aggregation.heatmapColumnHours(
-                for: range, maxColumns: maxColumns, calendar: calendario)
-            inicio = dia.addingTimeInterval(Double(celula.rowIndex * linhaHoras) * 3600)
-            faixa = inicio...inicio.addingTimeInterval(Double(colunaHoras) * 3600 - 1)
-            intervaloCelula = colunaHoras <= 1 ? .hours1 : (colunaHoras <= 6 ? .hours6 : .hours12)
-        } else {
-            inicio = dia
-            faixa = dia...dia.addingTimeInterval(86_400 - 1)
-            intervaloCelula = .days1
-        }
-        let limite = max(1, min(settings.heatmapHoverTop, 8))
-        let modelos = store.modelBars(range: faixa, tools: tools, limit: limite)
-        let porFerramenta = store.totalsByTool(range: faixa)
-            .filter { tools.contains($0.key) && ($0.value.total > 0) }
-            .sorted { $0.value.total > $1.value.total }
-            .prefix(limite)
+    /// Posicao do cartao: abaixo da celula quando cabe, acima quando a ultima
+    /// linha estouraria a grade, sempre preso a largura da grade.
+    private func cardOffsetX(_ celula: HeatmapCell, cellWidth: CGFloat, gap: CGFloat, gridWidth: CGFloat) -> CGFloat {
+        let esquerda = CGFloat(celula.weekIndex) * (cellWidth + gap)
+        guard cardSize.width > 0 else { return esquerda }
+        return min(esquerda, max(0, gridWidth - cardSize.width))
+    }
+
+    private func cardOffsetY(_ celula: HeatmapCell, cellHeight: CGFloat, gap: CGFloat, canvasHeight: CGFloat) -> CGFloat {
+        let topo = CGFloat(celula.rowIndex) * (cellHeight + gap)
+        let abaixo = topo + cellHeight + 6
+        guard cardSize.height > 0, abaixo + cardSize.height > canvasHeight else { return abaixo }
+        return max(0, topo - cardSize.height - 6)
+    }
+
+    /// Cartao do mouse over: bloco, modelos e ferramentas mais usados NAQUELE
+    /// bloco, no limite de Settings. O conteudo vem da propria celula (mesma
+    /// passada da grade): refazer a janela por fora dava outro conjunto, porque a
+    /// celula e a interseccao da coluna com a faixa de hora do dia.
+    private func heatmapHoverCard(_ celula: HeatmapCell, maxColumns: Int) -> some View {
+        let limite = max(1, min(settings.heatmapHoverTop, HeatmapHover.maximumEntries))
+        let modelos = Array(celula.hover.models.prefix(limite))
+        let ferramentas = Array(celula.hover.tools.prefix(limite))
+        let ids = ferramentas.compactMap { ToolID(rawValue: $0.name) }
+        let cores = Palette.distinctSeriesColors(
+            for: ids, mode: colorMode, settings: settings, scheme: colorScheme)
+        let inicio = celula.spanStart ?? Calendar.current.startOfDay(for: celula.date)
+        let hexes = store.canonicalModelHexes()
         return VStack(alignment: .leading, spacing: 4) {
-            Text(Aggregation.hoverLabel(inicio, range: range, interval: intervaloCelula))
+            Text(Aggregation.hoverLabel(inicio, range: range, interval: intervaloDoRotulo(maxColumns: maxColumns)))
                 .font(.system(size: 11, weight: .semibold))
-            if modelos.isEmpty && porFerramenta.isEmpty {
-                Text("Sem uso neste dia").font(.system(size: 11)).foregroundStyle(.secondary)
+            if modelos.isEmpty && ferramentas.isEmpty {
+                Text("Sem uso neste bloco").font(.system(size: 11)).foregroundStyle(.secondary)
             }
             if !modelos.isEmpty {
                 Text("Modelos").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
                 ForEach(modelos, id: \.name) { modelo in
                     HStack(spacing: 6) {
-                        SeriesDot(color: Color(hex: store.canonicalModelHexes()[modelo.name] ?? Palette.fallbackModelHex))
+                        SeriesDot(color: Color(hex: hexes[modelo.name] ?? Palette.fallbackModelHex))
                         Text(modelo.name).font(.system(size: 11))
                             .foregroundStyle(settings.theme.text)
                             .lineLimit(1).fixedSize(horizontal: true, vertical: false)
@@ -328,17 +338,16 @@ struct HeatmapView: View {
                     }
                 }
             }
-            if !porFerramenta.isEmpty {
+            if !ferramentas.isEmpty {
                 Text("Ferramentas").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
-                ForEach(Array(porFerramenta), id: \.key) { item in
+                ForEach(Array(ferramentas.enumerated()), id: \.element.name) { indice, item in
                     HStack(spacing: 6) {
-                        SeriesDot(color: Palette.seriesColor(
-                            for: item.key, index: 0, mode: colorMode, settings: settings, scheme: colorScheme))
-                        Text(item.key.title).font(.system(size: 11))
+                        SeriesDot(color: indice < cores.count ? cores[indice] : settings.theme.text)
+                        Text(ToolID(rawValue: item.name)?.title ?? item.name).font(.system(size: 11))
                             .foregroundStyle(settings.theme.text)
                             .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                         Spacer(minLength: 8)
-                        Text(compact(item.value.total)).font(.system(size: 11))
+                        Text(compact(item.tokens)).font(.system(size: 11))
                     }
                 }
             }
@@ -347,6 +356,14 @@ struct HeatmapView: View {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(settings.theme.cardBorder, lineWidth: 0.5))
         .shadow(radius: 2)
+    }
+
+    /// Rotulo do bloco: hora (passo da coluna) na grade horaria, dia fora dela.
+    private func intervaloDoRotulo(maxColumns: Int) -> SampleInterval {
+        guard Aggregation.granularity(for: range) == .hour else { return .days1 }
+        let colunaHoras = Aggregation.heatmapColumnHours(
+            for: range, maxColumns: maxColumns, calendar: .current)
+        return colunaHoras <= 1 ? .hours1 : (colunaHoras <= 6 ? .hours6 : .hours12)
     }
 
     private func heatmapModelsColumn(_ title: String, _ models: [ModelStat]) -> some View {

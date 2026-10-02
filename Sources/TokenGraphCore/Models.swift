@@ -397,11 +397,45 @@ public struct HeatmapInsights: Sendable, Equatable {
     }
 }
 
+/// Entrada do mouse over da celula do mapa de calor (modelo ou ferramenta, com
+/// os tokens do PROPRIO bloco da celula).
+public struct HeatmapHoverEntry: Sendable, Hashable {
+    public var name: String
+    public var tokens: Int
+
+    public init(name: String, tokens: Int) {
+        self.name = name
+        self.tokens = tokens
+    }
+}
+
+/// Conteudo do mouse over de uma celula: modelos e ferramentas mais usados no
+/// bloco, ja na ordem de uso. Vem calculado na MESMA passada da grade porque a
+/// celula (coluna x faixa de hora) nao e um intervalo continuo de tempo — refazer
+/// a conta por fora dava outro conjunto (a hora da coluna ao lado).
+public struct HeatmapHover: Sendable, Hashable {
+    /// Teto de entradas guardadas por celula; o limite exibido vem de Settings.
+    public static let maximumEntries = 8
+    public var models: [HeatmapHoverEntry] = []
+    public var tools: [HeatmapHoverEntry] = []
+
+    public init(models: [HeatmapHoverEntry] = [], tools: [HeatmapHoverEntry] = []) {
+        self.models = models
+        self.tools = tools
+    }
+
+    public var isEmpty: Bool { models.isEmpty && tools.isEmpty }
+}
+
 public struct HeatmapCell: Identifiable, Sendable, Hashable {
     public var date: Date
     public var tokens: Int
     public var weekIndex: Int
     public var rowIndex: Int
+    /// Inicio e fim do bloco que a celula representa (-1 = fora do periodo).
+    public var spanStart: Date?
+    public var spanEnd: Date?
+    public var hover = HeatmapHover()
     public var id: String { "\(weekIndex)-\(rowIndex)-\(date.timeIntervalSince1970)" }
     public init(date: Date, tokens: Int, weekIndex: Int, rowIndex: Int) {
         self.date = date

@@ -127,10 +127,10 @@ struct SeriesChart: View {
             type: panel.logScale ? .log : .linear
         )
         .chartXScale(domain: dominioX)
-        // Eixo com o PERIODO: o dominioX pode ser mais largo (bloco parcial) e o
-        // rotulo da borda cairia num instante fora do periodo. Vale para o
-        // empilhado por ferramenta; o SeriesChart segue no trecho acima.
-        .modifier(ChartTimeAxis(range: range))
+        // Empilhado por ferramenta segue o dominio ESTENDIDO nas duas pontas
+        // (bloco parcial): com o periodo puro, a barra da extremidade ficava
+        // cortada ao meio.
+        .modifier(ChartTimeAxis(range: dominioX))
         .chartYAxis {
             AxisMarks(position: .leading) { value in
                 AxisGridLine()

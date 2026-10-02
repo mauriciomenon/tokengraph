@@ -49,19 +49,28 @@ extension UsageStore {
             // Recarga em andamento: o pedido do usuario nao pode sumir em
             // silencio (a janela de uma recarga chega a dezenas de segundos).
             // Guarda o pedido e roda uma vez ao terminar.
-            if force { pendingForcedRefresh = true }
+            // Guarda a INTENCAO: um pedido remoto atras de uma recarga de fundo
+            // nao pode terminar sem buscar a fonte remota.
+            if force || refreshRemote {
+                pendingForcedRefresh = true
+                pendingRemoteRefresh = pendingRemoteRefresh || refreshRemote
+            }
             return
         }
         isRefreshingDisk = true
         defer { isRefreshingDisk = false }
+        var remoto = refreshRemote
         repeat {
             let forcado = force || pendingForcedRefresh
+            remoto = remoto || pendingRemoteRefresh
             pendingForcedRefresh = false
-            await runRefresh(force: forcado, refreshRemote: refreshRemote)
+            pendingRemoteRefresh = false
+            await runRefresh(force: forcado, refreshRemote: remoto)
         } while pendingForcedRefresh && !Task.isCancelled
     }
 
     private func runRefresh(force: Bool, refreshRemote: Bool) async {
+        if let beforeRun = refreshIO.beforeRun { await beforeRun() }
         // A varredura de programas custa centenas de stats: roda na abertura,
         // em recarga forcada, depois de mudar fontes customizadas e no botao de
         // Settings. Recargas leves reutilizam a ultima deteccao.

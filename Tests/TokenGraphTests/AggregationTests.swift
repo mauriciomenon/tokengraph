@@ -338,11 +338,26 @@ extension AggregationTests {
         }
         let porSemana = Aggregation.buckets(
             events: eventos, range: inicio...fim, tools: [.codex], calendar: calendar, interval: .weeks1)
-        #expect(porSemana.count == 3)
+        // 21 dias a partir de uma terca: segunda a domingo da semana de 31/08 cai
+        // no bloco do inicio (limitado ao periodo), e sobram as semanas de
+        // 07/09, 14/09 e o dia 21/09. Somar 3 blocos aqui significa que um bloco
+        // engoliu dias da semana seguinte.
+        #expect(porSemana.count == 4)
+        #expect(porSemana.map(\.tokens) == [60, 70, 70, 10])
         // Grade ancorada em segunda-feira (2); a primeira data vem limitada ao
         // inicio do periodo.
         #expect(porSemana.allSatisfy { calendar.component(.weekday, from: $0.date) == 2 || $0.date == inicio })
         #expect(porSemana.reduce(0) { $0 + $1.tokens } == 210)
+        let segundaSeguinte = calendar.date(byAdding: .day, value: 6, to: inicio)!
+        #expect(porSemana.map(\.date).dropFirst() == [segundaSeguinte, calendar.date(byAdding: .day, value: 13, to: inicio)!, calendar.date(byAdding: .day, value: 20, to: inicio)!])
+
+        // A serie por modelo usa o MESMO piso: com o cache por quociente o
+        // modelo tambem era jogado para a semana anterior.
+        let porModelo = Aggregation.modelBuckets(
+            events: eventos, range: inicio...fim, tools: [.codex], topModels: ["glm-5.3"],
+            calendar: calendar, interval: .weeks1)
+        #expect(porModelo.map(\.tokens) == [60, 70, 70, 10])
+        #expect(porModelo.map(\.date) == porSemana.map(\.date))
     }
 }
 

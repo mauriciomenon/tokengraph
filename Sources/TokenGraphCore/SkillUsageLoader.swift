@@ -69,17 +69,40 @@ public enum SkillUsageLoader {
     }
 
     private static func loadCache() -> SkillCache {
-        guard let data = try? Data(contentsOf: cacheURL),
-              let cache = try? JSONDecoder().decode(SkillCache.self, from: data) else {
+        do {
+            let data = try Data(contentsOf: cacheURL)
+            return try JSONDecoder().decode(SkillCache.self, from: data)
+        } catch CocoaError.fileReadNoSuchFile {
+            return SkillCache(stamp: nil, events: [])
+        } catch {
+            // Cache ilegivel NAO pode virar "sem cache" em silencio: sem o log,
+            // uma contagem antiga parecia atual.
+            AppLog.loader.error("cache de skills ilegivel: \(error.localizedDescription, privacy: .public)")
             return SkillCache(stamp: nil, events: [])
         }
-        return cache
     }
 
     private static func saveCache(_ cache: SkillCache) {
-        if let data = try? JSONEncoder().encode(cache) {
-            try? data.write(to: cacheURL, options: .atomic)
+        do {
+            let data = try JSONEncoder().encode(cache)
+            try data.write(to: cacheURL, options: .atomic)
+        } catch {
+            AppLog.loader.error("falha ao gravar o cache de skills: \(error.localizedDescription, privacy: .public)")
         }
+    }
+
+    /// Banco com versao no nome: vale o MAIOR numero, nao a maior string
+    /// (`state_10` tem de vencer `state_9`, que a ordem lexicografica invertia).
+    private static func maiorNumerado(em pasta: URL, prefixo: String) -> URL? {
+        let arquivos = (try? FileManager.default.contentsOfDirectory(at: pasta, includingPropertiesForKeys: nil)) ?? []
+        return arquivos
+            .filter { $0.lastPathComponent.hasPrefix(prefixo) && $0.pathExtension == "sqlite" }
+            .max { lhs, rhs in
+                let numero = { (url: URL) -> Int in
+                    Int(url.deletingPathExtension().lastPathComponent.dropFirst(prefixo.count)) ?? 0
+                }
+                return numero(lhs) < numero(rhs)
+            }
     }
 
     /// Uma fonte de skills por banco estruturado. Todas as fontes usam o
@@ -255,15 +278,7 @@ public enum SkillUsageLoader {
     static func codexThreadHistory() -> [URL] {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let pasta = home.appendingPathComponent(".codex")
-        let arquivos = (try? FileManager.default.contentsOfDirectory(at: pasta, includingPropertiesForKeys: nil))
-            ?? []
-        let historicos = arquivos.filter {
-            $0.lastPathComponent.hasPrefix("thread_history_")
-                && $0.pathExtension == "sqlite"
-        }
-        guard let escolhido = historicos.max(by: { $0.lastPathComponent < $1.lastPathComponent }) else {
-            return []
-        }
+        guard let escolhido = maiorNumerado(em: pasta, prefixo: "thread_history_") else { return [] }
         return [escolhido]
     }
 
@@ -272,11 +287,7 @@ public enum SkillUsageLoader {
     static func codexStateDatabase() -> URL? {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let pasta = home.appendingPathComponent(".codex")
-        let arquivos = (try? FileManager.default.contentsOfDirectory(at: pasta, includingPropertiesForKeys: nil))
-            ?? []
-        return arquivos
-            .filter { $0.lastPathComponent.hasPrefix("state_") && $0.pathExtension == "sqlite" }
-            .max { $0.lastPathComponent < $1.lastPathComponent }
+        return maiorNumerado(em: pasta, prefixo: "state_")
     }
 
     /// Modelo por thread do Codex. O item do historico nao guarda modelo; a
@@ -307,8 +318,27 @@ public enum SkillUsageLoader {
     /// precisa ser .../skills/<nome>/SKILL.md; grep, listagem e o eco do comando
     /// no historico nao contam como uso.
     static func codexSkillName(itemJSON: String) -> String? {
-        guard itemJSON.contains("\"type\":\"read\""), itemJSON.contains("SKILL.md") else { return nil }
-        return skillPath(itemJSON)
+        guard itemJSON.contains("SKILL.md") else { return nil }
+        // O caminho tem de sair da ACAO tipada como leitura. A varredura do texto
+        // inteiro (json_extract no payload) tambem achava o caminho citado dentro
+        // do conteudo lido ou do proprio comando, o que virava uso de skill que
+        // nunca foi invocada.
+        if let data = itemJSON.data(using: .utf8),
+           let objeto = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            if let acoes = objeto["commandActions"] as? [[String: Any]] {
+                for acao in acoes where (acao["type"] as? String) == "read" {
+                    for chave in ["path", "command"] {
+                        if let texto = acao[chave] as? String, let nome = skillPath(texto) { return nome }
+                    }
+                }
+                // Ha acoes tipadas e nenhuma le um SKILL.md: o texto veio do
+                // conteudo (eco), nao de uma invocacao.
+                return nil
+            }
+            if let comando = objeto["command"] as? String { return skillPath(comando) }
+            return nil
+        }
+        return itemJSON.contains("\"type\":\"read\"") ? skillPath(itemJSON) : nil
     }
 
     /// Le as invocacoes de skill de todas as fontes conhecidas. Cada banco e
@@ -343,7 +373,7 @@ public enum SkillUsageLoader {
                 cache.stamps?[source.id] = stamp
                 changed = true
             } catch {
-                AppLog.loader.notice(
+                AppLog.loader.error(
                     "skills: fonte \(source.id, privacy: .public) falhou: \(error.localizedDescription, privacy: .public)")
             }
         }

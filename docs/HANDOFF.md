@@ -2,6 +2,17 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.110
+
+- Mouse over do mapa de calor preso a celula: `HeatmapCell.hover` (modelos e ferramentas mais usados do bloco, teto `HeatmapHover.maximumEntries = 8`, ordem de uso) e `spanStart`/`spanEnd` mostram o bloco real. O cartao mede o proprio tamanho, escolhe abaixo ou acima da celula, fica preso a largura da grade e nao captura o ponteiro. Regra: o cartao nunca recalcula a janela por fora da grade.
+- Semanas: o piso de 1/2/4 semanas e SEMPRE `SampleInterval.floor` ancorado na segunda; `Aggregation.blockFloor` memoriza por indice so nas grades que coincidem com o epoch (hora e dia). Usar o quociente do epoch para semana (uma quinta) juntava dois pisos no mesmo slot e jogava segunda a quarta para a semana anterior, no grafico por ferramenta e na serie por modelo.
+- Skills do Codex: `codexSkillName` exige acao `type = read` em `commandActions` e tira o nome do `path`/`command` dela; o caminho citado no conteudo lido (ou no comando) nao conta. Sem `commandActions`, vale o campo `command`.
+- Banco de terceiros: `SQLite.withDatabase` abre SOMENTE-LEITURA primeiro (leitura-escrita + `query_only` como reserva para WAL sem `-shm`). Em leitura-escrita, o fechamento como ultima conexao checkpointa o `-wal` dentro do banco do dono e apaga os auxiliares. `withSnapshot` so copia em falha de ABERTURA (erro de SQL nao dispara copia de centenas de MB).
+- `UsageSources.extraRoots` e a fonte unica das extras (dedupe nos dois sentidos, sem repetir raiz canonica), usado pelo complemento do `collect`; a varredura de raiz explicita aceita `json`/`jsonl` mesmo em ferramenta de banco.
+- Bancos com versao no nome (`state_N.sqlite`, `thread_history_N.sqlite`): vale o maior NUMERO (`maiorNumerado`), nao a maior string.
+- Fila de recarga carrega `pendingRemoteRefresh` junto de `pendingForcedRefresh`; `UsageRefreshIO.beforeRun` e o ponto de suspensao para teste deterministico da fila.
+- Cache de skills ilegivel/nao gravado e falha de migracao de pasta logam em `AppLog`; falha de carimbo por ferramenta e de fonte de skill usam nivel de erro.
+
 ## Rodada local 0.109
 
 - Barra de bloco (`Aggregation.barSpan` + `Aggregation.drawnRange`): a barra e sempre a mesma (85% do intervalo, centrada no bloco do calendario) e e desenhada INTEIRA. Quando o primeiro ou o ultimo bloco nao caem inteiros dentro do periodo, quem cede e o EIXO X, que recua/avanca ate a borda da barra (`drawnRange`), com 8 pt de recuo visual na ponta esquerda (`xDomainWithPadding`, so desenho). A grade do calendario e restaurada com `SampleInterval.floor` antes de posicionar, porque a data do primeiro bloco chega limitada ao inicio do periodo. Cortar a barra na borda (aparecia pela metade) e deslocar o centro para dentro (encostava uma na outra) foram recusados pelo usuario.
@@ -12,13 +23,13 @@ Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo m
 - Skills: fonte Codex entrou pela acao de LEITURA do `.../skills/<nome>/SKILL.md` no indice do proprio app (`~/.codex/thread_history_N.sqlite`, tabela `thread_items`, campo `commandActions` com `type = read`), sem varrer os 7 GB de rollout e sem heuristica de texto: `grep`, listagem e o eco do comando no historico nao contam. Validado contra os rollouts em 2026-09-29 (718 leituras em 1.545 sessoes; 663 itens na consulta do banco). O modelo vem da coluna `model` da tabela `threads` do banco de estado do Codex (`state_N.sqlite`), pela mesma `thread_id` (661 de 663 itens tem modelo; o da sessao e o rotulo, como nas outras fontes). A tela de uso do Codex mostra outros numeros: aquela contagem vem do servico remoto, nao do disco.
 - Falha de origem e por FERRAMENTA: `UsageCache.scanStamps` devolve `failedTools`; a recarga preserva os eventos das que falharam e segue com as outras. `UsageCache.currentStamps` continua estrito (lanca) e e o caminho dos testes de permissao.
 - Periodo: `store.range` e getter PURO. A reancoragem de Hoje/Mes/Ano acontece em `performRefresh` e no `scenePhase == .active`; nunca dentro do getter.
-- Carimbo das fontes de skill inclui o `-wal` (e o banco de estado do Codex), senao gravacao sem checkpoint nao invalida o cache e o painel congela. Abertura de banco: leitura-escrita com `PRAGMA query_only` e somente-leitura como reserva, porque banco em WAL sem `-shm` nao abre em modo somente-leitura.
+- Carimbo das fontes de skill inclui o `-wal` (e o banco de estado do Codex), senao gravacao sem checkpoint nao invalida o cache e o painel congela. Abertura de banco: SOMENTE-LEITURA primeiro; leitura-escrita com `PRAGMA query_only` só como reserva (banco em WAL sem `-shm`). Abrir em leitura-escrita como ultima conexao checkpointa o WAL dentro do banco do dono e apaga os auxiliares.
 - Modo injetado (testes) neutraliza `detectionScan`, `unsupportedScan` e `skillEventsLoader`; o guarda confere cache de tokens e de skills. Suite roda em ~2,6 s.
 - Semanas (`SampleInterval.weeks1/2/4`) ancoradas em SEGUNDA-feira pelo proprio dia: `deslocamento = (weekday + 5) % 7`. Nunca usar `dateInterval(.weekOfYear)` como inicio de bloco sem esse ajuste (dava grupo da semana anterior para segunda a sabado).
 - Preferencias: decode TOLERANTE campo a campo (`tolerante(_:padrao:)` em Theme, `ChartPanel.init(from:)` para tipo e ferramentas). Valor desconhecido cai no padrao e loga; arquivo invalido vai para `settings.corrupt-<carimbo>.json` antes do reset.
 - Cursor: export remoto so em pedido explicito (`force`/`refreshRemote`). `UsageCache.canReuse(..., requiresFreshCursor:)` aceita o cache do Cursor vencido na recarga de fundo.
-- Origens customizadas entram em qualquer ferramenta via complemento no `collect`, lendo SO as raizes extras (`ExtraJSONLLoader.loadWithCoverage(tool, roots: extras)`), com dedupe nos dois sentidos em `UsageSources.stampRoots`.
-- Mapa de calor: `heatmapHoverTop` (0 a 8, default 3) define quantos modelos e ferramentas aparecem no cartao do mouse over; em grade horaria a janela e a faixa da celula.
+- Origens customizadas entram em qualquer ferramenta via complemento no `collect`, lendo SO as raizes extras (`ExtraJSONLLoader.loadWithCoverage(tool, roots: extras)`) com `UsageSources.extraRoots` (mesmo dedupe do carimbo, nos dois sentidos). Raiz explicita e lida mesmo em ferramenta cujo catalogo nao tem `json`/`jsonl`.
+- Mapa de calor: `heatmapHoverTop` (0 a 8, default 3) define quantos modelos e ferramentas aparecem no cartao do mouse over. O conteudo vem da PROPRIA celula (`HeatmapCell.hover`, calculado na mesma passada da grade, com `spanStart`/`spanEnd`): nunca refazer a janela por fora (dia + faixa) — dava os modelos da hora ao lado.
 - Campo de titulo grava so ao sair do foco (`titleDraft`/`commitTitle`); guarda `acceptedTitle` devolve o nome do tipo para rabinho colado em minusculas.
 - Itens exibidos: `VisibleLimits` (Core) e a fonte unica (`maximum = 12`; `tools`, `modelBars`, `modelSeries`; `skills` cresce com o botao de exibir mais). Sidebar, rodape, cabecalho, grafico e menu de fixar leem o mesmo acesso, e o menu "Adicionar modelo" usa o limite da familia do painel. Contadores do settings.json tem clamp na leitura e os steppers vao ate 12. Regra: nunca escrever `min(store.settings.toolVisibleCount, 12)` espalhado; use `VisibleLimits`.
 - Skills seguem o periodo do painel via `UsageStore.skillStats(range:kind:)` (memoizado). A lista de eventos continua sendo carregada all-time; o recorte acontece na agregacao.
@@ -42,7 +53,7 @@ Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo m
 
 - `ChartKind.defaultOrganizationOrder` cobre TODOS os tipos (heatmap, toolsVertical, modelsVertical, models, tres skills, dois empilhamentos, line, modelLines, cumulative, bar). `ChartKind.mainPanels` = os quatro primeiros. Abrir todos (`ChartPanel.defaultLayout`) segue essa ordem.
 - `UsageStore.organizationOrder` usa `settings.customPanelOrder` (Settings, persistido) completada com o que faltar; `organizePanels`, `openMainPanels`, `setCustomPanelOrder`, `movePanelKind` e `closedPanelsInOrganizationOrder` (menu Reabrir) moram em `UsageStoreOrganization.swift`.
-- Skills: 15 por pagina nas tres variantes (`SkillUsageChart.pageSize`).
+- Skills: 12 por pagina nas tres variantes (`SkillUsageChart.pageSize`).
 
 ## Rodada local 0.82
 
@@ -331,7 +342,7 @@ open TokenGraph.app
 
 ## Skills v2: 3 graficos, cache persistente, cores 0.77 (b94)
 
-- REESCRITO SkillUsageLoader: cache persistente em ~/.tokengraph/skill-usage-cache.plist (stamps por arquivo + eventos); primeira varredura integral (assincrona em .utility), subsequentes SO leem arquivos novos/alterados (soft start). Leitura em chunks de 10 MB via FileHandle (nao forEachJSONL).
+- REESCRITO SkillUsageLoader: cache persistente em ~/.tokengraph/skill-usage-cache.json (stamps por arquivo + eventos); primeira varredura integral (assincrona em .utility), subsequentes SO leem arquivos novos/alterados (soft start). Leitura em chunks de 10 MB via FileHandle (nao forEachJSONL).
 - SkillEvent (Codable): skill, model (extraido do model.modelId do rollout), date. Ferramenta derivada do prefixo (superpowers:xxx = superpowers; sem prefixo = zcode).
 - TRES graficos no menu Grafico: Skills por chamada (puro), Skills por ferramenta (agregado por prefixo), Skills por modelo (agregado por modelId). Todos com cores por item (Palette.distinctHexes + degradue).
 - addPanelOnce(kind): menu nao duplica painel de skills existente; rola ate ele.

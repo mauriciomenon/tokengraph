@@ -47,8 +47,21 @@ struct CursorLoaderTests {
         #expect(!UsageCache.canReuse(restored, stamps: [:], now: now))
         #expect(!UsageCache.canReuseTool(.codex, snapshot: restored, stamps: [:], now: now))
         // Snapshot de versao antiga: nao e reutilizado, mas o conteudo volta
-        // intacto do disco (a preservacao por ferramenta mora no RefreshState).
-        #expect(restored.failedTools.contains("cursor") == false)
+        // intacto do disco. A ferramenta marcada como falha viaja no arquivo e
+        // bloqueia a reutilizacao do cache dela (a preservacao dos eventos mora
+        // no RefreshState).
+        var comFalha = snapshot
+        comFalha.failedTools = ["cursor"]
+        try JSONEncoder().encode(comFalha).write(to: url)
+        let recuperado = try #require(UsageCache.load(sources: [url]))
+        #expect(recuperado.failedTools == ["cursor"], "a marca de falha nao sobreviveu ao arquivo")
+
+        // Com a versao ATUAL, o que barra a reutilizacao e a ferramenta marcada
+        // como falha: sem isso o cache de uma leitura falha seria aceito.
+        var atual = snapshot
+        atual.version = UsageSnapshot.currentVersion
+        atual.failedTools = ["codex"]
+        #expect(!UsageCache.canReuseTool(.codex, snapshot: atual, stamps: [:], now: now))
     }
 
     @Test func invalidResponsesNeverBecomeSuccessfulEmptyExports() throws {
