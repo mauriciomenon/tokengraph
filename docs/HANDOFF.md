@@ -2,6 +2,14 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.112
+
+- Export PNG com DUAS opcoes no menu do painel ("com o tema" e "sem o tema, transparente") e um seletor "Exportar com" na janela de exportar graficos. `ExportMode`/`ExportCanvas` (Core) resolvem o fundo (tema ou nil) e o esquema.
+- O export fixa o esquema no AMBIENTE (`.environment(\.colorScheme, ...)`): o `ImageRenderer` nao herda o esquema da janela, entao titulo, eixos e legendas saiam na cor do tema CLARO sobre o cartao escuro. `.system` segue o esquema em uso no app. Nunca usar a preferencia de esquema da view no export.
+- Largura UNICA do PNG (`ExportCanvas.width`, 1400): o desenho dos paineis no modo export e a moldura usam o mesmo numero. Com duas larguras (1160 dentro de 1200) o conteudo passava da moldura e as bordas saiam cortadas.
+- Heatmap no export: os insights vao ABAIXO da grade. Lado a lado, com a grade ja ocupando a largura toda, o cartao ficava com a sobra e as palavras quebravam letra a letra.
+- Contraste da grade do heatmap ancorado no fundo do PAINEL (`theme.card`), nao no fundo da janela: o painel pinta `theme.card` e, nos temas em que ele difere do fundo, o fio do quadrado ficava na cor do proprio painel. `.system` e resolvido para o tema concreto do esquema (`Palette.resolvedTheme`), porque cor dinamica do macOS nao converte para sRGB e escapava da garantia. Minimo de 0.09 de luminosidade, com teste por tema (agora incluindo `.system`) exigindo 0.075.
+
 ## Rodada local 0.111
 
 - Seletor de periodo: ordem unica em `PeriodPreset.allCases` com a regra "quebrado antes do ultimos X" (Hoje, Ultimas 24 h, Semana atual, Ultimos 7 dias, Ultimas 2 semanas, Mes atual, Ultimos 30 dias, Ultimos 3 meses, Ultimos 6 meses, Ano atual, Ultimos 365 dias, Personalizado). `weeks2` substitui `fifteenDays` (janela movel de 14 dias) e `migrated` traduz o preset aposentado.

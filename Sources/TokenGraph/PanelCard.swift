@@ -2,6 +2,10 @@ import SwiftUI
 import TokenGraphCore
 
 struct PanelCard: View {
+    /// Esquema em uso no app: o export precisa dele porque o `ImageRenderer`
+    /// nao herda o esquema da janela.
+    @Environment(\.colorScheme) private var colorScheme
+
     @Bindable var store: UsageStore
     @Binding var panel: ChartPanel
 
@@ -53,13 +57,11 @@ struct PanelCard: View {
                     }
                 }
                 Menu {
-                    Button("Exportar PNG", systemImage: "square.and.arrow.up") {
-                        Task { @MainActor in
-                            // Skills vem de carga assincrona: sem esperar aqui o
-                            // PNG sairia sem os dados.
-                            await store.ensureSkillEvents()
-                            ChartExport.png(from: exportBody, name: panel.title)
-                        }
+                    Button("Exportar PNG (com o tema)", systemImage: "square.and.arrow.up") {
+                        exportar(modo: .themed)
+                    }
+                    Button("Exportar PNG (sem o tema, transparente)") {
+                        exportar(modo: .transparent)
                     }
                     Divider()
                     Button("Excluir configuracao do painel", systemImage: "trash", role: .destructive) {
@@ -130,6 +132,17 @@ struct PanelCard: View {
         guard titleDraft != panel.title else { return }
         store.editPanel(panel.id, keyPath: \.title, value: titleDraft, captureUndo: true)
         titleDraft = panel.title
+    }
+
+    /// Exporta o painel no modo pedido. Skills vem de carga assincrona: sem
+    /// esperar aqui o PNG sairia sem os dados.
+    private func exportar(modo: ExportMode) {
+        Task { @MainActor in
+            await store.ensureSkillEvents()
+            ChartExport.png(
+                from: exportBody, name: panel.title, theme: store.settings.theme,
+                mode: modo, scheme: colorScheme)
+        }
     }
 
     private func edit<Value: Equatable>(_ keyPath: WritableKeyPath<ChartPanel, Value>) -> Binding<Value> {

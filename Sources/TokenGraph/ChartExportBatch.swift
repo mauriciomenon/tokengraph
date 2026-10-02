@@ -9,6 +9,8 @@ struct ChartExportItemView: View {
     var store: UsageStore
     var kind: ChartKind
     var preset: PeriodPreset
+    var mode: ExportMode = .themed
+    var scheme: ColorScheme = .light
 
     var body: some View {
         let now = Date()
@@ -27,9 +29,14 @@ struct ChartExportItemView: View {
             ChartExportSwitch(store: store, panel: panel, range: range)
         }
         .padding(20)
-        .frame(width: 1160)
-        .background(store.settings.theme.background)
-        .preferredColorScheme(store.settings.theme.colorScheme)
+        // Largura UNICA do export: o mesmo numero alimenta o desenho dos
+        // paineis no modo export e a moldura do PNG (antes eram 1160 dentro de
+        // 1200 e o conteudo passava da moldura, cortando as bordas).
+        .frame(width: ExportCanvas.width - ExportCanvas.padding * 2)
+        .background(ExportCanvas.background(theme: store.settings.theme, mode: mode) ?? Color.clear)
+        // Fixa o esquema no AMBIENTE: o renderizador nao tem cena para onde
+        // propagar a preferencia de esquema da view, so o ambiente vale.
+        .environment(\.colorScheme, ExportCanvas.scheme(theme: store.settings.theme, current: scheme))
     }
 
     static func periodCaption(_ range: ClosedRange<Date>) -> String {
@@ -109,6 +116,8 @@ struct ExportChartsWindow: View {
     @Bindable var store: UsageStore
     @State private var status: String?
     @State private var editingGroup: UUID?
+    @State private var exportMode: ExportMode = .themed
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         ScrollView {
@@ -143,6 +152,13 @@ struct ExportChartsWindow: View {
                 store.saveSettings()
             }
             Spacer(minLength: 12)
+            Picker("Exportar com", selection: $exportMode) {
+                ForEach(ExportMode.allCases) { modo in
+                    Text(modo.title).tag(modo)
+                }
+            }
+            .frame(width: 260)
+            .help("Com o tema usa o fundo do tema; sem o tema o PNG sai transparente")
             Button("Exportar…") {
                 Task { @MainActor in
                     await store.ensureSkillEvents()
@@ -344,12 +360,22 @@ struct ExportChartsWindow: View {
     private func render(_ rows: [ChartExportRow], to folder: URL, name: String) -> Bool {
         let content = VStack(spacing: 28) {
             ForEach(rows) { row in
-                ChartExportItemView(store: store, kind: row.kind, preset: row.preset)
+                ChartExportItemView(
+                    store: store, kind: row.kind, preset: row.preset,
+                    mode: exportMode, scheme: colorScheme)
             }
         }
-        let renderer = ImageRenderer(
-            content: content.frame(width: 1200).padding(24).background(Color.black.opacity(0.001)))
+        let conteudo = content
+            .frame(width: ExportCanvas.width - ExportCanvas.padding * 2)
+            .padding(ExportCanvas.padding)
+            .background(
+                ExportCanvas.background(theme: store.settings.theme, mode: exportMode) ?? Color.clear)
+            .environment(
+                \.colorScheme,
+                ExportCanvas.scheme(theme: store.settings.theme, current: colorScheme))
+        let renderer = ImageRenderer(content: conteudo)
         renderer.scale = 2
+        renderer.isOpaque = exportMode == .themed
         guard let image = renderer.nsImage,
               let tiff = image.tiffRepresentation,
               let bitmap = NSBitmapImageRep(data: tiff),

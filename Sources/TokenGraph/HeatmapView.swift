@@ -27,7 +27,7 @@ struct HeatmapView: View {
         let gap = CGFloat(HeatmapLayout.gap)
         // No export o GeometryReader nao alimenta o estado: largura fixa do
         // proprio corpo do export.
-        let effectiveWidth: CGFloat = isExport ? 1160 : width
+        let effectiveWidth: CGFloat = isExport ? ExportCanvas.width - ExportCanvas.padding * 2 : width
         // A legenda fica ao lado da grade, fora da area dos quadrados: a largura
         // dela sai do calculo das colunas, que encolhem ate o periodo caber.
         let larguraLegenda: CGFloat = isExport ? 0 : 250
@@ -206,7 +206,10 @@ struct HeatmapView: View {
                 // Legenda na posicao de sempre: sobre a grade, no canto
                 // superior direito (mesma composicao do export, lado a lado).
                 if isExport {
-                    HStack(alignment: .top, spacing: 24) {
+                    // Export: grade com a largura toda e os insights ABAIXO.
+                    // Lado a lado o cartao ficava com a sobra (uma tira de
+                    // poucos pontos) e as palavras quebravam letra a letra.
+                    VStack(alignment: .leading, spacing: 14) {
                         gridBody
                         heatmapModelsOverlay(info)
                     }

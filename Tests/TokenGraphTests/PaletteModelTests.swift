@@ -266,25 +266,26 @@ extension PaletteModelTests {
 
 extension PaletteModelTests {
     @Test func todoTemaTemContrasteEntreFundoEDegrausDoHeatmap() {
-        // O contraste e resolvido em Palette.heatmapPalette a partir do FUNDO de
-        // cada tema; o teste percorre todos os temas e esquemas e falha se algum
-        // degrau (ou o tom vazio) ficar na cor do fundo, que era o buraco na
-        // grade no Everforest.
-        // O tema .system usa cor dinamica do macOS (nao resolve fora do app em
-        // execucao); todos os temas com fundo definido sao conferidos.
+        // O contraste e resolvido em Palette.heatmapPalette a partir do fundo do
+        // PAINEL (`theme.card`), que e onde a grade e desenhada; o teste percorre
+        // todos os temas e esquemas e falha se algum degrau (ou o tom vazio)
+        // ficar perto da cor do painel — era o fio invisivel que sumia com a
+        // grade nos temas em que o cartao difere do fundo da janela.
         // Cada tema e conferido no esquema em que ele realmente roda (temas sem
         // esquema fixo valem nos dois).
-        for tema in AppTheme.allCases where tema != .system {
+        for tema in AppTheme.allCases {
             for esquema in (tema.colorScheme.map { [$0] } ?? [.dark, .light]) {
                 let palette = Palette.heatmapPalette(theme: tema, scheme: esquema)
-                let fundo = Palette.luminance(tema.background)
+                // O tema do sistema usa cores dinamicas: o calculo vale sobre o
+                // tema concreto do esquema (Palette.resolvedTheme).
+                let painel = Palette.luminance(Palette.resolvedTheme(tema, scheme: esquema).card)
                 var falhas: [String] = []
                 for (indice, degrau) in palette.steps.enumerated() {
-                    let delta = abs(Palette.luminance(degrau) - fundo)
-                    if delta < 0.045 { falhas.append("degrau \(indice) delta \(delta)") }
+                    let delta = abs(Palette.luminance(degrau) - painel)
+                    if delta < 0.075 { falhas.append("degrau \(indice) delta \(delta)") }
                 }
-                let vazio = abs(Palette.luminance(palette.empty) - fundo)
-                if vazio < 0.04 { falhas.append("vazio delta \(vazio)") }
+                let vazio = abs(Palette.luminance(palette.empty) - painel)
+                if vazio < 0.075 { falhas.append("vazio delta \(vazio)") }
                 if !falhas.isEmpty {
                     Issue.record("\(tema) \(esquema): \(falhas.joined(separator: ", "))")
                 }

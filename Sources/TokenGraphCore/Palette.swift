@@ -368,17 +368,29 @@ extension Palette {
     public static func heatmapPalette(
         theme: AppTheme, scheme: ColorScheme
     ) -> (empty: Color, steps: [Color]) {
-        // Contraste ancorado no FUNDO do tema (nao no esquema nominal): em tema
-        // escuro a escala clareia, em tema claro escurece, ate a diferenca
-        // minima de luminosidade. Nenhum tom fica na cor do fundo, que era o
-        // buraco na grade no Everforest. Matiz de cada tema preservado.
-        let fundo = luminance(theme.background)
-        let base = lifted(empty(scheme: scheme), from: theme.background, minimum: 0.05)
-        let degraus = theme.heatmapSteps(for: scheme).map {
-            lifted($0, from: theme.background, minimum: 0.055)
+        // Contraste ancorado no fundo do PAINEL (`theme.card`), que e onde a
+        // grade realmente e desenhada: ancorar em `theme.background` garantia o
+        // afastamento do FUNDO DA JANELA e, nos temas em que o cartao difere
+        // dele, o fio do quadrado ficava na cor do proprio painel e a grade
+        // sumia. Em tema escuro a escala clareia, em claro escurece, ate a
+        // diferenca minima de luminosidade; o matiz de cada tema e preservado.
+        // `.system` usa cores DINAMICAS do macOS: fora da aparencia em uso elas
+        // nao convertem para sRGB e a garantia de contraste escapava (era o caso
+        // do tema do sistema, onde a grade ficava invisivel). Resolve para o
+        // tema concreto do esquema antes de calcular.
+        let efetivo = resolvedTheme(theme, scheme: scheme)
+        let base = lifted(empty(scheme: scheme), from: efetivo.card, minimum: 0.09)
+        let degraus = efetivo.heatmapSteps(for: scheme).map {
+            lifted($0, from: efetivo.card, minimum: 0.09)
         }
-        _ = fundo
         return (base, degraus)
+    }
+
+    /// Tema concreto para o calculo de cor: `.system` vale como o tema claro ou
+    /// escuro equivalente, porque as cores dinamicas nao resolvem fora da
+    /// aparencia em uso.
+    static func resolvedTheme(_ theme: AppTheme, scheme: ColorScheme) -> AppTheme {
+        theme == .system ? (scheme == .dark ? .dark : .light) : theme
     }
 
     /// Afasta a cor do fundo do tema ate a diferenca minima de luminosidade,

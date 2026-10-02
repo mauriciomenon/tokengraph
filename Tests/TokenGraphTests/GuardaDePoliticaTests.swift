@@ -92,6 +92,21 @@ struct GuardaDePoliticaTests {
         #expect(texto.contains("private func commitTitle()"))
     }
 
+    /// Falha se o export voltar a depender de `preferredColorScheme` (o
+    /// `ImageRenderer` nao tem cena: a preferencia e ignorada e o PNG saia com o
+    /// esquema claro sobre fundo escuro) ou se as duas molduras voltarem (o
+    /// conteudo passava da moldura e as bordas saiam cortadas).
+    @Test func exportFixaOEsquemaNoAmbiente() {
+        let raiz = Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph")
+        for nome in ["ChartExport.swift", "ChartExportBatch.swift"] {
+            let texto = (try? String(contentsOf: raiz.appendingPathComponent(nome), encoding: .utf8)) ?? ""
+            #expect(texto.contains("environment(\\.colorScheme"), "\(nome) nao fixa o esquema do render")
+            #expect(!texto.contains("preferredColorScheme"), "\(nome) usa preferencia que o render ignora")
+            #expect(!texto.contains("frame(width: 1200)"), "\(nome) tem moldura propria")
+            #expect(texto.contains("ExportCanvas"), "\(nome) nao usa a largura unica do export")
+        }
+    }
+
     /// Falha se o Cursor voltar a ser consultado na recarga automatica (o TTL de
     /// 300 s sempre vence o piso de 10 min do timer).
     @Test func cursorNaoEntraNaRecargaDeFundo() {

@@ -3,6 +3,19 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.112.0] - 2026-10-02
+
+### Adicionado
+
+- Duas opções de exportar o painel em PNG: com o tema (padrão) e sem o tema (fundo transparente, com alfa), no menu do painel e no seletor da janela Exportar gráficos.
+
+### Corrigido
+
+- PNG exportado ilegível nos temas escuros: o renderizador não herda o esquema da janela, então título, eixos, rótulos e legendas saíam com as cores do tema claro sobre o fundo escuro. O esquema agora é fixado no ambiente do desenho, resolvido a partir do tema (e o tema do sistema segue o esquema em uso).
+- PNG exportado com as bordas cortadas: o desenho dos painéis usava 1160 pontos dentro de uma moldura de 1200 com margem, então o conteúdo passava da moldura e os rótulos da esquerda saíam pela metade. A largura virou uma só (`ExportCanvas.width`).
+- Mapa de calor exportado com o cartão de insights espremido numa tira de poucos pontos (palavras quebrando letra a letra): no export os insights passam a ficar abaixo da grade.
+- Grade do mapa de calor invisível em alguns temas: a paleta garantia contraste contra o fundo da JANELA, mas a grade é desenhada no fundo do PAINEL (`theme.card`), então o fio do quadrado podia ficar na cor do próprio painel. A paleta passou a ser ancorada no painel e o tema do sistema, que usa cores dinâmicas do macOS e não convertia para sRGB, é resolvido para o tema concreto do esquema.
+
 ## [0.111.0] - 2026-10-02
 
 ### Alterado
