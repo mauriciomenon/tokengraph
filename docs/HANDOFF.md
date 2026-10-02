@@ -2,6 +2,10 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.116
+
+- Origens customizadas: `UsageSources.stampRoots` descarta so raiz IGUAL ou DENTRO de outra (a que CONTEM a canonica fica), e `usageSources.coveredSubroots` marca as canonicas dentro de uma origem extra para `ExtraJSONLLoader.loadWithCoverage(..., skipInside:)` pular — ler a origem sem pular contaria o mesmo arquivo duas vezes. Guarda de politica cobre o fio (`skipInside: cobertas`).
+
 ## Rodada local 0.115
 
 - Skills por ferramenta usa a paleta de FERRAMENTAS (`Palette.distinctToolHexes`), nao a de modelos. Evento de skill sem data valida e ignorado com log, nunca datado em "agora".

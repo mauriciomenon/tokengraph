@@ -19,7 +19,9 @@ enum ExtraJSONLLoader {
         try loadWithCoverage(tool).events
     }
 
-    static func loadWithCoverage(_ tool: ToolID, roots: [URL]? = nil) throws -> LoadResult {
+    static func loadWithCoverage(
+        _ tool: ToolID, roots: [URL]? = nil, skipInside: [URL] = []
+    ) throws -> LoadResult {
         var result = LoadResult()
         var undated = 0
         // Extensoes do catalogo da ferramenta que este loader sabe ler: a lista
@@ -31,7 +33,15 @@ enum ExtraJSONLLoader {
         let catalogo = UsageSources.extensions(for: tool).intersection(["json", "jsonl"])
         let lidas = roots != nil && catalogo.isEmpty ? Set(["json", "jsonl"]) : catalogo
         let gerenciador = FileManager.default
+        // Subarvores cobertas por outro carregador (raiz canonica dentro de uma
+        // origem declarada): puladas aqui para nao contar o mesmo arquivo 2x.
+        let puladas = skipInside.map { $0.resolvingSymlinksInPath().path }
+        func pulada(_ arquivo: URL) -> Bool {
+            let caminho = arquivo.resolvingSymlinksInPath().path
+            return puladas.contains { caminho == $0 || caminho.hasPrefix($0 + "/") }
+        }
         for root in roots ?? tool.sessionRoots {
+            guard !pulada(root) else { continue }
             var ehPasta: ObjCBool = false
             gerenciador.fileExists(atPath: root.path, isDirectory: &ehPasta)
             if !ehPasta.boolValue {
@@ -51,6 +61,7 @@ enum ExtraJSONLLoader {
                 in: root, extensions: lidas,
                 excludingDirectories: UsageSources.excludedDirectories(for: tool)
             ) {
+                guard !pulada(file) else { continue }
                 guard UsageSources.accepts(file, tool: tool, in: root) else { continue }
                 try collect(file: file, tool: tool, into: &result.events, onUndated: { undated += 1 })
             }

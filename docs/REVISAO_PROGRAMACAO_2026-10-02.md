@@ -54,12 +54,12 @@ o que ja foi corrigido e o que fica aberto.
 
 ## Aberto (achado, ainda nao corrigido)
 
-P1/P2:
-- Fonte customizada que e PAI de uma raiz canonica (ex.: `~/.omp`): a validacao
-  aceita e o dedupe descarta a origem inteira, entao o conteudo fora da canonica
-  fica invisivel. A correcao e ler a pasta PULANDO as subarvores canonicas, o que
-  exige que leitura e carimbo usem o mesmo conjunto (foi mexendo nisso que a
-  contagem dupla apareceu na 0.110) — por isso nao foi feita com pressa.
+## Corrigido na 0.116
+
+- Origem customizada que CONTEM uma raiz canonica: a origem passa a ser lida com a subarvore canonica pulada (`coveredSubroots` + `skipInside`), em vez de ser descartada inteira. Teste cobre o dedupe, a marcacao do que esta coberto e o pulo na leitura; guarda de politica cobre o fio, provada por mutacao.
+
+## Aberto
+
 - Cor da bolinha no cartao de hover do heatmap e recalculada sobre o subconjunto
   da celula, entao pode diferir da serie no grafico.
 - Fonte de skill JSONL (`jsonlSources()` devolve vazio) e codigo MORTO; a 0.113

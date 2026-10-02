@@ -118,9 +118,13 @@ struct CaminhosDetectadosTests {
 
         #expect(chaves.filter { $0 == canonica.resolvingSymlinksInPath().path }.count == 1)
         #expect(!chaves.contains(filha.resolvingSymlinksInPath().path), "origem filha entrou")
-        #expect(!chaves.contains(pai.resolvingSymlinksInPath().path), "origem pai entrou")
+        // Origem que CONTEM a canonica e mantida: o conteudo fora dela precisa
+        // ser lido (a subarvore canonica e pulada por `coveredSubroots`).
+        #expect(chaves.contains(pai.resolvingSymlinksInPath().path), "origem pai foi descartada")
         #expect(chaves.contains(solta.resolvingSymlinksInPath().path), "origem solta foi descartada")
         #expect(Set(chaves).count == chaves.count, "raizes repetidas na saida")
+        #expect(UsageSources.coveredSubroots(for: .claude, custom: [pai])
+            .map { $0.resolvingSymlinksInPath().path } == [canonica.resolvingSymlinksInPath().path])
     }
 
     /// O complemento lido pelos carregadores dedicados usa o MESMO dedupe do
@@ -137,7 +141,9 @@ struct CaminhosDetectadosTests {
         let chaves = Set(extras.map { $0.resolvingSymlinksInPath().path })
         #expect(!chaves.contains(canonica.resolvingSymlinksInPath().path), "raiz canonica voltou para as extras")
         #expect(!chaves.contains(filha.resolvingSymlinksInPath().path), "origem dentro da canonica entrou")
-        #expect(!chaves.contains(pai.resolvingSymlinksInPath().path), "origem acima da canonica entrou")
+        // A origem acima da canonica entra na LEITURA (e a canonica fica marcada
+        // como coberta, para o arquivo nao ser contado duas vezes).
+        #expect(chaves.contains(pai.resolvingSymlinksInPath().path), "origem acima da canonica sumiu")
         #expect(chaves.contains(solta.resolvingSymlinksInPath().path) || !FileManager.default.fileExists(atPath: solta.path))
         #expect(Set(chaves).count == chaves.count)
 
@@ -149,6 +155,46 @@ struct CaminhosDetectadosTests {
                 #expect(!canonicas.contains(raiz.resolvingSymlinksInPath().path))
             }
         }
+    }
+
+    /// Origem declarada que CONTEM uma raiz canonica (ex.: `~/.omp` para a
+    /// canonica `~/.omp/agent/sessions`): a pasta e lida, pulando a subarvore
+    /// canonica, porque os mesmos arquivos ja vieram pelo carregador dedicado.
+    /// Antes a origem era descartada inteira e o conteudo fora da canonica ficava
+    /// invisivel; ler tudo contaria o mesmo consumo duas vezes.
+    @Test func origemAcimaDaCanonicaLeASubarvoreNaoCoberta() throws {
+        let canonica = try #require(ToolID.claude.sessionRoots.first)
+        let pai = canonica.deletingLastPathComponent()
+        let caminhoPai = pai.resolvingSymlinksInPath().path
+        let caminhoCanonica = canonica.resolvingSymlinksInPath().path
+
+        #expect(UsageSources.extraRoots(for: .claude, custom: [pai])
+            .map { $0.resolvingSymlinksInPath().path } == [caminhoPai],
+            "origem acima da canonica foi descartada")
+        #expect(UsageSources.coveredSubroots(for: .claude, custom: [pai])
+            .map { $0.resolvingSymlinksInPath().path } == [caminhoCanonica],
+            "subarvore canonica nao foi marcada como coberta")
+        // Origem DENTRO da canonica continua fora da leitura (ja coberta).
+        let filha = canonica.appendingPathComponent("sessoes")
+        #expect(UsageSources.extraRoots(for: .claude, custom: [filha]).isEmpty)
+
+        // E o filtro de leitura pula mesmo o que esta coberto.
+        let pasta = try Self.pastaTemporaria("skip-inside")
+        defer { try? FileManager.default.removeItem(at: pasta) }
+        let coberta = pasta.appendingPathComponent("canonica")
+        try FileManager.default.createDirectory(at: coberta, withIntermediateDirectories: true)
+        let linha = #"{"input_tokens":7,"output_tokens":3,"timestamp":1789481219}"#
+        try linha.write(
+            to: pasta.appendingPathComponent("fora.jsonl"), atomically: true, encoding: .utf8)
+        try linha.write(
+            to: coberta.appendingPathComponent("dentro.jsonl"), atomically: true, encoding: .utf8)
+
+        let semPulo = try ExtraJSONLLoader.loadWithCoverage(.omp, roots: [pasta])
+        let comPulo = try ExtraJSONLLoader.loadWithCoverage(.omp, roots: [pasta], skipInside: [coberta])
+        #expect(semPulo.events.count == 2)
+        #expect(comPulo.events.count == 1, "subarvore coberta foi lida de novo")
+        let tudoPulado = try ExtraJSONLLoader.loadWithCoverage(.omp, roots: [pasta], skipInside: [pasta])
+        #expect(tudoPulado.events.isEmpty)
     }
 
     /// Raiz-arquivo entra pela EXTENSAO, sem depender do catalogo de `accepts` da

@@ -153,7 +153,11 @@ struct GuardaDePoliticaTests {
         // duplicava a leitura de uma origem aninhada.
         #expect(texto.contains("UsageSources.extraRoots(for: tool, custom: customRoots)"))
         #expect(!texto.contains("!canonico.contains($0.resolvingSymlinksInPath().path)"))
-        #expect(texto.contains("ExtraJSONLLoader.loadWithCoverage(tool, roots: extras)"))
+        // O complemento le as extras e PULA as subarvores canonicas cobertas por
+        // elas (origem que contem a raiz canonica): sem o pulo o mesmo arquivo
+        // seria contado duas vezes.
+        #expect(texto.contains("let cobertas = UsageSources.coveredSubroots(for: tool, custom: customRoots)"))
+        #expect(texto.contains("tool, roots: extras, skipInside: cobertas)"))
     }
 
     /// Falha se alguem reintroduzir o case duplicado de ferramenta no catch-all

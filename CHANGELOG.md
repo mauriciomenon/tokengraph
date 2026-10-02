@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.116.0] - 2026-10-02
+
+### Corrigido
+
+- Origem customizada que CONTÉM uma raiz canônica (por exemplo `~/.omp` para a canônica `~/.omp/agent/sessions`) era aceita na validação e descartada no dedupe, então tudo o que estivesse fora da canônica ficava invisível. Agora a origem é lida e a subárvore canônica é pulada (`UsageSources.coveredSubroots` + `ExtraJSONLLoader.loadWithCoverage(..., skipInside:)`), para o mesmo arquivo não ser contado duas vezes. A origem que está DENTRO da canônica continua fora da leitura, como antes.
+
 ## [0.115.0] - 2026-10-02
 
 ### Corrigido

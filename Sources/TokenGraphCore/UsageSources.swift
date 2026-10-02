@@ -19,12 +19,12 @@ enum UsageSources {
         var saida: [URL] = []
         for url in tool.sessionRoots + custom {
             let chave = url.resolvingSymlinksInPath().path
-            // Repetida ou aninhada em QUALQUER sentido: origem que e pai de uma
-            // canonica (ex.: `~/.omp` para a canonica `~/.omp/agent/sessions`)
-            // tambem faria a varredura somar os mesmos arquivos duas vezes.
-            guard !vistos.contains(where: {
-                $0 == chave || chave.hasPrefix($0 + "/") || $0.hasPrefix(chave + "/")
-            }) else { continue }
+            // Repetida ou DENTRO de uma raiz ja vista: essa segunda leitura
+            // somaria os mesmos arquivos. Origem que CONTEM uma raiz ja vista
+            // (pai, ex.: `~/.omp` para a canonica `~/.omp/agent/sessions`) fica:
+            // o conteudo fora da canonica existe e precisa ser lido — a
+            // subarvore canonica e pulada na leitura por `coveredSubroots`.
+            guard !vistos.contains(where: { $0 == chave || chave.hasPrefix($0 + "/") }) else { continue }
             vistos.insert(chave)
             saida.append(url)
         }
@@ -40,6 +40,17 @@ enum UsageSources {
         let canonicas = Set(tool.sessionRoots.map { $0.resolvingSymlinksInPath().path })
         return stampRoots(for: tool, custom: custom).filter {
             !canonicas.contains($0.resolvingSymlinksInPath().path)
+        }
+    }
+
+    /// Raizes canonicas que ficam DENTRO de uma origem extra: a leitura da origem
+    /// pula essas subarvores, porque os mesmos arquivos ja vem pelo carregador
+    /// dedicado (ler de novo contaria o mesmo consumo duas vezes).
+    static func coveredSubroots(for tool: ToolID, custom: [URL]) -> [URL] {
+        let extras = extraRoots(for: tool, custom: custom).map { $0.resolvingSymlinksInPath().path }
+        return tool.sessionRoots.filter { canonica in
+            let caminho = canonica.resolvingSymlinksInPath().path
+            return extras.contains { extra in caminho != extra && caminho.hasPrefix(extra + "/") }
         }
     }
 

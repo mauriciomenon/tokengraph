@@ -106,8 +106,13 @@ enum UsageLoaders {
                 // traria as raizes canonicas de novo, e a varredura e recursiva,
                 // entao uma origem acima de uma canonica tambem dobraria.
                 let extras = UsageSources.extraRoots(for: tool, custom: customRoots)
+                // A origem pode CONTER a raiz canonica: nesse caso ela e lida, e a
+                // subarvore canonica e pulada (os mesmos arquivos ja vieram do
+                // carregador dedicado).
+                let cobertas = UsageSources.coveredSubroots(for: tool, custom: customRoots)
                 if !extras.isEmpty,
-                   let carregado = try? ExtraJSONLLoader.loadWithCoverage(tool, roots: extras) {
+                   let carregado = try? ExtraJSONLLoader.loadWithCoverage(
+                       tool, roots: extras, skipInside: cobertas) {
                     events.append(contentsOf: carregado.events)
                     if detail == nil, carregado.undatedEventCount > 0 {
                         detail = "\(carregado.undatedEventCount) eventos sem data ignorados."
