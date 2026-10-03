@@ -125,6 +125,28 @@ struct GuardaDePoliticaTests {
             contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/PanelCard.swift"),
             encoding: .utf8)) ?? ""
         #expect(picker.contains("panel.kind == .heatmap"), "seletor de intervalo escondido no heatmap")
+        // Automatico do heatmap chega NIL (escada por largura); materializar em
+        // .days1 fazia a semana padrao virar 7 colunas de dia.
+        #expect(
+            picker.contains("if panel.kind == .heatmap { return panel.bucketInterval }"),
+            "heatmap recebe o automatico materializado em vez de nil")
+        // Os empilhados HONRAM o intervalo do painel (declarar e ignorar era o
+        // bug da legenda divergindo do desenho).
+        for nome in ["TimeCharts.swift", "ModelCharts.swift"] {
+            let texto = (try? String(
+                contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/\(nome)"),
+                encoding: .utf8)) ?? ""
+            #expect(
+                texto.contains("if let intervaloEfetivo { return intervaloEfetivo }"),
+                "\(nome) ignora o intervalo do painel")
+        }
+        // Linha NUNCA engrossa: a escada do fallback so no modo barra.
+        let tc = (try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/TimeCharts.swift"),
+            encoding: .utf8)) ?? ""
+        #expect(
+            tc.contains("guard mark == .bar else { return escolhido }"),
+            "linha engrossando intervalo no fallback")
     }
 
     /// Falha se o desempate de cor voltar a rodar sobre o conjunto visivel do

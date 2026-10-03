@@ -26,7 +26,9 @@ struct ChartExportItemView: View {
             Text(Self.periodCaption(range))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            ChartExportSwitch(store: store, panel: panel, range: range)
+            ChartExportSwitch(
+                store: store, panel: panel, range: range,
+                intervaloDoLote: Self.intervaloDoLote(kind: kind, range: range))
         }
         // Largura UNICA do export (a margem fica so no `ChartExport`, que ja
         // aplica `ExportCanvas.padding`): com margem aqui tambem, o painel era
@@ -40,6 +42,23 @@ struct ChartExportItemView: View {
         // Fixa o esquema no AMBIENTE: o renderizador nao tem cena para onde
         // propagar a preferencia de esquema da view, so o ambiente vale.
         .environment(\.colorScheme, ExportCanvas.scheme(theme: store.settings.theme, current: scheme))
+    }
+
+    /// Intervalo do lote por tipo: linhas seguem o automatico; barras usam a
+    /// escada com a largura util do PNG (sem a calha do eixo); heatmap nil
+    /// (automatico pela largura, como na tela).
+    static func intervaloDoLote(kind: ChartKind, range: ClosedRange<Date>) -> SampleInterval? {
+        guard kind.usesBars else {
+            return kind == .heatmap ? nil : SampleInterval.automatic(for: range)
+        }
+        let escolhido = SampleInterval.automatic(for: range)
+        let ferramentas = kind == .bar ? 6 : 1
+        return SampleInterval.legivelParaBarras(
+            escolhido: escolhido,
+            janela: range.upperBound.timeIntervalSince(range.lowerBound),
+            ferramentas: ferramentas,
+            largura: ExportCanvas.width - ExportCanvas.padding * 2 - 65,
+            piso: kind == .bar ? 3.3 : 4.3)
     }
 
     static func periodCaption(_ range: ClosedRange<Date>) -> String {
@@ -56,13 +75,16 @@ struct ChartExportSwitch: View {
     var store: UsageStore
     var panel: ChartPanel
     var range: ClosedRange<Date>
+    /// Intervalo do lote (mesma conta do painel sobre a largura do EXPORT).
+    var intervaloDoLote: SampleInterval? = nil
 
     var body: some View {
         switch panel.kind {
         case .heatmap:
             HeatmapView(
                 store: store, range: range, tools: store.plottedTools(in: panel, range: range),
-                colorMode: panel.colorMode, settings: store.settings, isExport: true)
+                colorMode: panel.colorMode, settings: store.settings,
+                intervalo: intervaloDoLote, isExport: true)
         case .modelsVertical:
             VerticalModelBarChart(store: store, panel: panel, range: range, isExport: true)
         case .toolsVertical:
@@ -70,7 +92,7 @@ struct ChartExportSwitch: View {
         case .skillUsage, .skillByTool, .skillByModel:
             SkillUsageChart(store: store, panel: panel, range: range, isExport: true)
         default:
-            PanelChartBody(store: store, panel: panel, range: range)
+            PanelChartBody(store: store, panel: panel, range: range, intervaloEfetivo: intervaloDoLote)
         }
     }
 }

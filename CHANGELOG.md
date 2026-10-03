@@ -3,6 +3,17 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.130.0] - 2026-10-03
+
+### Corrigido
+
+- Mapa de calor com "Automatico" voltou à escada por largura: a 0.129 materializava o automático em "1 dia" antes de passar à grade, e a semana padrão virava 7 colunas de dia em vez das 42 de 4 h. O "Automatico" agora chega nil à grade (seletor explícito continua valendo).
+- Empilhamento por ferramenta e por modelo passavam a RECEBER o intervalo do painel e continuavam recalculando sozinhos: a legenda "Cada barra cobre X" podia divergir da barra desenhada, e o PNG ainda decidia com largura de fallback. Ambos agora honram o intervalo do painel (fallback local só para chamadas diretas).
+- Linha nunca engrossa: no export em lote, o fallback aplicava a escada de barras às linhas. A escada agora é só do modo barra; piso da barra agrupada unificado em 3,3 pt (90% da fatia) contra 4,3 pt dos empilhados (70% da faixa).
+- Export do mapa de calor (painel e lote) passa o intervalo escolhido; o lote calcula o intervalo pela largura real do PNG, não pela largura da tela.
+- Acumulado e janela Ferramentas pintavam com o hex cru: em colisões de fábrica (devin/qwen, agy/copilot, codewhale/windsurf) a linha/tint saía igual à de outra ferramenta. Ambos usam a tabela canônica (variante de colisão incluída).
+- Legenda do heatmap com coluna por dia diz "X dias · coluna por dia" (o "· Nh" vinha das faixas de linha e lia-se como largura de coluna); título do hover com coluna diária mostra a data sem hora; ajuda do seletor Intervalo reescrita para valer linha/barras/acumulado/heatmap.
+
 ## [0.129.0] - 2026-10-02
 
 ### Alterado

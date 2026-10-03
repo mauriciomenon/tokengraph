@@ -197,8 +197,10 @@ extension AggregationTests {
         #expect(
             Aggregation.heatmapColumnCaption(columns: 15, range: now.addingTimeInterval(-86400 * 15)...now)
                 == "15 dias · 8h")
+        // Coluna de dia: diz a coluna, nao a faixa de linha.
         #expect(
-            Aggregation.heatmapColumnCaption(columns: 30, range: now.addingTimeInterval(-86400 * 30)...now) == "30 dias"
+            Aggregation.heatmapColumnCaption(columns: 30, range: now.addingTimeInterval(-86400 * 30)...now)
+                == "30 dias · coluna por dia"
         )
         #expect(
             Aggregation.heatmapColumnCaption(columns: 16, range: now.addingTimeInterval(-86400 * 183)...now)

@@ -26,12 +26,17 @@ struct SeriesChart: View {
             limit: VisibleLimits.tools(store.settings)
         ).sorted { $0.title < $1.title }
         // Intervalo decidido pelo PANEL (mesma conta da legenda "Cada barra
-        // cobre X"). Fallback local so quando chamado direto.
-        let intervalo = intervaloEfetivo ?? SampleInterval.legivelParaBarras(
-            escolhido: panel.bucketInterval ?? SampleInterval.automatic(for: range),
-            janela: range.upperBound.timeIntervalSince(range.lowerBound),
-            ferramentas: max(1, tools.count),
-            largura: plotWidth > 0 ? Double(plotWidth) : 900, piso: 3)
+        // cobre X"). Fallback so quando chamado direto: linha NUNCA engrossa
+        // (nao ha largura de barra), barra usa a escada.
+        let intervalo = intervaloEfetivo ?? {
+            let escolhido = panel.bucketInterval ?? SampleInterval.automatic(for: range)
+            guard mark == .bar else { return escolhido }
+            return SampleInterval.legivelParaBarras(
+                escolhido: escolhido,
+                janela: range.upperBound.timeIntervalSince(range.lowerBound),
+                ferramentas: max(1, tools.count),
+                largura: plotWidth > 0 ? Double(plotWidth) : 900, piso: 3.3)
+        }()
         let points = mark == .line
             ? store.denseBuckets(range: range, tools: Set(tools), interval: intervalo)
             : store.buckets(range: range, tools: Set(tools), interval: intervalo)
@@ -210,10 +215,12 @@ struct CumulativeChart: View {
         let colorTool = orderedTools.first { tool in
             buckets.contains { $0.tool == tool && $0.tokens > 0 }
         } ?? orderedTools.first ?? .cursor
-        let color = Palette.seriesColor(
-            for: colorTool, index: 0, mode: panel.colorMode,
+        // Cor da tabela CANONICA (variante de colisao incluida): o hex cru
+        // fazia a linha do qwen sair identica a do devin.
+        let color = Palette.distinctSeriesColors(
+            for: orderedTools, mode: panel.colorMode,
             settings: store.settings, scheme: colorScheme
-        )
+        )[orderedTools.firstIndex(of: colorTool) ?? 0]
         Chart {
             ForEach(points, id: \.date) { point in
                 AreaMark(
@@ -420,12 +427,11 @@ struct StackedToolChart: View {
 
     /// Intervalo de cada barra: o escolhido no painel ou o automatico do periodo.
     private var barInterval: SampleInterval {
-        // Empilhado com intervalo fino em periodo longo = fio de cabelo (1 hora
-        // sobre 30 dias da barras de 1,6 pt). A escada engrossa ate a barra
-        // ficar acima do piso (a barra desenha 70% da faixa, entao a faixa
-        // precisa de 3/0,7 = 4,3 pt). A legenda "Cada barra cobre X" diz o
-        // intervalo FINAL desenhado.
-        SampleInterval.legivelParaBarras(
+        // Intervalo decidido pelo PAINEL (mesma conta da legenda). O fallback
+        // local so vale para chamadas diretas sem o intervalo do painel.
+        if let intervaloEfetivo { return intervaloEfetivo }
+        // Escada local: barra abaixo do piso engrossa (70% da faixa => 4,3).
+        return SampleInterval.legivelParaBarras(
             escolhido: panel.bucketInterval ?? SampleInterval.automatic(for: range),
             janela: range.upperBound.timeIntervalSince(range.lowerBound),
             ferramentas: 1,

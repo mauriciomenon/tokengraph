@@ -161,10 +161,13 @@ struct PanelCard: View {
     /// escada de legibilidade quando a barra ficaria abaixo do piso. UMA
     /// decisao por painel, usada pela legenda e pelo desenho — antes cada
     /// grafico decidia sozinho e a legenda divergia do desenho.
-    private var intervaloEfetivo: SampleInterval {
+    private var intervaloEfetivo: SampleInterval? {
+        // Mapa de calor: o seletor PURO. Nil (Automatico) precisa chegar nil —
+        // materializar em .days1 fazia a semana padrao virar 7 colunas de dia
+        // em vez das 42 de 4 h da escada por largura.
+        if panel.kind == .heatmap { return panel.bucketInterval }
         let escolhido = panel.bucketInterval ?? SampleInterval.automatic(for: panelRange)
-        // Linhas e mapa de calor: o escolhido vale (o heatmap aplica a propria
-        // escada de colunas dentro do Aggregation).
+        // Linhas: o escolhido vale (nao ha largura de barra).
         guard panel.kind.usesBars else { return escolhido }
         let porBloco = panel.kind == .bar
             ? max(1, store.visibleTools(
@@ -175,15 +178,17 @@ struct PanelCard: View {
             escolhido: escolhido,
             janela: panelRange.upperBound.timeIntervalSince(panelRange.lowerBound),
             ferramentas: porBloco,
+            // Piso por tipo: empilhado desenha 70% da faixa (3/0,7 = 4,3);
+            // barra agrupada desenha 90% da fatia (3/0,9 = 3,3).
             largura: larguraGrafico > 70 ? Double(larguraGrafico - 65) : 1_500,
-            piso: 4.3)
+            piso: panel.kind == .bar ? 3.3 : 4.3)
     }
 
     /// Legenda do intervalo de cada amostra: sem isso o eixo nao diz se cada
     /// barra ou ponto cobre uma hora, meio dia, um dia ou uma semana.
     @ViewBuilder private var intervalCaption: some View {
         if panel.kind.isTimeSeries {
-            let intervalo = intervaloEfetivo
+            let intervalo = intervaloEfetivo ?? SampleInterval.automatic(for: panelRange)
             Text(
                 (panel.kind.usesBars ? "Cada barra cobre " : "Cada ponto cobre ")
                     + intervalo.description)
@@ -233,7 +238,7 @@ struct PanelCard: View {
                 }
             }
             .fixedSize()
-            .help("Intervalo de cada barra do empilhamento. Automatico usa o intervalo que deixa o grafico legivel no periodo.")
+            .help("Intervalo de cada amostra do painel. Automatico usa o passo mais fino que cabe amostras legiveis na largura atual; nas barras o passo engrossa sozinho quando a barra ficaria fina demais.")
         }
     }
 
@@ -376,7 +381,8 @@ extension PanelCard {
         case .heatmap:
             HeatmapView(
                 store: store, range: panelRange, tools: store.plottedTools(in: panel, range: panelRange),
-                colorMode: panel.colorMode, settings: store.settings, isExport: true)
+                colorMode: panel.colorMode, settings: store.settings,
+                intervalo: intervaloEfetivo, isExport: true)
         case .modelsVertical:
             VerticalModelBarChart(store: store, panel: panel, range: panelRange, isExport: true)
         case .toolsVertical:

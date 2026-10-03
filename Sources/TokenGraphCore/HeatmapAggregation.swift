@@ -270,11 +270,9 @@ extension Aggregation {
         if columnHours < 24 {
             return "\(daysText) · \(columnHours)h"
         }
-        let rowHours = heatmapRowHours(for: range)
-        if rowHours != 2 {
-            return "\(daysText) · \(rowHours)h"
-        }
-        return daysText
+        // Coluna de dia: o "Xh" das faixas de LINHA nao pode aparecer aqui (o
+        // usuario le como largura de coluna).
+        return days > 1 ? "\(daysText) · coluna por dia" : daysText
     }
 }
 
