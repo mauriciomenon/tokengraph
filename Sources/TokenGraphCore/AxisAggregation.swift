@@ -20,22 +20,60 @@ extension Aggregation {
 
     /// Ticks do eixo X de graficos de BARRA: no CENTRO de cada barra do
     /// intervalo — o rotulo do dia fica bem no meio da respectiva barra, como
-    /// pedido. Graficos de LINHA seguem com os ticks por escala (o ponto esta
-    /// no instante real).
+    /// pedido. Os ROTULOS vem em STRIDE: todos os blocos ganham a grade
+    /// pontilhada, mas so 1 a cada N rotula (N sai da largura), SEM cortar o
+    /// fim — o limite antigo de 20 deixava o final do eixo sem marcacao
+    /// nenhuma. Graficos de LINHA seguem com os ticks por escala (o ponto
+    /// esta no instante real).
     public static func barAxisTicks(
-        for range: ClosedRange<Date>, interval: SampleInterval, calendar: Calendar = .current
+        for range: ClosedRange<Date>, interval: SampleInterval, calendar: Calendar = .current,
+        larguraRotulos: Double = 1_200, larguraRotulo: Double = 38
     ) -> [Date] {
-        var ticks: [Date] = []
+        // Todos os centros de bloco (grade menor).
+        var centros: [Date] = []
         var cursor = interval.floor(range.lowerBound, calendar: calendar)
-        while cursor <= range.upperBound, ticks.count <= 20 {
-            // Centro geometrico do bloco: onde a barra desenha. O rotulo e do
-            // BLOCO (barAxisLabel faz o floor), entao nada de "12:00".
-            ticks.append(
+        while cursor < range.upperBound, centros.count < 400 {
+            centros.append(
                 barSpan(for: cursor, interval: interval, calendar: calendar).center)
             cursor = interval.next(after: cursor, calendar: calendar)
                 ?? range.upperBound.addingTimeInterval(1)
         }
-        return ticks
+        guard !centros.isEmpty else { return [] }
+        // Stride de ROTULOS: no maximo o que cabe na largura, sem poluir, e o
+        // ULTIMO bloco sempre rotulado (cobertura ate o fim).
+        let maximoRotulos = max(2, min(16, Int(larguraRotulos / larguraRotulo)))
+        let stride = max(1, (centros.count + maximoRotulos - 1) / maximoRotulos)
+        var rotulados = stride == 1
+            ? centros
+            : centros.enumerated().compactMap { indice, centro in
+                indice % stride == 0 || indice == centros.count - 1 ? centro : nil
+              }
+        // Stride > 1 pode encostar o ultimo no penultimo: dropa o penultimo.
+        if stride > 1, rotulados.count >= 2,
+           rotulados[rotulados.count - 2] == centros[max(0, centros.count - 2)],
+           rotulados.last == centros.last,
+           centros.count >= 2,
+           rotulados.count >= 2,
+           centros[centros.count - 1].timeIntervalSince(centros[centros.count - 2])
+                < Double(interval.seconds) {
+            rotulados.remove(at: rotulados.count - 2)
+        }
+        return rotulados
+    }
+
+    /// Grade menor (pontilhada) de BARRA: TODOS os centros de bloco.
+    public static func barMinorGrid(
+        for range: ClosedRange<Date>, interval: SampleInterval, calendar: Calendar = .current
+    ) -> [Date] {
+        var centros: [Date] = []
+        var cursor = interval.floor(range.lowerBound, calendar: calendar)
+        while cursor < range.upperBound, centros.count < 400 {
+            centros.append(
+                barSpan(for: cursor, interval: interval, calendar: calendar).center)
+            cursor = interval.next(after: cursor, calendar: calendar)
+                ?? range.upperBound.addingTimeInterval(1)
+        }
+        return centros
     }
 
     /// Rotulo do tick de BARRA pelo BLOCO (inicio do intervalo que contem a

@@ -110,21 +110,22 @@ struct GuardaDePoliticaTests {
             contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/TimeCharts.swift"),
             encoding: .utf8)) ?? ""
         #expect(
-            tc.contains("ChartTimeAxis(range: dominioX, interval: mark == .bar ? intervalo : nil)"),
+            tc.contains("interval: mark == .bar ? intervalo : nil"),
             "SeriesChart sem o intervalo da barra no eixo")
         #expect(
-            tc.contains("ChartTimeAxis(range: dominioX, interval: barInterval)"),
+            tc.contains("interval: barInterval"),
             "empilhado por ferramenta sem o intervalo no eixo")
         let mc = (try? String(
             contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/ModelCharts.swift"),
             encoding: .utf8)) ?? ""
         #expect(
-            mc.contains("ChartTimeAxis(range: dominioX, interval: barInterval)"),
+            mc.contains("interval: barInterval"),
             "empilhado por modelo sem o intervalo no eixo (no dominio estendido)")
         let support = (try? String(
             contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/ChartSupport.swift"),
             encoding: .utf8)) ?? ""
         #expect(support.contains("barAxisTicks"), "modifier sem ticks de barra")
+        #expect(support.contains("barMinorGrid"), "sem a grade menor pontilhada por bloco")
         #expect(
             support.components(separatedBy: "AxisTick()").count - 1 >= 1,
             "eixo X sem tick visivel")

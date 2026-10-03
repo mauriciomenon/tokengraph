@@ -224,3 +224,44 @@ extension AggregationTests {
         }
     }
 }
+
+/// Stride de rotulos do eixo de barra: TODOS os blocos tem a grade pontilhada
+/// (barMinorGrid), os ROTULOS vem 1 a cada N pela largura — sem amontoar — e o
+/// ULTIMO bloco sempre rotulado (o limite antigo de 20 cortava o fim do eixo
+/// sem marcacao nenhuma).
+extension AggregationTests {
+    @Test func rotulosDeBarraEmStrideCobrindoOFim() {
+        var calendario = Calendar(identifier: .gregorian)
+        calendario.timeZone = TimeZone(secondsFromGMT: 0)!
+        // 3 dias de barras de 1 h = 72 blocos; painel de ~900 pt cabe ~23
+        // rotulos -> stride 4, ~19 rotulos.
+        let inicio = calendario.date(from: DateComponents(year: 2026, month: 9, day: 25))!
+        let fim = calendario.date(byAdding: .day, value: 3, to: inicio)!
+        let grade = Aggregation.barMinorGrid(for: inicio...fim, interval: .hours1, calendar: calendario)
+        #expect(grade.count == 72, "grade menor sem todos os blocos: \(grade.count)")
+
+        let rotulos = Aggregation.barAxisTicks(
+            for: inicio...fim, interval: .hours1, calendar: calendario, larguraRotulos: 900)
+        #expect(rotulos.count <= 23, "rotulos alem do que cabe: \(rotulos.count)")
+        #expect(rotulos.count >= 15, "stride largo demais: \(rotulos.count)")
+        // Ultimo rotulo = centro do ULTIMO bloco (cobertura ate o fim).
+        let ultimoCentro = grade.last
+        #expect(rotulos.last == ultimoCentro, "fim do eixo sem rotulo")
+        // Rotulos em centros de bloco (meio da barra), nunca em inicio.
+        for rotulo in rotulos {
+            let delta = rotulo.timeIntervalSince(SampleInterval.hours1.floor(rotulo, calendar: calendario))
+            #expect(abs(delta - 1800) < 1, "rotulo fora do centro da barra")
+        }
+    }
+
+    @Test func poucosBlocosRotulamTodos() {
+        var calendario = Calendar(identifier: .gregorian)
+        calendario.timeZone = TimeZone(secondsFromGMT: 0)!
+        // Semana com barras diarias: 7 blocos cabem inteiros, sem stride.
+        let inicio = calendario.date(from: DateComponents(year: 2026, month: 9, day: 25))!
+        let fim = calendario.date(byAdding: .day, value: 7, to: inicio)!
+        let rotulos = Aggregation.barAxisTicks(
+            for: inicio...fim, interval: .days1, calendar: calendario, larguraRotulos: 900)
+        #expect(rotulos.count == 7, "semana diaria deveria rotular tudo: \(rotulos.count)")
+    }
+}

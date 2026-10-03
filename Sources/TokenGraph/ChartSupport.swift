@@ -200,24 +200,43 @@ func chartYValue(_ tokens: Int, log: Bool) -> Double {
 
 struct ChartTimeAxis: ViewModifier {
     var range: ClosedRange<Date>
-    /// Intervalo das BARRAS: ticks no INICIO do bloco e rotulo pelo intervalo
-    /// (barra diaria rotula o dia, nunca "12:00"). Nil = grafico de linha:
-    /// ticks por escala, no instante real do ponto.
+    /// Intervalo das BARRAS: rotulos no CENTRO de cada barra em STRIDE (todos
+    /// os blocos com grade pontilhada menor; rotulos com tick, cobrindo o
+    /// fim). Nil = grafico de linha: ticks por escala, no instante real.
     var interval: SampleInterval? = nil
+    /// Largura do plot para o stride de rotulos (default para export/lote).
+    var larguraRotulos: Double = 1_200
 
     func body(content: Content) -> some View {
         content.chartXAxis {
-            AxisMarks(
-                values: interval.map { Aggregation.barAxisTicks(for: range, interval: $0) }
-                    ?? Aggregation.axisTicks(for: range)
-            ) { value in
-                AxisGridLine()
-                AxisTick()
-                AxisValueLabel {
-                    if let date = value.as(Date.self) {
-                        Text(
-                            interval.map { Aggregation.barAxisLabel(date, interval: $0) }
-                                ?? Aggregation.axisLabel(date, range: range))
+            if let interval {
+                // Grade menor: TODOS os blocos, pontilhada e sutil.
+                AxisMarks(values: Aggregation.barMinorGrid(for: range, interval: interval)) { _ in
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [2, 4]))
+                        .foregroundStyle(.secondary.opacity(0.30))
+                }
+                // Rotulos: stride pela largura, tick destacado, ate o fim.
+                AxisMarks(
+                    values: Aggregation.barAxisTicks(
+                        for: range, interval: interval, larguraRotulos: larguraRotulos)
+                ) { value in
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.7, dash: [3, 3]))
+                        .foregroundStyle(.secondary.opacity(0.55))
+                    AxisTick().foregroundStyle(.secondary)
+                    AxisValueLabel {
+                        if let date = value.as(Date.self) {
+                            Text(Aggregation.barAxisLabel(date, interval: interval))
+                        }
+                    }
+                }
+            } else {
+                AxisMarks(values: Aggregation.axisTicks(for: range)) { value in
+                    AxisGridLine()
+                    AxisTick()
+                    AxisValueLabel {
+                        if let date = value.as(Date.self) {
+                            Text(Aggregation.axisLabel(date, range: range))
+                        }
                     }
                 }
             }

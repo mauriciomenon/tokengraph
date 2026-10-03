@@ -295,7 +295,9 @@ struct StackedModelChart: View {
         // Eixo no dominio estendido: o tick do primeiro bloco parcial cai no
         // CENTRO da barra, que pode ser anterior ao periodo mas esta dentro do
         // dominio desenhado (a barra e desenhada inteira).
-        .modifier(ChartTimeAxis(range: dominioX, interval: barInterval))
+        .modifier(ChartTimeAxis(
+            range: dominioX, interval: barInterval,
+            larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200))
         .chartYAxis {
             AxisMarks(position: .leading) { value in
                 AxisGridLine()

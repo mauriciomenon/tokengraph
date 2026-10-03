@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.135.0] - 2026-10-03
+
+### Alterado
+
+- Eixo X dos gráficos de barra em dois níveis: TODOS os blocos ganham a grade pontilhada sutil (a que ficou boa), e os RÓTULOS vêm 1 a cada N pela largura do plot — sem amontoar hora sobre hora — com tick destacado e tracejado mais firme. O último bloco é sempre rotulado: o limite antigo de 20 ticks deixava o final do eixo sem marcação nenhuma. Rótulo continua no centro da respectiva barra, pelo dia do bloco (ou hora do início, para barras horárias).
+
 ## [0.134.0] - 2026-10-03
 
 ### Corrigido
