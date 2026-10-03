@@ -219,21 +219,16 @@ struct ChartTimeAxis: ViewModifier {
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [2, 4]))
                         .foregroundStyle(.secondary.opacity(0.30))
                 }
-                // Ticks destacados com ROTULO NATIVO do framework: ele posicona
-                // na faixa do eixo (abaixo do plot, cor do tema, sem encavalar
-                // no zero) e centraliza no tick — que esta no centro da barra.
+                // Ticks destacados SEM rotulo: o rotulo vem pelo chartOverlay
+                // abaixo, no pixel exato do centro da barra (o AxisValueLabel
+                // do Charts ancora pela ESQUERDA no tick, nunca centra).
                 AxisMarks(
                     values: Aggregation.barAxisTicks(
                         for: range, interval: interval, larguraRotulos: larguraRotulos)
-                ) { value in
+                ) { _ in
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.7, dash: [3, 3]))
                         .foregroundStyle(.secondary.opacity(0.55))
                     AxisTick().foregroundStyle(.secondary)
-                    AxisValueLabel(centered: true) {
-                        if let date = value.as(Date.self) {
-                            Text(Aggregation.barAxisLabel(date, interval: interval))
-                        }
-                    }
                 }
             } else {
                 AxisMarks(values: Aggregation.axisTicks(for: range)) { value in
@@ -244,6 +239,33 @@ struct ChartTimeAxis: ViewModifier {
                             Text(Aggregation.axisLabel(date, range: range))
                         }
                     }
+                }
+            }
+        }
+        .chartOverlay { proxy in
+            GeometryReader { geo in
+                // Rotulo pelo PROXY do framework: position(forX:) converte a
+                // data no pixel exato do centro da barra, na coordenada do
+                // proprio grafico — nada de calha, fracao ou deslocamento
+                // estimado. Fica na faixa do eixo (abaixo do plot), na cor do
+                // tema, sem capturar o ponteiro.
+                if let interval {
+                    // plotFrame e um Anchor: resolve no GeometryReader.
+                    let baseY = proxy.plotFrame.map { geo[$0].maxY } ?? geo.size.height
+                    let ticks = Aggregation.barAxisTicks(
+                        for: range, interval: interval, larguraRotulos: larguraRotulos)
+                    ZStack(alignment: .topLeading) {
+                        ForEach(Array(ticks.enumerated()), id: \.offset) { _, tick in
+                            if let x = proxy.position(forX: tick) {
+                                Text(Aggregation.barAxisLabel(tick, interval: interval))
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize()
+                                    .position(x: x, y: baseY + 9)
+                            }
+                        }
+                    }
+                    .allowsHitTesting(false)
                 }
             }
         }

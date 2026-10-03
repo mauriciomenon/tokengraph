@@ -133,12 +133,19 @@ struct GuardaDePoliticaTests {
             !support.contains(".chartPlotStyle"),
             "modifier com chartPlotStyle proprio (conflito)")
 
-        // Rotulo NATIVO do framework (AxisValueLabel centered) na faixa do
-        // eixo: overlay custom dentro do plot encavalava no zero, colava na
-        // legenda e a cor nao lia. O framework posicona, colore e clampa.
+        // Rotulo pelo PROXY do framework (chartOverlay + position(forX:)):
+        // pixel exato do centro da barra, na faixa do eixo. O AxisValueLabel
+        // ancora pela ESQUERDA no tick e nunca centra; overlays dentro do plot
+        // encavalavam no zero.
         #expect(
-            support.contains("AxisValueLabel(centered: true)"),
-            "rotulo de barra sem o label nativo centrado")
+            support.contains(".chartOverlay { proxy in"),
+            "rotulo de barra sem o proxy do framework")
+        #expect(
+            support.contains("proxy.position(forX: tick)"),
+            "rotulo de barra sem a posicao exata do proxy")
+        #expect(
+            !support.contains("AxisValueLabel(centered: true)"),
+            "AxisValueLabel de volta (ancora pela esquerda)")
         #expect(
             !support.contains("struct BarLabelRow"),
             "overlay custom de rotulo de volta")

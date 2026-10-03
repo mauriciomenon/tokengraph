@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.144.0] - 2026-10-03
+
+### Corrigido
+
+- Dia no MEIO da barra via o PRÓPRIO framework: os rótulos do eixo X das barras passam a sair de um `chartOverlay` com `ChartProxy.position(forX:)` — o Charts converte a data no pixel exato do centro da barra, na coordenada do próprio gráfico, e o texto é centrado nesse pixel, na faixa abaixo do plot. Sem calha estimada, sem fração, sem overlay dentro do plot. Motivo de tudo: o `AxisValueLabel` do Swift Charts ancora o texto pela ESQUERDA no tick (mesmo com `centered: true`) — nunca centra.
+
 ## [0.143.0] - 2026-10-03
 
 ### Revertido
