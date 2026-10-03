@@ -206,30 +206,34 @@ struct BarLabelRow: View {
     var labels: [String]
     var domain: ClosedRange<Date>
     var largura: Double
+    /// Inicio real do PLOT em relacao ao painel, MEDIDO em runtime (a calha
+    /// do eixo Y varia com a largura dos rotulos de valor; a constante de 48
+    /// px deixava o dia fora do centro).
+    var insetPlot: Double
 
-    init(ticks: [Date], domain: ClosedRange<Date>, interval: SampleInterval, largura: Double) {
+    init(
+        ticks: [Date], domain: ClosedRange<Date>, interval: SampleInterval,
+        largura: Double, insetPlot: Double
+    ) {
         self.ticks = ticks
         self.labels = ticks.map { Aggregation.barAxisLabel($0, interval: interval) }
         self.domain = domain
         self.largura = largura
+        self.insetPlot = insetPlot
     }
 
     var body: some View {
         let fracoes = Aggregation.labelFractions(ticks: ticks, domain: domain)
-        // A fracao vale dentro do PLOT: a linha comeca depois da calha do eixo
-        // Y (o mesmo recuo das legendas alinhadas ao zero). Sem esse recuo,
-        // todo rotulo nascia deslocado a calha inteira para a esquerda.
-        let recuo = ChartLegendMetrics.axisInset
         ZStack(alignment: .topLeading) {
             ForEach(Array(zip(ticks, fracoes).enumerated()), id: \.offset) { indice, par in
                 Text(labels[indice])
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
                     .fixedSize()
-                    .position(x: recuo + par.1 * largura, y: 8)
+                    .position(x: insetPlot + par.1 * largura, y: 8)
             }
         }
-        .frame(width: recuo + largura, height: 16, alignment: .topLeading)
+        .frame(width: insetPlot + largura, height: 16, alignment: .topLeading)
     }
 }
 
@@ -241,9 +245,22 @@ struct ChartTimeAxis: ViewModifier {
     var interval: SampleInterval? = nil
     /// Largura do plot para o stride de rotulos (default para export/lote).
     var larguraRotulos: Double = 1_200
+    /// Inicio do PLOT medido (calha do eixo Y real).
+    @State private var insetPlot: Double = 48
 
     func body(content: Content) -> some View {
-        let corpo = content.chartXAxis {
+        let corpo = content
+            .coordinateSpace(name: "eixoTempo")
+            .chartPlotStyle { plot in
+                plot.background(
+                    GeometryReader { geo in
+                        let minX = geo.frame(in: .named("eixoTempo")).minX
+                        Color.clear
+                            .onAppear { insetPlot = minX }
+                            .onChange(of: minX) { _, novo in insetPlot = novo }
+                    })
+            }
+            .chartXAxis {
             if let interval {
                 // Grade menor: TODOS os blocos, pontilhada e sutil.
                 AxisMarks(values: Aggregation.barMinorGrid(for: range, interval: interval)) { _ in
@@ -280,7 +297,8 @@ struct ChartTimeAxis: ViewModifier {
                     BarLabelRow(
                         ticks: Aggregation.barAxisTicks(
                             for: range, interval: interval, larguraRotulos: larguraRotulos),
-                        domain: range, interval: interval, largura: larguraRotulos)
+                        domain: range, interval: interval, largura: larguraRotulos,
+                        insetPlot: insetPlot)
                 }
                 .padding(.top, -2)
             )

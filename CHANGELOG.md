@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.140.0] - 2026-10-03
+
+### Corrigido
+
+- Início do plot MEDIDO em runtime para a linha de rótulos: a calha do eixo Y varia com a largura dos rótulos de valor (a constante de 48 px era ~30 px na prática, ~50 em gráficos de bi) e cada pixel de erro tirava o dia do centro da barra. O modifier mede o `minX` real do plot (GeometryReader + coordinate space) e posiciona a linha por ele.
+
 ## [0.139.0] - 2026-10-03
 
 ### Corrigido

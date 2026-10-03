@@ -130,8 +130,8 @@ struct GuardaDePoliticaTests {
         // centro: o AxisValueLabel do Charts desloca (ancoragem/clampagem).
         #expect(support.contains("struct BarLabelRow"), "sem a linha de rotulos propria")
         #expect(
-            support.contains(".position(x: recuo + par.1 * largura, y: 8)"),
-            "rotulo de barra nao posicionado pela fracao do centro")
+            support.contains(".position(x: insetPlot + par.1 * largura, y: 8)"),
+            "rotulo de barra nao posicionado pelo inset medido do plot")
         #expect(
             support.components(separatedBy: "AxisTick()").count - 1 >= 1,
             "eixo X sem tick visivel")
