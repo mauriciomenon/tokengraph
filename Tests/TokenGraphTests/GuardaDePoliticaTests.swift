@@ -126,6 +126,12 @@ struct GuardaDePoliticaTests {
             encoding: .utf8)) ?? ""
         #expect(support.contains("barAxisTicks"), "modifier sem ticks de barra")
         #expect(support.contains("barMinorGrid"), "sem a grade menor pontilhada por bloco")
+        // O inset do plot e MEDIDO pelo chartPlotStyle do proprio grafico:
+        // dois chartPlotStyle se sobrescrevem e o plotWidth do chart parava de
+        // ser medido (a linha de rotulos vagava).
+        #expect(
+            !support.contains(".chartPlotStyle"),
+            "modifier com chartPlotStyle proprio (conflito)")
         // Rotulo de barra na LINHA PROPRIA (BarLabelRow), no pixel exato do
         // centro: o AxisValueLabel do Charts desloca (ancoragem/clampagem).
         #expect(support.contains("struct BarLabelRow"), "sem a linha de rotulos propria")

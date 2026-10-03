@@ -245,21 +245,13 @@ struct ChartTimeAxis: ViewModifier {
     var interval: SampleInterval? = nil
     /// Largura do plot para o stride de rotulos (default para export/lote).
     var larguraRotulos: Double = 1_200
-    /// Inicio do PLOT medido (calha do eixo Y real).
-    @State private var insetPlot: Double = 48
+    /// Inicio do PLOT em relacao ao grafico, MEDIDO pelo chartPlotStyle do
+    /// PROPRIO grafico (dois chartPlotStyle se sobrescrevem; o do grafico
+    /// medir o inset junto com o plotWidth evita o conflito).
+    var insetPlot: Double = 48
 
     func body(content: Content) -> some View {
         let corpo = content
-            .coordinateSpace(name: "eixoTempo")
-            .chartPlotStyle { plot in
-                plot.background(
-                    GeometryReader { geo in
-                        let minX = geo.frame(in: .named("eixoTempo")).minX
-                        Color.clear
-                            .onAppear { insetPlot = minX }
-                            .onChange(of: minX) { _, novo in insetPlot = novo }
-                    })
-            }
             .chartXAxis {
             if let interval {
                 // Grade menor: TODOS os blocos, pontilhada e sutil.

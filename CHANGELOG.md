@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.141.0] - 2026-10-03
+
+### Corrigido
+
+- Linha de rótulos "enfiada" no canto: o modifier media a calha do eixo Y com um SEGUNDO `chartPlotStyle`, que sobrescrevia o do próprio gráfico — o `plotWidth` deixava de ser medido, a largura caía no fallback 1200 e a linha vagava para fora do lugar. A medição do inset do plot passou para o `chartPlotStyle` que o gráfico JÁ tem (mesma passada que mede largura/altura), e o modifier só consome o valor por parâmetro. Guarda nova proíbe `chartPlotStyle` no modifier.
+
 ## [0.140.0] - 2026-10-03
 
 ### Corrigido
