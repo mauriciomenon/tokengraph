@@ -184,19 +184,6 @@ struct SeriesChart: View {
         }
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay(alignment: .bottom) {
-                    // Rotulos do eixo DENTRO do plot: fracao x largura REAL do
-                    // plot, origem zero — sem calha para estimar.
-                    if mark == .bar {
-                        BarLabelRow(
-                            ticks: Aggregation.barAxisTicks(
-                                for: dominioX, interval: intervalo,
-                                larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200),
-                            domain: dominioX, interval: intervalo)
-                            .frame(maxWidth: .infinity)
-                            .background(store.settings.theme.card)
-                    }
-                }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { largura in
                     plotWidth = largura
                 }
@@ -413,15 +400,6 @@ struct StackedToolChart: View {
         }
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay(alignment: .bottom) {
-                    BarLabelRow(
-                        ticks: Aggregation.barAxisTicks(
-                            for: dominioX, interval: barInterval,
-                            larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200),
-                        domain: dominioX, interval: barInterval)
-                        .frame(maxWidth: .infinity)
-                        .background(store.settings.theme.card)
-                }
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { tamanho in
                     plotHeight = tamanho.height
                     plotWidth = tamanho.width

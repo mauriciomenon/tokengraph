@@ -321,15 +321,6 @@ struct StackedModelChart: View {
         )
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay(alignment: .bottom) {
-                    BarLabelRow(
-                        ticks: Aggregation.barAxisTicks(
-                            for: dominioX, interval: barInterval,
-                            larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200),
-                        domain: dominioX, interval: barInterval)
-                        .frame(maxWidth: .infinity)
-                        .background(store.settings.theme.card)
-                }
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { tamanho in
                     plotHeight = tamanho.height
                     plotWidth = tamanho.width

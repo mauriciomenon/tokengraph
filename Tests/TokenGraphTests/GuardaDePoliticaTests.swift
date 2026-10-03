@@ -132,14 +132,16 @@ struct GuardaDePoliticaTests {
         #expect(
             !support.contains(".chartPlotStyle"),
             "modifier com chartPlotStyle proprio (conflito)")
-        // Rotulo de barra na LINHA PROPRIA (BarLabelRow), no pixel exato do
-        // centro: o AxisValueLabel do Charts desloca (ancoragem/clampagem).
-        #expect(support.contains("struct BarLabelRow"), "sem a linha de rotulos propria")
-        // Rotulo como OVERLAY DO PLOT: fracao x largura medida pelo
-        // GeometryReader do proprio overlay — sem calha para estimar.
+
+        // Rotulo NATIVO do framework (AxisValueLabel centered) na faixa do
+        // eixo: overlay custom dentro do plot encavalava no zero, colava na
+        // legenda e a cor nao lia. O framework posicona, colore e clampa.
         #expect(
-            support.contains(".position(x: par.1 * geo.size.width, y: 8)"),
-            "rotulo de barra nao posicionado pela largura do plot")
+            support.contains("AxisValueLabel(centered: true)"),
+            "rotulo de barra sem o label nativo centrado")
+        #expect(
+            !support.contains("struct BarLabelRow"),
+            "overlay custom de rotulo de volta")
         #expect(
             support.components(separatedBy: "AxisTick()").count - 1 >= 1,
             "eixo X sem tick visivel")

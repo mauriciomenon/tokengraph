@@ -200,34 +200,6 @@ func chartYValue(_ tokens: Int, log: Bool) -> Double {
 
 /// Linha de rotulos do eixo X de barras, desenhada POR NOS: o texto fica
 /// centrado no pixel exato do centro da barra — o AxisValueLabel do Charts
-/// desloca rotulos (ancoragem/clampagem) e o dia caia na borda esquerda.
-struct BarLabelRow: View {
-    var ticks: [Date]
-    var labels: [String]
-    var domain: ClosedRange<Date>
-
-    init(ticks: [Date], domain: ClosedRange<Date>, interval: SampleInterval) {
-        self.ticks = ticks
-        self.labels = ticks.map { Aggregation.barAxisLabel($0, interval: interval) }
-        self.domain = domain
-    }
-
-    var body: some View {
-        GeometryReader { geo in
-            let fracoes = Aggregation.labelFractions(ticks: ticks, domain: domain)
-            ZStack(alignment: .topLeading) {
-                ForEach(Array(zip(ticks, fracoes).enumerated()), id: \.offset) { indice, par in
-                    Text(labels[indice])
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .fixedSize()
-                        .position(x: par.1 * geo.size.width, y: 8)
-                }
-            }
-        }
-        .frame(height: 16)
-    }
-}
 
 struct ChartTimeAxis: ViewModifier {
     var range: ClosedRange<Date>
@@ -247,16 +219,21 @@ struct ChartTimeAxis: ViewModifier {
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [2, 4]))
                         .foregroundStyle(.secondary.opacity(0.30))
                 }
-                // Ticks destacados SEM rotulo: os rotulos vem como overlay do
-                // PLOT (BarLabelRow no chartPlotStyle de cada grafico), no
-                // pixel exato do centro da barra.
+                // Ticks destacados com ROTULO NATIVO do framework: ele posicona
+                // na faixa do eixo (abaixo do plot, cor do tema, sem encavalar
+                // no zero) e centraliza no tick — que esta no centro da barra.
                 AxisMarks(
                     values: Aggregation.barAxisTicks(
                         for: range, interval: interval, larguraRotulos: larguraRotulos)
-                ) { _ in
+                ) { value in
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.7, dash: [3, 3]))
                         .foregroundStyle(.secondary.opacity(0.55))
                     AxisTick().foregroundStyle(.secondary)
+                    AxisValueLabel(centered: true) {
+                        if let date = value.as(Date.self) {
+                            Text(Aggregation.barAxisLabel(date, interval: interval))
+                        }
+                    }
                 }
             } else {
                 AxisMarks(values: Aggregation.axisTicks(for: range)) { value in

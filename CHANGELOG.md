@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.143.0] - 2026-10-03
+
+### Revertido
+
+- Rótulos do eixo de barra de volta ao FRAMEWORK (`AxisValueLabel(centered: true)` na faixa do eixo): o overlay custom dentro do plot encavalava os dias no zero, colava na legenda inferior e usava cor que não lia no tema. O eixo nativo posiciona abaixo do plot, na cor do tema, e clampa as pontas; os ticks seguem nos centros das barras com a grade pontilhada por bloco. Removido o `BarLabelRow` e todos os overlays.
+
 ## [0.142.0] - 2026-10-03
 
 ### Corrigido
