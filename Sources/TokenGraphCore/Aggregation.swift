@@ -75,6 +75,19 @@ public enum Aggregation {
         return (largura, largura + vaoIntra)
     }
 
+    /// Piso da ESCADA para barras agrupadas, na unidade que a escada compara
+    /// (fatia do bloco por ferramenta): o piso vem do layout do GRUPO, nao da
+    /// barra nua — barra decente (>= 5 pt) + vaos dentro da ocupacao de 75%.
+    /// Com o piso da barra nua (3,3), 7 ferramentas em 6 h sobre 7 dias ainda
+    /// desenhavam barras de ~3,7 pt.
+    public static func pisoEscadaAgrupada(
+        ferramentas: Int, barraMinima: Double = 5, vaoIntra: Double = 1.5, ocupacao: Double = 0.75
+    ) -> Double {
+        let n = max(1, ferramentas)
+        let fatiaNecessaria = (barraMinima * Double(n) + vaoIntra * Double(n - 1)) / ocupacao
+        return fatiaNecessaria / Double(n)
+    }
+
     /// Piso do bloco, memoizado pelo indice do bloco. O quociente pelo epoch so
     /// vale quando a grade do intervalo coincide com ele (hora e dia); a grade de
     /// SEMANAS e ancorada na segunda e o epoch cai numa quinta, entao o piso sai

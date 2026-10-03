@@ -179,9 +179,12 @@ struct PanelCard: View {
             janela: panelRange.upperBound.timeIntervalSince(panelRange.lowerBound),
             ferramentas: porBloco,
             // Piso por tipo: empilhado desenha 70% da faixa (3/0,7 = 4,3);
-            // barra agrupada desenha 90% da fatia (3/0,9 = 3,3).
+            // barra agrupada deriva do LAYOUT DO GRUPO (barra >= 5 pt com
+            // vaos e ocupacao de 75%) — o piso da barra nua deixava ~3,7 pt.
             largura: larguraGrafico > 70 ? Double(larguraGrafico - 65) : 1_500,
-            piso: panel.kind == .bar ? 3.3 : 4.3)
+            piso: panel.kind == .bar
+                ? Aggregation.pisoEscadaAgrupada(ferramentas: porBloco)
+                : 4.3)
     }
 
     /// Legenda do intervalo de cada amostra: sem isso o eixo nao diz se cada

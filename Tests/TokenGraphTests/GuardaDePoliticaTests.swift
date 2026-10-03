@@ -150,6 +150,11 @@ struct GuardaDePoliticaTests {
             contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/PanelCard.swift"),
             encoding: .utf8)) ?? ""
         #expect(picker.contains("panel.kind == .heatmap"), "seletor de intervalo escondido no heatmap")
+        // Piso da barra agrupada vem do LAYOUT DO GRUPO (barra >= 5 pt com
+        // vaos e ocupacao): o piso da barra nua deixava barras de ~3,7 pt.
+        #expect(
+            picker.contains("Aggregation.pisoEscadaAgrupada(ferramentas: porBloco)"),
+            "piso da barra agrupada fora do layout do grupo")
         // Automatico do heatmap chega NIL (escada por largura); materializar em
         // .days1 fazia a semana padrao virar 7 colunas de dia.
         #expect(

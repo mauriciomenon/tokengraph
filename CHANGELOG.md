@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.132.0] - 2026-10-03
+
+### Corrigido
+
+- Barras por ferramenta ainda finas: o piso da escada de intervalo era calculado pela barra nua (3,3 pt) e ignorava o vão interno e a ocupação de 75% do grupo — 7 ferramentas em 6 h sobre 7 dias desenhavam barras de ~3,7 pt. O piso agora deriva do layout do grupo (barra mínima de 5 pt + vãos + ocupação): 7 dias com 6 ferramentas engrossa de 1 h/6 h para 12 h e as barras saem gordas; o painel, o gráfico e o export em lote usam a mesma conta.
+
 ## [0.131.0] - 2026-10-03
 
 ### Alterado

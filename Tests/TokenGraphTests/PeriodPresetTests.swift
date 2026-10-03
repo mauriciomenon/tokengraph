@@ -188,6 +188,15 @@ extension PeriodPresetTests {
             escolhido: .hours1, janela: 2 * 86_400.0, ferramentas: 6, largura: 1_500, piso: 4)
         #expect(ok == .hours1)
 
+        // Piso do AGRUPADO deriva do grupo (barra >= 5 pt, vao 1,5, 75%):
+        // 7 dias x 6 ferramentas precisa de fatia de ~48 pt por ferramenta na
+        // unidade da escada — 1 h e 6 h ficam abaixo, 12 h passa.
+        let pisoGrupo = Aggregation.pisoEscadaAgrupada(ferramentas: 6)
+        #expect(pisoGrupo > 5, "piso do grupo abaixo da barra minima")
+        let semana6 = SampleInterval.legivelParaBarras(
+            escolhido: .hours1, janela: 7 * 86_400.0, ferramentas: 6, largura: 1_300, piso: pisoGrupo)
+        #expect(semana6 == .hours12, "7 dias x 6 ferramentas deveria engrossar para 12 h")
+
         // Ja escolhido manualmente para semana, nao afina de volta.
         let semana = SampleInterval.legivelParaBarras(
             escolhido: .weeks1, janela: 30 * 86_400.0, ferramentas: 6, largura: 1_500, piso: 4)
