@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.134.0] - 2026-10-03
+
+### Corrigido
+
+- Rótulo do dia no MEIO da respectiva barra: o tick do eixo X dos gráficos de barra passou ao centro geométrico do bloco (onde a barra desenha), e o rótulo continua sendo o do BLOCO — dia para barra diária, hora do início do bloco para barras horárias (o centro de 15:00 do bloco 12:00–18:00 rotula "12:00"). Vale para todos os intervalos; o empilhado por modelo usa o domínio estendido para que o tick do primeiro bloco parcial também apareça.
+
 ## [0.133.0] - 2026-10-03
 
 ### Corrigido

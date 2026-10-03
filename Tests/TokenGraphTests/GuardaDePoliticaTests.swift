@@ -119,8 +119,8 @@ struct GuardaDePoliticaTests {
             contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/ModelCharts.swift"),
             encoding: .utf8)) ?? ""
         #expect(
-            mc.contains("ChartTimeAxis(range: range, interval: barInterval)"),
-            "empilhado por modelo sem o intervalo no eixo")
+            mc.contains("ChartTimeAxis(range: dominioX, interval: barInterval)"),
+            "empilhado por modelo sem o intervalo no eixo (no dominio estendido)")
         let support = (try? String(
             contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/ChartSupport.swift"),
             encoding: .utf8)) ?? ""

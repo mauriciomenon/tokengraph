@@ -18,40 +18,40 @@ extension Aggregation {
         return candidates.first { duration / $0 <= maxTicks } ?? 30 * day
     }
 
-    /// Ticks do eixo X de graficos de BARRA: alinhados ao INICIO do bloco do
-    /// intervalo (dia comeca as 00:00), nunca ao centro da barra (meio-dia) —
-    /// rotulo de meio-dia em barra diaria e conceitualmente errado: a barra
-    /// cobre o dia, nao o instante 12:00. Graficos de LINHA seguem com os
-    /// ticks por escala (o ponto esta no instante real).
+    /// Ticks do eixo X de graficos de BARRA: no CENTRO de cada barra do
+    /// intervalo — o rotulo do dia fica bem no meio da respectiva barra, como
+    /// pedido. Graficos de LINHA seguem com os ticks por escala (o ponto esta
+    /// no instante real).
     public static func barAxisTicks(
         for range: ClosedRange<Date>, interval: SampleInterval, calendar: Calendar = .current
     ) -> [Date] {
         var ticks: [Date] = []
         var cursor = interval.floor(range.lowerBound, calendar: calendar)
-        if cursor < range.lowerBound {
-            ticks.append(range.lowerBound)
-            cursor = interval.next(after: cursor, calendar: calendar) ?? cursor
-        }
         while cursor <= range.upperBound, ticks.count <= 20 {
-            ticks.append(cursor)
+            // Centro geometrico do bloco: onde a barra desenha. O rotulo e do
+            // BLOCO (barAxisLabel faz o floor), entao nada de "12:00".
+            ticks.append(
+                barSpan(for: cursor, interval: interval, calendar: calendar).center)
             cursor = interval.next(after: cursor, calendar: calendar)
                 ?? range.upperBound.addingTimeInterval(1)
         }
         return ticks
     }
 
-    /// Rotulo do tick de BARRA pelo intervalo: bloco de dia ou maior so com
-    /// data; bloco de horas com hora (meia-noite vira data, para ancorar o dia).
+    /// Rotulo do tick de BARRA pelo BLOCO (inicio do intervalo que contem a
+    /// data): bloco de dia ou maior so com data; bloco de horas com a hora do
+    /// inicio (meia-noite vira data, para ancorar o dia).
     public static func barAxisLabel(
         _ date: Date, interval: SampleInterval, calendar: Calendar = .current
     ) -> String {
+        let bloco = interval.floor(date, calendar: calendar)
         if interval.seconds >= 86_400 {
-            return dayMonthLabel(date, calendar: calendar)
+            return dayMonthLabel(bloco, calendar: calendar)
         }
-        let hour = calendar.component(.hour, from: date)
-        let minute = calendar.component(.minute, from: date)
+        let hour = calendar.component(.hour, from: bloco)
+        let minute = calendar.component(.minute, from: bloco)
         if hour == 0, minute == 0 {
-            return dayMonthLabel(date, calendar: calendar)
+            return dayMonthLabel(bloco, calendar: calendar)
         }
         return String(format: "%02d:%02d", hour, minute)
     }

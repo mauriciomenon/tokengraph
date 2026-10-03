@@ -292,11 +292,10 @@ struct StackedModelChart: View {
         }
         .chartYScale(domain: dominio, type: panel.logScale ? .log : .linear)
         .chartXScale(domain: dominioX)
-        // Eixo com o periodo: o dominioX pode ser mais largo (bloco parcial
-        // inteiro) e o rotulo da borda cairia num instante fora do periodo.
-        // Intervalo das BARRAS: ticks no inicio do bloco (barra diaria rotula
-        // o dia, nunca o meio-dia do centro da barra).
-        .modifier(ChartTimeAxis(range: range, interval: barInterval))
+        // Eixo no dominio estendido: o tick do primeiro bloco parcial cai no
+        // CENTRO da barra, que pode ser anterior ao periodo mas esta dentro do
+        // dominio desenhado (a barra e desenhada inteira).
+        .modifier(ChartTimeAxis(range: dominioX, interval: barInterval))
         .chartYAxis {
             AxisMarks(position: .leading) { value in
                 AxisGridLine()
