@@ -3,6 +3,13 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.137.0] - 2026-10-03
+
+### Corrigido
+
+- Rótulo da primeira/última barra NO MEIO DELA, de verdade: o Swift Charts desloca para dentro o rótulo centrado que passa da borda do plot — com o recuo de ~8 pt, o "25/09" caía na borda com a barra claramente à direita. O recuo das pontas passou a ter piso de MEIO rÓTULO (19 pt), o rótulo cabe centrado e o Charts não o move.
+- Zero do eixo colado na barra: a borda do domínio usava a faixa teórica de 85% do bloco contra 70% desenhado — o excedente era espaço morto antes da primeira barra (o zero deslocado meio período que você viu). A borda agora é a da barra desenhada.
+
 ## [0.136.0] - 2026-10-03
 
 ### Corrigido

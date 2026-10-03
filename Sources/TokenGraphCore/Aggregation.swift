@@ -332,14 +332,18 @@ public enum Aggregation {
         buckets: [Date],
         interval: SampleInterval,
         range: ClosedRange<Date>,
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        fatorDesenho: Double = 0.70
     ) -> ClosedRange<Date> {
         guard let primeiro = buckets.min(), let ultimo = buckets.max() else { return range }
         let faixaInicial = barSpan(for: primeiro, interval: interval, calendar: calendar)
         let faixaFinal = barSpan(for: ultimo, interval: interval, calendar: calendar)
-        let inicio = min(
-            range.lowerBound, faixaInicial.center.addingTimeInterval(-faixaInicial.halfWidth))
-        let fim = max(range.upperBound, faixaFinal.center.addingTimeInterval(faixaFinal.halfWidth))
+        // Borda da barra DESENHADA (fator real do desenho), nao a faixa teorica
+        // de 0,85: a diferenca era espaco morto antes da primeira barra — o
+        // zero do eixo ficava deslocado meio periodo.
+        let meiaBarra = TimeInterval(interval.seconds) * fatorDesenho / 2
+        let inicio = min(range.lowerBound, faixaInicial.center.addingTimeInterval(-meiaBarra))
+        let fim = max(range.upperBound, faixaFinal.center.addingTimeInterval(meiaBarra))
         return inicio...fim
     }
 
@@ -357,9 +361,11 @@ public enum Aggregation {
         // plausivel em vez de 1.
         let largura = max(40, plotWidth)
         let duracao = domain.upperBound.timeIntervalSince(domain.lowerBound)
-        let recuo = duracao * (points / largura)
-        // Nas DUAS pontas: a primeira barra nao encosta na calha do eixo Y e a
-        // ultima nao encosta na borda direita.
+        let segundosPorPonto = duracao / largura
+        // Recuo minimo de MEIO ROTULO em cada ponta: sem ele, o rotulo centrado
+        // da primeira/ultima barra passa da borda do plot e o Swift Charts o
+        // DESLOCA para dentro — o texto caia na borda com a barra a direita.
+        let recuo = max(duracao * (points / largura), 19 * segundosPorPonto)
         let inicio = domain.lowerBound.addingTimeInterval(-recuo)
         let fim = domain.upperBound.addingTimeInterval(recuo)
         return inicio...fim

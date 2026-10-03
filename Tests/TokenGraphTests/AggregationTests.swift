@@ -470,7 +470,9 @@ extension AggregationTests {
             buckets: blocos, interval: .weeks1, range: range, calendar: calendar)
         let primeiro = Aggregation.barSpan(
             for: grade.addingTimeInterval(-7 * 86400), interval: .weeks1, calendar: calendar)
-        let borda = primeiro.center.addingTimeInterval(-primeiro.halfWidth)
+        // Borda da barra DESENHADA (70% da faixa): a teorica de 85% deixava
+        // espaco morto antes da primeira barra — o zero deslocado meio periodo.
+        let borda = primeiro.center.addingTimeInterval(-7 * 86400 * 0.35)
         #expect(abs(dominio.lowerBound.timeIntervalSince(borda)) < 1)
         #expect(dominio.lowerBound < range.lowerBound)
         // A barra do primeiro bloco fica inteira dentro do eixo desenhado.
@@ -487,9 +489,10 @@ extension AggregationTests {
         let comRecuo = Aggregation.xDomainWithPadding(dominio, points: 8, plotWidth: 1600)
         #expect(comRecuo.lowerBound < dominio.lowerBound)
         #expect(comRecuo.upperBound > dominio.upperBound)
-        // 8 pt em 1600 pt de area de plotagem = 0,5% da duracao do dominio.
+        // Recuo com piso de MEIO ROTULO (19 pt em 1600 pt): o rotulo centrado
+        // da primeira/ultima barra precisa caber sem o Charts desloca-lo.
         let recuo = dominio.lowerBound.timeIntervalSince(comRecuo.lowerBound)
-        #expect(abs(recuo - 28 * 86400 * 0.005) < 1)
+        #expect(abs(recuo - 28 * 86400 * (19.0 / 1600.0)) < 1)
         #expect(Aggregation.xDomainWithPadding(dominio, points: 0, plotWidth: 1600) == dominio)
     }
 
