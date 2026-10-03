@@ -9,6 +9,12 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 - Dia no MEIO da barra via o PRÓPRIO framework: os rótulos do eixo X das barras passam a sair de um `chartOverlay` com `ChartProxy.position(forX:)` — o Charts converte a data no pixel exato do centro da barra, na coordenada do próprio gráfico, e o texto é centrado nesse pixel, na faixa abaixo do plot. Sem calha estimada, sem fração, sem overlay dentro do plot. Motivo de tudo: o `AxisValueLabel` do Swift Charts ancora o texto pela ESQUERDA no tick (mesmo com `centered: true`) — nunca centra.
 
+## [0.147.0] - 2026-10-03
+
+### Corrigido
+
+- Rótulo de barra horária em período multi-dia mostra DIA + HORA ("28/09 08:00"): a hora sozinha não diz de que dia se trata. No primeiro dia do período e em período de 1 dia continua só a hora; meia-noite ancora o dia como antes.
+
 ## [0.146.0] - 2026-10-03
 
 ### Corrigido

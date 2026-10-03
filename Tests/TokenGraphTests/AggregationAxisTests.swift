@@ -286,3 +286,35 @@ extension AggregationTests {
         }
     }
 }
+
+extension AggregationTests {
+    /// Bloco horario em periodo MULTI-DIA mostra dia+hora (a hora sozinha nao
+    /// diz o dia); no periodo de 1 dia so a hora; meia-noite ancora o dia.
+    @Test func rotuloDeBarraHorariaCarregaODiaEmMultiDia() {
+        var calendario = Calendar(identifier: .gregorian)
+        calendario.timeZone = TimeZone(secondsFromGMT: 0)!
+        let inicio = calendario.date(from: DateComponents(year: 2026, month: 9, day: 25, hour: 15))!
+        let fim = calendario.date(byAdding: .day, value: 7, to: inicio)!
+        let semana = inicio...fim
+        // Bloco no segundo dia: dia + hora.
+        let dia2 = calendario.date(from: DateComponents(year: 2026, month: 9, day: 26, hour: 12))!
+        #expect(
+            Aggregation.barAxisLabel(dia2, interval: .hours6, calendar: calendario, range: semana)
+                == "26/09 12:00",
+            "hora sem o dia em periodo multi-dia")
+        // Bloco no PRIMEIRO dia do periodo: so a hora.
+        let dia1 = calendario.date(from: DateComponents(year: 2026, month: 9, day: 25, hour: 18))!
+        #expect(
+            Aggregation.barAxisLabel(dia1, interval: .hours6, calendar: calendario, range: semana)
+                == "18:00",
+            "primeiro dia com dia redundante")
+        // Sem range (chamada legada): so a hora.
+        #expect(
+            Aggregation.barAxisLabel(dia2, interval: .hours6, calendar: calendario) == "12:00")
+        // Periodo de 1 dia: so a hora em qualquer bloco.
+        let umDia = inicio...calendario.date(byAdding: .hour, value: 20, to: inicio)!
+        #expect(
+            Aggregation.barAxisLabel(dia1, interval: .hours6, calendar: calendario, range: umDia)
+                == "18:00")
+    }
+}

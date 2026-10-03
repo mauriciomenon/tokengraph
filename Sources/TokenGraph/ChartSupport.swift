@@ -257,7 +257,7 @@ struct ChartTimeAxis: ViewModifier {
                     ZStack(alignment: .topLeading) {
                         ForEach(Array(ticks.enumerated()), id: \.offset) { _, tick in
                             if let x = proxy.position(forX: tick) {
-                                Text(Aggregation.barAxisLabel(tick, interval: interval))
+                                Text(Aggregation.barAxisLabel(tick, interval: interval, range: range))
                                     .font(.caption.monospacedDigit())
                                     .foregroundStyle(.secondary)
                                     .fixedSize()

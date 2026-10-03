@@ -92,7 +92,8 @@ extension Aggregation {
     /// data): bloco de dia ou maior so com data; bloco de horas com a hora do
     /// inicio (meia-noite vira data, para ancorar o dia).
     public static func barAxisLabel(
-        _ date: Date, interval: SampleInterval, calendar: Calendar = .current
+        _ date: Date, interval: SampleInterval, calendar: Calendar = .current,
+        range: ClosedRange<Date>? = nil
     ) -> String {
         let bloco = interval.floor(date, calendar: calendar)
         if interval.seconds >= 86_400 {
@@ -103,7 +104,14 @@ extension Aggregation {
         if hour == 0, minute == 0 {
             return dayMonthLabel(bloco, calendar: calendar)
         }
-        return String(format: "%02d:%02d", hour, minute)
+        let hora = String(format: "%02d:%02d", hour, minute)
+        // Bloco horario em periodo MULTI-DIA: a hora sozinha nao diz o dia.
+        // Meia-noite ancora o dia; as demais mostram dia+hora.
+        if let range, range.upperBound.timeIntervalSince(range.lowerBound) > 86_400,
+           !calendar.isDate(bloco, inSameDayAs: range.lowerBound) {
+            return dayMonthLabel(bloco, calendar: calendar) + " " + hora
+        }
+        return hora
     }
 
     public static func axisTicks(for range: ClosedRange<Date>, calendar: Calendar = .current) -> [Date] {
