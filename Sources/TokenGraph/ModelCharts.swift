@@ -305,6 +305,7 @@ struct StackedModelChart: View {
         ) {
             if legendPlacement == .none {
                 ChartZeroLegend(entries: legendEntries, theme: store.settings.theme)
+                    .padding(.top, 16)
             } else {
                 ChartInlineLegend(entries: legendEntries, theme: store.settings.theme)
             }

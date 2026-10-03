@@ -175,6 +175,7 @@ struct SeriesChart: View {
         ) {
             if legendPlacement == .none {
                 ChartZeroLegend(entries: legendEntries, theme: store.settings.theme)
+                    .padding(.top, 16)
             } else {
                 ChartInlineLegend(entries: legendEntries, theme: store.settings.theme)
             }
@@ -390,7 +391,11 @@ struct StackedToolChart: View {
             alignment: legendPlacement.chartAlignment
         ) {
             if legendPlacement == .none {
+                // Reserva a faixa do eixo (rotulos do proxy + tick) acima da
+                // legenda: sem isso o Charts puxa a legenda para a MESMA faixa
+                // do eixo X e os rotulos dos dias ficam atras dela.
                 ChartZeroLegend(entries: legendEntries, theme: store.settings.theme)
+                    .padding(.top, 16)
             } else {
                 ChartInlineLegend(entries: legendEntries, theme: store.settings.theme)
             }

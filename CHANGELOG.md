@@ -9,6 +9,12 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 - Dia no MEIO da barra via o PRÓPRIO framework: os rótulos do eixo X das barras passam a sair de um `chartOverlay` com `ChartProxy.position(forX:)` — o Charts converte a data no pixel exato do centro da barra, na coordenada do próprio gráfico, e o texto é centrado nesse pixel, na faixa abaixo do plot. Sem calha estimada, sem fração, sem overlay dentro do plot. Motivo de tudo: o `AxisValueLabel` do Swift Charts ancora o texto pela ESQUERDA no tick (mesmo com `centered: true`) — nunca centra.
 
+## [0.146.0] - 2026-10-03
+
+### Corrigido
+
+- Dias encavalados na legenda de ferramentas: a faixa do eixo X (rótulos dos dias via proxy) e a legenda de rodape ocupavam a MESMA faixa Y — os dias saíam por trás da legenda (só 30/09 e 01/10 apareciam, 27-29/09 ficavam atras de "Zcode Devin..."). A legenda de rodape agora reserva 16 pt para a faixa do eixo acima dela, nos tres graficos de barra.
+
 ## [0.145.0] - 2026-10-03
 
 ### Corrigido
