@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.136.0] - 2026-10-03
+
+### Corrigido
+
+- Rótulo do eixo X das barras centralizado DE VERDADE no tick: `AxisValueLabel(centered: true)` — o texto fica centrado no meio da respectiva barra, não ancorado pela borda.
+
 ## [0.135.0] - 2026-10-03
 
 ### Alterado

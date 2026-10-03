@@ -223,7 +223,9 @@ struct ChartTimeAxis: ViewModifier {
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.7, dash: [3, 3]))
                         .foregroundStyle(.secondary.opacity(0.55))
                     AxisTick().foregroundStyle(.secondary)
-                    AxisValueLabel {
+                    // Centralizado DE VERDADE: o texto fica centrado no tick
+                    // (no centro da barra), nao ancorado pela borda.
+                    AxisValueLabel(centered: true) {
                         if let date = value.as(Date.self) {
                             Text(Aggregation.barAxisLabel(date, interval: interval))
                         }

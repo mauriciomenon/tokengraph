@@ -127,6 +127,9 @@ struct GuardaDePoliticaTests {
         #expect(support.contains("barAxisTicks"), "modifier sem ticks de barra")
         #expect(support.contains("barMinorGrid"), "sem a grade menor pontilhada por bloco")
         #expect(
+            support.contains("AxisValueLabel(centered: true)"),
+            "rotulo de barra nao centrado no tick")
+        #expect(
             support.components(separatedBy: "AxisTick()").count - 1 >= 1,
             "eixo X sem tick visivel")
     }
