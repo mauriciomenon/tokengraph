@@ -126,9 +126,12 @@ struct GuardaDePoliticaTests {
             encoding: .utf8)) ?? ""
         #expect(support.contains("barAxisTicks"), "modifier sem ticks de barra")
         #expect(support.contains("barMinorGrid"), "sem a grade menor pontilhada por bloco")
+        // Rotulo de barra na LINHA PROPRIA (BarLabelRow), no pixel exato do
+        // centro: o AxisValueLabel do Charts desloca (ancoragem/clampagem).
+        #expect(support.contains("struct BarLabelRow"), "sem a linha de rotulos propria")
         #expect(
-            support.contains("AxisValueLabel(centered: true)"),
-            "rotulo de barra nao centrado no tick")
+            support.contains(".position(x: par.1 * largura, y: 8)"),
+            "rotulo de barra nao posicionado pela fracao do centro")
         #expect(
             support.components(separatedBy: "AxisTick()").count - 1 >= 1,
             "eixo X sem tick visivel")

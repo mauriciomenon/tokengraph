@@ -198,6 +198,37 @@ func chartYValue(_ tokens: Int, log: Bool) -> Double {
     log ? Double(max(tokens, 1)) : Double(tokens)
 }
 
+/// Linha de rotulos do eixo X de barras, desenhada POR NOS: o texto fica
+/// centrado no pixel exato do centro da barra — o AxisValueLabel do Charts
+/// desloca rotulos (ancoragem/clampagem) e o dia caia na borda esquerda.
+struct BarLabelRow: View {
+    var ticks: [Date]
+    var labels: [String]
+    var domain: ClosedRange<Date>
+    var largura: Double
+
+    init(ticks: [Date], domain: ClosedRange<Date>, interval: SampleInterval, largura: Double) {
+        self.ticks = ticks
+        self.labels = ticks.map { Aggregation.barAxisLabel($0, interval: interval) }
+        self.domain = domain
+        self.largura = largura
+    }
+
+    var body: some View {
+        let fracoes = Aggregation.labelFractions(ticks: ticks, domain: domain)
+        ZStack(alignment: .topLeading) {
+            ForEach(Array(zip(ticks, fracoes).enumerated()), id: \.offset) { indice, par in
+                Text(labels[indice])
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+                    .position(x: par.1 * largura, y: 8)
+            }
+        }
+        .frame(width: largura, height: 16, alignment: .topLeading)
+    }
+}
+
 struct ChartTimeAxis: ViewModifier {
     var range: ClosedRange<Date>
     /// Intervalo das BARRAS: rotulos no CENTRO de cada barra em STRIDE (todos
@@ -208,28 +239,22 @@ struct ChartTimeAxis: ViewModifier {
     var larguraRotulos: Double = 1_200
 
     func body(content: Content) -> some View {
-        content.chartXAxis {
+        let corpo = content.chartXAxis {
             if let interval {
                 // Grade menor: TODOS os blocos, pontilhada e sutil.
                 AxisMarks(values: Aggregation.barMinorGrid(for: range, interval: interval)) { _ in
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [2, 4]))
                         .foregroundStyle(.secondary.opacity(0.30))
                 }
-                // Rotulos: stride pela largura, tick destacado, ate o fim.
+                // Ticks destacados SEM rotulo: os rotulos vem na linha propria
+                // abaixo (BarLabelRow), no pixel exato do centro da barra.
                 AxisMarks(
                     values: Aggregation.barAxisTicks(
                         for: range, interval: interval, larguraRotulos: larguraRotulos)
-                ) { value in
+                ) { _ in
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.7, dash: [3, 3]))
                         .foregroundStyle(.secondary.opacity(0.55))
                     AxisTick().foregroundStyle(.secondary)
-                    // Centralizado DE VERDADE: o texto fica centrado no tick
-                    // (no centro da barra), nao ancorado pela borda.
-                    AxisValueLabel(centered: true) {
-                        if let date = value.as(Date.self) {
-                            Text(Aggregation.barAxisLabel(date, interval: interval))
-                        }
-                    }
                 }
             } else {
                 AxisMarks(values: Aggregation.axisTicks(for: range)) { value in
@@ -243,6 +268,20 @@ struct ChartTimeAxis: ViewModifier {
                 }
             }
         }
+        // Barras: rotulos na linha propria, no pixel do centro da barra.
+        if let interval {
+            return AnyView(
+                VStack(alignment: .leading, spacing: 0) {
+                    corpo
+                    BarLabelRow(
+                        ticks: Aggregation.barAxisTicks(
+                            for: range, interval: interval, larguraRotulos: larguraRotulos),
+                        domain: range, interval: interval, largura: larguraRotulos)
+                }
+                .padding(.top, -2)
+            )
+        }
+        return AnyView(corpo)
     }
 }
 

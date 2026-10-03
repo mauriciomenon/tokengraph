@@ -265,3 +265,24 @@ extension AggregationTests {
         #expect(rotulos.count == 7, "semana diaria deveria rotular tudo: \(rotulos.count)")
     }
 }
+
+extension AggregationTests {
+    /// Fracao de posicao dos rotulos: 0 no inicio do dominio, 1 no fim — a
+    /// linha propria (BarLabelRow) posiciona o CENTRO do texto nessa fracao
+    /// da largura do plot, no pixel exato do centro da barra.
+    @Test func fracoesDeRotuloCobremODominio() {
+        var calendario = Calendar(identifier: .gregorian)
+        calendario.timeZone = TimeZone(secondsFromGMT: 0)!
+        let inicio = calendario.date(from: DateComponents(year: 2026, month: 9, day: 25))!
+        let fim = calendario.date(byAdding: .day, value: 8, to: inicio)!
+        let ticks = Aggregation.barAxisTicks(
+            for: inicio...fim, interval: .days1, calendar: calendario, larguraRotulos: 900)
+        let fracoes = Aggregation.labelFractions(ticks: ticks, domain: inicio...fim)
+        #expect(fracoes.count == ticks.count)
+        #expect(fracoes.first == 0.5 / 8, "primeiro rotulo fora do centro do primeiro bloco")
+        #expect(abs(fracoes.last! - 7.5 / 8) < 0.001, "ultimo rotulo fora do centro do ultimo bloco")
+        for par in zip(fracoes, fracoes.dropFirst()) {
+            #expect(par.1 > par.0, "fracoes nao monotonicas")
+        }
+    }
+}

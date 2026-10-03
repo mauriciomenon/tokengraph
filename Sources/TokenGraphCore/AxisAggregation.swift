@@ -61,6 +61,18 @@ extension Aggregation {
         return rotulados
     }
 
+    /// Fracao (0...1) da posicao de cada tick dentro do dominio, para
+    /// posicionar o rotulo em pixels sem depender do Charts.
+    public static func labelFractions(
+        ticks: [Date], domain: ClosedRange<Date>
+    ) -> [Double] {
+        let duracao = domain.upperBound.timeIntervalSince(domain.lowerBound)
+        guard duracao > 0 else { return [] }
+        return ticks.map {
+            max(0, min(1, $0.timeIntervalSince(domain.lowerBound) / duracao))
+        }
+    }
+
     /// Grade menor (pontilhada) de BARRA: TODOS os centros de bloco.
     public static func barMinorGrid(
         for range: ClosedRange<Date>, interval: SampleInterval, calendar: Calendar = .current

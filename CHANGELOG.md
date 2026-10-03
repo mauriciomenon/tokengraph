@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.138.0] - 2026-10-03
+
+### Corrigido
+
+- Dia NO MEIO da barra, garantido em pixels: os rótulos do eixo X das barras saíram do `AxisValueLabel` do Swift Charts (que ancora/desloca o texto — o dia caía na borda esquerda da barra mesmo com tick no centro) e passaram a uma linha própria (`BarLabelRow`) desenhada por nós: o CENTRO do texto no pixel exato do centro da barra, pela fração do domínio. Sem clamping nas pontas, mesmo domínio/ticks/estride.
+
 ## [0.137.0] - 2026-10-03
 
 ### Corrigido
