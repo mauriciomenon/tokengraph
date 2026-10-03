@@ -320,6 +320,29 @@ extension AggregationTests {
 }
 
 extension AggregationTests {
+    /// Layout do grupo de barras agrupadas: vao pequeno DENTRO do grupo,
+    /// separacao clara ENTRE grupos (o grupo ocupa so parte da faixa) e a
+    /// barra nunca e fio de cabelo. Era o `position(by:)` do Charts espremendo
+    /// grupos vizinhos um sobre o outro.
+    @Test func layoutDoGrupoDeBarrasAgrupadas() {
+        // Faixa de 60 pt com 4 ferramentas: grupo ocupa 75% (45 pt), cada
+        // barra (45 - 3*1,5)/4 = 10,1 pt, passo 11,6 pt.
+        let layout = Aggregation.groupedBarLayout(ferramentas: 4, fatia: 60)
+        #expect(abs(layout.largura - 10.125) < 0.01)
+        #expect(abs(layout.passo - 11.625) < 0.01)
+        #expect(layout.passo > layout.largura, "sem vao entre barras do grupo")
+        let larguraGrupo = 4 * layout.passo - 1.5
+        #expect(larguraGrupo <= 60 * 0.75 + 0.01, "grupo invade a separacao entre grupos")
+
+        // Piso: faixa minima ainda da barra decente (nao fio).
+        let apertado = Aggregation.groupedBarLayout(ferramentas: 6, fatia: 20)
+        #expect(apertado.largura >= 2.5)
+        // E a decisao do intervalo do painel engrossa antes disso (piso 3,3):
+        // fatia necessaria = (3,3*6 + 5*1,5)/0,75 = 37,4 pt.
+        let minimo = Aggregation.groupedBarLayout(ferramentas: 6, fatia: 37.4)
+        #expect(minimo.largura >= 3.29)
+    }
+
     @Test func intervaloAutomaticoUsaSemanaEmPeriodoLongo() {
         let base = Date(timeIntervalSince1970: 1_700_000_000)
         #expect(SampleInterval.automatic(for: base...base.addingTimeInterval(120 * 86400)) == .days1)

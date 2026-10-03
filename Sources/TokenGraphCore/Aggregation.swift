@@ -62,6 +62,19 @@ public enum Aggregation {
             }
     }
 
+    /// Layout do grupo de barras agrupadas: vao PEQUENO entre as barras do
+    /// mesmo grupo (conforto visual) e ocupacao parcial da faixa do calendario,
+    /// deixando a sobra como separacao clara ENTRE grupos. Devolve a largura de
+    /// cada barra e o passo entre centros de barras vizinhas do grupo.
+    public static func groupedBarLayout(
+        ferramentas: Int, fatia: Double, vaoIntra: Double = 1.5, ocupacao: Double = 0.75
+    ) -> (largura: Double, passo: Double) {
+        let n = max(1, ferramentas)
+        let grupo = fatia * ocupacao
+        let largura = max(2.5, (grupo - Double(n - 1) * vaoIntra) / Double(n))
+        return (largura, largura + vaoIntra)
+    }
+
     /// Piso do bloco, memoizado pelo indice do bloco. O quociente pelo epoch so
     /// vale quando a grade do intervalo coincide com ele (hora e dia); a grade de
     /// SEMANAS e ancorada na segunda e o epoch cai numa quinta, entao o piso sai

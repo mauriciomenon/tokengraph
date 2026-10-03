@@ -97,6 +97,31 @@ struct GuardaDePoliticaTests {
     /// legenda "Cada barra cobre X"), repassada aos charts. Cada um decidir
     /// por si era como a legenda divergia do desenho e o empilhado ficava
     /// fora da escada de legibilidade.
+    /// Falha se as barras agrupadas voltarem ao `position(by:)` do Charts: ele
+    /// espreme os grupos na faixa e vizinhos se sobrepunham; o layout manual
+    /// (`groupedBarLayout`: vao pequeno dentro, separacao entre grupos) e a
+    /// regra. E falta eixo discreto nos verticais.
+    @Test func barrasAgrupadasComLayoutManualDoGrupo() {
+        let tc = (try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/TimeCharts.swift"),
+            encoding: .utf8)) ?? ""
+        #expect(tc.contains("Aggregation.groupedBarLayout("), "barras agrupadas sem o layout de grupo")
+        #expect(
+            tc.contains("width: .fixed(layoutAgrupado.largura)"),
+            "largura da barra agrupada fora do layout de grupo")
+        // Proibido o position do TOOL (barra agrupada); o do SEGMENTO e o
+        // empilhado em log, lado a lado, que e legitimo.
+        #expect(
+            !tc.contains("position(by: .value(\"Ferramenta\", tool.title)"),
+            "barra agrupada voltou ao position do Charts")
+        let verticais = (try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/VerticalCharts.swift"),
+            encoding: .utf8)) ?? ""
+        #expect(
+            verticais.components(separatedBy: "desiredCount: 6").count - 1 == 2,
+            "eixo Y discreto faltando em algum vertical")
+    }
+
     @Test func intervaloDoPainelEUmaDecisaoSo() {
         let painel = (try? String(
             contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/PanelCard.swift"),

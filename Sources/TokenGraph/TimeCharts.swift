@@ -82,13 +82,16 @@ struct SeriesChart: View {
         let legendPlacement = ChartInlineLegendPlacement.forSeries(
             peaks, date: { $0.date }, tokens: { $0.tokens }, range: range
         )
-        // Largura de cada barra agrupada: a fatia do bloco que cabe a cada
-        // ferramenta, com piso — o auto do Charts espremia os grupos com o
-        // espacamento dele e periodos longos viravam fios de cabelo.
-        let larguraAgrupada: Double = max(3, (plotWidth > 0 ? Double(plotWidth) : 900)
-            / max(1.0, dominioX.upperBound.timeIntervalSince(dominioX.lowerBound)
-                / Double(intervalo.seconds))
-            / Double(max(1, tools.count)) * 0.9)
+        // Layout do grupo de barras: vao pequeno DENTRO do grupo e separacao
+        // clara ENTRE grupos (a sobra da faixa do calendario). O desenho e
+        // manual (offset por ferramenta): o `position(by:)` do Charts espremia
+        // os grupos na faixa e grupos vizinhos se sobrepunham.
+        let faixas = max(1.0, dominioX.upperBound.timeIntervalSince(dominioX.lowerBound)
+            / Double(intervalo.seconds))
+        let fatiaBloco = (plotWidth > 0 ? Double(plotWidth) : 900) / faixas
+        let layoutAgrupado = Aggregation.groupedBarLayout(
+            ferramentas: tools.count, fatia: fatiaBloco)
+        let segundosPorPonto = Double(intervalo.seconds) / fatiaBloco
         Chart {
             ForEach(tools, id: \.self) { tool in
                 ForEach(pointsByTool[tool] ?? []) { point in
@@ -110,19 +113,24 @@ struct SeriesChart: View {
                         }
                     case .bar:
                         if point.tokens > 0 {
-                            // Barra natural do bloco, na posicao do calendario.
+                            // Barra do grupo: centro do bloco deslocado pela
+                            // posicao da ferramenta (ordem alfabetica, igual a
+                            // legenda) — grupo centrado, vao pequeno entre
+                            // barras, separacao grande entre grupos.
                             let centro = Aggregation.barSpan(
                                 for: point.date, interval: intervalo).center
+                            let posicaoNoGrupo = Double(tools.firstIndex(of: tool) ?? 0)
+                                - Double(tools.count - 1) / 2
+                            let deslocamento = posicaoNoGrupo * layoutAgrupado.passo * segundosPorPonto
                             let cor = colorByTitle[tool.title] ?? Color.accentColor
                             let degrade = Palette.serieGradient(
                                 cor: cor, from: .leading, to: .trailing)
                             BarMark(
-                                x: .value("Quando", centro),
+                                x: .value("Quando", centro.addingTimeInterval(deslocamento)),
                                 yStart: .value("Base", panel.logScale ? 1.0 : 0.0),
                                 yEnd: .value("Tokens", Double(point.tokens)),
-                                width: .fixed(larguraAgrupada)
+                                width: .fixed(layoutAgrupado.largura)
                             )
-                            .position(by: .value("Ferramenta", tool.title))
                             .foregroundStyle(degrade)
                         }
                     }

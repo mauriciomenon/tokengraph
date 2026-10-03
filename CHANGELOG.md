@@ -3,6 +3,13 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.131.0] - 2026-10-03
+
+### Alterado
+
+- Barras por ferramenta (agrupadas) com layout de grupo de verdade: vão pequeno (1,5 pt) entre as barras do MESMO grupo e separação clara ENTRE grupos (o grupo ocupa 75% da faixa do calendário, a sobra vira respiro). O desenho passou a ser manual (offset por ferramenta em torno do centro do bloco): o encaixe automático do Swift Charts espremia os grupos na faixa e vizinhos se sobrepunham; agora o grupo lê como grupo.
+- Eixo Y dos verticais (por modelo e por ferramenta) com marcas discretas: 6 marcas desejadas, grade tracejada sutil e ticks — antes o automático punha poucas marcas e a escala era ilegível.
+
 ## [0.130.0] - 2026-10-03
 
 ### Corrigido

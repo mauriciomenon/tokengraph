@@ -86,9 +86,13 @@ struct VerticalModelBarChart: View {
                 )
                 .chartXScale(domain: rows.map(\.name))
                 .chartYAxis {
-                    AxisMarks(position: .leading) { value in
-                        AxisGridLine()
-                        AxisTick()
+                    // Marcas DISCRETAS: grade tracejada sutil e rotulos
+                    // espaçados o bastante para ler a escala de verdade (o
+                    // automatico poe poucas marcas coladas).
+                    AxisMarks(position: .leading, values: .automatic(desiredCount: 6)) { value in
+                        AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
+                            .foregroundStyle(.secondary.opacity(0.35))
+                        AxisTick().foregroundStyle(.secondary.opacity(0.6))
                         AxisValueLabel { peopleAxisText(value) }
                     }
                 }
@@ -265,9 +269,11 @@ struct VerticalToolBarChart: View {
                 )
                 .chartXScale(domain: rows.map(\.tool.title))
                 .chartYAxis {
-                    AxisMarks(position: .leading) { value in
-                        AxisGridLine()
-                        AxisTick()
+                    // Marcas DISCRETAS (mesma regra do verticais por modelo).
+                    AxisMarks(position: .leading, values: .automatic(desiredCount: 6)) { value in
+                        AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
+                            .foregroundStyle(.secondary.opacity(0.35))
+                        AxisTick().foregroundStyle(.secondary.opacity(0.6))
                         AxisValueLabel { peopleAxisText(value) }
                     }
                 }
