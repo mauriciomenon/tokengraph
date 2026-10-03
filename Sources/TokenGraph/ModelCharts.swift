@@ -292,12 +292,6 @@ struct StackedModelChart: View {
         }
         .chartYScale(domain: dominio, type: panel.logScale ? .log : .linear)
         .chartXScale(domain: dominioX)
-        // Eixo no dominio estendido: o tick do primeiro bloco parcial cai no
-        // CENTRO da barra, que pode ser anterior ao periodo mas esta dentro do
-        // dominio desenhado (a barra e desenhada inteira).
-        .modifier(ChartTimeAxis(
-            range: dominioX, interval: barInterval,
-            larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200))
         .chartYAxis {
             AxisMarks(position: .leading) { value in
                 AxisGridLine()
@@ -329,6 +323,14 @@ struct StackedModelChart: View {
         .modifier(TimeHoverOverlay(hoverDate: $hoverDate, dates: Array(Set(points.map(\.date))).sorted()) { date in
             modelDayCard(date: date, points: points, hexByModel: hexByModel)
         })
+        // Eixo no dominio estendido: o tick do primeiro bloco parcial cai no
+        // CENTRO da barra, que pode ser anterior ao periodo mas esta dentro do
+        // dominio desenhado (a barra e desenhada inteira). O CHARTOVERSHIP
+        // deste modifier e o ULTIMO do encadeamento — dois chartOverlay no
+        // mesmo chart se sobrescrevem.
+        .modifier(ChartTimeAxis(
+            range: dominioX, interval: barInterval,
+            larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200))
     }
 
     /// Serie por dia: modelos de topo mais o resto do dia como "Outros", para

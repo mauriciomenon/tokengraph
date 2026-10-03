@@ -203,6 +203,17 @@ struct GuardaDePoliticaTests {
             contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/PanelCard.swift"),
             encoding: .utf8)) ?? ""
         #expect(picker.contains("panel.kind == .heatmap"), "seletor de intervalo escondido no heatmap")
+        // DOIS chartOverlay no mesmo chart se SOBRESCREVEM (o ultimo ganha):
+        // nos 3 charts de barra, o modifier ChartTimeAxis (rotulos) vem
+        // DEPOIS do TimeHoverOverlay no encadeamento. Verificacao SEMANTICA
+        // por captura de tela na rodada 0.144; aqui so garante a existencia.
+        for nome in ["TimeCharts.swift", "ModelCharts.swift"] {
+            let texto = (try? String(
+                contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/\(nome)"),
+                encoding: .utf8)) ?? ""
+            #expect(texto.contains("modifier(TimeHoverOverlay"), "\(nome) sem hover")
+            #expect(texto.contains("modifier(ChartTimeAxis"), "\(nome) sem eixo")
+        }
         // Piso da barra agrupada vem do LAYOUT DO GRUPO (barra >= 5 pt com
         // vaos e ocupacao): o piso da barra nua deixava barras de ~3,7 pt.
         #expect(

@@ -162,9 +162,6 @@ struct SeriesChart: View {
         // Empilhado por ferramenta segue o dominio ESTENDIDO nas duas pontas
         // (bloco parcial): com o periodo puro, a barra da extremidade ficava
         // cortada ao meio.
-        .modifier(ChartTimeAxis(
-            range: dominioX, interval: mark == .bar ? intervalo : nil,
-            larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200))
         .chartYAxis {
             AxisMarks(position: .leading) { value in
                 AxisGridLine()
@@ -201,6 +198,9 @@ struct SeriesChart: View {
                 interval: intervalo
             )
         })
+        .modifier(ChartTimeAxis(
+            range: dominioX, interval: mark == .bar ? intervalo : nil,
+            larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200))
     }
 
 }
@@ -378,9 +378,6 @@ struct StackedToolChart: View {
         )
         .chartYScale(domain: dominio, type: panel.logScale ? .log : .linear)
         .chartXScale(domain: dominioX)
-        .modifier(ChartTimeAxis(
-            range: dominioX, interval: barInterval,
-            larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200))
         .chartYAxis {
             AxisMarks(position: .leading) { value in
                 AxisGridLine()
@@ -405,6 +402,9 @@ struct StackedToolChart: View {
                     plotWidth = tamanho.width
                 }
         }
+        .modifier(ChartTimeAxis(
+            range: dominioX, interval: barInterval,
+            larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200))
         .modifier(TimeHoverOverlay(hoverDate: $hoverDate, dates: points.map(\.date)) { date in
             ToolHoverCard(
                 date: date,
