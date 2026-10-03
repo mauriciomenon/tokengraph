@@ -216,16 +216,20 @@ struct BarLabelRow: View {
 
     var body: some View {
         let fracoes = Aggregation.labelFractions(ticks: ticks, domain: domain)
+        // A fracao vale dentro do PLOT: a linha comeca depois da calha do eixo
+        // Y (o mesmo recuo das legendas alinhadas ao zero). Sem esse recuo,
+        // todo rotulo nascia deslocado a calha inteira para a esquerda.
+        let recuo = ChartLegendMetrics.axisInset
         ZStack(alignment: .topLeading) {
             ForEach(Array(zip(ticks, fracoes).enumerated()), id: \.offset) { indice, par in
                 Text(labels[indice])
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
                     .fixedSize()
-                    .position(x: par.1 * largura, y: 8)
+                    .position(x: recuo + par.1 * largura, y: 8)
             }
         }
-        .frame(width: largura, height: 16, alignment: .topLeading)
+        .frame(width: recuo + largura, height: 16, alignment: .topLeading)
     }
 }
 

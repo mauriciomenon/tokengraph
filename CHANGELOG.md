@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.139.0] - 2026-10-03
+
+### Corrigido
+
+- Rótulos do eixo de barra alinhados ao PLOT: a linha própria começava na borda do painel e o plot começa depois da calha do eixo Y — todo rótulo nascia a calha inteira (≈48 px) à esquerda do centro da barra. A linha agora começa após a calha (o mesmo recuo das legendas alinhadas ao zero).
+
 ## [0.138.0] - 2026-10-03
 
 ### Corrigido
