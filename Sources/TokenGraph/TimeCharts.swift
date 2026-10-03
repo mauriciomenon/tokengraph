@@ -19,8 +19,6 @@ struct SeriesChart: View {
     /// Largura real da area de plotagem: converte o recuo visual do eixo em
     /// unidade de tempo, sem depender do tamanho do painel.
     @State private var plotWidth: CGFloat = 0
-    /// Inicio do plot (calha do eixo Y) para a linha de rotulos de barra.
-    @State private var insetPlot: CGFloat = 48
 
     var body: some View {
         let tools = store.visibleTools(
@@ -166,8 +164,7 @@ struct SeriesChart: View {
         // cortada ao meio.
         .modifier(ChartTimeAxis(
             range: dominioX, interval: mark == .bar ? intervalo : nil,
-            larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200,
-            insetPlot: insetPlot))
+            larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200))
         .chartYAxis {
             AxisMarks(position: .leading) { value in
                 AxisGridLine()
@@ -187,11 +184,19 @@ struct SeriesChart: View {
         }
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(
-                    GeometryReader { geo in
-                        let minX = geo.frame(in: .named("plotCS")).minX
-                        Color.clear.onGeometryChange(for: CGFloat.self) { _ in minX } action: { insetPlot = $0 }
-                    })
+                .overlay(alignment: .bottom) {
+                    // Rotulos do eixo DENTRO do plot: fracao x largura REAL do
+                    // plot, origem zero — sem calha para estimar.
+                    if mark == .bar {
+                        BarLabelRow(
+                            ticks: Aggregation.barAxisTicks(
+                                for: dominioX, interval: intervalo,
+                                larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200),
+                            domain: dominioX, interval: intervalo)
+                            .frame(maxWidth: .infinity)
+                            .background(store.settings.theme.card)
+                    }
+                }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { largura in
                     plotWidth = largura
                 }
@@ -305,8 +310,6 @@ struct StackedToolChart: View {
     @State private var plotHeight: CGFloat = 0
     /// Largura real da area de plotagem: define a largura da barra em pontos.
     @State private var plotWidth: CGFloat = 0
-    /// Inicio do plot (calha do eixo Y) para a linha de rotulos de barra.
-    @State private var insetPlot: CGFloat = 48
 
     var body: some View {
         let tools = store.visibleTools(
@@ -387,12 +390,10 @@ struct StackedToolChart: View {
             range: usageTools.map { colorByTitle[$0.title]! }
         )
         .chartYScale(domain: dominio, type: panel.logScale ? .log : .linear)
-        .coordinateSpace(name: "plotCS")
         .chartXScale(domain: dominioX)
         .modifier(ChartTimeAxis(
             range: dominioX, interval: barInterval,
-            larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200,
-            insetPlot: insetPlot))
+            larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200))
         .chartYAxis {
             AxisMarks(position: .leading) { value in
                 AxisGridLine()
@@ -412,11 +413,15 @@ struct StackedToolChart: View {
         }
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(
-                    GeometryReader { geo in
-                        let minX = geo.frame(in: .named("plotCS")).minX
-                        Color.clear.onGeometryChange(for: CGFloat.self) { _ in minX } action: { insetPlot = $0 }
-                    })
+                .overlay(alignment: .bottom) {
+                    BarLabelRow(
+                        ticks: Aggregation.barAxisTicks(
+                            for: dominioX, interval: barInterval,
+                            larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200),
+                        domain: dominioX, interval: barInterval)
+                        .frame(maxWidth: .infinity)
+                        .background(store.settings.theme.card)
+                }
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { tamanho in
                     plotHeight = tamanho.height
                     plotWidth = tamanho.width

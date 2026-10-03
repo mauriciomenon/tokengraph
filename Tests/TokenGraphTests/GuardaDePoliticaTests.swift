@@ -135,9 +135,11 @@ struct GuardaDePoliticaTests {
         // Rotulo de barra na LINHA PROPRIA (BarLabelRow), no pixel exato do
         // centro: o AxisValueLabel do Charts desloca (ancoragem/clampagem).
         #expect(support.contains("struct BarLabelRow"), "sem a linha de rotulos propria")
+        // Rotulo como OVERLAY DO PLOT: fracao x largura medida pelo
+        // GeometryReader do proprio overlay — sem calha para estimar.
         #expect(
-            support.contains(".position(x: insetPlot + par.1 * largura, y: 8)"),
-            "rotulo de barra nao posicionado pelo inset medido do plot")
+            support.contains(".position(x: par.1 * geo.size.width, y: 8)"),
+            "rotulo de barra nao posicionado pela largura do plot")
         #expect(
             support.components(separatedBy: "AxisTick()").count - 1 >= 1,
             "eixo X sem tick visivel")

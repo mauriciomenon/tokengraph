@@ -224,8 +224,6 @@ struct StackedModelChart: View {
     @State private var plotHeight: CGFloat = 0
     /// Largura real da area de plotagem: define a largura da barra em pontos.
     @State private var plotWidth: CGFloat = 0
-    /// Inicio do plot (calha do eixo Y) para a linha de rotulos de barra.
-    @State private var insetPlot: CGFloat = 48
 
     var body: some View {
         let tools = store.plottedTools(in: panel, range: range)
@@ -297,11 +295,9 @@ struct StackedModelChart: View {
         // Eixo no dominio estendido: o tick do primeiro bloco parcial cai no
         // CENTRO da barra, que pode ser anterior ao periodo mas esta dentro do
         // dominio desenhado (a barra e desenhada inteira).
-        .coordinateSpace(name: "plotCS")
         .modifier(ChartTimeAxis(
             range: dominioX, interval: barInterval,
-            larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200,
-            insetPlot: insetPlot))
+            larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200))
         .chartYAxis {
             AxisMarks(position: .leading) { value in
                 AxisGridLine()
@@ -325,11 +321,15 @@ struct StackedModelChart: View {
         )
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(
-                    GeometryReader { geo in
-                        let minX = geo.frame(in: .named("plotCS")).minX
-                        Color.clear.onGeometryChange(for: CGFloat.self) { _ in minX } action: { insetPlot = $0 }
-                    })
+                .overlay(alignment: .bottom) {
+                    BarLabelRow(
+                        ticks: Aggregation.barAxisTicks(
+                            for: dominioX, interval: barInterval,
+                            larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200),
+                        domain: dominioX, interval: barInterval)
+                        .frame(maxWidth: .infinity)
+                        .background(store.settings.theme.card)
+                }
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { tamanho in
                     plotHeight = tamanho.height
                     plotWidth = tamanho.width

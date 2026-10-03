@@ -205,35 +205,27 @@ struct BarLabelRow: View {
     var ticks: [Date]
     var labels: [String]
     var domain: ClosedRange<Date>
-    var largura: Double
-    /// Inicio real do PLOT em relacao ao painel, MEDIDO em runtime (a calha
-    /// do eixo Y varia com a largura dos rotulos de valor; a constante de 48
-    /// px deixava o dia fora do centro).
-    var insetPlot: Double
 
-    init(
-        ticks: [Date], domain: ClosedRange<Date>, interval: SampleInterval,
-        largura: Double, insetPlot: Double
-    ) {
+    init(ticks: [Date], domain: ClosedRange<Date>, interval: SampleInterval) {
         self.ticks = ticks
         self.labels = ticks.map { Aggregation.barAxisLabel($0, interval: interval) }
         self.domain = domain
-        self.largura = largura
-        self.insetPlot = insetPlot
     }
 
     var body: some View {
-        let fracoes = Aggregation.labelFractions(ticks: ticks, domain: domain)
-        ZStack(alignment: .topLeading) {
-            ForEach(Array(zip(ticks, fracoes).enumerated()), id: \.offset) { indice, par in
-                Text(labels[indice])
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .fixedSize()
-                    .position(x: insetPlot + par.1 * largura, y: 8)
+        GeometryReader { geo in
+            let fracoes = Aggregation.labelFractions(ticks: ticks, domain: domain)
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(zip(ticks, fracoes).enumerated()), id: \.offset) { indice, par in
+                    Text(labels[indice])
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .fixedSize()
+                        .position(x: par.1 * geo.size.width, y: 8)
+                }
             }
         }
-        .frame(width: insetPlot + largura, height: 16, alignment: .topLeading)
+        .frame(height: 16)
     }
 }
 
@@ -245,13 +237,9 @@ struct ChartTimeAxis: ViewModifier {
     var interval: SampleInterval? = nil
     /// Largura do plot para o stride de rotulos (default para export/lote).
     var larguraRotulos: Double = 1_200
-    /// Inicio do PLOT em relacao ao grafico, MEDIDO pelo chartPlotStyle do
-    /// PROPRIO grafico (dois chartPlotStyle se sobrescrevem; o do grafico
-    /// medir o inset junto com o plotWidth evita o conflito).
-    var insetPlot: Double = 48
 
     func body(content: Content) -> some View {
-        let corpo = content
+        content
             .chartXAxis {
             if let interval {
                 // Grade menor: TODOS os blocos, pontilhada e sutil.
@@ -259,8 +247,9 @@ struct ChartTimeAxis: ViewModifier {
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [2, 4]))
                         .foregroundStyle(.secondary.opacity(0.30))
                 }
-                // Ticks destacados SEM rotulo: os rotulos vem na linha propria
-                // abaixo (BarLabelRow), no pixel exato do centro da barra.
+                // Ticks destacados SEM rotulo: os rotulos vem como overlay do
+                // PLOT (BarLabelRow no chartPlotStyle de cada grafico), no
+                // pixel exato do centro da barra.
                 AxisMarks(
                     values: Aggregation.barAxisTicks(
                         for: range, interval: interval, larguraRotulos: larguraRotulos)
@@ -281,21 +270,6 @@ struct ChartTimeAxis: ViewModifier {
                 }
             }
         }
-        // Barras: rotulos na linha propria, no pixel do centro da barra.
-        if let interval {
-            return AnyView(
-                VStack(alignment: .leading, spacing: 0) {
-                    corpo
-                    BarLabelRow(
-                        ticks: Aggregation.barAxisTicks(
-                            for: range, interval: interval, larguraRotulos: larguraRotulos),
-                        domain: range, interval: interval, largura: larguraRotulos,
-                        insetPlot: insetPlot)
-                }
-                .padding(.top, -2)
-            )
-        }
-        return AnyView(corpo)
     }
 }
 

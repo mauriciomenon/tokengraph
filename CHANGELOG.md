@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.142.0] - 2026-10-03
+
+### Corrigido
+
+- Rótulos do eixo de barra como OVERLAY DO PLOT: a linha passou a morar dentro da área de plotagem (fração × largura REAL medida pelo GeometryReader do próprio overlay, origem zero). Não existe mais calha de eixo para estimar nem deslocamento do painel para ignorar — o alinhamento com o centro de cada barra é por construção. A linha tem o fundo do tema e lê como faixa do eixo; saem de cena o VStack solto, a calha medida e os coordinate spaces.
+
 ## [0.141.0] - 2026-10-03
 
 ### Corrigido
