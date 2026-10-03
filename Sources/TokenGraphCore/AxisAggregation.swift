@@ -18,6 +18,44 @@ extension Aggregation {
         return candidates.first { duration / $0 <= maxTicks } ?? 30 * day
     }
 
+    /// Ticks do eixo X de graficos de BARRA: alinhados ao INICIO do bloco do
+    /// intervalo (dia comeca as 00:00), nunca ao centro da barra (meio-dia) —
+    /// rotulo de meio-dia em barra diaria e conceitualmente errado: a barra
+    /// cobre o dia, nao o instante 12:00. Graficos de LINHA seguem com os
+    /// ticks por escala (o ponto esta no instante real).
+    public static func barAxisTicks(
+        for range: ClosedRange<Date>, interval: SampleInterval, calendar: Calendar = .current
+    ) -> [Date] {
+        var ticks: [Date] = []
+        var cursor = interval.floor(range.lowerBound, calendar: calendar)
+        if cursor < range.lowerBound {
+            ticks.append(range.lowerBound)
+            cursor = interval.next(after: cursor, calendar: calendar) ?? cursor
+        }
+        while cursor <= range.upperBound, ticks.count <= 20 {
+            ticks.append(cursor)
+            cursor = interval.next(after: cursor, calendar: calendar)
+                ?? range.upperBound.addingTimeInterval(1)
+        }
+        return ticks
+    }
+
+    /// Rotulo do tick de BARRA pelo intervalo: bloco de dia ou maior so com
+    /// data; bloco de horas com hora (meia-noite vira data, para ancorar o dia).
+    public static func barAxisLabel(
+        _ date: Date, interval: SampleInterval, calendar: Calendar = .current
+    ) -> String {
+        if interval.seconds >= 86_400 {
+            return dayMonthLabel(date, calendar: calendar)
+        }
+        let hour = calendar.component(.hour, from: date)
+        let minute = calendar.component(.minute, from: date)
+        if hour == 0, minute == 0 {
+            return dayMonthLabel(date, calendar: calendar)
+        }
+        return String(format: "%02d:%02d", hour, minute)
+    }
+
     public static func axisTicks(for range: ClosedRange<Date>, calendar: Calendar = .current) -> [Date] {
         let step = axisStep(for: range)
         var ticks: [Date] = []

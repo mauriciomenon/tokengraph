@@ -200,14 +200,24 @@ func chartYValue(_ tokens: Int, log: Bool) -> Double {
 
 struct ChartTimeAxis: ViewModifier {
     var range: ClosedRange<Date>
+    /// Intervalo das BARRAS: ticks no INICIO do bloco e rotulo pelo intervalo
+    /// (barra diaria rotula o dia, nunca "12:00"). Nil = grafico de linha:
+    /// ticks por escala, no instante real do ponto.
+    var interval: SampleInterval? = nil
 
     func body(content: Content) -> some View {
         content.chartXAxis {
-            AxisMarks(values: Aggregation.axisTicks(for: range)) { value in
+            AxisMarks(
+                values: interval.map { Aggregation.barAxisTicks(for: range, interval: $0) }
+                    ?? Aggregation.axisTicks(for: range)
+            ) { value in
                 AxisGridLine()
+                AxisTick()
                 AxisValueLabel {
                     if let date = value.as(Date.self) {
-                        Text(Aggregation.axisLabel(date, range: range))
+                        Text(
+                            interval.map { Aggregation.barAxisLabel(date, interval: $0) }
+                                ?? Aggregation.axisLabel(date, range: range))
                     }
                 }
             }

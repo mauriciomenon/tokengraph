@@ -3,6 +3,13 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.133.0] - 2026-10-03
+
+### Corrigido
+
+- Eixo X dos gráficos de BARRA rotula pelo BLOCO, não pelo centro da barra: barra diária tem ticks no início do dia (00:00) e rótulo "25/09" — o "25/09 12:00" era o meio-dia do centro geométrico da barra, que não é marca de tempo nenhuma. Barras por ferramenta, Empilhamento por ferramenta e por modelo passam o intervalo ao eixo; gráficos de LINHA seguem com ticks por escala (o ponto está no instante real, e o 12:00 neles é legítimo).
+- Ticks visíveis no eixo X de todos os temporais (AxisTick junto à grade).
+
 ## [0.132.0] - 2026-10-03
 
 ### Corrigido

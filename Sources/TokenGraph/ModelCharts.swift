@@ -294,7 +294,9 @@ struct StackedModelChart: View {
         .chartXScale(domain: dominioX)
         // Eixo com o periodo: o dominioX pode ser mais largo (bloco parcial
         // inteiro) e o rotulo da borda cairia num instante fora do periodo.
-        .modifier(ChartTimeAxis(range: range))
+        // Intervalo das BARRAS: ticks no inicio do bloco (barra diaria rotula
+        // o dia, nunca o meio-dia do centro da barra).
+        .modifier(ChartTimeAxis(range: range, interval: barInterval))
         .chartYAxis {
             AxisMarks(position: .leading) { value in
                 AxisGridLine()

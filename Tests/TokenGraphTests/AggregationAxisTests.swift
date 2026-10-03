@@ -160,3 +160,65 @@ extension AggregationTests {
     }
 
 }
+
+/// Eixo X de graficos de BARRA: ticks no INICIO do bloco do intervalo e rotulo
+/// pelo intervalo — barra diaria rotula o DIA, nunca "12:00" (o meio-dia e o
+/// centro geometrico da barra, nao uma marca de tempo). Linhas seguem com os
+/// ticks por escala (o ponto esta no instante real).
+extension AggregationTests {
+    @Test func ticksDeBarraDiariaNoInicioDoDia() {
+        var calendario = Calendar(identifier: .gregorian)
+        calendario.timeZone = TimeZone(secondsFromGMT: 0)!
+        // Semana corredica comecando 15:00 (janela movel do preset).
+        let inicio = calendario.date(from: DateComponents(year: 2026, month: 9, day: 25, hour: 15))!
+        let fim = calendario.date(byAdding: .day, value: 7, to: inicio)!
+        let ticks = Aggregation.barAxisTicks(for: inicio...fim, interval: .days1, calendar: calendario)
+        #expect(!ticks.isEmpty)
+        #expect(ticks.count <= 21)
+        // Nenhum tick no meio-dia: todos em bloco iniciado (00:00 ou o proprio
+        // inicio do periodo).
+        for tick in ticks {
+            let hora = calendario.component(.hour, from: tick)
+            let minuto = calendario.component(.minute, from: tick)
+            #expect(
+                (hora == 0 && minuto == 0) || tick == inicio,
+                "tick de barra diaria fora do inicio do bloco: \(tick)")
+        }
+        // Rotulos: so data, nunca hora.
+        for tick in ticks {
+            let rotulo = Aggregation.barAxisLabel(tick, interval: .days1, calendar: calendario)
+            #expect(!rotulo.contains(":"), "rotulo de barra diaria com hora: \(rotulo)")
+        }
+    }
+
+    @Test func rotuloDeBarraHorariaTemHoraEMeiaNoiteAncoraDia() {
+        var calendario = Calendar(identifier: .gregorian)
+        calendario.timeZone = TimeZone(secondsFromGMT: 0)!
+        let meioDia = calendario.date(from: DateComponents(year: 2026, month: 9, day: 25, hour: 12))!
+        let meiaNoite = calendario.date(from: DateComponents(year: 2026, month: 9, day: 26, hour: 0))!
+        #expect(Aggregation.barAxisLabel(meioDia, interval: .hours6, calendar: calendario) == "12:00")
+        #expect(
+            !Aggregation.barAxisLabel(meiaNoite, interval: .hours6, calendar: calendario).contains(":"),
+            "meia-noite deveria ancorar o dia")
+    }
+
+    @Test func ticksDeBarraHorariaAlinhamAoBloco() {
+        var calendario = Calendar(identifier: .gregorian)
+        calendario.timeZone = TimeZone(secondsFromGMT: 0)!
+        let inicio = calendario.date(from: DateComponents(year: 2026, month: 9, day: 25, hour: 14))!
+        let fim = calendario.date(byAdding: .hour, value: 12, to: inicio)!
+        let ticks = Aggregation.barAxisTicks(for: inicio...fim, interval: .hours6, calendar: calendario)
+        // Primeiro tick = inicio do periodo (14:00, bloco parcial); os demais
+        // caem nos inicios de bloco de 6 h (18:00, 00:00, 06:00...).
+        #expect(ticks.first == inicio)
+        for (a, b) in zip(ticks, ticks.dropFirst()) {
+            let delta = b.timeIntervalSince(a)
+            #expect(delta > 0 && delta <= 6 * 3600 + 1, "tick fora do bloco: \(delta)")
+        }
+        // E todo tick a partir do segundo esta alinhado ao grid de 6 h.
+        for tick in ticks.dropFirst() {
+            let componentes = calendario.dateComponents([.hour], from: tick)
+            #expect(componentes.hour! % 6 == 0, "tick nao alinhado ao bloco de 6 h")
+        }
+    }
+}

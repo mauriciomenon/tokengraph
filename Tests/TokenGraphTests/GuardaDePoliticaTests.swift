@@ -101,6 +101,35 @@ struct GuardaDePoliticaTests {
     /// espreme os grupos na faixa e vizinhos se sobrepunham; o layout manual
     /// (`groupedBarLayout`: vao pequeno dentro, separacao entre grupos) e a
     /// regra. E falta eixo discreto nos verticais.
+    /// Falha se o eixo X de grafico de BARRA voltar a rotular por escala de
+    /// linha: barra diaria rotula o DIA (ticks no inicio do bloco), nunca o
+    /// meio-dia do centro geometrico da barra. Linhas seguem com ticks por
+    /// escala (o ponto esta no instante real).
+    @Test func eixoDeBarraRotulaOBlocoNaoOCentro() {
+        let tc = (try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/TimeCharts.swift"),
+            encoding: .utf8)) ?? ""
+        #expect(
+            tc.contains("ChartTimeAxis(range: dominioX, interval: mark == .bar ? intervalo : nil)"),
+            "SeriesChart sem o intervalo da barra no eixo")
+        #expect(
+            tc.contains("ChartTimeAxis(range: dominioX, interval: barInterval)"),
+            "empilhado por ferramenta sem o intervalo no eixo")
+        let mc = (try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/ModelCharts.swift"),
+            encoding: .utf8)) ?? ""
+        #expect(
+            mc.contains("ChartTimeAxis(range: range, interval: barInterval)"),
+            "empilhado por modelo sem o intervalo no eixo")
+        let support = (try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/ChartSupport.swift"),
+            encoding: .utf8)) ?? ""
+        #expect(support.contains("barAxisTicks"), "modifier sem ticks de barra")
+        #expect(
+            support.components(separatedBy: "AxisTick()").count - 1 >= 1,
+            "eixo X sem tick visivel")
+    }
+
     @Test func barrasAgrupadasComLayoutManualDoGrupo() {
         let tc = (try? String(
             contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/TimeCharts.swift"),
