@@ -244,14 +244,23 @@ struct ChartTimeAxis: ViewModifier {
         }
         .chartOverlay { proxy in
             GeometryReader { geo in
-                // Rotulo pelo PROXY do framework: position(forX:) converte a
-                // data no pixel exato do centro da barra, na coordenada do
-                // proprio grafico — nada de calha, fracao ou deslocamento
-                // estimado. Fica na faixa do eixo (abaixo do plot), na cor do
-                // tema, sem capturar o ponteiro.
+                // Rotulo pelo PROXY do framework: position(forX:) da o pixel do
+                // centro da barra DENTRO da area de plotagem; somando a origem
+                // do plot ele cai no meio exato da barra. Nada de calha, fracao
+                // ou deslocamento estimado. Fica na faixa do eixo (abaixo do
+                // plot), na cor do tema, sem capturar o ponteiro.
                 if let interval {
                     // plotFrame e um Anchor: resolve no GeometryReader.
-                    let baseY = proxy.plotFrame.map { geo[$0].maxY } ?? geo.size.height
+                    // position(forX:) e relativo a AREA DE PLOTAGEM, nao a view
+                    // inteira — a mesma convencao que o hover usa em
+                    // `value(atX: location.x - frame.minX)`. Sem somar a origem
+                    // do plot o rotulo saia inteiro para a esquerda pela largura
+                    // do eixo Y: medido no app, 48 pt de deslocamento em barras
+                    // de 160 pt (96,5 px em captura 2x) e o MESMO em painel
+                    // estreito e largo — logo geometrico, nao de dominio.
+                    let plot = proxy.plotFrame.map { geo[$0] }
+                    let baseY = plot?.maxY ?? geo.size.height
+                    let origemX = plot?.minX ?? 0
                     let ticks = Aggregation.barAxisTicks(
                         for: range, interval: interval, larguraRotulos: larguraRotulos)
                     ZStack(alignment: .topLeading) {
@@ -261,7 +270,7 @@ struct ChartTimeAxis: ViewModifier {
                                     .font(.caption.monospacedDigit())
                                     .foregroundStyle(.secondary)
                                     .fixedSize()
-                                    .position(x: x, y: baseY + 9)
+                                    .position(x: origemX + x, y: baseY + 9)
                             }
                         }
                     }

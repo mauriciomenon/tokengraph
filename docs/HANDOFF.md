@@ -2,6 +2,11 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.148
+
+- Rotulo de barra centrado: `ChartProxy.position(forX:)` e `value(atX:)` sao relativos a AREA DE PLOTAGEM, nao a view do grafico. O rotulo do eixo X de barra soma a origem do plot (`geo[proxy.plotFrame].minX`) antes do `.position(x:)`, como o hover ja fazia. Sem a soma, TODO rotulo saiu 30% da barra para a esquerda (medido na 0.147: -96,5 px em barra de 320 px at 2x; depois: +-0,5 px). Deslocamento constante entre painel estreito e largo = geometrico; deslocamento proporcional ao dominio = outro bug. Medicao obrigatoria: desvio do rotulo contra o CENTRO da barra no app rodando, nao no print.
+- Guarda `rotuloDeBarraSomaAOrigemDoPlot` (478 testes). Mesmo modifier serve os graficos de barra e o Exportar PNG (painel de 1400 pt).
+
 ## Rodada local 0.117
 
 - Heatmap no modo `brand`: a rampa e SEMPRE a do tema (`settings.theme.heatmapSteps(for:)`), com qualquer numero de ferramentas. A rampa derivada da cor de UMA ferramenta (em opacidades) foi removida: ela ignorava o tema e deixava a grade na cor da ferramenta (verde-agua do mimo em gruvbox/dracula/catppuccin). Teste cobre 21 temas x 6 conjuntos de ferramentas; `Palette.ramp` (mesma cor em opacidades) foi deletada.
@@ -197,6 +202,7 @@ API relevante: `heatmapContentDays`, `heatmapColumnHours`, `heatmapRowHours`, `h
 
 - Dominio Y linear `0...max*1.1`; Log por painel usa dominio positivo e barras agrupadas com base 1. Eixo X `chartXScale(domain: range)`. Com a legenda flutuando dentro do plot o teto ganha a folga da altura dela (o pico fica em ~85%), para a maior barra nao encostar na caixa da legenda.
 - Hover: RuleMark + cartão via `chartOverlay` (nunca annotation).
+- Eixo X de barra: rótulo desenhado por nós via `chartOverlay`, no pixel do centro do bloco, somando a origem da área de plotagem (`position(forX:)` e `value(atX:)` são relativos ao plot). `AxisValueLabel` do Charts ancora pela esquerda e nunca centra. Teste `rotuloDeBarraSomaAOrigemDoPlot`.
 - Linhas com interpolação linear; buracos viram 0 (sem diagonal falsa).
 - Modelos: cores neutras/theme.accent; sem nulos; corte 1%; limite 5–12 em Settings.
 - Cor nunca e rosa/magenta: `Palette.isPinkHex` (matiz 278 a 358) recusa o tom na tabela, na escada e nas rotacoes; `Palette.dePinked` corrige hex vindo de configuracao. Chip de valor sobre cor clara escurece ate o texto branco ficar legivel (`chipColor`).

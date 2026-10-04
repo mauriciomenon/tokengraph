@@ -3,6 +3,17 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.148.0] - 2026-10-04
+
+### Corrigido
+
+- Rótulo de barra CENTRADO de verdade: o `chartOverlay` do eixo X usava `ChartProxy.position(forX:)` cru, mas essa posição é relativa à ÁREA DE PLOTAGEM, não à view do gráfico — a mesma convenção que o hover já usava em `value(atX: location.x - frame.minX)`. Faltava somar a origem do plot, então TODO rótulo de dia/hora saía para a esquerda pela largura do eixo Y. Medido no app rodando, mesma geometria de painel: na 0.147 os 6 rótulos estavam em -96,0 a -96,5 px (-30,0% da largura da barra); na 0.148 ficaram entre -1,0 e +0,5 px (no máximo 0,2% da barra). O mesmo modifier serve os gráficos de barra e o Exportar PNG (painel de 1400 pt), então os dois caminhos foram corrigidos juntos.
+- Guarda de política `rotuloDeBarraSomaAOrigemDoPlot`: reprova por mutação se o `position(forX:)` cru voltar (478 testes).
+
+### Documentação corrigida
+
+- As entradas 0.144 e 0.145 afirmavam que o rótulo já saía no pixel exato do centro da barra. Não saía: o desvio era geométrico e constante (30% da barra), igual em painel estreito e largo. Também não se confirmou que dois `chartOverlay` se sobrescrevem: no empilhado por ferramenta os rótulos e o cartão de hover aparecem juntos (medido na 0.148).
+
 ## [0.144.0] - 2026-10-03
 
 ### Corrigido

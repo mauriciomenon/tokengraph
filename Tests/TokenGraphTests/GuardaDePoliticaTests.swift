@@ -154,6 +154,28 @@ struct GuardaDePoliticaTests {
             "eixo X sem tick visivel")
     }
 
+    /// Falha se o rotulo de barra voltar a usar `position(forX:)` CRU: o proxy
+    /// devolve a posicao DENTRO da area de plotagem (mesma convencao do hover,
+    /// que faz `value(atX: location.x - frame.minX)`). Sem somar a origem do
+    /// plot, TODO rotulo sai para a esquerda pela largura do eixo Y — medido no
+    /// app rodando: -96,5 pt de deslocamento em barras de 160 pt, o MESMO valor
+    /// em painel estreito e largo (logo deslocamento geometrico, nao de
+    /// dominio). A barra e o tick ficavam centrados e so o texto errado.
+    @Test func rotuloDeBarraSomaAOrigemDoPlot() {
+        let support = (try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/ChartSupport.swift"),
+            encoding: .utf8)) ?? ""
+        #expect(
+            support.contains("let origemX = plot?.minX ?? 0"),
+            "rotulo de barra sem a origem da area de plotagem")
+        #expect(
+            support.contains(".position(x: origemX + x, y: baseY + 9)"),
+            "rotulo de barra fora da origem do plot")
+        #expect(
+            !support.contains(".position(x: x, y: baseY + 9)"),
+            "position(forX:) cru de volta (rotulo deslocado pela largura do eixo Y)")
+    }
+
     @Test func barrasAgrupadasComLayoutManualDoGrupo() {
         let tc = (try? String(
             contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/TimeCharts.swift"),
