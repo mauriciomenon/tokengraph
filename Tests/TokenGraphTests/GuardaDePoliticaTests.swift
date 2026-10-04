@@ -176,6 +176,24 @@ struct GuardaDePoliticaTests {
             "position(forX:) cru de volta (rotulo deslocado pela largura do eixo Y)")
     }
 
+    /// Falha se o grafico de BARRA parar de reservar a faixa dos rotulos do
+    /// eixo abaixo do plot: o Charts nao reserva essa faixa (nao ha
+    /// `AxisValueLabel`) e o item SEGUINTE do VStack do painel, o rodape
+    /// "Periodo:", cai DENTRO dela — medido no app, captura 2x: rotulos em
+    /// 5,5..14,0 pt abaixo do plot e rodape com topo a ~10 pt, sobrepostos.
+    /// Grafico de LINHA nao precisa (o AxisValueLabel reserva por ele).
+    @Test func graficoDeBarraReservaAFaixaDosRotulos() {
+        let support = (try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/ChartSupport.swift"),
+            encoding: .utf8)) ?? ""
+        #expect(
+            support.contains("static let respiroDosRotulos: CGFloat"),
+            "faixa dos rotulos do eixo sem respiro reservado")
+        #expect(
+            support.contains(".padding(.bottom, interval == nil ? 0 : Self.respiroDosRotulos)"),
+            "grafico de barra sem o respiro abaixo do plot")
+    }
+
     @Test func barrasAgrupadasComLayoutManualDoGrupo() {
         let tc = (try? String(
             contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/TimeCharts.swift"),

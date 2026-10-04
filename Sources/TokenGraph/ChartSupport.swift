@@ -210,6 +210,15 @@ struct ChartTimeAxis: ViewModifier {
     /// Largura do plot para o stride de rotulos (default para export/lote).
     var larguraRotulos: Double = 1_200
 
+    /// Respiro reservado ABAIXO do plot para a faixa dos rotulos do eixo. O
+    /// `Text` fica centrado a 9 pt da borda inferior do plot e ocupa ate ~14 pt
+    /// (medido no app, captura 2x: rotulos em 5,5..14,0 pt). O Charts nao
+    /// reserva essa faixa (nao ha `AxisValueLabel`), entao o item SEGUINTE do
+    /// VStack do painel — o rodape "Periodo:" — cai dentro dela (medido: topo do
+    /// rodape a ~10 pt, sobreposto aos rotulos). 8 pt de folga somam ao
+    /// espacamento do VStack e poem o rodape abaixo da faixa.
+    static let respiroDosRotulos: CGFloat = 8
+
     func body(content: Content) -> some View {
         content
             .chartXAxis {
@@ -242,6 +251,10 @@ struct ChartTimeAxis: ViewModifier {
                 }
             }
         }
+        // Grafico de LINHA (interval nil) tem AxisValueLabel, que ja reserva a
+        // faixa do eixo no layout: so a barra, cujos rotulos desenhamos, precisa
+        // da folga.
+        .padding(.bottom, interval == nil ? 0 : Self.respiroDosRotulos)
         .chartOverlay { proxy in
             GeometryReader { geo in
                 // Rotulo pelo PROXY do framework: position(forX:) da o pixel do

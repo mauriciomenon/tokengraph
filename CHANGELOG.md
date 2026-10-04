@@ -3,6 +3,13 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.149.0] - 2026-10-04
+
+### Corrigido
+
+- Rodapé "Período:" deixa de dividir a faixa dos rótulos do eixo: o Charts não reserva a faixa dos rótulos que desenhamos (não há `AxisValueLabel`), então o item seguinte do VStack do painel caía DENTRO dela. No painel de barras horárias o rodapé começava na MESMA linha dos dias (medido no print: rótulos em 5,5-14,0 pt abaixo do plot e rodapé com topo a ~10 pt). O `ChartTimeAxis` passa a reservar 8 pt abaixo do plot nos gráficos de BARRA; gráfico de linha não precisa, porque o `AxisValueLabel` reserva a faixa por ele. Medido no app rodando depois da correção: rótulos em 5,5-14,0 pt e rodapé em 22,5-32,0 pt, ou seja 8,5 pt de folga e sem sobreposição.
+- Guarda `graficoDeBarraReservaAFaixaDosRotulos`: reprova por mutação se o respiro sair (479 testes).
+
 ## [0.148.0] - 2026-10-04
 
 ### Corrigido
