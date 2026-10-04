@@ -206,6 +206,20 @@ struct GuardaDePoliticaTests {
             "grafico de eixo temporal sem o respiro abaixo do plot")
     }
 
+    /// Falha se as linhas voltarem a ser RETAS entre amostras: o usuario pediu
+    /// desenho menos retilineo e sem pontas. `.monotone` passa pelos MESMOS
+    /// pontos reais e nao cria extremo (nada de pico falso). `.linear` de volta
+    /// em qualquer grafico de linha reprova.
+    @Test func linhaUsaCurvaMonotone() {
+        for nome in ["TimeCharts.swift", "ModelCharts.swift"] {
+            let texto = (try? String(
+                contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/\(nome)"),
+                encoding: .utf8)) ?? ""
+            #expect(texto.contains(".interpolationMethod(.monotone)"), "\(nome) sem curva monotone")
+            #expect(!texto.contains(".interpolationMethod(.linear)"), "\(nome) voltou a reta entre amostras")
+        }
+    }
+
     /// Falha se o automatico de LINHA voltar ao passo por duracao (um dia numa
     /// semana ligava 7 totais diarios em reta, sem o formato do dia) e se a
     /// decisao do PAINEL parar de chegar aos graficos de linha — o

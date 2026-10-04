@@ -106,7 +106,12 @@ struct SeriesChart: View {
                             y: .value("Tokens", chartYValue(point.tokens, log: panel.logScale))
                         )
                         .foregroundStyle(by: .value("Ferramenta", tool.title))
-                        .interpolationMethod(.linear)
+                        // Curva MONOTONE: reta entre amostras deixava o grafico
+                        // retilineo e cheio de pontas (pedido do usuario). A
+                        // curva passa pelos MESMOS pontos reais e o metodo
+                        // monotone nao cria extremo nenhum (nada de pico falso
+                        // acima do maior valor ou abaixo do zero).
+                        .interpolationMethod(.monotone)
                         if point.tokens > 0 {
                             PointMark(
                                 x: .value("Quando", point.date),
@@ -246,12 +251,13 @@ struct CumulativeChart: View {
                     yEnd: .value("Acumulado", chartYValue(point.tokens, log: panel.logScale))
                 )
                 .foregroundStyle(color.opacity(0.07))
+                .interpolationMethod(.monotone)
                 LineMark(
                     x: .value("Quando", point.date),
                     y: .value("Acumulado", chartYValue(point.tokens, log: panel.logScale))
                 )
                 .foregroundStyle(color.opacity(0.65))
-                .interpolationMethod(.linear)
+                .interpolationMethod(.monotone)
             }
             if let hoverDate {
                 RuleMark(x: .value("Quando", hoverDate))

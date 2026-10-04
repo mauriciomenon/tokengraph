@@ -124,7 +124,10 @@ struct ModelLineChart: View {
                             y: .value("Tokens", chartYValue(point.tokens, log: panel.logScale))
                         )
                         .foregroundStyle(by: .value("Modelo", model))
-                        .interpolationMethod(.linear)
+                        // Mesma curva do "Linha por ferramenta": reta entre
+                        // amostras ficava retilinea e cheia de pontas; monotone
+                        // passa pelos mesmos pontos sem inventar extremo.
+                        .interpolationMethod(.monotone)
                         if point.tokens > 0 {
                             PointMark(
                                 x: .value("Quando", point.date),

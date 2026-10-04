@@ -3,6 +3,13 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.152.0] - 2026-10-04
+
+### Alterado
+
+- Gráficos de linha com curva MONOTONE no lugar da reta entre amostras ("deixar mais como uma linha, menos retilíneo e sem tantas pontas"). A curva passa pelos MESMOS pontos reais e o método monotone não cria extremo nenhum: nenhum pico falso acima do maior valor nem abaixo do zero. Vale para linha por ferramenta, linhas por modelo e acumulado (linha e área). Buracos continuam virando 0, sem diagonal falsa.
+- Guarda `linhaUsaCurvaMonotone`: reprova por mutação se a reta voltar (483 testes).
+
 ## [0.151.0] - 2026-10-04
 
 ### Corrigido
