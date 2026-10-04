@@ -206,6 +206,41 @@ struct GuardaDePoliticaTests {
             "grafico de eixo temporal sem o respiro abaixo do plot")
     }
 
+    /// Falha se o automatico de LINHA voltar ao passo por duracao (um dia numa
+    /// semana ligava 7 totais diarios em reta, sem o formato do dia) e se a
+    /// decisao do PAINEL parar de chegar aos graficos de linha — o
+    /// `ModelLineChart` lia `panel.bucketInterval` direto, entao o intervalo
+    /// efetivo (escada fina) nunca chegava nele.
+    @Test func automaticoDeLinhaUsaAEscadaFinaEmTodosOsGraficos() {
+        let painel = (try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/PanelCard.swift"),
+            encoding: .utf8)) ?? ""
+        #expect(
+            painel.contains("SampleInterval.automaticoParaLinha("),
+            "painel sem a escada fina de linha na decisao unica de intervalo")
+        let modelos = (try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/ModelCharts.swift"),
+            encoding: .utf8)) ?? ""
+        #expect(
+            modelos.contains("interval: intervaloEfetivo ?? panel.bucketInterval"),
+            "linhas por modelo ignoram o intervalo efetivo do painel")
+        let tempos = (try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/TimeCharts.swift"),
+            encoding: .utf8)) ?? ""
+        #expect(
+            tempos.contains("SampleInterval.automaticoParaLinha("),
+            "linha por ferramenta/acumulado sem a escada fina no fallback")
+        let export = (try? String(
+            contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/ChartExportBatch.swift"),
+            encoding: .utf8)) ?? ""
+        #expect(
+            export.contains("ModelLineChart(store: store, panel: panel, range: range, intervaloEfetivo: intervaloEfetivo)"),
+            "PNG das linhas por modelo fora do intervalo do lote")
+        #expect(
+            export.contains("SampleInterval.automaticoParaLinha("),
+            "PNG de linha com o passo por duracao de volta")
+    }
+
     @Test func barrasAgrupadasComLayoutManualDoGrupo() {
         let tc = (try? String(
             contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/TimeCharts.swift"),
@@ -286,13 +321,18 @@ struct GuardaDePoliticaTests {
                 texto.contains("if let intervaloEfetivo { return intervaloEfetivo }"),
                 "\(nome) ignora o intervalo do painel")
         }
-        // Linha NUNCA engrossa: a escada do fallback so no modo barra.
+        // Linha NUNCA engrossa: a escada de LARGURA DE BARRA so no modo barra; o
+        // ramo de linha usa a escada FINA de ponto (`automaticoParaLinha`), que
+        // so pode ficar mais fina que a regra por duracao.
         let tc = (try? String(
             contentsOf: Self.raizDoRepositorio.appendingPathComponent("Sources/TokenGraph/TimeCharts.swift"),
             encoding: .utf8)) ?? ""
         #expect(
-            tc.contains("guard mark == .bar else { return escolhido }"),
-            "linha engrossando intervalo no fallback")
+            tc.contains("guard mark == .bar else {"),
+            "fallback sem separar o ramo de linha do de barra")
+        #expect(
+            tc.contains("SampleInterval.automaticoParaLinha("),
+            "linha fallback com o passo por duracao (desenho anguloso)")
     }
 
     /// Falha se o desempate de cor voltar a rodar sobre o conjunto visivel do

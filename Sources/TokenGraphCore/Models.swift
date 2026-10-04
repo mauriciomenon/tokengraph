@@ -577,6 +577,36 @@ public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStrin
         }
         return atual
     }
+
+    /// Intervalo automatico de LINHA: o grafico de linha LIGA ponto a ponto,
+    /// entao o desenho anguloso vem de passo grosso demais — uma amostra por DIA
+    /// numa semana liga 7 totais diarios em reta e esconde o formato real do dia
+    /// (era o comportamento do `automatic`, que escolhe por DURACAO). Aqui o
+    /// passo e o MAIS FINO da escada que ainda caiba na largura com pelo menos
+    /// `minimoPorPonto` de largura por amostra: semana sai de 6 em 6 h, dois dias
+    /// de hora em hora, mes de 12 em 12 h. Nenhum valor e inventado (mesmo dado
+    /// real, passo menor) e a legenda "Cada ponto cobre X" acompanha.
+    ///
+    /// Nunca devolve passo MAIS GROSSO que a regra por duracao: o automatico de
+    /// linha so pode ficar mais fino, nunca piorar periodos longos.
+    public static func automaticoParaLinha(
+        range: ClosedRange<Date>, largura: Double, minimoPorPonto: Double = 12
+    ) -> SampleInterval {
+        let janela = range.upperBound.timeIntervalSince(range.lowerBound)
+        let larguraValida = max(80, largura)
+        var escolhido = escadaLegivel.last ?? .weeks4
+        for passo in escadaLegivel {
+            let pontos = max(1.0, janela / Double(passo.seconds))
+            if larguraValida / pontos >= minimoPorPonto {
+                escolhido = passo
+                break
+            }
+        }
+        let porDuracao = automatic(for: range)
+        guard let indiceEscolhido = escadaLegivel.firstIndex(of: escolhido),
+              let indiceDuracao = escadaLegivel.firstIndex(of: porDuracao) else { return escolhido }
+        return indiceEscolhido <= indiceDuracao ? escolhido : porDuracao
+    }
 }
 
 public struct UISnapshot: Equatable, Sendable {

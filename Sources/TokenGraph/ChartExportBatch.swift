@@ -49,7 +49,11 @@ struct ChartExportItemView: View {
     /// (automatico pela largura, como na tela).
     static func intervaloDoLote(kind: ChartKind, range: ClosedRange<Date>) -> SampleInterval? {
         guard kind.usesBars else {
-            return kind == .heatmap ? nil : SampleInterval.automatic(for: range)
+            guard kind != .heatmap else { return nil }
+            // Linha no PNG: mesma escada FINA da tela (o passo por duracao
+            // desenhava reta entre poucos pontos diarios).
+            return SampleInterval.automaticoParaLinha(
+                range: range, largura: ExportCanvas.width - ExportCanvas.padding * 2 - 65)
         }
         let escolhido = SampleInterval.automatic(for: range)
         let ferramentas = kind == .bar ? 6 : 1
@@ -128,7 +132,7 @@ struct PanelChartBody: View {
         case .toolsVertical:
             VerticalToolBarChart(store: store, panel: panel, range: range)
         case .modelLines:
-            ModelLineChart(store: store, panel: panel, range: range)
+            ModelLineChart(store: store, panel: panel, range: range, intervaloEfetivo: intervaloEfetivo)
         case .stackedModels:
             StackedModelChart(store: store, panel: panel, range: range, intervaloEfetivo: intervaloEfetivo)
         case .skillUsage, .skillByTool, .skillByModel:

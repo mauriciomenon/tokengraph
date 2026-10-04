@@ -2,6 +2,12 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.151
+
+- Automatico de LINHA deixa de usar o passo por DURACAO (um ponto por dia numa semana = 7 retas, desenho anguloso) e passa por `SampleInterval.automaticoParaLinha`: o passo MAIS FINO da escada que ainda cabe na largura (>= 12 pt por amostra — semana 6/6 h, 2 dias hora a hora, mes 12/12 h), NUNCA mais grosso que a regra por duracao (periodo longo nao piora). Nenhum valor inventado: mesmo dado real, passo menor, e a legenda "Cada ponto cobre X" acompanha. Vale para linha, acumulado, o PNG e o fallback direto.
+- "Linhas por modelo" passou a receber `intervaloEfetivo` (lia `panel.bucketInterval` direto e ignorava a decisao unica do painel).
+- O seletor Intervalo e POR PAINEL (conferido no `panelLayout`: cada painel guarda o seu `bucketInterval`).
+
 ## Rodada local 0.150
 
 - Eixo X de LINHA pelo mesmo caminho da barra: o `AxisValueLabel` do Charts ancora pela ESQUERDA no tick, entao o texto de linha saia deslocado meia largura para a direita (medido: 7 de 7 rotulos depois da correcao a 0..1 px). O texto sai do `chartOverlay` com `position(forX:)`, com `Aggregation.labelsInStride` (stride pela largura: sem o AxisValueLabel o Charts nao faz mais a contencao de colisao) e limite de meia largura nas PONTAS (o tick de linha cai na borda do dominio).
@@ -214,6 +220,7 @@ API relevante: `heatmapContentDays`, `heatmapColumnHours`, `heatmapRowHours`, `h
 - Hover: RuleMark + cartão via `chartOverlay` (nunca annotation).
 - Eixo X de barra E de linha: rótulo desenhado por nós via `chartOverlay`, no pixel do centro do bloco (barra) ou do instante (linha), somando a origem da área de plotagem (`position(forX:)` e `value(atX:)` são relativos ao plot). `AxisValueLabel` do Charts ancora pela esquerda e nunca centra. Barra usa `barAxisTicks`; linha usa `axisTicks` + `labelsInStride` (stride pela largura). O gráfico RESERVA a faixa dos rótulos abaixo do plot (`ChartTimeAxis.respiroDosRotulos`, 8 pt): sem isso o rodapé "Período:" cai dentro da faixa. Testes `rotuloDeBarraSomaAOrigemDoPlot`, `graficoDeBarraReservaAFaixaDosRotulos`, `labelsInStrideCortaPelaLarguraSemPerderOFim`.
 - Linhas com interpolação linear; buracos viram 0 (sem diagonal falsa).
+- Intervalo AUTOMÁTICO por família: BARRA usa a escada de largura de barra (`legivelParaBarras`, engrossa quando a barra ficaria fina); LINHA usa a escada fina de ponto (`automaticoParaLinha`, afina até caber na largura, nunca mais grosso que a regra por duração) — a linha LIGA ponto a ponto e um ponto por dia deixava o desenho anguloso. O seletor Intervalo é POR PAINEL; escolhido à mão, vale o escolhido. A legenda "Cada ponto/barra cobre X" sai da mesma decisão (`PanelCard.intervaloEfetivo`).
 - Modelos: cores neutras/theme.accent; sem nulos; corte 1%; limite 5–12 em Settings.
 - Cor nunca e rosa/magenta: `Palette.isPinkHex` (matiz 278 a 358) recusa o tom na tabela, na escada e nas rotacoes; `Palette.dePinked` corrige hex vindo de configuracao. Chip de valor sobre cor clara escurece ate o texto branco ficar legivel (`chipColor`).
 

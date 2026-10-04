@@ -26,13 +26,17 @@ struct SeriesChart: View {
             limit: VisibleLimits.tools(store.settings)
         ).sorted { $0.title < $1.title }
         // Intervalo decidido pelo PANEL (mesma conta da legenda "Cada barra
-        // cobre X"). Fallback so quando chamado direto: linha NUNCA engrossa
-        // (nao ha largura de barra), barra usa a escada.
+        // cobre X"). Fallback so quando chamado direto: linha usa a escada FINA
+        // (o passo por duracao desenhava reta entre poucos pontos diarios),
+        // barra usa a escada de largura de barra.
         let intervalo = intervaloEfetivo ?? {
-            let escolhido = panel.bucketInterval ?? SampleInterval.automatic(for: range)
-            guard mark == .bar else { return escolhido }
+            guard mark == .bar else {
+                if let escolhido = panel.bucketInterval { return escolhido }
+                return SampleInterval.automaticoParaLinha(
+                    range: range, largura: plotWidth > 0 ? Double(plotWidth) : 1_500)
+            }
             return SampleInterval.legivelParaBarras(
-                escolhido: escolhido,
+                escolhido: panel.bucketInterval ?? SampleInterval.automatic(for: range),
                 janela: range.upperBound.timeIntervalSince(range.lowerBound),
                 ferramentas: max(1, tools.count),
                 largura: plotWidth > 0 ? Double(plotWidth) : 900, piso: 3.3)
@@ -219,7 +223,9 @@ struct CumulativeChart: View {
         let tools = Set(store.visibleTools(
             range: range, panel: panel,
             limit: VisibleLimits.tools(store.settings)))
-        let intervalo = intervaloEfetivo ?? (panel.bucketInterval ?? SampleInterval.automatic(for: range))
+        let intervalo = intervaloEfetivo
+            ?? panel.bucketInterval
+            ?? SampleInterval.automaticoParaLinha(range: range, largura: 1_500)
         let buckets = store.buckets(range: range, tools: tools, interval: intervalo)
         let points = store.denseCumulative(range: range, tools: tools, interval: intervalo)
         let orderedTools = tools.sorted { $0.title < $1.title }

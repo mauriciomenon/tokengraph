@@ -346,3 +346,46 @@ extension AggregationTests {
         #expect(Aggregation.labelsInStride([], larguraRotulos: 1_400).isEmpty)
     }
 }
+
+extension AggregationTests {
+    /// Automatico de LINHA: a linha liga ponto a ponto, entao o passo por
+    /// DURACAO (um dia numa semana) desenhava 7 retas sem o formato do dia. A
+    /// escada fina escolhe o passo mais fino que cabe na largura, e NUNCA devolve
+    /// passo mais grosso que a regra por duracao (so pode ficar mais fino).
+    @Test func automaticoDeLinhaUsaPassoFinoQueCabeNaLargura() {
+        var calendario = Calendar(identifier: .gregorian)
+        calendario.timeZone = TimeZone(secondsFromGMT: 0)!
+        let inicio = calendario.date(from: DateComponents(year: 2026, month: 9, day: 28))!
+        let largura = 1_360.0
+
+        func passo(dias: Double) -> SampleInterval {
+            SampleInterval.automaticoParaLinha(
+                range: inicio...inicio.addingTimeInterval(dias * 86_400), largura: largura)
+        }
+        // Semana: de 6 em 6 h (nao mais um ponto por dia).
+        #expect(passo(dias: 7) == .hours6, "semana saiu \(passo(dias: 7))")
+        // Dois dias: de hora em hora (o formato do dia aparece).
+        #expect(passo(dias: 2) == .hours1, "2 dias saiu \(passo(dias: 2))")
+        #expect(passo(dias: 1) == .hours1)
+        // Mes: de 12 em 12 h.
+        #expect(passo(dias: 30) == .hours12, "mes saiu \(passo(dias: 30))")
+
+        // Nunca MAIS GROSSO que a regra por duracao, em nenhuma janela.
+        for dias in [1.0, 2, 5, 7, 14, 30, 90, 120, 182, 365, 730] {
+            let janela = inicio...inicio.addingTimeInterval(dias * 86_400)
+            let fino = SampleInterval.automaticoParaLinha(range: janela, largura: largura)
+            let porDuracao = SampleInterval.automatic(for: janela)
+            let ordem = SampleInterval.escadaLegivel
+            let indiceFino = ordem.firstIndex(of: fino) ?? ordem.count
+            let indiceDuracao = ordem.firstIndex(of: porDuracao) ?? ordem.count
+            #expect(
+                indiceFino <= indiceDuracao,
+                "\(dias) dias: \(fino) e mais grosso que \(porDuracao)")
+        }
+
+        // Largura apertada nao pode escolher passo fininho demais.
+        let apertado = SampleInterval.automaticoParaLinha(
+            range: inicio...inicio.addingTimeInterval(7 * 86_400), largura: 200)
+        #expect(apertado != .hours1, "painel estreito com passo de 1 h")
+    }
+}

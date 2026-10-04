@@ -3,6 +3,16 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.151.0] - 2026-10-04
+
+### Corrigido
+
+- Automático de LINHA deixou de ser "um ponto por DIA": a regra `automatic` escolhe o passo pela DURAÇÃO, e num período de 7 dias isso liga 7 totais diários em reta, o que deixa a linha angulosa e esconde o formato do dia (o texto de ajuda do seletor já prometia "o passo mais fino que cabe na largura"). Agora `SampleInterval.automaticoParaLinha` escolhe o passo MAIS FINO da escada que ainda cabe na largura (>= 12 pt por amostra): semana sai de 6 em 6 h, dois dias de hora em hora, mês de 12 em 12 h. Nunca devolve passo mais grosso que a regra por duração, então período longo não piora. Nenhum valor é inventado: é o mesmo dado real em passo menor, e a legenda "Cada ponto cobre X" acompanha. Medido no app: painéis de 7 dias passaram de "1 dia" para "6 horas" com o seletor em Automático.
+- "Linhas por modelo" ignorava a decisão do painel: o gráfico lia `panel.bucketInterval` direto, então o intervalo efetivo (com a escada) nunca chegava nele. Agora recebe `intervaloEfetivo` como os demais, na tela e no PNG.
+- PNG de linha usava o passo por duração no lote; agora usa a mesma escada fina da tela.
+- O seletor Intervalo é POR PAINEL (cada gráfico tem o seu; mudar um não muda os outros). Conferido no `panelLayout` salvo.
+- Testes: `automaticoDeLinhaUsaPassoFinoQueCabeNaLargura` (inclui a propriedade "nunca mais grosso que a duração") e guarda `automaticoDeLinhaUsaAEscadaFinaEmTodosOsGraficos`, reprovada por mutação (482 testes).
+
 ## [0.150.0] - 2026-10-04
 
 ### Corrigido

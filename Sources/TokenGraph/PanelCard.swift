@@ -167,8 +167,15 @@ struct PanelCard: View {
         // em vez das 42 de 4 h da escada por largura.
         if panel.kind == .heatmap { return panel.bucketInterval }
         let escolhido = panel.bucketInterval ?? SampleInterval.automatic(for: panelRange)
-        // Linhas: o escolhido vale (nao ha largura de barra).
-        guard panel.kind.usesBars else { return escolhido }
+        // Linhas: o escolhido vale; no AUTOMATICO o passo e o mais fino que cabe
+        // na largura — a linha LIGA ponto a ponto e o passo por duracao (um dia
+        // numa semana) desenhava 7 retas, sem o formato real do dia.
+        guard panel.kind.usesBars else {
+            if panel.bucketInterval != nil { return escolhido }
+            return SampleInterval.automaticoParaLinha(
+                range: panelRange,
+                largura: larguraGrafico > 70 ? Double(larguraGrafico - 65) : 1_500)
+        }
         let porBloco = panel.kind == .bar
             ? max(1, store.visibleTools(
                 range: panelRange, panel: panel,
