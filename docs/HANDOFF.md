@@ -237,6 +237,30 @@ API relevante: `heatmapContentDays`, `heatmapColumnHours`, `heatmapRowHours`, `h
 - Cópia portátil: `~/.tokengraph`
 - Migração automática de `TokenGrafos` / `.tokengrafos`
 
+## Fontes sem uso local (nao importar)
+
+Levantado em 2026-10-04 com evidencia no disco. Nao criar loader para estas: ou
+o dado nao existe local, ou ja esta contado por outra ferramenta.
+
+- **Orca** (`~/Library/Application Support/orca`): e AGREGADOR dos outros. O
+  `orca-codex-usage.json` tem `processedFiles` com 2162 caminhos, TODOS sob
+  `~/.codex/sessions/...` (e o mesmo para claude e opencode). Importar conta duas
+  vezes; o uso aparece em TokenGraph como Codex / Claude Code / Open Code.
+- **Reasonix Studio**: na pasta so existe o perfil Chromium (`window-prefs.json`,
+  caches). Nenhum arquivo de sessao/uso/token. O uso nao vive no disco.
+- **Grok Bot** (`~/Library/Application Support/Grok Bot`): a persistencia e
+  heartbeat/status do processo (`dune-reliability/sessions/*.clean.json`, sem
+  tokens). Nada a ler; o uso passa pelo grok.
+- **grok** (CLI, ja e ferramenta): o loader esta correto para o formato real
+  (`_x.ai/session/update` + `sessionUpdate = turn_completed` + `update.usage` com
+  `inputTokens`/`outputTokens`/`totalTokens`/`cachedReadTokens`), lendo
+  `~/.grok/sessions/<cwd>/<session>/updates.jsonl`. So sessao com turn COMPLETO
+  gera evento — sessao que terminou em 429 ("free-usage-exhausted") nao conta.
+- **dsh** (DeepSeek Harness, ja e ferramenta): `~/.dsh/dsh-usage` so tem
+  `usage-ledger.json` (30 bytes, vazio). O app DSH Desktop guarda SALDO em USD
+  (`dsh-home/.dshw-usage.json`: openingUnits/lastUnits/debitUnits, sem contagem de
+  tokens) e sessoes em `.jsonl.zstd` (394 bytes cada). Nao ha token local.
+
 ## Testes e build
 
 ```bash
