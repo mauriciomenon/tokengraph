@@ -3,6 +3,15 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.150.0] - 2026-10-04
+
+### Corrigido
+
+- Rótulos do eixo X dos gráficos de LINHA no centro do tick: eles vinham do `AxisValueLabel` do Charts, que ancora o texto pela ESQUERDA no tick (o mesmo defeito já corrigido nas barras), então todo dia saía deslocado meia largura para a direita. O eixo de linha passa a desenhar o texto pelo MESMO caminho da barra (`chartOverlay` + `position(forX:)`), com stride de rótulos pela largura (`Aggregation.labelsInStride`: sem o `AxisValueLabel` o Charts não faz mais a própria contenção de colisão) e limite de borda (o tick de linha fica na própria borda do domínio, ao contrário da barra, que já tem o recuo de meio rótulo). Medido no app rodando: 7 de 7 rótulos com desvio de 0,0 a -1,0 px (0,5 pt) contra a marca do eixo.
+- Legenda do "Linhas por modelo" com o MESMO respiro de 16 pt dos outros três gráficos de eixo temporal: era o único que ficou sem o ajuste da 0.146, e a legenda de rodapé encostava na faixa dos dias.
+- "Sobre TokenGraph" ganhou X de fechar (e Esc): abre como SHEET e sheet do macOS não traz controle de fechamento, então só fechava pelo menu. Verificado no app: o clique no X fecha.
+- Guardas: `labelsInStride` coberto por teste de comportamento; `rotuloDeBarraSomaAOrigemDoPlot`, `eixoDeBarraRotulaOBlocoNaoOCentro` e `graficoDeBarraReservaAFaixaDosRotulos` atualizadas e reprovadas por mutação (480 testes).
+
 ## [0.149.0] - 2026-10-04
 
 ### Corrigido

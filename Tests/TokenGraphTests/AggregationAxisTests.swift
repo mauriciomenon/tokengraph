@@ -318,3 +318,31 @@ extension AggregationTests {
                 == "18:00")
     }
 }
+
+extension AggregationTests {
+    /// O eixo de LINHA passou a desenhar os proprios rotulos (o `AxisValueLabel`
+    /// do Charts ancora pela esquerda no tick), entao o Charts nao faz mais a
+    /// contencao de colisao dele: o stride pela largura e o que impede os dias
+    /// de encavalarem em periodo longo com painel estreito. O ULTIMO tick
+    /// sempre fica rotulado (cobre o fim do periodo).
+    @Test func labelsInStrideCortaPelaLarguraSemPerderOFim() {
+        var calendario = Calendar(identifier: .gregorian)
+        calendario.timeZone = TimeZone(secondsFromGMT: 0)!
+        let inicio = calendario.date(from: DateComponents(year: 2026, month: 9, day: 1))!
+        let ticks = (0..<14).map { inicio.addingTimeInterval(Double($0) * 86400) }
+
+        // Largura de sobra: nada e cortado.
+        #expect(Aggregation.labelsInStride(ticks, larguraRotulos: 1_400) == ticks)
+
+        // Largura apertada (60 pt / 38 pt por rotulo = 2 no maximo, mais o
+        // ultimo, que sempre entra).
+        let apertado = Aggregation.labelsInStride(ticks, larguraRotulos: 60)
+        #expect(apertado.count <= 3, "stride largo demais: \(apertado.count) de \(ticks.count)")
+        #expect(apertado.first == ticks.first)
+        #expect(apertado.last == ticks.last)
+
+        // Lista curta (ou vazia) passa intacta.
+        #expect(Aggregation.labelsInStride([inicio], larguraRotulos: 10) == [inicio])
+        #expect(Aggregation.labelsInStride([], larguraRotulos: 1_400).isEmpty)
+    }
+}

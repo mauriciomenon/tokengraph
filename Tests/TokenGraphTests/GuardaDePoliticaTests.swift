@@ -141,8 +141,17 @@ struct GuardaDePoliticaTests {
             support.contains(".chartOverlay { proxy in"),
             "rotulo de barra sem o proxy do framework")
         #expect(
-            support.contains("proxy.position(forX: tick)"),
+            support.contains("proxy.position(forX: tick.data)"),
             "rotulo de barra sem a posicao exata do proxy")
+        #expect(
+            support.contains("Aggregation.labelsInStride("),
+            "eixo de LINHA sem rotulos (o AxisValueLabel nativo ancora pela esquerda)")
+        #expect(
+            support.contains("Aggregation.axisLabel($0, range: range)"),
+            "eixo de linha sem o rotulo pelo instante real")
+        #expect(
+            !support.contains("AxisValueLabel {\n                        if let date = value.as(Date.self)"),
+            "AxisValueLabel nativo de volta no eixo X (deslocado meia largura para a direita)")
         #expect(
             !support.contains("AxisValueLabel(centered: true)"),
             "AxisValueLabel de volta (ancora pela esquerda)")
@@ -169,8 +178,11 @@ struct GuardaDePoliticaTests {
             support.contains("let origemX = plot?.minX ?? 0"),
             "rotulo de barra sem a origem da area de plotagem")
         #expect(
-            support.contains(".position(x: origemX + x, y: baseY + 9)"),
+            support.contains("centroDoRotulo(origemX + x"),
             "rotulo de barra fora da origem do plot")
+        #expect(
+            support.contains("static let meiaLarguraRotulo: CGFloat"),
+            "rotulo sem limite de borda (o eixo de linha tem tick na borda do dominio)")
         #expect(
             !support.contains(".position(x: x, y: baseY + 9)"),
             "position(forX:) cru de volta (rotulo deslocado pela largura do eixo Y)")
@@ -190,8 +202,8 @@ struct GuardaDePoliticaTests {
             support.contains("static let respiroDosRotulos: CGFloat"),
             "faixa dos rotulos do eixo sem respiro reservado")
         #expect(
-            support.contains(".padding(.bottom, interval == nil ? 0 : Self.respiroDosRotulos)"),
-            "grafico de barra sem o respiro abaixo do plot")
+            support.contains(".padding(.bottom, Self.respiroDosRotulos)"),
+            "grafico de eixo temporal sem o respiro abaixo do plot")
     }
 
     @Test func barrasAgrupadasComLayoutManualDoGrupo() {

@@ -219,6 +219,17 @@ struct ChartTimeAxis: ViewModifier {
     /// espacamento do VStack e poem o rodape abaixo da faixa.
     static let respiroDosRotulos: CGFloat = 8
 
+    /// Meia largura de rotulo assumida para o texto nao passar da area de
+    /// plotagem: 38 pt e a mesma largura de rotulo do stride do eixo de barra.
+    /// So aperta as PONTAS (o eixo de linha tem tick na propria borda do
+    /// dominio; o de barra ja ganha o recuo de meio rotulo).
+    static let meiaLarguraRotulo: CGFloat = 19
+
+    /// Centro do rotulo no pixel do tick, preso dentro da area de plotagem.
+    private func centroDoRotulo(_ x: CGFloat, plot: CGRect) -> CGFloat {
+        min(max(x, plot.minX + Self.meiaLarguraRotulo + 2), plot.maxX - Self.meiaLarguraRotulo - 2)
+    }
+
     func body(content: Content) -> some View {
         content
             .chartXAxis {
@@ -240,55 +251,57 @@ struct ChartTimeAxis: ViewModifier {
                     AxisTick().foregroundStyle(.secondary)
                 }
             } else {
-                AxisMarks(values: Aggregation.axisTicks(for: range)) { value in
+                // Ticks por ESCALA e tambem SEM rotulo: o mesmo `AxisValueLabel`
+                // do Charts ancora o texto pela ESQUERDA no tick (medido no app:
+                // rotulo deslocado meia largura para a direita em relacao a
+                // grade), entao o eixo de LINHA usa o MESMO caminho da barra.
+                AxisMarks(values: Aggregation.axisTicks(for: range)) { _ in
                     AxisGridLine()
                     AxisTick()
-                    AxisValueLabel {
-                        if let date = value.as(Date.self) {
-                            Text(Aggregation.axisLabel(date, range: range))
-                        }
-                    }
                 }
             }
         }
-        // Grafico de LINHA (interval nil) tem AxisValueLabel, que ja reserva a
-        // faixa do eixo no layout: so a barra, cujos rotulos desenhamos, precisa
-        // da folga.
-        .padding(.bottom, interval == nil ? 0 : Self.respiroDosRotulos)
+        // A faixa dos rotulos NAO e reservada pelo Charts (nao ha
+        // AxisValueLabel): reserva propria, senao o item seguinte do VStack do
+        // painel (rodape "Periodo:") cai dentro dela.
+        .padding(.bottom, Self.respiroDosRotulos)
         .chartOverlay { proxy in
             GeometryReader { geo in
-                // Rotulo pelo PROXY do framework: position(forX:) da o pixel do
-                // centro da barra DENTRO da area de plotagem; somando a origem
-                // do plot ele cai no meio exato da barra. Nada de calha, fracao
-                // ou deslocamento estimado. Fica na faixa do eixo (abaixo do
-                // plot), na cor do tema, sem capturar o ponteiro.
-                if let interval {
-                    // plotFrame e um Anchor: resolve no GeometryReader.
-                    // position(forX:) e relativo a AREA DE PLOTAGEM, nao a view
-                    // inteira — a mesma convencao que o hover usa em
-                    // `value(atX: location.x - frame.minX)`. Sem somar a origem
-                    // do plot o rotulo saia inteiro para a esquerda pela largura
-                    // do eixo Y: medido no app, 48 pt de deslocamento em barras
-                    // de 160 pt (96,5 px em captura 2x) e o MESMO em painel
-                    // estreito e largo — logo geometrico, nao de dominio.
-                    let plot = proxy.plotFrame.map { geo[$0] }
-                    let baseY = plot?.maxY ?? geo.size.height
-                    let origemX = plot?.minX ?? 0
-                    let ticks = Aggregation.barAxisTicks(
-                        for: range, interval: interval, larguraRotulos: larguraRotulos)
-                    ZStack(alignment: .topLeading) {
-                        ForEach(Array(ticks.enumerated()), id: \.offset) { _, tick in
-                            if let x = proxy.position(forX: tick) {
-                                Text(Aggregation.barAxisLabel(tick, interval: interval, range: range))
-                                    .font(.caption.monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                                    .fixedSize()
-                                    .position(x: origemX + x, y: baseY + 9)
-                            }
+                // position(forX:) e relativo a AREA DE PLOTAGEM, nao a view
+                // inteira — a mesma convencao que o hover usa em
+                // `value(atX: location.x - frame.minX)`. Sem somar a origem do
+                // plot o rotulo saia inteiro para a esquerda pela largura do
+                // eixo Y: medido no app, 48 pt de deslocamento em barras de
+                // 160 pt (96,5 px em captura 2x) e o MESMO em painel estreito e
+                // largo — logo geometrico, nao de dominio.
+                let plot = proxy.plotFrame.map { geo[$0] }
+                let baseY = plot?.maxY ?? geo.size.height
+                let origemX = plot?.minX ?? 0
+                // Barra: centro de cada BLOCO (barAxisTicks), rotulo pelo dia do
+                // bloco. Linha: ticks por ESCALA em stride pela largura, rotulo
+                // pelo instante real.
+                let ticks: [(data: Date, texto: String)] = interval.map { intervalo in
+                    Aggregation.barAxisTicks(
+                        for: range, interval: intervalo, larguraRotulos: larguraRotulos
+                    ).map { ($0, Aggregation.barAxisLabel($0, interval: intervalo, range: range)) }
+                } ?? Aggregation.labelsInStride(
+                    Aggregation.axisTicks(for: range), larguraRotulos: larguraRotulos
+                ).map { ($0, Aggregation.axisLabel($0, range: range)) }
+                ZStack(alignment: .topLeading) {
+                    ForEach(Array(ticks.enumerated()), id: \.offset) { _, tick in
+                        if let x = proxy.position(forX: tick.data) {
+                            Text(tick.texto)
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                                .fixedSize()
+                                .position(
+                                    x: plot.map { centroDoRotulo(origemX + x, plot: $0) }
+                                        ?? origemX + x,
+                                    y: baseY + 9)
                         }
                     }
-                    .allowsHitTesting(false)
                 }
+                .allowsHitTesting(false)
             }
         }
     }

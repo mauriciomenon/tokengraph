@@ -410,6 +410,8 @@ private extension SettingsView {
 }
 
 struct AboutView: View {
+    @Environment(\.dismiss) private var dismiss
+
     private var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "desenvolvimento"
     }
@@ -438,5 +440,21 @@ struct AboutView: View {
         }
         .padding(24)
         .frame(width: 440, height: 240)
+        // O "Sobre" abre como SHEET (menu Sobre TokenGraph), e sheet do macOS
+        // nao traz botao de fechar: sem este X so fechava pelo menu. O Esc
+        // (cancelAction) acompanha o padrao das folhas do sistema.
+        .overlay(alignment: .topTrailing) {
+            Button {
+                dismiss()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .semibold))
+            }
+            .buttonStyle(.borderless)
+            .keyboardShortcut(.cancelAction)
+            .help("Fechar")
+            .accessibilityLabel("Fechar")
+            .padding(12)
+        }
     }
 }

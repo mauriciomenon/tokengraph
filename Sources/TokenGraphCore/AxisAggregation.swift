@@ -61,6 +61,24 @@ extension Aggregation {
         return rotulados
     }
 
+    /// Rotulos em STRIDE para ticks por ESCALA (graficos de LINHA): mesma regra
+    /// do eixo de barra — no maximo o que cabe na largura, sem cortar o fim. O
+    /// texto do eixo de linha passou a ser desenhado por nos (o `AxisValueLabel`
+    /// do Charts ancora pela ESQUERDA no tick), entao o Charts nao faz mais a
+    /// propria contencao de colisao: sem stride, periodo longo em painel
+    /// estreito encavala os dias.
+    public static func labelsInStride(
+        _ ticks: [Date], larguraRotulos: Double, larguraRotulo: Double = 38
+    ) -> [Date] {
+        guard ticks.count > 1 else { return ticks }
+        let maximo = max(2, min(16, Int(larguraRotulos / larguraRotulo)))
+        let passo = max(1, (ticks.count + maximo - 1) / maximo)
+        guard passo > 1 else { return ticks }
+        return ticks.enumerated().compactMap { indice, tick in
+            indice % passo == 0 || indice == ticks.count - 1 ? tick : nil
+        }
+    }
+
     /// Fracao (0...1) da posicao de cada tick dentro do dominio, para
     /// posicionar o rotulo em pixels sem depender do Charts.
     public static func labelFractions(

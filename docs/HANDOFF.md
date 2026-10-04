@@ -2,6 +2,12 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.150
+
+- Eixo X de LINHA pelo mesmo caminho da barra: o `AxisValueLabel` do Charts ancora pela ESQUERDA no tick, entao o texto de linha saia deslocado meia largura para a direita (medido: 7 de 7 rotulos depois da correcao a 0..1 px). O texto sai do `chartOverlay` com `position(forX:)`, com `Aggregation.labelsInStride` (stride pela largura: sem o AxisValueLabel o Charts nao faz mais a contencao de colisao) e limite de meia largura nas PONTAS (o tick de linha cai na borda do dominio).
+- Legenda do "Linhas por modelo" com o respiro de 16 pt (era o unico grafico temporal sem ele desde a 0.146).
+- "Sobre TokenGraph" (sheet) com X de fechar + Esc.
+
 ## Rodada local 0.149
 
 - O grafico de BARRA reserva a faixa dos rotulos do eixo (8 pt abaixo do plot, `ChartTimeAxis.respiroDosRotulos`): o Charts nao reserva essa faixa (nao ha `AxisValueLabel`) e o rodape "Periodo:  ..." — item seguinte do VStack do painel — caia DENTRO dela, na mesma linha dos dias. Grafico de linha nao precisa (o AxisValueLabel reserva por ele). Medido: rotulos em 5,5..14,0 pt abaixo do plot; rodape passou de topo ~10 pt para 22,5..32,0 pt (8,5 pt de folga). Guarda `graficoDeBarraReservaAFaixaDosRotulos` (479 testes).
@@ -206,7 +212,7 @@ API relevante: `heatmapContentDays`, `heatmapColumnHours`, `heatmapRowHours`, `h
 
 - Dominio Y linear `0...max*1.1`; Log por painel usa dominio positivo e barras agrupadas com base 1. Eixo X `chartXScale(domain: range)`. Com a legenda flutuando dentro do plot o teto ganha a folga da altura dela (o pico fica em ~85%), para a maior barra nao encostar na caixa da legenda.
 - Hover: RuleMark + cartão via `chartOverlay` (nunca annotation).
-- Eixo X de barra: rótulo desenhado por nós via `chartOverlay`, no pixel do centro do bloco, somando a origem da área de plotagem (`position(forX:)` e `value(atX:)` são relativos ao plot). `AxisValueLabel` do Charts ancora pela esquerda e nunca centra. O gráfico RESERVA a faixa dos rótulos abaixo do plot (`ChartTimeAxis.respiroDosRotulos`, 8 pt): sem isso o rodapé "Período:" cai dentro da faixa. Testes `rotuloDeBarraSomaAOrigemDoPlot` e `graficoDeBarraReservaAFaixaDosRotulos`.
+- Eixo X de barra E de linha: rótulo desenhado por nós via `chartOverlay`, no pixel do centro do bloco (barra) ou do instante (linha), somando a origem da área de plotagem (`position(forX:)` e `value(atX:)` são relativos ao plot). `AxisValueLabel` do Charts ancora pela esquerda e nunca centra. Barra usa `barAxisTicks`; linha usa `axisTicks` + `labelsInStride` (stride pela largura). O gráfico RESERVA a faixa dos rótulos abaixo do plot (`ChartTimeAxis.respiroDosRotulos`, 8 pt): sem isso o rodapé "Período:" cai dentro da faixa. Testes `rotuloDeBarraSomaAOrigemDoPlot`, `graficoDeBarraReservaAFaixaDosRotulos`, `labelsInStrideCortaPelaLarguraSemPerderOFim`.
 - Linhas com interpolação linear; buracos viram 0 (sem diagonal falsa).
 - Modelos: cores neutras/theme.accent; sem nulos; corte 1%; limite 5–12 em Settings.
 - Cor nunca e rosa/magenta: `Palette.isPinkHex` (matiz 278 a 358) recusa o tom na tabela, na escada e nas rotacoes; `Palette.dePinked` corrige hex vindo de configuracao. Chip de valor sobre cor clara escurece ate o texto branco ficar legivel (`chipColor`).

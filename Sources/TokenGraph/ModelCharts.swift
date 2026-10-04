@@ -157,7 +157,10 @@ struct ModelLineChart: View {
                 alignment: legendPlacement.chartAlignment
             ) {
                 if legendPlacement == .none {
+                    // Mesmo respiro dos outros graficos de eixo temporal: sem ele
+                    // a legenda de rodape encosta na faixa dos rotulos do eixo.
                     ChartZeroLegend(entries: legendEntries, theme: store.settings.theme)
+                        .padding(.top, 16)
                 } else {
                     ChartInlineLegend(entries: legendEntries, theme: store.settings.theme)
                 }
