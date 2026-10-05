@@ -9,9 +9,13 @@ let package = Package(
     products: [
         .executable(name: "TokenGraph", targets: ["TokenGraph"])
     ],
+    dependencies: [
+        .package(url: "https://github.com/facebook/zstd.git", exact: "1.5.7")
+    ],
     targets: [
         .target(
-            name: "TokenGraphCore"
+            name: "TokenGraphCore",
+            dependencies: [.product(name: "libzstd", package: "zstd")]
         ),
         .executableTarget(
             name: "TokenGraph",
@@ -23,7 +27,7 @@ let package = Package(
         ),
         .testTarget(
             name: "TokenGraphTests",
-            dependencies: ["TokenGraphCore"]
+            dependencies: ["TokenGraphCore", .product(name: "libzstd", package: "zstd")]
         )
     ]
 )

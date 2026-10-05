@@ -83,7 +83,16 @@ enum JSONValue {
         ) {
             return date(parsed)
         }
-        if let parsed = try? Date(text, strategy: .iso8601.year().month().day().dateTimeSeparator(.space)) {
+        if let parsed = try? Date(text, strategy: .iso8601.dateTimeSeparator(.space)) {
+            return date(parsed)
+        }
+        // SQLite datetime('now') usa UTC, sem sufixo de fuso. A estrategia
+        // precisa incluir a hora; somente ano/mes/dia ignorava o restante.
+        if let parsed = try? Date(text, strategy: .iso8601.year().month().day()
+            .dateTimeSeparator(.space).time(includingFractionalSeconds: false)) {
+            return date(parsed)
+        }
+        if text.count == 10, let parsed = try? Date(text, strategy: .iso8601.year().month().day()) {
             return date(parsed)
         }
         let parts = text.split(separator: "T")
@@ -252,4 +261,3 @@ enum FileWalker {
     }
 
 }
-

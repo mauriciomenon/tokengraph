@@ -3,7 +3,7 @@ import Testing
 @testable import TokenGraphCore
 
 struct CodexLoaderTests {
-    private func withFiles(_ body: ([URL]) throws -> Void) throws {
+    func withFiles(_ body: ([URL]) throws -> Void) throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer {
@@ -16,7 +16,7 @@ struct CodexLoaderTests {
         try body(files)
     }
 
-    private func record(total: Int) -> String {
+    func record(total: Int) -> String {
         """
         {"timestamp":"2026-09-01T12:00:00Z","type":"event_msg","payload":{"type":"token_count",\
         "info":{"total_token_usage":{"input_tokens":\(total),"output_tokens":0,"total_tokens":\(total)}}}}
@@ -24,7 +24,7 @@ struct CodexLoaderTests {
         """
     }
 
-    private func stamps(_ files: [URL]) throws -> [String: FileStamp] {
+    func stamps(_ files: [URL]) throws -> [String: FileStamp] {
         try Dictionary(uniqueKeysWithValues: files.map { ($0.path, try #require(UsageCache.stamp(for: $0))) })
     }
 
@@ -247,7 +247,6 @@ struct CodexLoaderTests {
         }
     }
 }
-
 
 extension CodexLoaderTests {
     private func record(total: Int, comTurnContext model: String?) -> String {

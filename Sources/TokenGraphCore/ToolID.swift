@@ -109,7 +109,14 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .codewhale:
             return [home.appendingPathComponent(".codewhale/sessions")]
         case .dsh:
-            return [home.appendingPathComponent(".dsh/dsh-usage")]
+            let desktop = home.appendingPathComponent(
+                "Library/Application Support/open-deepseek-harness-desktop/dsh-home")
+            return [
+                home.appendingPathComponent(".dsh/sessions"),
+                desktop.appendingPathComponent("sessions"),
+                desktop.appendingPathComponent("storages/usage-stats-cache.json"),
+                home.appendingPathComponent(".dsh/dsh-usage")
+            ]
         case .codeamp:
             return [home.appendingPathComponent(".codeamp")]
         case .freeamp:

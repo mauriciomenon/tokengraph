@@ -1,102 +1,94 @@
 import Foundation
 
 enum CodexLoader {
+    struct LoadResult {
+        var events: [TokenEvent]
+        var fileRanges: [String: Range<Int>]
+        var modernFiles: Set<String>
+    }
+
     static func load() throws -> [TokenEvent] {
         try load(previous: nil, stamps: [:], force: true).events
     }
 
     static func load(
-        previous: UsageSnapshot?, stamps: [String: FileStamp], force: Bool
-    ) throws -> (events: [TokenEvent], fileRanges: [String: Range<Int>]) {
-        let files = try ToolID.codex.sessionRoots.flatMap { try FileWalker.filesChecked(in: $0, extensions: ["jsonl"]) }
-        return try loadFiles(files, previous: force ? nil : previous, stamps: stamps)
+        previous: UsageSnapshot?, stamps: [String: FileStamp], force: Bool, roots: [URL] = ToolID.codex.sessionRoots
+    ) throws -> LoadResult {
+        let files = try roots.flatMap { root -> [URL] in
+            do {
+                if try root.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true {
+                    return root.pathExtension.lowercased() == "jsonl" ? [root] : []
+                }
+            } catch CocoaError.fileReadNoSuchFile {
+                return []
+            }
+            return try FileWalker.filesChecked(in: root, extensions: ["jsonl"])
+        }
+        let uniqueFiles = Dictionary(files.map { ($0.standardizedFileURL.resolvingSymlinksInPath().path, $0) },
+                                     uniquingKeysWith: { first, _ in first }).values
+
+        return try loadFiles(Array(uniqueFiles), previous: force ? nil : previous, stamps: stamps)
     }
 
     static func loadFiles(
         _ files: [URL], previous: UsageSnapshot?, stamps: [String: FileStamp],
         parse: (URL) throws -> [TokenEvent] = events(in:)
-    ) throws -> (events: [TokenEvent], fileRanges: [String: Range<Int>]) {
+    ) throws -> LoadResult {
         var events: [TokenEvent] = []
         var ranges: [String: Range<Int>] = [:]
+        var responses: [String: CodexUsage] = [:]
+        var modernFiles: Set<String> = []
+        let previousModernFiles = previous?.codexModernFiles ?? []
+        let currentFiles = Set(files.map(\.path))
+        let canReuseModern = previousModernFiles.allSatisfy { path in
+            currentFiles.contains(path) && stamps[path] != nil && stamps[path] == previous?.stamps[path]
+        }
         for file in files.sorted(by: { $0.path < $1.path }) {
             let start = events.count
+            let loaded: ArraySlice<TokenEvent>
             if let previous, previous.version == UsageSnapshot.currentVersion,
+               !previousModernFiles.contains(file.path) || canReuseModern,
                let range = previous.fileRanges?[file.path],
                range.lowerBound >= 0, range.upperBound <= previous.events.count,
                let stamp = stamps[file.path], stamp == previous.stamps[file.path] {
-                events.append(contentsOf: previous.events[range])
+                loaded = previous.events[range]
+                if previousModernFiles.contains(file.path) { modernFiles.insert(file.path) }
             } else {
                 let before = UsageCache.stamp(for: file)
-                let loaded = try parse(file)
+                loaded = try parse(file)[...]
                 guard let before, before == UsageCache.stamp(for: file) else {
                     throw LoaderError.message(
                         "Sessao Codex mudou durante a leitura: \(file.lastPathComponent). Atualize novamente.")
                 }
-                events.append(contentsOf: loaded)
+            }
+            for event in loaded {
+                guard let id = event.sourceEventID else {
+                    events.append(event)
+                    continue
+                }
+                modernFiles.insert(file.path)
+                let usage = CodexUsage(event: event)
+                if let existing = responses[id] {
+                    guard existing == usage else {
+                        throw LoaderError.message("Copias Codex da mesma resposta divergem no consumo.")
+                    }
+                } else {
+                    responses[id] = usage
+                    events.append(event)
+                }
             }
             ranges[file.path] = start..<events.count
         }
-        return (events, ranges)
+        return LoadResult(events: events, fileRanges: ranges, modernFiles: modernFiles)
     }
 
     static func events(in file: URL) throws -> [TokenEvent] {
-        var events: [TokenEvent] = []
-        var previous: CodexUsage?
-        var currentModel = ""
+        var session = CodexSession()
         try FileWalker.forEachJSONL(in: file, skipping: isNonUsageRecord) { line in
             guard let object = JSONValue.object(try JSONSerialization.jsonObject(with: Data(line.utf8))) else { return }
-            let type = JSONValue.string(object["type"])
-            let payload = JSONValue.object(object["payload"]) ?? [:]
-            let payloadType = JSONValue.string(payload["type"])
-            if let model = extractModel(from: payload) {
-                currentModel = model
-            }
-            if type == "turn_context" {
-                return
-            }
-            guard type == "event_msg", payloadType == "token_count" else { return }
-            let info = JSONValue.object(payload["info"]) ?? [:]
-            guard let date = JSONValue.date(object["timestamp"]) else { return }
-            let last = try CodexUsage.parse(JSONValue.object(info["last_token_usage"]), preserveZero: true)
-            let totalUsage = try CodexUsage.parse(JSONValue.object(info["total_token_usage"]))
-            let delta: CodexUsage?
-            if let totalUsage {
-                if let previous, totalUsage.rolledBack(from: previous) {
-                    delta = last ?? totalUsage
-                } else {
-                    delta = totalUsage.subtracting(previous)
-                }
-                previous = totalUsage
-            } else {
-                delta = last
-                if let last {
-                    previous = try (previous ?? .zero).adding(last)
-                }
-            }
-            guard let delta, delta.total > 0 else { return }
-            events.append(
-                TokenEvent(
-                    date: date,
-                    tool: .codex,
-                    model: currentModel,
-                    input: delta.input,
-                    output: delta.output,
-                    cache: delta.cached,
-                    total: delta.total
-                )
-            )
+            try session.append(object)
         }
-        // Sessao que registra o turn_context so depois dos primeiros
-        // token_count: os eventos iniciais ficam sem modelo. O modelo da sessao
-        // e o mesmo, entao o primeiro modelo lido no arquivo preenche os
-        // eventos anteriores (36,5 bi de tokens apareciam fora do painel de
-        // modelos por causa disso).
-        if let primeiro = events.first(where: { !$0.model.isEmpty })?.model {
-            for index in events.indices where events[index].model.isEmpty {
-                events[index].model = primeiro
-            }
-        }
-        return events
+        return session.finish()
     }
 
     static func isNonUsageRecord(_ prefix: Data) -> Bool {
@@ -123,7 +115,7 @@ enum CodexLoader {
         }
     }
 
-    private static func extractModel(from payload: [String: Any]) -> String? {
+    fileprivate static func extractModel(from payload: [String: Any]) -> String? {
         if let model = JSONValue.string(payload["model"]) ?? JSONValue.string(payload["model_name"]) {
             return model
         }
@@ -142,17 +134,158 @@ enum CodexLoader {
     }
 }
 
-private struct CodexUsage {
+private struct CodexSession {
+    var events: [TokenEvent] = []
+    var previous: CodexUsage?
+    var currentModel = ""
+    var responses: [String: CodexUsage] = [:]
+    var pending: [(usage: CodexUsage, cumulative: CodexUsage?)] = []
+    var lastLegacy: (index: Int, cumulative: CodexUsage)?
+    var observedCumulative: CodexUsage?
+
+    mutating func append(_ object: [String: Any]) throws {
+        let type = JSONValue.string(object["type"])
+        let payload = JSONValue.object(object["payload"]) ?? [:]
+        if let model = CodexLoader.extractModel(from: payload) { currentModel = model }
+        if type == "token_usage_record" {
+            try appendResponse(payload, date: JSONValue.date(object["timestamp"]))
+        } else if type == "event_msg", JSONValue.string(payload["type"]) == "token_count",
+                  let date = JSONValue.date(object["timestamp"]) {
+            try appendLegacy(payload, date: date)
+        }
+    }
+
+    mutating func observe(_ cumulative: CodexUsage) {
+        if let observedCumulative, cumulative.rolledBack(from: observedCumulative) {
+            pending.removeAll()
+            lastLegacy = nil
+        }
+        observedCumulative = cumulative
+    }
+
+    mutating func appendResponse(_ payload: [String: Any], date: Date?) throws {
+        guard let date,
+              let id = JSONValue.string(payload["response_id"]), !id.isEmpty,
+              let rawUsage = JSONValue.object(payload["usage"]) else {
+            throw LoaderError.message("Registro de resposta Codex incompleto.")
+        }
+        let usage = try CodexUsage.parse(rawUsage, preserveZero: true)
+        let cumulative = try CodexUsage.parse(JSONValue.object(payload["thread_token_usage"]),
+                             preserveZero: true)
+        guard let usage, usage.total > 0 else { return }
+        if let existing = responses[id] {
+            guard existing == usage else {
+                throw LoaderError.message("Resposta Codex repetida diverge no consumo.")
+            }
+            return
+        }
+        responses[id] = usage
+        if let cumulative {
+            observe(cumulative)
+        }
+        if let cumulative, let legacy = lastLegacy, legacy.cumulative == cumulative,
+           CodexUsage(event: events[legacy.index]).contains(usage) {
+            let remaining = CodexUsage(event: events[legacy.index]).subtracting(usage)
+            events[legacy.index].input = remaining.input
+            events[legacy.index].output = remaining.output
+            events[legacy.index].cache = remaining.cached
+            events[legacy.index].total = remaining.total
+        } else {
+            pending.append((usage, cumulative))
+        }
+        events.append(TokenEvent(date: date, tool: .codex, model: currentModel,
+                         input: usage.input, output: usage.output,
+                         cache: usage.cached, total: usage.total, sourceEventID: "codex-response:\(id)"))
+    }
+
+    mutating func appendLegacy(_ payload: [String: Any], date: Date) throws {
+        let info = JSONValue.object(payload["info"]) ?? [:]
+        let last = try CodexUsage.parse(JSONValue.object(info["last_token_usage"]), preserveZero: true)
+        let totalUsage = try CodexUsage.parse(JSONValue.object(info["total_token_usage"]))
+        if let totalUsage {
+            observe(totalUsage)
+        }
+        let delta: CodexUsage?
+        if let totalUsage {
+            if let previous, totalUsage.rolledBack(from: previous) {
+                delta = last ?? totalUsage
+            } else {
+                delta = totalUsage.subtracting(previous)
+            }
+            previous = totalUsage
+        } else {
+            delta = last
+            if let last {
+                previous = try (previous ?? .zero).adding(last)
+            }
+        }
+        guard var delta, delta.total > 0 else { return }
+        let baseline = totalUsage?.subtracting(delta)
+        pending.removeAll { response in
+            let covered: Bool
+            if let cumulative = response.cumulative, let totalUsage, let baseline {
+                covered = totalUsage.contains(cumulative)
+                && cumulative.contains(response.usage)
+                && cumulative.subtracting(response.usage).contains(baseline)
+            } else {
+                covered = response.usage == last
+            }
+            guard covered, delta.contains(response.usage) else { return false }
+            delta = delta.subtracting(response.usage)
+            return true
+        }
+        guard delta.total > 0 else { return }
+        if let totalUsage { lastLegacy = (events.count, totalUsage) }
+        events.append(
+            TokenEvent(
+                date: date,
+                tool: .codex,
+                model: currentModel,
+                input: delta.input,
+                output: delta.output,
+                cache: delta.cached,
+                total: delta.total
+            )
+        )
+    }
+
+    mutating func finish() -> [TokenEvent] {
+        if let primeiro = events.first(where: { !$0.model.isEmpty })?.model {
+            for index in events.indices where events[index].model.isEmpty {
+                events[index].model = primeiro
+            }
+        }
+        return events.filter { $0.total > 0 }
+    }
+}
+
+private struct CodexUsage: Equatable {
     var input: Int
     var cached: Int
     var output: Int
     var total: Int
 
+    init(input: Int, cached: Int, output: Int, total: Int) {
+        self.input = input
+        self.cached = cached
+        self.output = output
+        self.total = total
+    }
+
+    init(event: TokenEvent) {
+        self.init(input: event.input, cached: event.cache, output: event.output, total: event.total)
+    }
+
+    func contains(_ other: CodexUsage) -> Bool {
+        input >= other.input && cached >= other.cached && output >= other.output && total >= other.total
+    }
+
     static let zero = CodexUsage(input: 0, cached: 0, output: 0, total: 0)
 
     static func parse(_ object: [String: Any]?, preserveZero: Bool = false) throws -> CodexUsage? {
         guard let object else { return nil }
-        for key in ["input_tokens", "cached_input_tokens", "cache_read_input_tokens", "output_tokens", "total_tokens"] {
+        for key in ["input_tokens", "cached_input_tokens", "cache_read_input_tokens", "cache_write_input_tokens",
+                    "output_tokens", "reasoning_output_tokens", "total_tokens"] {
             if let raw = object[key] {
                 guard let value = JSONValue.int(raw), value >= 0 else {
                     throw LoaderError.message("Contador Codex invalido: \(key).")

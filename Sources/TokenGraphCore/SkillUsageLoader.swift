@@ -641,7 +641,13 @@ public enum SkillUsageLoader {
         // Sem modelo conhecido nao entra: rotulo vazio virava barra sem nome no
         // painel, ao contrario de toda agregacao de modelo do app.
         for event in events where !event.model.isEmpty { counts[event.model, default: 0] += 1 }
-        return counts.map { SkillStat(name: $0.key, calls: $0.value) }
+        var normalizados: [String: Int] = [:]
+        for (modelo, chamadas) in counts {
+            let nome = Aggregation.normalizedModel(modelo)
+            guard !nome.isEmpty else { continue }
+            normalizados[nome, default: 0] += chamadas
+        }
+        return normalizados.map { SkillStat(name: $0.key, calls: $0.value) }
             .sorted { $0.calls > $1.calls || ($0.calls == $1.calls && $0.name < $1.name) }
     }
 

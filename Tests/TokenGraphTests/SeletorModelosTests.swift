@@ -7,6 +7,68 @@ import Testing
 /// do heatmap, sem apaga-lo da lista; o undo traz de volta.
 struct SeletorModelosTests {
     @MainActor
+    private func makeGeminiStore(disabled: [String] = []) -> UsageStore {
+        var settings = AppSettings()
+        settings.disabledModels = disabled
+        let store = UsageStore(settings: settings, installedTools: [.antigravity])
+        let now = store.range.upperBound
+        store.events = [
+            TokenEvent(
+                date: now, tool: .antigravity, model: "Gemini 3.8 Flash (High)",
+                input: 90, output: 10, total: 100),
+            TokenEvent(date: now, tool: .antigravity, model: "Gemini 3.8 Flash (Low)", input: 45, output: 5, total: 50),
+            TokenEvent(date: now, tool: .antigravity, model: "Gemini 3.8 Pro", input: 18, output: 2, total: 20),
+            TokenEvent(date: now, tool: .antigravity, model: "Gemini 3.9 Flash", input: 9, output: 1, total: 10)
+        ]
+        return store
+    }
+
+    @Test @MainActor func aliasPersistidoDeEsforcoDesligaModeloBaseNasSuperficies() {
+        let store = makeGeminiStore(disabled: ["gemini 3.8 flash (high)"])
+        #expect(!store.persistsUserData)
+        #expect(!store.isModelEnabled("gemini 3.8 flash"))
+        #expect(!store.isModelEnabled("Gemini 3.8 Flash (Low)"))
+        #expect(store.isModelEnabled("gemini 3.8 pro"))
+        #expect(store.isModelEnabled("gemini 3.9 flash"))
+        let bars = store.modelBars(range: store.range, tools: [.antigravity], limit: 12)
+        #expect(Set(bars.map(\.name)) == ["gemini 3.8 pro", "gemini 3.9 flash"])
+        #expect(store.modelGrandTotal(range: store.range, tools: [.antigravity]) == 30)
+        #expect(
+            !store.insights(range: store.range, tools: [.antigravity])
+                .topModels.map(\.name).contains("gemini 3.8 flash"))
+        #expect(store.sidebarModels(range: store.range).map(\.name).contains("gemini 3.8 flash"))
+        #expect(store.inventoryByModel(range: store.range)["gemini 3.8 flash"]?.total == 150)
+    }
+
+    @Test @MainActor func religarModeloRemoveTodosAliasesEUndoRestauraPreferencias() {
+        let aliases = ["gemini 3.8 flash (high)", "Gemini 3.8 Flash (Low)", "gemini 3.8 pro"]
+        let store = makeGeminiStore(disabled: aliases)
+        store.setModelEnabled("gemini 3.8 flash", enabled: true)
+        #expect(store.settings.disabledModels == ["gemini 3.8 pro"])
+        #expect(store.isModelEnabled("Gemini 3.8 Flash (High)"))
+        #expect(store.modelGrandTotal(range: store.range, tools: [.antigravity]) == 160)
+        store.undo()
+        #expect(store.settings.disabledModels == aliases)
+        #expect(!store.isModelEnabled("gemini 3.8 flash"))
+        #expect(store.modelGrandTotal(range: store.range, tools: [.antigravity]) == 10)
+        store.redo()
+        #expect(store.settings.disabledModels == ["gemini 3.8 pro"])
+        #expect(store.modelGrandTotal(range: store.range, tools: [.antigravity]) == 160)
+    }
+
+    @Test @MainActor func desligarAliasSalvaNomeBaseSemDuplicarPreferencia() {
+        let store = makeGeminiStore()
+        store.setModelEnabled("Gemini 3.8 Flash (High)", enabled: false)
+        #expect(store.settings.disabledModels == ["gemini 3.8 flash"])
+        store.setModelEnabled("Gemini 3.8 Flash (Low)", enabled: false)
+        #expect(store.settings.disabledModels == ["gemini 3.8 flash"])
+        #expect(store.modelGrandTotal(range: store.range, tools: [.antigravity]) == 30)
+        store.undo()
+        #expect(store.settings.disabledModels.isEmpty)
+        #expect(store.modelGrandTotal(range: store.range, tools: [.antigravity]) == 180)
+    }
+
+    @MainActor
     private func makeStore() -> UsageStore {
         let store = UsageStore(settings: AppSettings(), installedTools: [.codex, .claude])
         let now = store.range.upperBound

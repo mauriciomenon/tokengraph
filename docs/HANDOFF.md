@@ -2,6 +2,22 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.159
+
+- Regra de esforco cumprida tambem para nomes entre parenteses: `Gemini 3.8 Flash (High)` aparece como `gemini 3.8 flash`. A lista fechada da 0.37 continua vigente; Flash, Pro, versoes e anotacoes desconhecidas permanecem distintos. Loader e eventos brutos nao mudam; cache de uso continua v12.
+- Preferencias antigas em disabledModels e pinnedModels sao comparadas pelo nome base. Habilitar remove aliases; undo restaura a lista anterior. Skills tambem agregam modelos normalizados em eventos de cache antigo, uma vez por nome bruto distinto.
+- 556 testes em 43 suites passaram; CodeRabbit revisou 31 arquivos sem apontamentos nem avisos de conclusao. Lint global permanece com 179 alertas preexistentes, sem novos pares arquivo/regra.
+- Build macOS arm64 0.159.0/b199 entregue em `/Applications/TokenGraph.app`, com backup, assinatura e SHA-256 iguais ao pacote local. About e fechamento conferidos; grafico real mostrou `gemini 3.8 flash`, TOTAL 3.001.799, preservando 56 eventos. Filtro Hoje restaurado apos conferencia temporaria de 7 dias. Evidencias e limites: `docs/VALIDACAO_0.159.md`. Sem commit ou push.
+
+## Rodada local 0.158
+
+- Copilot: fonte detalhada `~/.copilot/session-store.db`, tabela `assistant_usage_events`, incluindo WAL. IN ja inclui cache; OUT e canonico, sem soma de reasoning. CACHE inclui read e write. `session-state/*/events.jsonl` reconcilia shutdowns por segmentos start/resume; `data.db` fica como compatibilidade legada, sem soma paralela de historico coberto. Contadores invalidos geram erro; acumulados incoerentes geram diagnostico.
+- DSH: sessoes `~/.dsh/sessions` e espelho desktop `dsh-home/sessions`, em JSONL ou JSONL Zstandard, com dedup por sessao/mensagem. Fonte `assistant/message.data.usage`; stream e ledger nao sao parcelas adicionais. Cache v5 fornece fallback diario para cobertura sem transcript medido, preservando o dia local. IN inclui cache separado; reasoning nao aumenta OUT. Pacote oficial `facebook/zstd` fixado em 1.5.7, estatico, sem executavel Homebrew.
+- Codex: eventos modernos `token_usage_record` por response_id, com dedup local e entre arquivos. Notificacoes legadas continuam cobrindo os trechos restantes. Acumulados thread/turn, banco state e espelhos nao representam consumo adicional. `sourceEventID` e `codexModernFiles` persistem identidade e controle do cache; ranges estaveis continuam reutilizaveis. Se qualquer arquivo moderno anterior mudar ou desaparecer, o conjunto moderno e relido para recuperar espelhos e validar conflitos.
+- `UsageSnapshot.currentVersion = 12`. Descoberta e stamps cobrem banco novo, WAL, eventos e sessoes comprimidas. Horario SQL com espaco preserva UTC e hora, em vez de virar meia-noite.
+- Pesquisa anterior corrigida: tabela vazia, pasta Electron ou busca por nome nao provam ausencia global de consumo. Claude teve tres blobs Blink/V8/Snappy integralmente decodificados sem contador numerico nesses objetos; replay completo do LevelDB permanece fora do escopo. MiniMax tem schema SQLite de consumo vazio no snapshot. gooeypi usa PI/OMP com uso real, mas sem atribuicao exclusiva a GUI. Kimi continua sem contador comprovado nos registros examinados.
+- Validacao: 549 testes em 43 suites, dois fusos, smoke real e tres passagens CodeRabbit. GUI 0.158 confirmada, cache v12 sem ferramentas com falha, inventario com 31 eventos Copilot e um DSH. Capturas obtidas apos resolver erro temporario do CUA e isolar as duas copias do app. Limites e evidencias: `docs/VALIDACAO_0.158.md`. Nenhum commit ou push faz parte desta entrega.
+
 ## Rodada local 0.157
 
 - **Agy com modelo** (`AntigravityCLILoader.modeloDaNota`): o passo nao traz o modelo; ele vem da nota `<USER_SETTINGS_CHANGE>` com `Model Selection` que o CLI grava no transcript. A nota vale do passo em diante (por-registro). O corte do nome e em ponto seguido de espaco, senao o ponto da VERSAO ("Gemini 3.8 Flash") corta o nome. Medido no app: `gemini 3.8 flash (high)`, 56 eventos, TOTAL 3,0M = cru (312.457 + 2.671.720 cache; OUT 17.622).
@@ -12,8 +28,8 @@ Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo m
 
 - **Copilot com loader**: `~/.copilot/data.db`, tabela `sessions` (totais acumulados por sessao: `total_input_tokens`, `total_output_tokens`, `total_cached_tokens`, `total_reasoning_tokens`, `model`, datas ISO8601). Um evento por sessao datado no inicio; cache no IN, raciocinio no OUT (`CopilotLoader`, `UsageSources.extensions(.copilot) = ["db"]`). A pasta era varrida so por json/jsonl e o banco ficava de fora.
 - **Codex desktop = mesmo `~/.codex`**: rollouts com `cwd` dentro de `Application Support/Codex` aparecem em `~/.codex/sessions`, entao app e CLI compartilham o armazenamento e o loader do Codex ja cobre os dois (verificado no disco).
-- **Claude Desktop conferido POR DENTRO (nao so por JSON)**: `IndexedDB/https_claude.ai_0.indexeddb.blob` e `Local Storage/leveldb` nao tem uso (o unico casamento e TEXTO DE INTERFACE: "usage dashboard", "tokens em excesso"); `local-agent-mode-sessions` e o workspace do agente, sem tokens; nenhum projeto em `~/.claude/projects` aponta para o desktop. Segue sem uso local.
-- **Varredura profunda nos shells Electron** (kimi-desktop, MiniMax Agent, KimiCU, gooeypi, Codex, Reasonix Studio, Grok Bot, DSH Desktop): procurando em TODOS os arquivos (Local Storage/IndexedDB/leveldb inclusos), nenhum tem chave de uso. A regra de varredura por JSON sozinha dava falso negativo — armazenamento de app Electron e LevelDB.
+- **Claude Desktop**: a conclusao antiga de ausencia local foi ampla demais. A 0.158 distingue metadados recuperados de contadores nao confirmados no escopo decodificado; nao houve prova de ausencia global.
+- **Apps Electron**: a conclusao antiga foi corrigida na 0.158. Codex compartilha armazenamento do backend, DSH tem sessoes comprimidas, MiniMax possui schema de uso e gooeypi usa backends externos. A pasta do shell nao representa todas as fontes do produto.
 
 ## Rodada local 0.154
 
@@ -157,7 +173,7 @@ Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo m
 ## Rodada local 0.79
 
 - Codex: o modelo da sessao vive no turn_context, que chega DEPOIS dos primeiros token_count; o modelo lido preenche tambem os eventos anteriores do arquivo. Sem isso, 36,5 bi de tokens do cache real ficavam fora dos paineis de modelo. `UsageSnapshot.currentVersion = 8` forca a releitura unica.
-- Versoes do snapshot (campo `version` de `UsageSnapshot`, releitura forcada abaixo da versao corrente): 8 = modelo do Codex via turn_context; 9 = rota/provedor por evento (`provider`, `qualifiedModel`, `modelFallback`, base recriada); 10 = versao corrente, leitura sequencial por sessao (SessionTracker).
+- Versoes do snapshot (`UsageSnapshot`): 8 = modelo Codex; 9 = rota/provedor; 10 = leitura sequencial; 11 = modelo Agy; 12 = chamadas Copilot, sessoes DSH e respostas modernas Codex. A versao corrente e 12; leitores alterados exigem releitura dos caches anteriores.
 - Export de skills saia vazio: o ImageRenderer nao espera a carga assincrona nem renderiza ScrollView. Eventos de skill agora vivem no `UsageStore` (`ensureSkillEvents`, carga injetavel nos testes) e o grafico tem variante `isExport` sem rolagem, com a lista inteira e altura pelo conteudo. Os dois caminhos de export aguardam a carga antes de renderizar.
 - Titulo: `normalizePanelTitles` corrige titulo automatico de OUTRO grafico (painel que trocou de tipo antes da guarda) e `acceptedTitle` rejeita titulo com uma ou duas letras.
 - Menu Grafico com as tres variantes de skills.
@@ -280,10 +296,9 @@ o dado nao existe local, ou ja esta contado por outra ferramenta.
   `inputTokens`/`outputTokens`/`totalTokens`/`cachedReadTokens`), lendo
   `~/.grok/sessions/<cwd>/<session>/updates.jsonl`. So sessao com turn COMPLETO
   gera evento — sessao que terminou em 429 ("free-usage-exhausted") nao conta.
-- **dsh** (DeepSeek Harness, ja e ferramenta): `~/.dsh/dsh-usage` so tem
-  `usage-ledger.json` (30 bytes, vazio). O app DSH Desktop guarda SALDO em USD
-  (`dsh-home/.dshw-usage.json`: openingUnits/lastUnits/debitUnits, sem contagem de
-  tokens) e sessoes em `.jsonl.zstd` (394 bytes cada). Nao ha token local.
+- **dsh** (DeepSeek Harness): o ledger vazio nao representava todas as fontes.
+  A 0.158 importa consumo comprovado das sessoes `.jsonl.zstd` e do cache diario
+  desktop, com dedup entre espelhos. Saldo em USD continua separado de tokens.
 - **agy** (CLI do Antigravity, JA com loader desde a 0.153): consome
   `~/.gemini/antigravity-cli/conversation_summaries.db` como indice e le
   `brain/<conversa>/.system_generated/logs/transcript.jsonl` por caminho (pasta
@@ -487,7 +502,7 @@ open TokenGraph.app
 
 - Item 1 (commit/push/release): commit db16436, tag v0.75, tres upstreams, release GitHub 397837563 com dmg.zip.
 - Item 2 (OpenCodex): OpenCodexLoader le ~/.opencodex/usage.jsonl (por request; IN=input+cache, OUT=output+reasoning; dedup por requestId; usageStatus!=reported ignorado com log). ToolID.opencodex NOVO (roxo 0xA78BFA, raiz ~/.opencodex, accepts usage.jsonl na raiz). 398 eventos / 39M tokens (glm-5.3 e grok-4.6). Agrupado com mimo em databaseBackedEvents() no UsageLoaders. defaultHex movido para extension (limite de linhas do enum).
-- Item 3 (dsh-home): O DESKTOP NAO TEM dsh-usage PROPRIO — o home dele (AppSupport/open-deepseek-harness-desktop/dsh-home) tem estrutura de sessoes/storages mas o LEDGER fica no ~/.dsh/dsh-usage do CLI (compartilhado). Raiz extra desnecessaria; revertida.
+- Item 3 (dsh-home): a conclusao antiga de raiz extra desnecessaria foi corrigida na 0.158. Sessoes e cache diario do desktop possuem consumo e complementam as fontes CLI; espelhos precisam dedup por identidade, sem somar ledger agregado.
 - Item 4 (CCAssist): usage.db tem api_usage_snapshots + cumulative_usage_stats mas AMBAS VAZIAS (0 rows) — ferramenta instalada sem uso ainda. Sem loader ate popular.
 - Item 5 (Bito): llm_request_tracking tem 35 requests com tokens (kimi-k2.5 e 4 sem modelo), timestamps ago-mar/2026, dado do outro laptop. Formato perfeito para loader futuro quando houver demanda.
 - Item 6 (dsh ledger): days=0, nao populou. Aguardar uso real do dsh.

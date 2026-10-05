@@ -62,7 +62,7 @@ extension UsageStore {
     /// agregacoes (muda com eventos e com disabledModels).
     var disabledRawModelSet: Set<String> {
         if let cached = disabledRawModelsCache { return cached }
-        let disabled = Set(settings.disabledModels)
+        let disabled = Set(settings.disabledModels.map(Aggregation.normalizedModel))
         var raw: Set<String> = []
         if !disabled.isEmpty {
             var normCache: [String: String] = [:]

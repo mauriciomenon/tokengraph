@@ -4,6 +4,7 @@ struct UsageLoadResult: Sendable {
     var events: [TokenEvent]
     var status: ToolStatus
     var fileRanges: [String: Range<Int>] = [:]
+    var codexModernFiles: Set<String> = []
 }
 
 enum UsageLoaders {
@@ -28,7 +29,8 @@ enum UsageLoaders {
             return UsageLoadResult(
                 events: loaded.events,
                 status: try summarize(tool, events: loaded.events, detail: loaded.detail),
-                fileRanges: loaded.fileRanges
+                fileRanges: loaded.fileRanges,
+                codexModernFiles: loaded.codexModernFiles
             )
         } catch {
             return UsageLoadResult(
@@ -43,6 +45,7 @@ enum UsageLoaders {
         var events: [TokenEvent] = []
         var detail: String?
         var fileRanges: [String: Range<Int>] = [:]
+        var codexModernFiles: Set<String> = []
     }
 
     private static func collect(
@@ -52,6 +55,7 @@ enum UsageLoaders {
         var events: [TokenEvent]
         var detail: String?
         var fileRanges: [String: Range<Int>] = [:]
+        var codexModernFiles: Set<String> = []
         /// Os arm que ja varrem as origens customizadas (catch-all) marcam aqui,
         /// para o complemento abaixo nao contar a mesma pasta duas vezes.
         var customJaCobertas = false
@@ -59,9 +63,13 @@ enum UsageLoaders {
             case .claude, .opencode, .piCLI, .gemini:
                 events = try localEvents(tool)
             case .codex:
-                let loaded = try CodexLoader.load(previous: previous, stamps: stamps, force: force)
+                let loaded = try CodexLoader.load(
+                    previous: previous, stamps: stamps, force: force,
+                    roots: UsageSources.stampRoots(for: tool, custom: customRoots))
                 events = loaded.events
                 fileRanges = loaded.fileRanges
+                codexModernFiles = loaded.modernFiles
+                customJaCobertas = true
             case .cursor:
                 let export = try CursorLoader.load()
                 events = export.events
@@ -94,10 +102,16 @@ enum UsageLoaders {
                 events = loaded.events
                 detail = loaded.detail
             case .copilot:
-                let loaded = try CopilotLoader.load()
+                let loaded = try CopilotLoader.load(roots: UsageSources.stampRoots(for: tool, custom: customRoots))
                 events = loaded.events
                 detail = loaded.detail
-            case .omp, .codewhale, .antigravity, .dsh, .codeamp, .freeamp, .vscode,
+                customJaCobertas = true
+            case .dsh:
+                let loaded = try DSHLoader.load(roots: UsageSources.stampRoots(for: tool, custom: customRoots))
+                events = loaded.events
+                detail = loaded.detail
+                customJaCobertas = true
+            case .omp, .codewhale, .antigravity, .codeamp, .freeamp, .vscode,
                 .cursorAgent, .qcoder, .minicode, .kimi, .ccswitch, .openclaude, .cline, .continueAgent,
                 .factory, .kiro, .openclaw, .roo, .aider, .kilocode,
                 .minimax, .augment, .codeium, .ccMirror, .windsurf, .amp:
@@ -130,6 +144,7 @@ enum UsageLoaders {
             collected.events = events
             collected.detail = detail
             collected.fileRanges = fileRanges
+            collected.codexModernFiles = codexModernFiles
             return collected
     }
 

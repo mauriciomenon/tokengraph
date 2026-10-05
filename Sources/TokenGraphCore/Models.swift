@@ -160,10 +160,13 @@ public struct TokenEvent: Sendable, Hashable, Codable {
     /// outro modelo. E a evidencia de redirecionamento que o registro traz; nulo
     /// quando nao ha informacao no registro.
     public var modelFallback: Bool?
+    /// Identidade da resposta declarada pela fonte, usada para deduplicar copias.
+    public var sourceEventID: String?
 
     public init(
         date: Date, tool: ToolID, model: String = "", input: Int, output: Int, cache: Int = 0, total: Int,
-        provider: String? = nil, qualifiedModel: String? = nil, modelFallback: Bool? = nil
+        provider: String? = nil, qualifiedModel: String? = nil, modelFallback: Bool? = nil,
+        sourceEventID: String? = nil
     ) {
         self.date = date
         self.tool = tool
@@ -175,6 +178,7 @@ public struct TokenEvent: Sendable, Hashable, Codable {
         self.provider = provider
         self.qualifiedModel = qualifiedModel
         self.modelFallback = modelFallback
+        self.sourceEventID = sourceEventID
     }
 }
 

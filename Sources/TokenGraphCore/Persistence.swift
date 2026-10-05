@@ -128,7 +128,8 @@ struct UsageSnapshot: Codable, Sendable {
     /// configuracao do transcript) e o Copilot ganhou loader proprio. Como o
     /// carimbo da varredura so olha os ARQUIVOS aceitos, a mudanca de loader nao
     /// invalidaria o cache sozinha — a versao sobe para forcar a releitura.
-    static let currentVersion = 11
+    /// 12: chamadas Copilot, sessoes DSH comprimidas e respostas Codex modernas.
+    static let currentVersion = 12
     var version: Int = UsageSnapshot.currentVersion
     var savedAt: Date
     var stamps: [String: FileStamp]
@@ -137,6 +138,7 @@ struct UsageSnapshot: Codable, Sendable {
     var statuses: [ToolStatus]?
     var cursorSavedAt: Date?
     var fileRanges: [String: Range<Int>]?
+    var codexModernFiles: Set<String>?
 
     var hasValidFileRanges: Bool {
         guard let fileRanges else { return true }
@@ -304,7 +306,7 @@ enum UsageCache {
         // Raiz-arquivo e fonte canonica declarada: stampavel pela extensao,
         // sem depender do catalogo de accepts da ferramenta. Foi exatamente um
         // arquivo de banco fora do catalogo que congelou o Devin em 0.30-0.35.
-        let stampableExtensions: Set<String> = ["json", "jsonl", "db", "sqlite", "vscdb"]
+        let stampableExtensions: Set<String> = ["json", "jsonl", "db", "sqlite", "vscdb", "zstd"]
         for tool in ToolID.allCases {
             for root in roots(tool) where FileManager.default.fileExists(atPath: root.path) {
                 var isDir: ObjCBool = false

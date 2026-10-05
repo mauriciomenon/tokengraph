@@ -1,5 +1,15 @@
 # Pendencias de recuperacao
 
+## Fontes locais 0.158
+
+- GUI0.158: captura dos graficos empilhados mostrou rotulos 23:00 e 05/10 sobrepostos na extremidade direita do eixo X. Nenhuma view/grafico foi alterado neste slice; comparar baseline e isolar a densidade dos ticks antes de propor patch. Memoria amostrada da GUI completa chegou a 879.536 KiB durante carga e 650.112 KiB em repouso; nao confundir essa medida com RSS 21.889.024 bytes do smoke dos leitores. Perfil comparativo controlado continua pendente.
+- Claude Desktop: tres blobs IndexedDB Blink/V8/Snappy foram decodificados integralmente sem IN/OUT/cache comprovados. Replay completo de chaves ativas e tombstones LevelDB permanece pendente; nao afirmar ausencia global.
+- MiniMax Agent: local_runtime_token_usage possui schema de consumo, mas nenhuma linha no banco atual e backup examinados. Kimi desktop/CLI tem backend e historicos, mas consumo ainda nao confirmado. Coletores dedicados exigem registros numericos e contrato demonstrado; quota e creditos ficam separados.
+- gooeypi: PI/OMP ja possuem consumo local. Atribuicao exclusiva ao desktop exige identidade de sessao confiavel; nao criar categoria somavel que duplique esses backends.
+- DSH: assistant/message e stream com usage, headers v0-v4 e cache v5 cobertos. assistant/attempt e futuros schemas precisam evidencia e fixtures. Quando transcript cobre parte do mesmo bucket diario, cache nao fornece identidade suficiente para completar a parcela ausente com seguranca; transcript prevalece.
+- Lint global: baseline desta rodada com 187 alertas; primeira passagem final com 179, sem novos pares arquivo/regra. O resultado global continua falhando por alertas preexistentes, sem refatoracao transversal neste slice.
+- Validacao desta rodada cobre macOS arm64. Intel, outros sistemas e scanners pesados ficam sem evidencia nesta entrega.
+
 - Reviews 0.29: alertas estruturais Qlty (SidebarView, AxisAggregation, HermesLoader, JSONSupport), API/cache modelGrandTotal sem consumidores no app e organizacao de AggregationSettingsTests ficam para avaliacao focada. Nao justificam refatoracao transversal sem beneficio demonstrado.
 - Avaliacao Qlty: priorizar cobertura de saldo parcial, excesso e agregados orfaos no Hermes, e de ticks na volta do horario de verao. A complexidade nesses fluxos aumenta o risco de manutencao, mas nao demonstrou defeito ou gargalo. Sidebar e JSONSupport nao precisam ser divididos apenas para reduzir a pontuacao. Avaliacao por leitura de codigo e testes existentes.
 - Integracoes: Bito staging habilitado, revisao efetiva ainda nao comprovada; Sourcery privado e CodeRabbit detalhado dependem do plano. Revisar controle do Qodo Fixer, que criou/fechou PR #2 automaticamente. Nao aplicar patch integral: altera contratos e pode introduzir crash. Qlty com acesso corrigido e resultados publicados.

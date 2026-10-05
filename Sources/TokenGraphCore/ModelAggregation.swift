@@ -89,12 +89,24 @@ extension Aggregation {
     /// modelo base), sem nunca esvaziar o nome.
     private static func strippingEffortSuffixes(_ text: String) -> String {
         var name = text
-        while let hyphen = name.lastIndex(of: "-") {
-            let suffix = String(name[name.index(after: hyphen)...])
-            guard effortSuffixes.contains(suffix), name.count > suffix.count + 1 else { return name }
-            name = String(name[..<hyphen])
+        while true {
+            let boundary: String.Index
+            let suffix: String
+            if name.hasSuffix(")"), let opening = name.lastIndex(of: "(") {
+                boundary = opening
+                suffix = String(name[name.index(after: opening)..<name.index(before: name.endIndex)])
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+            } else if let hyphen = name.lastIndex(of: "-") {
+                boundary = hyphen
+                suffix = String(name[name.index(after: hyphen)...])
+            } else {
+                return name
+            }
+            guard effortSuffixes.contains(suffix) else { return name }
+            let base = String(name[..<boundary]).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !base.isEmpty else { return name }
+            name = base
         }
-        return name
     }
 
     private static func topModels(in events: [TokenEvent], limit: Int) -> [ModelStat] {
@@ -250,6 +262,7 @@ extension Aggregation {
         totals: [String: Int], grand: Int, limit: Int, pinned: Set<String>
     ) -> [String] {
         guard grand > 0 else { return [] }
+        let pinned = Set(pinned.map(normalizedModel))
         let rows = totals
             .map { ModelStat(name: $0.key, tokens: $0.value) }
             .sorted { lhs, rhs in

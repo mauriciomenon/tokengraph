@@ -74,6 +74,7 @@ private struct RefreshState {
     var events: [TokenEvent] = []
     var statuses: [ToolStatus] = []
     var ranges: [String: Range<Int>] = [:]
+    var codexModernFiles: Set<String> = []
     var indexedCodex = false
     var failed: [String] = []
     var cursorSavedAt: Date?
@@ -166,6 +167,7 @@ private struct RefreshState {
             for span in spans[tool] ?? [] { events.append(contentsOf: cache.events[span]) }
             if tool == .codex, let oldRanges = cache.fileRanges {
                 indexedCodex = true
+                codexModernFiles = cache.codexModernFiles ?? []
                 for (path, range) in oldRanges {
                     let before = (spans[tool] ?? []).reduce(0) {
                         $0 + max(0, min($1.upperBound, range.lowerBound) - $1.lowerBound)
@@ -189,6 +191,7 @@ private struct RefreshState {
     mutating func appendLoaded(_ loaded: UsageLoadResult, tool: ToolID, offset: Int) {
         events.append(contentsOf: loaded.events)
         if tool == .codex {
+            codexModernFiles = loaded.codexModernFiles
             indexedCodex = loaded.fileRanges.values.allSatisfy {
                 $0.lowerBound >= 0 && $0.upperBound <= loaded.events.count
             }
@@ -207,7 +210,8 @@ private struct RefreshState {
     mutating func finish(storage: UsageRefreshIO) -> RefreshOutcome {
         var snapshot = UsageSnapshot(savedAt: now, stamps: acceptedStamps, events: events,
                                      failedTools: failed.sorted(), statuses: statuses, cursorSavedAt: cursorSavedAt,
-                                     fileRanges: indexedCodex ? ranges : nil)
+                                     fileRanges: indexedCodex ? ranges : nil,
+                                     codexModernFiles: codexModernFiles)
         if !snapshot.hasValidFileRanges {
             snapshot.fileRanges = nil
             diagnostics.append("Indice produzido pelo carregador invalido; reutilizacao por arquivo desativada.")

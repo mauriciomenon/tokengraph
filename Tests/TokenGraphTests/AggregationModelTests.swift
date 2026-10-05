@@ -196,6 +196,44 @@ extension AggregationTests {
 }
 
 extension AggregationTests {
+    @Test func esforcoParenteticoPreservaFamiliaVersaoEAnotacoes() {
+        let casos = [
+            "Gemini 3.8 Flash (High)": "gemini 3.8 flash",
+            "Gemini 3.8 Flash-high (fast)": "gemini 3.8 flash",
+            "Gemini 3.8 Flash (high)-fast": "gemini 3.8 flash",
+            "Gemini 3.8 Flash ( HIGH ) (low)": "gemini 3.8 flash",
+            "Gemini 3.8 Pro (High)": "gemini 3.8 pro",
+            "Gemini 3.9 Flash (High)": "gemini 3.9 flash",
+            "modelo (flash)": "modelo (flash)",
+            "modelo (high) beta": "modelo (high) beta",
+            "swe-2 (kimi k3)": "swe-2 (kimi k3)",
+            "(high)": "(high)",
+            "-high": "-high"
+        ]
+        for (bruto, esperado) in casos {
+            #expect(Aggregation.normalizedModel(bruto) == esperado)
+        }
+    }
+
+    @Test func barrasAgrupamEsforcoParenteticoEPreservamFixadosAntigos() {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let events = [
+            TokenEvent(date: start, tool: .agy, model: "Gemini 3.8 Flash (High)", input: 90, output: 10, total: 100),
+            TokenEvent(date: start, tool: .agy, model: "Gemini 3.8 Flash", input: 90, output: 10, total: 100),
+            TokenEvent(date: start, tool: .agy, model: "Gemini 3.8 Pro", input: 9900, output: 100, total: 10000),
+            TokenEvent(date: start, tool: .agy, model: "Gemini 3.9 Flash", input: 1, output: 0, total: 1)
+        ]
+        let range = start...start.addingTimeInterval(60)
+        let all = Aggregation.allModelBars(events: events, range: range, tools: [.agy])
+        #expect(all.map(\.name) == ["gemini 3.8 pro", "gemini 3.8 flash", "gemini 3.9 flash"])
+        #expect(all.first { $0.name == "gemini 3.8 flash" }?.tokens == 200)
+        let panel = Aggregation.modelBars(
+            events: events, range: range, tools: [.agy], limit: 1,
+            pinned: ["gemini 3.8 flash (high)", "gemini 3.9 flash (low)"]
+        )
+        #expect(panel.map(\.name) == all.map(\.name))
+    }
+
     @Test func modelBarsAgrupamVariantesDeEsforcoDoMesmoModelo() {
         // Nomes reais do uso do usuario: Cursor e Devin exploram sufixos de
         // esforco do mesmo modelo base, inclusive combinados (high-fast).

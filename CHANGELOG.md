@@ -3,6 +3,23 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.159.0] - 2026-10-05
+
+### Corrigido
+
+- Agrupamento remove esforco entre parenteses, incluindo `Gemini 3.8 Flash (High)`, usando a mesma lista fechada de sufixos. Flash, Pro e versoes permanecem separados; contadores e registros brutos sao preservados.
+- Preferencias antigas de modelos desligados e fixados acompanham o nome base; habilitar remove seus aliases e undo restaura as preferencias anteriores.
+- Uso de skills agrupa variantes do mesmo modelo, inclusive nos eventos de caches anteriores, sem reler fontes.
+
+## [0.158.0] - 2026-10-04
+
+### Corrigido
+
+- Copilot importa chamadas de `session-store.db`, incluindo WAL, e reconcilia shutdowns por segmento com o historico legado. IN e OUT seguem os contadores da fonte, sem repetir cache ou raciocinio.
+- DeepSeek Harness importa sessoes Zstandard, deduplica mensagens entre espelhos e usa buckets diarios para cobertura sem transcript medido. A descompressao integra o pacote, sem depender do Homebrew.
+- Codex importa `token_usage_record`, deduplica respostas e preserva trechos legados sem somar os dois formatos. Raizes adicionais passam pelo leitor dedicado.
+- Cache de uso atualizado para versao 12; stamps cobrem as novas fontes e o WAL. Horarios SQLite com espaco preservam hora e UTC.
+
 ## [0.157.0] - 2026-10-04
 
 ### Corrigido

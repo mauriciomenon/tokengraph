@@ -33,4 +33,34 @@ struct SkillsMultiFonteTests {
         let porModelo = SkillUsageLoader.statsByModel(eventos)
         #expect(porModelo.first { $0.name == "gpt-5.6-sol" }?.calls == 2)
     }
+
+    @Test func statsPorModeloAgrupamVariantesDeEventosAntigos() {
+        let modelos = [
+            "gpt-6-sol-high", "gpt-6-sol", "gpt-6-sol-low", "gpt-6-sol-high",
+            "gemini-3.8-flash-high", "gemini-3.8-pro-low", "gemini-3.9-flash",
+            "claude-sonnet-4.6", "claude-sonnet-4.7", ""
+        ]
+        let data = Date(timeIntervalSince1970: 1_790_000_000)
+        let eventos = modelos.map { SkillEvent(skill: "commit", model: $0, date: data, tool: "codex") }
+        let stats = SkillUsageLoader.statsByModel(eventos)
+        let chamadas = Dictionary(uniqueKeysWithValues: stats.map { ($0.name, $0.calls) })
+        #expect(chamadas["gpt-6-sol"] == 4)
+        #expect(chamadas["gpt-6-sol-high"] == nil)
+        #expect(chamadas["gpt-6-sol-low"] == nil)
+        #expect(chamadas["gemini-3.8-flash"] == 1)
+        #expect(chamadas["gemini-3.8-pro"] == 1)
+        #expect(chamadas["gemini-3.9-flash"] == 1)
+        #expect(chamadas["claude-sonnet-4.6"] == 1)
+        #expect(chamadas["claude-sonnet-4.7"] == 1)
+        #expect(stats.count == 6)
+        #expect(stats.reduce(0) { $0 + $1.calls } == 9)
+        #expect(stats.first?.name == "gpt-6-sol")
+        #expect(eventos.map(\.model) == modelos)
+    }
+
+    @Test func statsPorModeloIgnoramNomeVazioAposNormalizacao() {
+        let data = Date(timeIntervalSince1970: 1_790_000_000)
+        let eventos = ["", "  ", "\n"].map { SkillEvent(skill: "commit", model: $0, date: data) }
+        #expect(SkillUsageLoader.statsByModel(eventos).isEmpty)
+    }
 }
