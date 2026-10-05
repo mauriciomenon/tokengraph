@@ -5,6 +5,25 @@ import Testing
 @testable import TokenGraphCore
 
 extension ArchiveMigrationTests {
+    @Test func regravacaoPreservaCamposNulosDoUsoBrutoIdentico() throws {
+        try fixture { _, archive, _ in
+            var original = event("uso-nulo")
+            original.metadata = UsageMetadata()
+            original.metadata?.rawUsageJSON = "{\"unknown\":null,\"nested\":{\"cache\":null},\"input\":10}"
+            try UsageArchive.save(snapshot([original], saved: 1), at: archive)
+            for generation in 2...4 {
+                var enriched = original
+                enriched.metadata?.cost = String(generation)
+                enriched.metadata = try UsageMetadataCapture.preservingMetadata(
+                    original.metadata, current: enriched.metadata)
+                try UsageArchive.save(snapshot([enriched], saved: Double(generation)), at: archive)
+                let stored = try #require(try UsageArchive.events(at: archive).first)
+                #expect(stored.metadata?.rawUsageJSON == original.metadata?.rawUsageJSON)
+                #expect(stored.metadata?.cost == String(generation))
+            }
+        }
+    }
+
     @Test func oitoCachesSaoUnidosMesmoQuandoArquivoSQLiteJaExiste() throws {
         try fixture { root, archive, backup in
             try UsageArchive.save(snapshot([event("ativo")], saved: 20), at: archive)

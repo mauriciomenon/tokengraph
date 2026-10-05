@@ -18,6 +18,9 @@ extension UsageArchiveWriter {
 
     static let mergedMetadata = """
         CASE WHEN excluded.metadata_json IS NULL THEN usage_events.metadata_json
+        WHEN json_extract(usage_events.metadata_json,'$.rawUsageJSON')
+          IS json_extract(excluded.metadata_json,'$.rawUsageJSON')
+        THEN json_patch(COALESCE(usage_events.metadata_json,'{}'),excluded.metadata_json)
         WHEN json_valid(json_extract(usage_events.metadata_json,'$.rawUsageJSON'))
           AND json_valid(json_extract(excluded.metadata_json,'$.rawUsageJSON'))
         THEN json_set(json_patch(COALESCE(usage_events.metadata_json,'{}'),excluded.metadata_json),

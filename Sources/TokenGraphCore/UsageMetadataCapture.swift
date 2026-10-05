@@ -7,10 +7,12 @@ enum UsageMetadataCapture {
         var merged = try JSONSerialization.jsonObject(with: encoder.encode(old)) as? [String: Any] ?? [:]
         let newer = try JSONSerialization.jsonObject(with: encoder.encode(current)) as? [String: Any] ?? [:]
         merged.merge(newer) { _, new in new }
-        if let olderRaw = old.rawUsageJSON.flatMap({ JSONValue.parse(Data($0.utf8)) }).flatMap(JSONValue.object),
+        if old.rawUsageJSON != current.rawUsageJSON,
+           let olderRaw = old.rawUsageJSON.flatMap({ JSONValue.parse(Data($0.utf8)) }).flatMap(JSONValue.object),
            let newerRaw = current.rawUsageJSON.flatMap({ JSONValue.parse(Data($0.utf8)) }).flatMap(JSONValue.object) {
             let raw = mergingRaw(olderRaw, newerRaw)
-            merged["rawUsageJSON"] = String(data: try JSONSerialization.data(withJSONObject: raw), encoding: .utf8)
+            merged["rawUsageJSON"] = String(
+                data: try JSONSerialization.data(withJSONObject: raw, options: [.sortedKeys]), encoding: .utf8)
         }
         return try JSONDecoder().decode(UsageMetadata.self, from: JSONSerialization.data(withJSONObject: merged))
     }
