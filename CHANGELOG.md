@@ -3,6 +3,14 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.157.0] - 2026-10-04
+
+### Corrigido
+
+- **Agy com MODELO**: o passo do CLI do Antigravity não traz o modelo; o nome vem da nota de configuração que o próprio CLI grava no transcript ("The user changed setting `Model Selection` from None to Gemini 3.8 Flash (High)."). O loader lê a nota e atribui o modelo aos passos SEGUINTES (troca no meio da sessão muda só os passos seguintes, regra por-registro); sessão sem nota fica sem modelo. Medido no app: `gemini 3.8 flash (high)`, 56 eventos, **TOTAL 3,0M / IN 3,0M / OUT 17,6k** = exatamente o dado cru (IN 312.457 + cache 2.671.720, OUT 17.622).
+- **Versão do snapshot de cache 10 → 11**: como o carimbo da varredura só olha os ARQUIVOS aceitos, mudança de LOADER não invalidava o cache — o agy aparecia com os eventos antigos, sem modelo. É a regra do repo (subir a versão quando o que o loader produz muda) e foi o que faltou na 0.153/0.154.
+- Testes: `modeloVemDaNotaDeConfiguracao` (texto real da nota, inclusive o ponto da versão "3.8" que não pode cortar o nome) e `trocaDeModeloValeDoPassoEmDiante`. 493 testes.
+
 ## [0.155.0] - 2026-10-04
 
 ### Adicionado

@@ -124,7 +124,11 @@ struct UsageSnapshot: Codable, Sendable {
     /// (rota, dono e build) fica em `qualifiedModel`. A base e recriada abaixo de
     /// 9: esse dado existe apenas na fonte e nao pode ser deduzido dos eventos
     /// antigos.
-    static let currentVersion = 10
+    /// 10: o agy passou a atribuir o MODELO aos passos (lido da nota de
+    /// configuracao do transcript) e o Copilot ganhou loader proprio. Como o
+    /// carimbo da varredura so olha os ARQUIVOS aceitos, a mudanca de loader nao
+    /// invalidaria o cache sozinha — a versao sobe para forcar a releitura.
+    static let currentVersion = 11
     var version: Int = UsageSnapshot.currentVersion
     var savedAt: Date
     var stamps: [String: FileStamp]

@@ -2,6 +2,12 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.157
+
+- **Agy com modelo** (`AntigravityCLILoader.modeloDaNota`): o passo nao traz o modelo; ele vem da nota `<USER_SETTINGS_CHANGE>` com `Model Selection` que o CLI grava no transcript. A nota vale do passo em diante (por-registro). O corte do nome e em ponto seguido de espaco, senao o ponto da VERSAO ("Gemini 3.8 Flash") corta o nome. Medido no app: `gemini 3.8 flash (high)`, 56 eventos, TOTAL 3,0M = cru (312.457 + 2.671.720 cache; OUT 17.622).
+- **REGRA que faltou cumprir (0.153/0.154)**: mudanca no que o LOADER produz exige subir `UsageSnapshot.currentVersion` (10 -> 11). O carimbo da varredura olha somente os arquivos aceitos, entao o cache antigo continuava valido e o dado novo nao aparecia — sintoma: ferramenta com totaiS certos e campo novo (modelo) vazio.
+- Consequencia de metodo: validar o loader contra o ARMAZENAMENTO AUTORITATIVO (banco/tabela do app de origem) e contra o que o APP MOSTRA, nao contra a propria saida do transcript.
+
 ## Rodada local 0.155
 
 - **Copilot com loader**: `~/.copilot/data.db`, tabela `sessions` (totais acumulados por sessao: `total_input_tokens`, `total_output_tokens`, `total_cached_tokens`, `total_reasoning_tokens`, `model`, datas ISO8601). Um evento por sessao datado no inicio; cache no IN, raciocinio no OUT (`CopilotLoader`, `UsageSources.extensions(.copilot) = ["db"]`). A pasta era varrida so por json/jsonl e o banco ficava de fora.

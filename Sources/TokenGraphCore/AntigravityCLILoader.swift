@@ -35,10 +35,21 @@ enum AntigravityCLILoader {
                 continue
             }
             lidas += 1
+            // O modelo NAO vem no passo: o CLI anota a troca de configuracao no
+            // proprio transcript ("Model Selection ... to Gemini 3.8 Flash
+            // (High)"). A nota vale do passo em diante — troca no meio da sessao
+            // muda so os passos seguintes (regra por-registro), e sessao sem a
+            // nota fica sem modelo.
+            var modelo = ""
             try FileWalker.forEachJSONL(in: transcript) { linha in
                 guard let objeto = JSONValue.object(
-                    try JSONSerialization.jsonObject(with: Data(linha.utf8))),
-                    let evento = TokenExtractor.event(tool: .agy, object: objeto) else { return }
+                    try JSONSerialization.jsonObject(with: Data(linha.utf8))) else { return }
+                if let texto = JSONValue.string(objeto["content"]),
+                   let trocado = Self.modeloDaNota(texto) {
+                    modelo = trocado
+                }
+                guard let evento = TokenExtractor.event(
+                    tool: .agy, object: objeto, fallbackModel: modelo) else { return }
                 events.append(evento)
             }
         }
@@ -51,6 +62,22 @@ enum AntigravityCLILoader {
             detalhe = "Consumo por passo do CLI do Antigravity (transcript por conversa)."
         }
         return (events, detalhe)
+    }
+
+    /// Modelo a partir da nota de configuracao do transcript:
+    /// "The user changed setting `Model Selection` from None to Gemini 3.8
+    /// Flash (High)." O nome legivel vai ate o fim da FRASE — o corte e em ponto
+    /// seguido de espaco, porque o nome tem ponto de versao ("3.8") no meio. O
+    /// agrupamento de variantes do app cuida do sufixo de esforco.
+    static func modeloDaNota(_ texto: String) -> String? {
+        guard texto.contains("<USER_SETTINGS_CHANGE>"), texto.contains("Model Selection"),
+              let faixa = texto.range(of: " to ") else { return nil }
+        let resto = texto[faixa.upperBound...]
+        let frase = resto.components(separatedBy: ". ").first ?? ""
+        let linha = frase.split(separator: "\n").first.map(String.init) ?? frase
+        let nome = linha.trimmingCharacters(in: CharacterSet(charactersIn: " ."))
+        guard !nome.isEmpty, nome.lowercased() != "none" else { return nil }
+        return nome
     }
 
     /// Caminho canonico do transcript dentro de cada conversa.
