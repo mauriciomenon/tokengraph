@@ -139,6 +139,21 @@ struct UsageArchiveTests {
         }
     }
 
+    @Test func enriquecimentoDeDuplicataESnapshotAtrasadoPreservaNulls() throws {
+        try withArchive { url in
+            var response = event("a")
+            response.metadata = UsageMetadata()
+            response.metadata?.rawUsageJSON = "{\"future\":null,\"total_tokens\":10}"
+            try UsageArchive.save(
+                UsageSnapshot(savedAt: Date(timeIntervalSince1970: 20), stamps: [:],
+                              events: [response, response]), at: url)
+            #expect(try UsageArchive.events(at: url).first?.metadata?.rawUsageJSON == response.metadata?.rawUsageJSON)
+            try UsageArchive.save(
+                UsageSnapshot(savedAt: Date(timeIntervalSince1970: 10), stamps: [:], events: [response]), at: url)
+            #expect(try UsageArchive.events(at: url).first?.metadata?.rawUsageJSON == response.metadata?.rawUsageJSON)
+        }
+    }
+
     @Test func overflowAgregadoRejeitaLoteSemCorromperHistorico() throws {
         try withArchive { url in
             let existing = event("existing")

@@ -92,6 +92,8 @@ final class UsageArchiveWriter {
               provider=COALESCE(provider,?),qualified_model=COALESCE(qualified_model,?),
               model_fallback=COALESCE(model_fallback,?),
               metadata_json=CASE WHEN ? IS NULL THEN metadata_json
+                WHEN json_extract(metadata_json,'$.rawUsageJSON') IS json_extract(?,'$.rawUsageJSON')
+                THEN json_patch(?,COALESCE(metadata_json,'{}'))
                 WHEN json_valid(json_extract(metadata_json,'$.rawUsageJSON'))
                   AND json_valid(json_extract(?,'$.rawUsageJSON'))
                 THEN json_set(json_patch(?,COALESCE(metadata_json,'{}')),'$.rawUsageJSON',

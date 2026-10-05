@@ -16,9 +16,9 @@ extension UsageArchive {
             sqlite3_bind_null(statement, 3)
         }
         let metadata = try event.metadata.map { try jsonString($0, encoder: encoder) }
-        for index in 4...8 { bindText(statement, Int32(index), metadata) }
-        bindText(statement, 9, identity.key)
-        bindText(statement, 10, identity.fingerprint)
+        for index in 4...10 { bindText(statement, Int32(index), metadata) }
+        bindText(statement, 11, identity.key)
+        bindText(statement, 12, identity.fingerprint)
         try stepDone(database, statement)
     }
 
