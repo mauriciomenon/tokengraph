@@ -36,8 +36,7 @@ struct SQLiteSessionTests {
         }
     }
 
-    @Test func bancoCheckpointadoSemAuxiliaresNaoModificaFonte() throws {
-        guard geteuid() != 0 else { return }
+    @Test(.enabled(if: geteuid() != 0)) func bancoCheckpointadoSemAuxiliaresNaoModificaFonte() throws {
         try fixture { path, writer in
             #expect(sqlite3_exec(writer, "PRAGMA wal_checkpoint(TRUNCATE)", nil, nil, nil) == SQLITE_OK)
             let directory = path.deletingLastPathComponent().appendingPathComponent("readonly")
