@@ -218,6 +218,48 @@ struct RefreshTests {
 }
 
 extension RefreshTests {
+    @Test @MainActor func falhaNaAberturaDoArquivoProtegeGravacaoEPermiteNovaTentativa() async {
+        enum Falha: Error { case leitura }
+        let calls = OSAllocatedUnfairLock(initialState: (reads: 0, scans: 0, saves: 0))
+        let old = snapshot()
+        var io = refreshIO()
+        io.loadCache = {
+            let read = calls.withLock { state in state.reads += 1; return state.reads }
+            if read == 1 { throw Falha.leitura }
+            return old
+        }
+        io.stamps = { _ in calls.withLock { $0.scans += 1 }; return .empty }
+        io.save = { _ in calls.withLock { $0.saves += 1 } }
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.refreshIO = io
+        await store.bootstrap()
+        #expect(calls.withLock { $0.scans } == 0)
+        #expect(calls.withLock { $0.saves } == 0)
+        #expect(store.lastError?.contains("Falha ao carregar arquivo de uso") == true)
+        #expect(store.diskSnapshot == nil)
+        #expect(!store.didLoadSnapshot)
+        await store.refreshFromDisk(force: true)
+        #expect(calls.withLock { $0.reads } == 2)
+        #expect(calls.withLock { $0.scans } == 1)
+        #expect(calls.withLock { $0.saves } == 1)
+        #expect(store.didLoadSnapshot)
+        #expect(store.lastError == nil)
+    }
+
+    @Test @MainActor func avisoDeRepresentacaoLegadaContinuaVisivelAposRecarga() async {
+        let old = snapshot()
+        var io = refreshIO()
+        io.loadCache = { old }
+        io.archiveWarnings = { ["Legado preservado fora dos totais; cobertura nao demonstrada."] }
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.refreshIO = io
+        await store.bootstrap()
+        #expect(store.lastError?.contains("cobertura nao demonstrada") == true)
+        await store.refreshFromDisk(force: false)
+        #expect(store.lastError?.contains("cobertura nao demonstrada") == true)
+        #expect(store.events == old.events)
+    }
+
     @Test @MainActor func bootstrapDecodesOnceAndKeepsMemoryAfterSaveFailure() async {
         enum Failure: Error { case save }
         let reads = OSAllocatedUnfairLock(initialState: 0)

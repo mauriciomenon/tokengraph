@@ -47,8 +47,14 @@ extension UsageStore {
         guard !didLoadSnapshot else { return }
         let refresh = refreshIO
         let task = Task.detached(priority: .userInitiated) {
-            guard var snapshot = refresh.loadCache() else {
-                return (nil as UsageSnapshot?, nil as [TokenEvent]?, nil as String?, nil as [ToolStatus]?)
+            let cached: UsageSnapshot?
+            do { cached = try refresh.loadCache() }
+            catch {
+                return (nil as UsageSnapshot?, nil as [TokenEvent]?,
+                        Optional("Falha ao carregar arquivo de uso: \(error.localizedDescription)"), nil as [ToolStatus]?, false)
+            }
+            guard var snapshot = cached else {
+                return (nil as UsageSnapshot?, nil as [TokenEvent]?, nil as String?, nil as [ToolStatus]?, true)
             }
             if snapshot.statuses == nil {
                 dispatchPrecondition(condition: .notOnQueue(.main))
@@ -57,9 +63,9 @@ extension UsageStore {
             do {
                 let display = try refresh.history?(snapshot)
                 let statuses = display.map { UsageStore.makeDisplayStatuses(from: $0, source: snapshot.statuses ?? []) }
-                return (snapshot, display, nil as String?, statuses)
+                return (snapshot, display, nil as String?, statuses, true)
             } catch {
-                return (snapshot, nil as [TokenEvent]?, "Falha ao ler historico: \(error.localizedDescription)", nil as [ToolStatus]?)
+                return (snapshot, nil as [TokenEvent]?, "Falha ao ler historico: \(error.localizedDescription)", nil as [ToolStatus]?, true)
             }
         }
         cancelSnapshotLoad = { task.cancel() }
@@ -88,7 +94,7 @@ extension UsageStore {
             snapshot.statuses = unique
             diskSnapshot = snapshot
         }
-        didLoadSnapshot = true
+        didLoadSnapshot = loaded.4
     }
 
     public func refreshFromDisk(force: Bool, refreshRemote: Bool = false) async {
@@ -179,6 +185,8 @@ extension UsageStore {
     }
 
     private func performRefresh(force: Bool, refreshRemote: Bool) async {
+        // Uma leitura recusada protege o arquivo; o proximo pedido tenta novamente.
+        guard didLoadSnapshot else { return }
         let settingsErrors = [settingsReadError, settingsWriteError].compactMap { $0 }
         lastError = settingsErrors.isEmpty ? nil : settingsErrors.joined(separator: "\n")
         let started = Date()
@@ -209,6 +217,15 @@ extension UsageStore {
             guard !Task.isCancelled, !result.cancelled else {
                 result.cancelled = true
                 return result
+            }
+            do {
+                let warnings = try refresh.archiveWarnings?() ?? []
+                if !warnings.isEmpty {
+                    result.cacheError = ([result.cacheError].compactMap { $0 } + warnings).joined(separator: "\n")
+                }
+            } catch {
+                let warning = "Falha ao ler avisos do arquivo de uso: \(error.localizedDescription)"
+                result.cacheError = [result.cacheError, warning].compactMap { $0 }.joined(separator: "\n")
             }
             if result.snapshot.statuses == nil {
                 dispatchPrecondition(condition: .notOnQueue(.main))

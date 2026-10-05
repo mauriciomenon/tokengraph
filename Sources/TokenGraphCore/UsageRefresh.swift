@@ -1,7 +1,7 @@
 import Foundation
 
 struct UsageRefreshIO: Sendable {
-    var loadCache: @Sendable () -> UsageSnapshot? = { UsageCache.load() }
+    var loadCache: @Sendable () throws -> UsageSnapshot? = { try UsageCache.loadChecked() }
     /// Stamps cobrem as raizes canonicas mais as customizadas: mudanca em
     /// pasta adicionada pelo usuario precisa invalidar o cache.
     var stamps: @Sendable ([ToolID: [URL]]) throws -> UsageCache.StampScan = { custom in
@@ -13,6 +13,7 @@ struct UsageRefreshIO: Sendable {
     var size: @Sendable () -> Int64 = { UsageCache.sizeOnDisk() }
     var history: (@Sendable (UsageSnapshot) throws -> [TokenEvent])?
     var reconciliationHistory: (@Sendable () throws -> [TokenEvent])?
+    var archiveWarnings: (@Sendable () throws -> [String])?
     var loadHistorical: (@Sendable (ToolID, UsageSnapshot?, [String: FileStamp], Bool, [URL], [TokenEvent]) -> UsageLoadResult)?
     /// Raizes extras por ferramenta definidas na janela de ferramentas.
     var customRoots: [ToolID: [URL]] = [:]
