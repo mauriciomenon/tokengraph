@@ -225,7 +225,8 @@ enum UsageArchive {
                         AND (? IS NULL OR json_extract(metadata_json,'$.sourcePath') IS NULL
                           OR json_extract(metadata_json,'$.sourcePath') IS ?)
                         AND NOT EXISTS(SELECT 1 FROM usage_events AS retired
-                          WHERE retired.source_event_id IS NULL AND retired.fingerprint=? AND retired.superseded_by=?
+                          WHERE retired.tool=? AND retired.source_event_id IS NULL
+                            AND retired.fingerprint=? AND retired.superseded_by=?
                             AND (? IS NULL OR json_extract(retired.metadata_json,'$.sourcePath') IS NULL
                               OR json_extract(retired.metadata_json,'$.sourcePath') IS ?))
                       ORDER BY active_order,event_key LIMIT 1)
@@ -240,10 +241,11 @@ enum UsageArchive {
                     bindText(legacy, 4, replacement.key)
                     bindText(legacy, 5, replacement.path)
                     bindText(legacy, 6, replacement.path)
-                    bindText(legacy, 7, replacement.fingerprint)
-                    bindText(legacy, 8, replacement.key)
-                    bindText(legacy, 9, replacement.path)
+                    bindText(legacy, 7, replacement.tool)
+                    bindText(legacy, 8, replacement.fingerprint)
+                    bindText(legacy, 9, replacement.key)
                     bindText(legacy, 10, replacement.path)
+                    bindText(legacy, 11, replacement.path)
                     try stepDone(db, legacy)
                 }
             }
@@ -368,6 +370,10 @@ enum UsageArchive {
                         COMMIT;
                         """)
                 }
+                try execute(db, """
+                    CREATE INDEX IF NOT EXISTS usage_legacy_fingerprint
+                      ON usage_events(tool,fingerprint) WHERE source_event_id IS NULL;
+                    """)
             }
             return try body(db, limit.pointee)
         }

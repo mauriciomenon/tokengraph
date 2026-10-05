@@ -32,6 +32,24 @@ struct UsageArchiveTests {
         }
     }
 
+    @Test func indiceLegadoAtualizaBancoExistenteEPermiteBuscaDireta() throws {
+        try withArchive { url in
+            let snapshot = UsageSnapshot(savedAt: Date(), stamps: [:], events: [event()])
+            try UsageArchive.save(snapshot, at: url)
+            var db: OpaquePointer?
+            #expect(sqlite3_open(url.path, &db) == SQLITE_OK)
+            defer { sqlite3_close(db) }
+            #expect(sqlite3_exec(db, "DROP INDEX usage_legacy_fingerprint", nil, nil, nil) == SQLITE_OK)
+            try UsageArchive.save(snapshot, at: url)
+            let plan = try SQLite.query(url, sql: """
+                EXPLAIN QUERY PLAN SELECT event_key FROM usage_events
+                WHERE tool='codex' AND fingerprint='fingerprint' AND source_event_id IS NULL
+                """)
+            #expect(plan.contains { $0["detail"]?.contains("usage_legacy_fingerprint") == true })
+            #expect(try UsageArchive.events(at: url) == snapshot.events)
+        }
+    }
+
     @Test func migracaoPromoveIdentidadeSemDuplicarEConservaMetadata() throws {
         try withArchive { url in
             let legacy = event()
