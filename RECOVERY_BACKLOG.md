@@ -1,6 +1,16 @@
 # Pendencias de recuperacao
 
-## Importacao e persistencia 0.162 - estado atual
+## Horarios e persistencia 0.163 - estado atual
+
+- Defeitos confirmados de horario/duplicidade Devin e MiniMax corrigidos, primario/backup SQLite atualizados e build 206 instalado. Ver `docs/VALIDACAO_0.163.md` e duas evidencias JSON. 748 testes/60 suites PASS; CodeRabbit/skills e tres familias externas usados, com Grok em escopo menor. Commits locais, sem push.
+- 175 registros Devin/TOTAL 21.840.364 nao possuem prova suficiente para recuperar identidade/horario proprio; preservar com aviso e reconciliar somente com nova evidencia. As 1.522 representacoes incertas anteriores continuam arquivadas fora da soma. Nao inventar identidade/delta nem apagar originais.
+- A auditoria anterior conferia nodes/vetores, mas nao o horario e a unicidade da resposta. Suas conclusoes temporais foram superadas pela 0.163. Cinco BLOBs antigos e todas as chaves fisicas permanecem preservados; nao ha cache binario ativo de uso.
+- Perfil controlado/prolongado de memoria e hardware/energia/Intel/Windows/Linux nao certificados. Clone Devin debug teve RSS maximo 1.492.123.648 bytes; GUI final em repouso amostrada CPU 0,0%/RSS 518.928 KiB. Nao alegar ausencia universal de vazamentos.
+- Semgrep scoped teve parsing aproximadamente 100%/zero findings; os limites de parsing global anteriores permanecem historicos. Ultima suite/SwiftLint/Gitleaks PASS. Quinze ensaios isolados:11 SIGKILL reais, quatro concluidos antes do sinal,cinco kills no marcador anterior ao commit. Nenhum kill pessoal.
+- Metadados raw diferentes mantem merge json_patch anterior; a correcao atual garante idempotencia/raw identico com nulls. Mudancas de schema/paths/IDs e fontes genericas sem identidade exigem fixtures e prova de equivalencia antes de novas aposentadorias. Rotulos pt_BR/en_US foram testados; todos os locales nao certificados.
+- Proxima atividade: recuperar dados incertos quando houver nova fonte comprovada e repetir conferencia por identidade/horario diante de mudanca do produtor. Nenhuma correcao confirmada de contagem/horario pendente neste escopo.
+
+## Importacao e persistencia 0.162 - historico
 
 - Correcoes confirmadas, app instalado e evidencias entregues em `docs/VALIDACAO_0.162.md`. SQLite schema 2/snapshot 15, cinco BLOBs integrais, 38.129 promocoes contabilizadas e zero registros anteriores sem correspondente. Nao ha patch confirmado pendente desta rodada.
 - SwiftLint global 574 alertas/41 erros resolvido: zero alertas no codigo final, regras intactas. About/X capturado e clique validado. API preservada; 713 testes/55 suites PASS.

@@ -1,0 +1,388 @@
+{
+  "gerado_em_utc": "2026-10-05T22:46:01.357268+00:00",
+  "branch": "dev",
+  "versao": "0.163.0",
+  "build": 206,
+  "commit_do_app": "e8969b4",
+  "sha256_binario": "d6701b864f003a08f6c3fdc577a5cf50c814292dd06c6b8d163619c674492917",
+  "suite": {
+    "testes": 748,
+    "suites": 60,
+    "resultado": "PASS"
+  },
+  "swiftlint": "PASS zero alertas",
+  "gitleaks": "PASS zero findings em Sources e Tests",
+  "semgrep": [
+    {
+      "arquivos": 10,
+      "regras": 58,
+      "findings": 0,
+      "erros": 0
+    },
+    {
+      "arquivos": 4,
+      "regras": 58,
+      "findings": 0,
+      "erros": 0
+    },
+    {
+      "arquivos": 4,
+      "regras": 58,
+      "findings": 0,
+      "erros": 0,
+      "escopo": "rotulos build206"
+    }
+  ],
+  "repro_devin": {
+    "identified_archive_rows": 40924,
+    "wrong_minute_rows": 39747,
+    "archived_distinct_dates": 593,
+    "producer_distinct_response_dates": 16078,
+    "max_timestamp_error_seconds": 1372085.0,
+    "producer_usage_rows": 40988,
+    "producer_storage_dates": 593,
+    "producer_response_dates": 16120,
+    "readonly": true
+  },
+  "clone_devin": {
+    "integrity": "ok",
+    "canonical_verified": 16273,
+    "max_error_seconds": 2.384185791015625e-07,
+    "physical_old_keys_missing": 0,
+    "other_tools_rows_unchanged": 603638,
+    "legacy_blobs_preserved": 5,
+    "before_devin": [
+      47746,
+      5650477260
+    ],
+    "after_devin": [
+      16448,
+      1959222485
+    ],
+    "anonymous_unproven": [
+      175,
+      21840364
+    ]
+  },
+  "clone_minimax": {
+    "integrity": "ok",
+    "old_physical_keys_missing": 0,
+    "other_tools_rows_unchanged": 667969,
+    "legacy_blobs_preserved": 5,
+    "source_unique": 119,
+    "snapshots": 26,
+    "verified": 119,
+    "before": [
+      145,
+      10830359
+    ],
+    "after": [
+      119,
+      8331781
+    ],
+    "period_before": [
+      22,
+      1428176
+    ],
+    "period_after": [
+      11,
+      714088
+    ]
+  },
+  "migracao_devin": {
+    "canonical_dates": 16273,
+    "detail": "Uso por resposta unica do agente, no horario proprio da resposta, incluindo subagentes. Copias de nodes da mesma mensagem nao sao chamadas adicionais. As GUIs Devin e Devin - Next compartilham este banco do CLI. Modelo efetivo por resposta (generation_model), com fallback para o modelo da sessao; passos auxiliares (compactor, summarizer) contam no modelo da sessao: 157. Cache de leitura e de criacao entra no IN, conforme a fonte. Respostas sem consumo positivo: 32; sem data valida: 0. Respostas sem horario proprio da resposta: 0, atribuidas apenas a gravacao. Historico sem identidade/horario proprio recuperavel preservado: 175.",
+    "historical_before": 47746,
+    "history_seconds": 0.25453293323516846,
+    "incoming_unique": 16273,
+    "load_seconds": 10.148778080940247,
+    "save_seconds": 3.7540680170059204,
+    "snapshot": 17,
+    "total_after": 1959222485,
+    "visible_after": 16448
+  },
+  "migracao_minimax": {
+    "canonical_dates": 119,
+    "detail": "Mensagens identificadas contam uma vez, incluindo snapshots exclusivos; fontes genericas preservadas.",
+    "historical_before": 145,
+    "history_seconds": 0.001332998275756836,
+    "incoming_unique": 119,
+    "load_seconds": 0.3268319368362427,
+    "save_seconds": 2.6748409271240234,
+    "snapshot": 17,
+    "total_after": 8331781,
+    "visible_after": 119
+  },
+  "ensaios_interrupcao": {
+    "total": 15,
+    "sigkill_efetivos": 11,
+    "concluidos_antes_do_sinal": 4,
+    "resultados": [
+      {
+        "generation": 1,
+        "delay": 0,
+        "exit": -9,
+        "integrity": "ok",
+        "validated": "snapshot_completo=true"
+      },
+      {
+        "generation": 2,
+        "delay": 0.005,
+        "exit": -9,
+        "integrity": "ok",
+        "validated": "snapshot_completo=true"
+      },
+      {
+        "generation": 3,
+        "delay": 0.025,
+        "exit": -9,
+        "integrity": "ok",
+        "validated": "snapshot_completo=true"
+      },
+      {
+        "generation": 4,
+        "delay": 0.05,
+        "exit": -9,
+        "integrity": "ok",
+        "validated": "snapshot_completo=true"
+      },
+      {
+        "generation": 5,
+        "delay": 0.1,
+        "exit": -9,
+        "integrity": "ok",
+        "validated": "snapshot_completo=true"
+      },
+      {
+        "generation": 6,
+        "delay": 0.2,
+        "exit": -9,
+        "integrity": "ok",
+        "validated": "snapshot_completo=true"
+      },
+      {
+        "generation": 7,
+        "delay": 0.4,
+        "exit": 0,
+        "integrity": "ok",
+        "validated": "snapshot_completo=true"
+      },
+      {
+        "generation": 8,
+        "delay": 0.6,
+        "exit": 0,
+        "integrity": "ok",
+        "validated": "snapshot_completo=true"
+      },
+      {
+        "generation": 9,
+        "delay": 0.8,
+        "exit": 0,
+        "integrity": "ok",
+        "validated": "snapshot_completo=true"
+      },
+      {
+        "generation": 10,
+        "delay": 1,
+        "exit": 0,
+        "integrity": "ok",
+        "validated": "snapshot_completo=true"
+      },
+      {
+        "generation": 11,
+        "point": "before_commit",
+        "exit": -9,
+        "integrity": "ok",
+        "validated": "snapshot_completo=true"
+      },
+      {
+        "generation": 12,
+        "point": "before_commit",
+        "exit": -9,
+        "integrity": "ok",
+        "validated": "snapshot_completo=true"
+      },
+      {
+        "generation": 13,
+        "point": "before_commit",
+        "exit": -9,
+        "integrity": "ok",
+        "validated": "snapshot_completo=true"
+      },
+      {
+        "generation": 14,
+        "point": "before_commit",
+        "exit": -9,
+        "integrity": "ok",
+        "validated": "snapshot_completo=true"
+      },
+      {
+        "generation": 15,
+        "point": "before_commit",
+        "exit": -9,
+        "integrity": "ok",
+        "validated": "snapshot_completo=true"
+      }
+    ]
+  },
+  "zcode_aliases_reaplicados": {
+    "gerado_em_utc": "2026-10-05T21:56:24.390860+00:00",
+    "escopo": "Somente copias protegidas, SQLite mode=ro e BEGIN, nenhum banco pessoal aberto",
+    "linhas_fisicas_ausentes": 0,
+    "aliases_ja_declarados_antes": 1086,
+    "campos_alterados_nas_copias": {
+      "active_order": 1086,
+      "superseded_by": 1086
+    },
+    "comparacao_por_sessao": {
+      "grupos": 67,
+      "multiconjuntos_de_vetores_iguais": 67,
+      "contagens_iguais": 67,
+      "copias_aposentadas": 1086,
+      "chamadas_vencedoras": 1086,
+      "tokens_copias": 68838196,
+      "tokens_vencedores": 68838196,
+      "origem_jsonl_para_sqlite": 67,
+      "sessao_conhecida_igual": 67,
+      "metadados_do_destino_inalterados": 67,
+      "destino_visivel": 67
+    },
+    "campos_dos_vetores_comparados": [
+      "model",
+      "input_tokens",
+      "output_tokens",
+      "cache_tokens",
+      "total_tokens",
+      "provider",
+      "qualified_model"
+    ],
+    "deltas_de_datas_pareadas_por_vetor_em_segundos": {
+      "contagem": 1086,
+      "minimo": 0.0,
+      "mediana": 0.07400012016296387,
+      "maximo": 129.54100012779236,
+      "iguais": 4
+    },
+    "causa": "Fullsave reaplica aliases historicos previamente declarados pelo reconciliador Zcode; o primeiro vencedor guarda aliases da sessao inteira",
+    "limite": "Correspondencia temporal/vetores e evidencia forte nesta amostra; nao substitui identidade comum que estas fontes nao forneceram. Nenhuma perda de vetor, multiplicidade ou tokens exclusiva confirmada nestes 67 grupos.",
+    "chaves_anteriores_todas_preservadas": true,
+    "linhas_fisicas_antes": 19401,
+    "linhas_fisicas_depois": 19401,
+    "linhas_marcadas_antes": 1256,
+    "linhas_marcadas_depois": 2342,
+    "delta_de_linhas_marcadas": 1086,
+    "copias_com_vetores_datas_e_metadados_inalterados": 1086,
+    "destinos_preexistentes_com_declaracoes_inalteradas": 67
+  },
+  "bancos_pessoais": {
+    "schema": 2,
+    "snapshot": 17,
+    "primary_integrity": "ok",
+    "backup_integrity": "ok",
+    "mirror_equal": true,
+    "preferences_equal": true,
+    "old_physical_keys_missing": 0,
+    "legacy_blobs_preserved": 5,
+    "devin_source_verified": 16273,
+    "max_date_error_seconds": 2.384185791015625e-07,
+    "devin_unproven": [
+      175,
+      21840364
+    ],
+    "period_start_utc": "2026-10-05T15:21:10.828828+00:00",
+    "period_end_utc": "2026-10-05T15:31:10.828828+00:00",
+    "period": {
+      "devin": [
+        127,
+        16575800
+      ],
+      "minimax": [
+        11,
+        714088
+      ],
+      "codex": [
+        86,
+        12750212
+      ],
+      "zcode": [
+        15,
+        2008527
+      ],
+      "cursor": [
+        1,
+        77475
+      ],
+      "claude": [
+        1,
+        54951
+      ]
+    },
+    "devin_minutes": [
+      {
+        "minute": 21,
+        "events": 15,
+        "total": 1710151
+      },
+      {
+        "minute": 22,
+        "events": 10,
+        "total": 1224485
+      },
+      {
+        "minute": 23,
+        "events": 16,
+        "total": 1980227
+      },
+      {
+        "minute": 24,
+        "events": 15,
+        "total": 1953902
+      },
+      {
+        "minute": 25,
+        "events": 11,
+        "total": 1437292
+      },
+      {
+        "minute": 26,
+        "events": 10,
+        "total": 1317204
+      },
+      {
+        "minute": 27,
+        "events": 11,
+        "total": 1436558
+      },
+      {
+        "minute": 28,
+        "events": 12,
+        "total": 1605797
+      },
+      {
+        "minute": 29,
+        "events": 12,
+        "total": 1661552
+      },
+      {
+        "minute": 30,
+        "events": 15,
+        "total": 2138965
+      }
+    ],
+    "physical_rows": 668312
+  },
+  "evidencias_hashes": {
+    "tg-suite-final206.log": "8a7f8ac9932dcc7fdd6d263bfa440cd2abc6cf4a77e0212e7c1e2a400708b94f",
+    "tg-swiftlint-final206.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "tg-semgrep-final204.json": "64cc48be8bbdb6a341b38f4026f38b1e2127793cebaeaad226f5b1bb04488885",
+    "tg-semgrep-final205.json": "15878c31180053b1b55792aa6bde7c412f4af31cebe4df22600c03e51162ffbc",
+    "tg-gitleaks-final206-sources.log": "b4bda8550b97a93f097b640e9e3bc006ff65c8d5f5bd0b151d6981b6ea8dfd9d",
+    "tg-gitleaks-final206-tests.log": "ce93962471963da9e220f11dfd206c29a3fc8e265afe041e0a0cce9012223d20",
+    "tg-package-final206.log": "e70ba159eddd7e75c74eff1c82182a031191ff682b2f54b8b23d3a2d9db9a3a9",
+    "tg-crash-final205b.log": "e1b876471011651b374c7985ce875c0a5f04722b67e887c3199def9c7bd3dbac",
+    "tg-devin-clone-final205-proof.json": "ea24912b21a94fb7acfc00b1a69ff4f923f62d3ee8282202be139b735c4ef7d2",
+    "tg-minimax-clone-final205-proof.json": "3fd01e2cf5ee57943683a07939b20d8a2f1c869b238896f3e83a0de156be64c0",
+    "tg-personal-final206-proof.json": "d733eebdd7df453de037ca6f4a24d45f350784c6f25e8d073e1d56e409dce7b3",
+    "tg-semgrep-final206.json": "1012ce225792c7cb67cdf5564c3ff1ab6b2a89b46a2eed7b5a51a81eca605853"
+  }
+}

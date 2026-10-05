@@ -22,9 +22,7 @@ enum UsageCache {
                     ? PropertyListDecoder().decode(UsageSnapshot.self, from: data)
                     : JSONDecoder().decode(UsageSnapshot.self, from: data)
                 if (4...UsageSnapshot.currentVersion).contains(snapshot.version) {
-                    // Duas copias do cache (suporte e portatil): vale a MAIS NOVA,
-                    // nao a primeira que decodifica. Antes uma copia principal
-                    // velha vencia a portatil fresca e o app varria tudo de novo.
+                    // Fontes legadas explicitas: escolher a copia mais nova.
                     if eleito == nil || snapshot.savedAt > eleito!.savedAt { eleito = snapshot }
                     continue
                 }
@@ -162,9 +160,7 @@ enum UsageCache {
     }
 
     static func sizeOnDisk(paths: [URL]? = nil) -> Int64 {
-        // Uma copia so: o cache vive em dois arquivos identicos (suporte e
-        // portatil) e os `usage-cache.json` legados nunca mais sao escritos.
-        // Somar tudo inflava o indicador para cerca do dobro.
+        // Historico ativo soma SQLite e WAL; caminhos legados explicitos usam a maior copia.
         let selected =
             paths ?? [AppPaths.archiveFile, URL(fileURLWithPath: AppPaths.archiveFile.path + "-wal")]
         let sizes =

@@ -2,7 +2,19 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
-## Rodada local 0.162 - estado atual
+## Horarios e persistencia 0.163 - estado atual
+
+- App 0.163.0/build 206 macOS arm64 instalado em `/Applications/TokenGraph.app`, codigo `e8969b4`, assinatura deep/strict PASS e SHA-256 igual ao pacote. GUI/contagens/periodo completo e fechamento do About conferidos. Somente commits locais, sem push.
+- Devin usa horario proprio de `chat_message.metadata.created_at` e identidade session/message. O horario de materializacao do node agrupava indevidamente respostas; 39.747/40.924 linhas identificadas tinham desvio superior a um minuto. Conclusoes temporais da 0.162 ficam superadas: conferir node/vetor nao comprovava horario/unicidade da resposta.
+- Na conferencia final, 16.273 respostas Devin bateram por identidade/data/vetor com o produtor; 175 registros antigos/TOTAL 21.840.364 sem prova propria permanecem preservados com aviso. MiniMax: 119 chamadas unicas, 26 copias de snapshots aposentadas com prova exata de origem, mantendo snapshots exclusivos e contexto. Identidades historicas bloqueiam ambiguidades e nao fabricam prova de arquivo ausente.
+- SQLite schema 2/snapshot 17, primario e backup iguais/integrity_check=ok; nenhuma chave fisica antiga removida, cinco caches legados completos preservados com hashes, preferencias identicas ao baseline. Fluxo ativo grava SQLite; plist com destinos explicitos e compatibilidade/testes, nao duas copias binarias ativas.
+- Intervalo pessoal 12:21:10.828828 ate 12:31:10.828828: Devin: 127 eventos/TOTAL 16.575.800; MiniMax: 11 eventos/TOTAL 714.088 coincidem em fonte/SQLite/GUI. Rotulos compartilhados mostram segundos/fracao sem mudar filtros ou preferencias. Hover usa um intervalo resolvido. Regravar raw identico preserva nulls e bytes, inclusive via helper.
+- Suite 748 testes/60 suites PASS, SwiftLint global zero alertas, Semgrep por escopo, 58 regras/zero findings/zero erros, Gitleaks Sources/Tests zero findings. Quinze ensaios de interrupcao passaram: 11 SIGKILL efetivos e quatro gravacoes concluidas antes do sinal; nenhum kill pessoal. Aberturas e Quit normal conferidos. Memoria/hardware/plataformas nao certificados universalmente.
+- Tres familias externas tiveram resposta PASS:Claude Opus 5.5 low/Gemini 3.1 Pro low no pacote backend selecionado e Grok 4.6 off em pacote reduzido. Tentativas falhas preservadas sem contar aprovacao; rotulos posteriores do build 206 tiveram testes/revisao interna. CodeRabbit e skills utilizados; detalhes de escopo/limites em `docs/EVIDENCIAS_MODELOS_0.163.json`.
+- Relatorio atual:`docs/VALIDACAO_0.163.md`; provas agregadas:`docs/EVIDENCIAS_TEMPO_0.163.json`. Aliases Zcode preexistentes tambem foram reaplicados em fullsave, com vetores/correspondencias preservados e linhas mantidas; nao prometer contagens globais de outras ferramentas imutaveis.
+- Proxima atividade: obter prova propria dos registros incertos e acompanhar alteracoes de schema do produtor. As rodadas abaixo sao historicas.
+
+## Rodada local 0.162 - historico
 
 - App 0.162.0/build 202 macOS arm64 instalado em `/Applications/TokenGraph.app`, codigo `f6a0eef`, assinatura deep/strict e SHA-256 iguais ao pacote. GUI e About capturados; X/Fechar acionado e fechamento confirmado. Commits somente locais, sem push.
 - SQLite canonico schema 2/snapshot 15. Primario e backup pessoais integros/sincronizados na conferencia: 320.493 visiveis/TOTAL 118.755.519.071. Cinco caches antigos completos em BLOB, 155.053.995 bytes e hashes preservados. 38.129 promocoes Devin contabilizadas; zero registros anteriores sem correspondente. 1.522 representacoes incertas permanecem arquivadas fora da soma, com aviso.
