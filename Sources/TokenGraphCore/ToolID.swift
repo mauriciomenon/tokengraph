@@ -89,7 +89,13 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .omp:
             return [home.appendingPathComponent(".omp/agent/sessions")]
         case .agy:
-            return [home.appendingPathComponent(".agy")]
+            // Agy e o CLI do Antigravity. A pasta do CLI e a raiz: o
+            // `conversation_summaries.db` (visivel) indexa as conversas, e o
+            // `AntigravityCLILoader` le o transcript de cada uma direto pelo
+            // caminho — o transcript vive em `.system_generated` (pasta oculta,
+            // que a varredura pula). O caminho ~/.agy nao existe em instalacao
+            // nenhuma vista, entao a ferramenta ficava instalada e sem consumo.
+            return [home.appendingPathComponent(".gemini/antigravity-cli")]
         case .hermes:
             return [home.appendingPathComponent(".hermes/state.db")]
         case .grok:

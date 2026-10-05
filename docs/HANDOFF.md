@@ -2,6 +2,11 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.153
+
+- Agy (CLI do Antigravity) com consumo: raiz = `~/.gemini/antigravity-cli`; a varredura aceita SO o `conversation_summaries.db` (indice de conversas) e o `AntigravityCLILoader` le o transcript de cada conversa direto pelo caminho (`brain/<conversa>/.system_generated/logs/transcript.jsonl`) — o transcript esta em pasta OCULTA e `FileWalker` usa `skipsHiddenFiles`, entao a varredura nunca o alcancaria. Campos: `created_at`, `input_tokens`, `output_tokens`, `cache_read_tokens` (cache SEPARADO do input: `TokenExtractor` passou a aceitar `cache_read_tokens`/`cache_creation_tokens`). Testes em `AntigravityCLITests`.
+- Ferramenta em `disabledTools` (preferencias) nao aparece na sidebar mesmo com loader correto — conferir antes de acusar o loader.
+
 ## Rodada local 0.151
 
 - Automatico de LINHA deixa de usar o passo por DURACAO (um ponto por dia numa semana = 7 retas, desenho anguloso) e passa por `SampleInterval.automaticoParaLinha`: o passo MAIS FINO da escada que ainda cabe na largura (>= 12 pt por amostra — semana 6/6 h, 2 dias hora a hora, mes 12/12 h), NUNCA mais grosso que a regra por duracao (periodo longo nao piora). Nenhum valor inventado: mesmo dado real, passo menor, e a legenda "Cada ponto cobre X" acompanha. Vale para linha, acumulado, o PNG e o fallback direto.
@@ -260,6 +265,11 @@ o dado nao existe local, ou ja esta contado por outra ferramenta.
   `usage-ledger.json` (30 bytes, vazio). O app DSH Desktop guarda SALDO em USD
   (`dsh-home/.dshw-usage.json`: openingUnits/lastUnits/debitUnits, sem contagem de
   tokens) e sessoes em `.jsonl.zstd` (394 bytes cada). Nao ha token local.
+- **agy** (CLI do Antigravity, JA com loader desde a 0.153): consome
+  `~/.gemini/antigravity-cli/conversation_summaries.db` como indice e le
+  `brain/<conversa>/.system_generated/logs/transcript.jsonl` por caminho (pasta
+  oculta). Detalhe operacional: ferramenta desabilitada nas preferencias nao
+  entra na sidebar — conferir `disabledTools` antes de investigar o loader.
 
 ## Testes e build
 

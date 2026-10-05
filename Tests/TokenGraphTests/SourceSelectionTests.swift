@@ -3,6 +3,11 @@ import Testing
 @testable import TokenGraphCore
 
 struct SourceSelectionTests {
+    /// Layout real do CLI do Antigravity (agy): o consumo esta no transcript de
+    /// cada conversa (pasta OCULTA, fora da varredura); o que a varredura ve e o
+    /// `conversation_summaries.db` no topo da pasta do CLI.
+    static let agyIndice = "conversation_summaries.db"
+
     private func withSourceDirectory(_ body: (URL) throws -> Void) throws {
         let manager = FileManager.default
         let root = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -92,7 +97,13 @@ struct SourceSelectionTests {
         let usage = Data("""
         {"timestamp":"2026-09-01T12:00:00Z","input_tokens":10,"output_tokens":2,"total_tokens":12}
         """.utf8)
-        for directory in [source, healthy, blocked] {
+        // Agy: o que entra na varredura e o INDICE de conversas no topo da pasta
+        // do CLI (o transcript de cada conversa fica em pasta oculta e o loader
+        // le direto pelo caminho). O `session.jsonl` fica ao lado para os testes
+        // da varredura generica de jsonl.
+        try usage.write(to: source.appendingPathComponent(Self.agyIndice))
+        try usage.write(to: source.appendingPathComponent("session.jsonl"))
+        for directory in [healthy, blocked] {
             try usage.write(to: directory.appendingPathComponent("session.jsonl"))
         }
         try manager.setAttributes([.posixPermissions: 0], ofItemAtPath: blocked.path)
@@ -138,11 +149,15 @@ struct SourceSelectionTests {
                 }
             })
             let actualPaths = stamps.keys.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }
-            let expectedPaths = [source, healthy].map {
-                $0.appendingPathComponent("session.jsonl").resolvingSymlinksInPath().path
-            }
+            let expectedPaths = [
+                source.appendingPathComponent(Self.agyIndice).resolvingSymlinksInPath().path,
+                healthy.appendingPathComponent("session.jsonl").resolvingSymlinksInPath().path,
+            ]
             #expect(Set(actualPaths) == Set(expectedPaths))
-            for (tool, root) in [(ToolID.agy, source), (.omp, healthy)] {
+            // Leitura de evento pelo caminho JSONL generico: o agy tem loader
+            // dedicado (indice SQLite + transcripts), coberto em
+            // AntigravityCLITests; aqui o caminho generico e o do omp.
+            for (tool, root) in [(ToolID.omp, healthy)] {
                 let loaded = try ExtraJSONLLoader.loadWithCoverage(tool, roots: [root])
                 #expect(loaded.events.count == 1)
                 #expect(loaded.events.first?.tool == tool)
@@ -210,9 +225,9 @@ struct SourceSelectionTests {
             SourceCase(tool: .codex, directory: "archived_sessions", path: "s/a.jsonl", expected: true),
             SourceCase(tool: .zcode, directory: "agents", path: "a/metadata.jsonl", expected: true),
             SourceCase(tool: .zcode, directory: "agents", path: "a/db.sqlite", expected: false),
-            SourceCase(tool: .agy, directory: "agy", path: "session.jsonl", expected: true),
+            SourceCase(tool: .agy, directory: "agy", path: Self.agyIndice, expected: true),
             SourceCase(tool: .agy, directory: "agy", path: "settings.json", expected: false),
-            SourceCase(tool: .agy, directory: "agy", path: "plugins/a/session.jsonl", expected: false)
+            SourceCase(tool: .agy, directory: "agy", path: "conversa/.system_generated/logs/transcript.jsonl", expected: false)
         ]
         for testCase in cases {
             let source = root.appendingPathComponent(testCase.directory)

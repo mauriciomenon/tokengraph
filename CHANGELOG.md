@@ -3,6 +3,18 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.153.0] - 2026-10-04
+
+### Corrigido
+
+- **Agy (CLI do Antigravity) nao tinha consumo nenhum**: a raiz apontava para `~/.agy`, que nao existe em instalacao nenhuma. O CLI guarda o consumo por passo em `~/.gemini/antigravity-cli/brain/<conversa>/.system_generated/logs/transcript.jsonl`, e o transcript vive em pasta OCULTA — a varredura pula pasta oculta (`skipsHiddenFiles`), entao nem a varredura generica alcancaria. Solucao: o `conversation_summaries.db` (visivel, no topo da pasta do CLI) entra como unico arquivo da varredura e o `AntigravityCLILoader` le o transcript de cada conversa DIRETO pelo caminho.
+- `cache_read_tokens` e `cache_creation_tokens` entraram na lista de cache do `TokenExtractor`: o agy informa cache separado do input (como Claude e Pi) e, sem isso, o uso saia varias vezes menor (no dado real, 2.550 de input contra 44.802 de cache lido no mesmo passo).
+- Testes: `AntigravityCLITests` (cache no IN, passo sem cache, linha sem data nao conta, indice aceito e transcript recusado pela varredura, caminho do transcript pelo indice) e fixtures de `SourceSelectionTests`/`PersistenceTests` alinhadas ao layout real. 488 testes.
+
+### Nota
+
+- Ferramenta desabilitada nas preferencias (`disabledTools`) nao aparece na sidebar mesmo com loader correto: agy estava desabilitado, alem da raiz errada.
+
 ## [0.152.0] - 2026-10-04
 
 ### Alterado

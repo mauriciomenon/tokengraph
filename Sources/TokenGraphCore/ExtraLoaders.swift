@@ -293,11 +293,14 @@ enum TokenExtractor {
         else { return nil }
         var input = JSONValue.firstInt(usage, keys: inputKeys) ?? 0
         var output = JSONValue.firstInt(usage, keys: outputKeys) ?? 0
-        let cacheRead = JSONValue.firstInt(usage, keys: ["cache_read_input_tokens", "cacheRead"])
-        let cacheWrite = JSONValue.firstInt(usage, keys: ["cache_creation_input_tokens", "cacheWrite"])
+        let cacheRead = JSONValue.firstInt(
+            usage, keys: ["cache_read_input_tokens", "cacheRead", "cache_read_tokens"])
+        let cacheWrite = JSONValue.firstInt(
+            usage, keys: ["cache_creation_input_tokens", "cacheWrite", "cache_creation_tokens"])
         let cache: Int
         if cacheRead != nil || cacheWrite != nil {
-            // OMP/Pi e Claude informam cache separado do input sem cache.
+            // OMP/Pi, Claude e o CLI do Antigravity (agy) informam cache separado
+            // do input sem cache.
             let cached = (cacheRead ?? 0).addingReportingOverflow(cacheWrite ?? 0)
             let combined = input.addingReportingOverflow(cached.partialValue)
             guard !cached.overflow, !combined.overflow else { return nil }

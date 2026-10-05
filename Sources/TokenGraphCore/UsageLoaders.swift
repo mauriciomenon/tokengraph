@@ -89,7 +89,11 @@ enum UsageLoaders {
                 let loaded = try databaseBackedEvents(tool)
                 events = loaded.0
                 detail = loaded.1
-            case .omp, .agy, .codewhale, .antigravity, .dsh, .codeamp, .freeamp, .vscode,
+            case .agy:
+                let loaded = try AntigravityCLILoader.load()
+                events = loaded.events
+                detail = loaded.detail
+            case .omp, .codewhale, .antigravity, .dsh, .codeamp, .freeamp, .vscode,
                 .cursorAgent, .qcoder, .minicode, .kimi, .ccswitch, .openclaude, .cline, .continueAgent,
                 .factory, .kiro, .openclaw, .roo, .copilot, .aider, .kilocode,
                 .minimax, .augment, .codeium, .ccMirror, .windsurf, .amp:

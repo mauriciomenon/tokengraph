@@ -169,6 +169,11 @@ extension PersistenceTests {
             ] {
                 try Data("test".utf8).write(to: root.appendingPathComponent(name))
             }
+            // Agy: a varredura ve o INDICE de conversas do CLI do Antigravity (o
+            // transcript de cada conversa fica em pasta oculta, lido direto pelo
+            // caminho pelo loader dedicado).
+            let agy = root.appendingPathComponent("conversation_summaries.db")
+            try Data("test".utf8).write(to: agy)
             let codex = try UsageCache.currentStamps { $0 == .codex ? [root] : [] }
             #expect(
                 Set(codex.keys.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }) == [
@@ -188,7 +193,7 @@ extension PersistenceTests {
             let extra = try UsageCache.currentStamps { $0 == .agy ? [root] : [] }
             #expect(
                 Set(extra.keys.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }) == [
-                    root.appendingPathComponent("session.jsonl").path
+                    root.appendingPathComponent("conversation_summaries.db").path
                 ])
         }
     }

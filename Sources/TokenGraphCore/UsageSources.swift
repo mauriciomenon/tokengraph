@@ -64,6 +64,7 @@ enum UsageSources {
         switch tool {
         case .claude, .codex, .piCLI, .qwen, .grok: ["jsonl"]
         case .gemini: ["json"]
+        case .agy: ["db"]
         case .zcode: ["jsonl", "sqlite"]
         case .opencodex: ["jsonl"]
         case .hermes: ["db"]
@@ -95,6 +96,11 @@ enum UsageSources {
         case .opencode:
             return (ext == "db" && relative.count == 1 && file.lastPathComponent.hasPrefix("opencode"))
                 || (ext == "json" && relative.starts(with: ["storage", "message"]))
+        case .agy:
+            // O CLI do Antigravity le so o indice de conversas no topo da pasta
+            // do CLI; os transcripts (fonte real do consumo) ficam em pasta
+            // OCULTA e sao lidos direto pelo caminho, sem varredura.
+            return relative.count == 1 && file.lastPathComponent == "conversation_summaries.db"
         case .hermes:
             return file.lastPathComponent == "state.db" && relative.isEmpty
         case .zcode:
