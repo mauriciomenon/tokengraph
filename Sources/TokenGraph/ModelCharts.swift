@@ -91,11 +91,12 @@ struct ModelLineChart: View {
 
     var body: some View {
         let tools = store.plottedTools(in: panel, range: range)
+        let interval = intervaloEfetivo ?? panel.bucketInterval
+            ?? SampleInterval.automaticoParaLinha(range: range, largura: 1_500)
         let points = store.denseModelBuckets(
             range: range, tools: tools, limit: VisibleLimits.modelSeries(store.settings),
             pinned: panel.pinnedModels,
-            interval: intervaloEfetivo ?? panel.bucketInterval
-                ?? SampleInterval.automaticoParaLinha(range: range, largura: 1_500)
+            interval: interval
         )
         if points.isEmpty {
             Text("Nenhum modelo com tokens neste período.")
@@ -186,12 +187,14 @@ struct ModelLineChart: View {
             }
             .modifier(
                 TimeHoverOverlay(hoverDate: $hoverDate, dates: Array(Set(dense.map(\.date))).sorted()) { date in
-                    modelDayCard(date: date, points: dense, hexByModel: hexByModel)
+                    modelDayCard(date: date, points: dense, hexByModel: hexByModel, interval: interval)
                 })
         }
     }
 
-    private func modelDayCard(date: Date, points: [ModelPoint], hexByModel: [String: UInt32]) -> some View {
+    private func modelDayCard(
+        date: Date, points: [ModelPoint], hexByModel: [String: UInt32], interval: SampleInterval
+    ) -> some View {
         let rows =
             points
             .filter { $0.date == date && $0.tokens > 0 }
@@ -201,8 +204,7 @@ struct ModelLineChart: View {
         let dayTotal = rows.reduce(0) { $0 + $1.tokens }
         return VStack(alignment: .leading, spacing: 3) {
             Text(
-                Aggregation.hoverLabel(
-                    date, range: range, interval: panel.bucketInterval ?? SampleInterval.automatic(for: range))
+                Aggregation.hoverLabel(date, range: range, interval: interval)
             )
             .font(.system(size: 11, weight: .semibold))
             ForEach(rows) { point in

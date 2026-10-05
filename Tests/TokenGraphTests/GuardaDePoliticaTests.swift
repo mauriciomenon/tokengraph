@@ -234,9 +234,22 @@ struct GuardaDePoliticaTests {
             painel.contains("SampleInterval.automaticoParaLinha("),
             "painel sem a escada fina de linha na decisao unica de intervalo")
         let modelos = Self.sourceText("Sources/TokenGraph/ModelCharts.swift")
+        let linha = modelos.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let resolucao = "let interval = intervaloEfetivo ?? panel.bucketInterval "
+            + "?? SampleInterval.automaticoParaLinha(range: range, largura: 1_500)"
         #expect(
-            modelos.contains("interval: intervaloEfetivo ?? panel.bucketInterval"),
-            "linhas por modelo ignoram o intervalo efetivo do painel")
+            linha.components(separatedBy: resolucao).count == 2,
+            "linhas por modelo devem resolver uma vez o intervalo efetivo do painel com fallback fino")
+        #expect(
+            linha.contains("pinned: panel.pinnedModels, interval: interval )"),
+            "agregacao por modelo ignora o intervalo resolvido")
+        #expect(
+            linha.contains("modelDayCard(date: date, points: dense, hexByModel: hexByModel, interval: interval)"),
+            "hover por modelo nao recebe o mesmo intervalo da agregacao")
+        #expect(
+            linha.contains("hexByModel: [String: UInt32], interval: SampleInterval ) -> some View")
+                && linha.contains("Aggregation.hoverLabel(date, range: range, interval: interval)"),
+            "rotulo temporal do hover por modelo deve usar o intervalo recebido")
         let tempos = Self.sourceText("Sources/TokenGraph/TimeCharts.swift")
         #expect(
             tempos.contains("SampleInterval.automaticoParaLinha("),

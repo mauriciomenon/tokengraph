@@ -114,6 +114,8 @@ struct SurfaceLoaderTests {
         #expect(events.map(\.model) == ["pai", "filho"])
         #expect(events.first?.date == JSONValue.date(stamp))
         #expect(events.last?.date == JSONValue.date("2026-09-02T12:00:00Z"))
+        #expect(events.first?.metadata?.timePrecision == "container")
+        #expect(events.last?.metadata?.timePrecision == "event")
     }
 
     @Test func genericMantemOMPReadWriteEHerdaModeloDaMensagem() throws {

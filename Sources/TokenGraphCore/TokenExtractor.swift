@@ -65,7 +65,8 @@ enum TokenExtractor {
         let cache = counts.cache
         let total = counts.total
         guard total > 0 else { return nil }
-        guard let date = date(from: object) ?? JSONValue.date(fallbackDate) else {
+        let ownDate = date(from: object)
+        guard let date = ownDate ?? JSONValue.date(fallbackDate) else {
             onUndated?()
             throw LoaderError.message("Consumo de tokens sem data valida.")
         }
@@ -104,8 +105,7 @@ enum TokenExtractor {
                 object, keys: ["response_id", "requestId", "request_id", "id", "uuid"]),
             metadata: try UsageMetadataCapture.capture(
                 usage: nestedUsage ?? usage.filter { rawTokenKeys.contains($0.key) || totalKeys.contains($0.key) },
-                record: object,
-                model: model, origin: origin)
+                record: object, model: model, origin: origin, precision: ownDate == nil ? "container" : "event")
         )
     }
 
