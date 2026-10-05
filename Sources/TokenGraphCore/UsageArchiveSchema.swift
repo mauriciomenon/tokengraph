@@ -30,6 +30,12 @@ extension UsageArchive {
             """
             CREATE INDEX IF NOT EXISTS usage_legacy_fingerprint
               ON usage_events(tool,fingerprint) WHERE source_event_id IS NULL;
+            CREATE INDEX IF NOT EXISTS usage_anonymous_order
+              ON usage_events(tool,fingerprint,active_order,event_key)
+              WHERE source_event_id IS NULL AND superseded_by IS NULL;
+            CREATE INDEX IF NOT EXISTS usage_live_legacy_fingerprint
+              ON usage_events(tool,fingerprint,active_order,event_key)
+              WHERE source_event_id IS NULL AND legacy_import IS NOT NULL AND superseded_by IS NULL;
             CREATE TABLE IF NOT EXISTS usage_legacy_imports(path TEXT PRIMARY KEY,stamp TEXT NOT NULL,warning \
             TEXT,snapshot BLOB);
             CREATE TABLE IF NOT EXISTS usage_legacy_failures(path TEXT PRIMARY KEY,detail TEXT NOT NULL);

@@ -20,6 +20,7 @@ final class UsageArchiveWriter {
     var retireAnonymousLegacy: OpaquePointer?
     var supersede: OpaquePointer!
     var occurrences: [String: Int] = [:]
+    var anonymousPlan: [Int: EventIdentity] = [:]
     var normalizedModels: [String: String] = [:]
     var identities: [String: String] = [:]
     var replacements: [Replacement] = []

@@ -2,11 +2,13 @@ import Foundation
 
 extension UsageArchiveWriter {
     static let nativeCandidateSQL = """
-        SELECT \(UsageArchive.eventColumns),event_key FROM usage_events
+        SELECT \(UsageArchive.eventColumns),event_key,active_order FROM usage_events
         WHERE tool=? AND fingerprint=? AND source_event_id IS NULL
-          AND legacy_import IS NULL AND superseded_by IS NULL
+          AND superseded_by IS NULL AND (? OR legacy_import IS NULL)
+          AND NOT EXISTS(SELECT 1 FROM current_keys WHERE current_keys.event_key=usage_events.event_key)
           AND NOT EXISTS(SELECT 1 FROM usage_events AS identified
             WHERE identified.event_key=?)
+          AND (active_order,event_key)>(?,?)
           AND NOT EXISTS(SELECT 1 FROM json_each(usage_events.metadata_json) AS previous
             WHERE previous.key IN ('sourcePath','sessionID','threadID','turnID','requestID')
               AND previous.type!='null' AND json_extract(?,'$.' || previous.key) IS NOT NULL

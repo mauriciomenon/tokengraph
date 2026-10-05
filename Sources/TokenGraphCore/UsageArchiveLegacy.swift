@@ -3,9 +3,11 @@ import SQLite3
 
 extension UsageArchive {
     static let anonymousLegacyCandidateSQL = """
-        SELECT event_key,json_extract(metadata_json,'$.sourcePath'),legacy_scope FROM usage_events AS old
+        SELECT event_key,json_extract(metadata_json,'$.sourcePath'),legacy_scope
+        FROM usage_events AS old INDEXED BY usage_live_legacy_fingerprint
         WHERE old.fingerprint=? AND old.tool=? AND old.source_event_id IS NULL
           AND old.legacy_import IS NOT NULL AND old.superseded_by IS NULL
+          AND NOT EXISTS(SELECT 1 FROM current_keys WHERE current_keys.event_key=old.event_key)
           AND (? IS NULL OR json_extract(old.metadata_json,'$.sourcePath') IS NULL
             OR json_extract(old.metadata_json,'$.sourcePath') IS ?
             OR (? IS NOT NULL AND old.legacy_scope IS ?))

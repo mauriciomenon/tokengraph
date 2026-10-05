@@ -1,0 +1,85 @@
+import Foundation
+import SQLite3
+
+extension UsageArchiveWriter {
+    private struct AnonymousScope: Hashable {
+        let tool: ToolID
+        let fingerprint: String
+        let sourcePath: String?
+        let sessionID: String?
+        let threadID: String?
+        let turnID: String?
+        let requestID: String?
+
+        init(event: TokenEvent, fingerprint: String) {
+            tool = event.tool
+            self.fingerprint = fingerprint
+            sourcePath = event.metadata?.sourcePath
+            sessionID = event.metadata?.sessionID
+            threadID = event.metadata?.threadID
+            turnID = event.metadata?.turnID
+            requestID = event.metadata?.requestID
+        }
+    }
+
+    struct AnonymousPosition {
+        let order: Int64
+        let key: String
+    }
+
+    struct AnonymousCandidate {
+        let identity: EventIdentity
+        let event: TokenEvent
+        let position: AnonymousPosition
+    }
+
+    func planAnonymousEvents() throws {
+        guard latest, legacyImport == nil, let current else { return }
+        var positions: [AnonymousScope: AnonymousPosition] = [:]
+        for (order, event) in snapshot.events.enumerated() where event.sourceEventID == nil {
+            try Task.checkCancellation()
+            guard ContinuousClock.now < deadline else {
+                throw UsageArchive.Failure.sqlite("Tempo limite ao planejar historico anonimo")
+            }
+            try validate(event)
+            let fingerprint = try UsageIdentity.fingerprint(event)
+            let scope = AnonymousScope(event: event, fingerprint: fingerprint)
+            let candidate = try anonymousCandidate(
+                event, fingerprint: fingerprint, includeLegacy: true, lowerBound: positions[scope])
+            if let candidate { positions[scope] = candidate.position }
+            let identity = candidate?.identity ?? EventIdentity(
+                key: "\(event.tool.rawValue):hash:\(fingerprint):\(UUID().uuidString)", fingerprint: fingerprint)
+            anonymousPlan[order] = identity
+            UsageArchive.reset(current)
+            UsageArchive.bindText(current, 1, identity.key)
+            sqlite3_bind_int(current, 2, event.metadata?.reconciledResidual == true ? 1 : 0)
+            try UsageArchive.stepDone(database, current)
+        }
+    }
+
+    func anonymousCandidate(
+        _ event: TokenEvent, fingerprint: String, identifiedKey: String? = nil, includeLegacy: Bool = false,
+        lowerBound: AnonymousPosition? = nil
+    ) throws -> AnonymousCandidate? {
+        guard let nativeCandidate else { return nil }
+        UsageArchive.reset(nativeCandidate)
+        defer { UsageArchive.reset(nativeCandidate) }
+        UsageArchive.bindText(nativeCandidate, 1, event.tool.rawValue)
+        UsageArchive.bindText(nativeCandidate, 2, fingerprint)
+        sqlite3_bind_int(nativeCandidate, 3, includeLegacy ? 1 : 0)
+        UsageArchive.bindText(nativeCandidate, 4, identifiedKey)
+        sqlite3_bind_int64(nativeCandidate, 5, lowerBound?.order ?? Int64.min)
+        UsageArchive.bindText(nativeCandidate, 6, lowerBound?.key ?? "")
+        let metadata = try event.metadata.map { try UsageArchive.jsonString($0, encoder: encoder) }
+        UsageArchive.bindText(nativeCandidate, 7, metadata)
+        UsageArchive.bindText(nativeCandidate, 8, metadata)
+        let result = sqlite3_step(nativeCandidate)
+        if result == SQLITE_DONE { return nil }
+        guard result == SQLITE_ROW else { throw UsageArchive.databaseError(database) }
+        guard let key = UsageArchive.text(nativeCandidate, 12) else { throw UsageArchive.Failure.invalidEvent }
+        let previous = try UsageArchive.readEvent(nativeCandidate, decoder: decoder)
+        let position = AnonymousPosition(order: sqlite3_column_int64(nativeCandidate, 13), key: key)
+        return AnonymousCandidate(
+            identity: EventIdentity(key: key, fingerprint: fingerprint), event: previous, position: position)
+    }
+}

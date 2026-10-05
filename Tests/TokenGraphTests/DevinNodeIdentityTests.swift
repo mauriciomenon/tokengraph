@@ -220,6 +220,119 @@ struct DevinNodeIdentityTests {
         }
     }
 
+}
+
+extension DevinNodeIdentityTests {
+    @Test(arguments: [false, true])
+    func remocaoOuReordenacaoDeIDNaoDuplicaAnonimo(removeID: Bool) throws {
+        try fixture { source, archive, _ in
+            let identified = try #require(DevinLoader.load(database: source).events.first)
+            var anonymous = identified
+            anonymous.sourceEventID = nil
+            anonymous.metadata?.cost = "1.23"
+            anonymous.metadata?.durationMilliseconds = 777
+            try UsageArchive.save(UsageSnapshot(savedAt: Date(timeIntervalSince1970: 1),
+                                               stamps: [:], events: [identified, anonymous]), at: archive)
+            let current = removeID ? [anonymous] : [anonymous, identified]
+            for stage in 2...4 {
+                try UsageArchive.save(UsageSnapshot(savedAt: Date(timeIntervalSince1970: Double(stage)),
+                                                   stamps: [:], events: current), at: archive)
+                let visible = try UsageArchive.events(at: archive)
+                #expect(visible.count == 2 && visible.reduce(0) { $0 + $1.total } == 34)
+                #expect(visible.contains(identified) && visible.contains(anonymous))
+                #expect(visible.filter { $0.sourceEventID == nil }.count == 1)
+                #expect(try SQLite.query(archive, sql: "SELECT event_key FROM usage_events").count == 2)
+                #expect(try UsageArchive.load(at: archive)?.events.count == current.count)
+            }
+        }
+    }
+
+    @Test func chaveAnonimaOrdinalAntigaEReutilizadaSemInserirOutraLinha() throws {
+        try fixture { source, archive, _ in
+            var anonymous = try #require(DevinLoader.load(database: source).events.first)
+            anonymous.sourceEventID = nil
+            anonymous.metadata?.cost = "1.23"
+            anonymous.metadata?.durationMilliseconds = 777
+            let fingerprint = try UsageIdentity.fingerprint(anonymous)
+            let oldKey = "devin:hash:\(fingerprint):1"
+            try UsageArchive.save(UsageSnapshot(savedAt: Date(timeIntervalSince1970: 1),
+                                               stamps: [:], events: [anonymous]), at: archive)
+            try UsageArchive.withDatabase(archive, writing: true) { database, _ in
+                try UsageArchive.execute(database, """
+                    UPDATE usage_events SET event_key='\(oldKey)' WHERE source_event_id IS NULL
+                    """)
+            }
+            for stage in 2...4 {
+                try UsageArchive.save(UsageSnapshot(savedAt: Date(timeIntervalSince1970: Double(stage)),
+                                                   stamps: [:], events: [anonymous]), at: archive)
+                #expect(try UsageArchive.events(at: archive) == [anonymous])
+                let physical = try SQLite.query(archive, sql: "SELECT event_key FROM usage_events")
+                #expect(physical.count == 1 && physical.first?["event_key"] == oldKey)
+                #expect(try SQLite.query(archive, sql: "PRAGMA integrity_check").first?["integrity_check"] == "ok")
+            }
+        }
+    }
+
+    @Test func anonimosDeSessoesDistintasPreservamChavesAoInverterOrdem() throws {
+        try fixture { source, archive, _ in
+            var events = try DevinLoader.load(database: source).events
+            for index in events.indices {
+                events[index].sourceEventID = nil
+                events[index].metadata?.sessionID = index == 0 ? "a" : "b"
+                events[index].metadata?.cost = index == 0 ? "1.11" : "2.22"
+            }
+            #expect(try UsageIdentity.fingerprint(events[0]) == UsageIdentity.fingerprint(events[1]))
+            try UsageArchive.save(UsageSnapshot(savedAt: Date(timeIntervalSince1970: 1),
+                                               stamps: [:], events: events), at: archive)
+            let oldRows = try SQLite.query(archive,
+                sql: "SELECT event_key,metadata_json FROM usage_events ORDER BY event_key")
+            for stage in 2...4 {
+                try UsageArchive.save(UsageSnapshot(savedAt: Date(timeIntervalSince1970: Double(stage)),
+                                                   stamps: [:], events: Array(events.reversed())), at: archive)
+                let visible = try UsageArchive.events(at: archive)
+                #expect(visible.count == 2 && visible.reduce(0) { $0 + $1.total } == 34)
+                #expect(events.allSatisfy { visible.contains($0) })
+                #expect(try SQLite.query(archive,
+                    sql: "SELECT event_key,metadata_json FROM usage_events ORDER BY event_key") == oldRows)
+            }
+        }
+    }
+
+    @Test(arguments: [false, true], [false, true])
+    func anonimoExplicitamenteAtualNaoPodeSerConsumidoPorIDComMesmoVetor(
+        identifiedFirst: Bool, seeded: Bool
+    ) throws {
+        try fixture { source, archive, _ in
+            let identified = try #require(DevinLoader.load(database: source).events.first)
+            var anonymous = identified
+            anonymous.sourceEventID = nil
+            anonymous.metadata?.cost = "1.23"
+            anonymous.metadata?.durationMilliseconds = 777
+            let raw = try #require(anonymous.metadata?.rawUsageJSON)
+            var usage = try #require(JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any])
+            usage["historical_extra"] = "preservado"
+            anonymous.metadata?.rawUsageJSON = try #require(String(
+                data: JSONSerialization.data(withJSONObject: usage, options: [.sortedKeys]), encoding: .utf8))
+            #expect(try UsageIdentity.fingerprint(identified) == UsageIdentity.fingerprint(anonymous))
+            if seeded {
+                try UsageArchive.save(UsageSnapshot(savedAt: Date(timeIntervalSince1970: 1),
+                                                   stamps: [:], events: [anonymous]), at: archive)
+            }
+            let current = identifiedFirst ? [identified, anonymous] : [anonymous, identified]
+            for stage in 2...4 {
+                try UsageArchive.save(UsageSnapshot(savedAt: Date(timeIntervalSince1970: Double(stage)),
+                                                   stamps: [:], events: current), at: archive)
+                let visible = try UsageArchive.events(at: archive)
+                #expect(visible.count == 2 && visible.reduce(0) { $0 + $1.total } == 34)
+                #expect(visible.contains(identified) && visible.contains(anonymous))
+                #expect(visible.filter { $0.sourceEventID == nil }.count == 1)
+                #expect(visible.compactMap(\.sourceEventID) == ["s:1"])
+                #expect(try SQLite.query(archive, sql: "SELECT event_key FROM usage_events").count == 2)
+                #expect(try SQLite.query(archive, sql: "PRAGMA integrity_check").first?["integrity_check"] == "ok")
+            }
+        }
+    }
+
     private func fixture(_ body: (URL, URL, OpaquePointer) throws -> Void) throws {
         try LegacyCacheFailureTests().fixture { root, archive, _ in
             let source = root.appendingPathComponent("sessions.db")

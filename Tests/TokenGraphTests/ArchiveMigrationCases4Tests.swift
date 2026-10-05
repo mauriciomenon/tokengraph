@@ -42,6 +42,7 @@ extension ArchiveMigrationTests {
                 archive,
                 """
                 DROP INDEX usage_legacy_scope;
+                DROP INDEX usage_live_legacy_fingerprint;
                 ALTER TABLE usage_events DROP COLUMN legacy_import;
                 ALTER TABLE usage_events DROP COLUMN legacy_scope;
                 ALTER TABLE import_state DROP COLUMN legacy_source;

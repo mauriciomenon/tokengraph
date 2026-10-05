@@ -7,6 +7,7 @@ extension UsageArchiveWriter {
         let fingerprint: String
     }
     func appendEvents() throws {
+        try planAnonymousEvents()
         for (order, event) in snapshot.events.enumerated() {
             try Task.checkCancellation()
             guard ContinuousClock.now < deadline else {
@@ -15,7 +16,8 @@ extension UsageArchiveWriter {
             try validate(event)
             let normalized = normalizedModels[event.model] ?? Aggregation.normalizedModel(event.model)
             normalizedModels[event.model] = normalized
-            let fingerprint = try UsageIdentity.fingerprint(event, normalizedModel: normalized)
+            let planned = anonymousPlan.removeValue(forKey: order)
+            let fingerprint = try planned?.fingerprint ?? UsageIdentity.fingerprint(event, normalizedModel: normalized)
             let identifiedKey = event.sourceEventID.map { "\(event.tool.rawValue):id:\($0)" }
             if let key = identifiedKey, let earlier = identities[key] {
                 guard earlier == fingerprint else {
@@ -38,7 +40,7 @@ extension UsageArchiveWriter {
             let ordinal = occurrences[fingerprint, default: 0]
             occurrences[fingerprint] = ordinal + 1
             let anonymousKey = "\(event.tool.rawValue):hash:\(fingerprint):\(ordinal)"
-            let key = identifiedKey ?? anonymousKey
+            let key = planned?.key ?? identifiedKey ?? anonymousKey
             let promoted: TokenEvent?
             if identifiedKey != nil {
                 identities[key] = fingerprint
@@ -70,28 +72,15 @@ extension UsageArchiveWriter {
                 database, candidate: coverLegacy, retire: retireAnonymousLegacy,
                 event: event, identity: identity)
         }
-        guard latest, let nativeCandidate else { return nil }
-        UsageArchive.reset(nativeCandidate)
-        defer { UsageArchive.reset(nativeCandidate) }
-        UsageArchive.bindText(nativeCandidate, 1, event.tool.rawValue)
-        UsageArchive.bindText(nativeCandidate, 2, identity.fingerprint)
-        UsageArchive.bindText(nativeCandidate, 3, identity.key)
-        let metadata = try event.metadata.map { try UsageArchive.jsonString($0, encoder: encoder) }
-        UsageArchive.bindText(nativeCandidate, 4, metadata)
-        UsageArchive.bindText(nativeCandidate, 5, metadata)
-        let result = sqlite3_step(nativeCandidate)
-        if result == SQLITE_DONE { return nil }
-        guard result == SQLITE_ROW else { throw UsageArchive.databaseError(database) }
-        guard let anonymousKey = UsageArchive.text(nativeCandidate, 12) else {
-            throw UsageArchive.Failure.invalidEvent
-        }
-        let previous = try UsageArchive.readEvent(nativeCandidate, decoder: decoder)
-        UsageArchive.reset(nativeCandidate)
+        guard latest,
+              let candidate = try anonymousCandidate(
+                event, fingerprint: identity.fingerprint, identifiedKey: identity.key)
+        else { return nil }
         UsageArchive.reset(promote)
         UsageArchive.bindText(promote, 1, identity.key)
-        UsageArchive.bindText(promote, 2, anonymousKey)
+        UsageArchive.bindText(promote, 2, candidate.identity.key)
         try UsageArchive.stepDone(database, promote)
-        return previous
+        return candidate.event
     }
 
     func insertEvent(_ event: TokenEvent, identity: EventIdentity, order: Int) throws {
