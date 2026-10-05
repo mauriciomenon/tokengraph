@@ -140,7 +140,7 @@ struct DevinLoaderTests {
         }
     }
 
-    private func fixture(_ body: (URL) throws -> Void) throws {
+    func fixture(_ body: (URL) throws -> Void) throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(
             "tokengraph-devin-tests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -152,7 +152,7 @@ struct DevinLoaderTests {
         try body(root)
     }
 
-    private func database(_ path: URL, sql: String) throws {
+    func database(_ path: URL, sql: String) throws {
         var connection: OpaquePointer?
         let result = sqlite3_open(path.path, &connection)
         defer { sqlite3_close(connection) }

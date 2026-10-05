@@ -63,6 +63,11 @@ extension UsageArchiveWriter {
 
     func replaceLegacyFingerprints() throws {
         if !legacyReplacements.isEmpty {
+            let devinTarget = try UsageArchive.prepare(database,
+                "SELECT source_event_id,json_extract(metadata_json,'$.sessionID') FROM usage_events WHERE event_key=?")
+            defer { sqlite3_finalize(devinTarget) }
+            let devinCopies = try UsageArchive.prepare(database, Self.devinCopiesSQL)
+            defer { sqlite3_finalize(devinCopies) }
             let legacy = try UsageArchive.prepare(
                 database,
                 """
@@ -81,6 +86,7 @@ extension UsageArchiveWriter {
             defer { sqlite3_finalize(legacy) }
             for replacement in legacyReplacements {
                 try Task.checkCancellation()
+                if try retireDevinCopies(replacement, target: devinTarget, copies: devinCopies) { continue }
                 UsageArchive.reset(legacy)
                 UsageArchive.bindText(legacy, 1, replacement.key)
                 UsageArchive.bindText(legacy, 2, replacement.tool)

@@ -33,6 +33,10 @@ extension UsageArchive {
             CREATE INDEX IF NOT EXISTS usage_anonymous_order
               ON usage_events(tool,fingerprint,active_order,event_key)
               WHERE source_event_id IS NULL AND superseded_by IS NULL;
+            CREATE INDEX IF NOT EXISTS usage_devin_scope
+              ON usage_events(tool,fingerprint,json_extract(metadata_json,'$.sourcePath'),
+                json_extract(metadata_json,'$.sessionID'),json_extract(metadata_json,'$.requestID'))
+              WHERE source_event_id IS NULL AND superseded_by IS NULL;
             CREATE INDEX IF NOT EXISTS usage_live_legacy_fingerprint
               ON usage_events(tool,fingerprint,active_order,event_key)
               WHERE source_event_id IS NULL AND legacy_import IS NOT NULL AND superseded_by IS NULL;

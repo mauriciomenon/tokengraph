@@ -67,6 +67,8 @@ extension UsageArchiveWriter {
     }
 
     func promoteIdentity(_ event: TokenEvent, identity: EventIdentity) throws -> TokenEvent? {
+        // Mensagens Devin possuem prova propria; fingerprints nao provam que um node anonimo era outra chamada.
+        if event.tool == .devin, DevinLoader.isCanonicalMessage(event) { return nil }
         if let coverLegacy, let retireAnonymousLegacy {
             try UsageArchive.coverAnonymousLegacy(
                 database, candidate: coverLegacy, retire: retireAnonymousLegacy,
@@ -141,7 +143,7 @@ extension UsageArchiveWriter {
         }
         if latest {
             for oldFingerprint in event.metadata?.supersededLegacyFingerprints ?? []
-            where oldFingerprint != fingerprint {
+            where oldFingerprint != fingerprint || (event.tool == .devin && DevinLoader.isCanonicalMessage(event)) {
                 legacyReplacements.append(
                     LegacyReplacement(
                         key: key, tool: event.tool.rawValue, path: event.metadata?.sourcePath,

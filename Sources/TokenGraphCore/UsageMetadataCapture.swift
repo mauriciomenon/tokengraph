@@ -132,7 +132,7 @@ enum UsageMetadataCapture {
             "requestedEffort", "effectiveEffort", "reasoningEffort", "effort", "requestedModel", "requested_model",
             "model_requested", "resolvedModel", "servedModel", "wireModel", "durationMs", "firstOutputMs", "status",
             "usageStatus", "request_multiplier", "requestedServiceTier", "responseServiceTier", "assistant_message_id",
-            "assistantMessageId"
+            "assistantMessageId", "message_id", "created_at", "response_created_at", "started_generation_at"
         ]
         let context = record.filter { contextKeys.contains($0.key) }
         if !context.isEmpty { captured["recordMetadata"] = context }

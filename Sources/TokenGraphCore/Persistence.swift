@@ -28,7 +28,8 @@ struct UsageSnapshot: Codable, Sendable {
     /// 12: chamadas Copilot, sessoes DSH comprimidas e respostas Codex modernas.
     /// 14: releitura unica para reconciliar aliases historicos de mensagens Zcode.
     /// 15: identidades de mensagens Devin pelo node_id do schema atual.
-    static let currentVersion = 15
+    /// 16: respostas Devin por message_id e horario proprio, sem copias de nodes; precisao herdada explicita.
+    static let currentVersion = 16
     var version: Int = UsageSnapshot.currentVersion
     var savedAt: Date
     var stamps: [String: FileStamp]

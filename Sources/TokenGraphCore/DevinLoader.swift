@@ -28,6 +28,10 @@ enum DevinLoader {
                 snapshot,
                 sql: """
                     SELECT \(identityColumn) AS source_id, m.session_id AS session_id, m.created_at AS created_at,
+                    json_extract(m.chat_message, '$.message_id') AS message_id,
+                    json_extract(m.chat_message, '$.metadata.created_at') AS response_created_at,
+                    json_type(m.chat_message, '$.metadata.created_at') AS response_date_type,
+                    json_extract(m.chat_message, '$.metadata.started_generation_at') AS started_generation_at,
                     json_extract(m.chat_message, '$.metadata.metrics') AS raw_usage,
                     json_extract(m.chat_message, '$.metadata.request_id') AS request_id,
                     json_extract(m.chat_message, '$.metadata.metrics.input_tokens') AS input_tokens,
@@ -40,8 +44,15 @@ enum DevinLoader {
                     WHERE json_valid(m.chat_message)
                     AND json_extract(m.chat_message, '$.metadata.metrics') IS NOT NULL
                     """)
-            let loaded = try events(from: rows, source: database)
+            var loaded = try events(from: rows, source: database)
+            loaded.events = try reconcileMessages(loaded.events, historicalEvents: historicalEvents)
             try validateIdentityPromotion(events: loaded.events, historicalEvents: historicalEvents)
+            let unresolved = historicalEvents.filter {
+                $0.tool == .devin && $0.sourceEventID == nil && $0.metadata?.requestID == nil
+            }.count
+            if unresolved > 0 {
+                loaded.detail += " Historico sem identidade/horario proprio recuperavel preservado: \(unresolved)."
+            }
             return loaded
         }
     }
@@ -66,6 +77,7 @@ enum DevinLoader {
         var events: [TokenEvent] = []
         var withoutUse = 0
         var withoutDate = 0
+        var storageDates = 0
         var auxiliary = 0
         for row in rows {
             let input = try DatabaseUsage.count(row["input_tokens"])
@@ -76,7 +88,12 @@ enum DevinLoader {
             let fullInput = try DatabaseUsage.sum([input, cache])
             let total = try DatabaseUsage.sum([fullInput, output])
             guard total > 0 else { withoutUse += 1; continue }
-            guard let date = DatabaseUsage.date(row["created_at"]) else { withoutDate += 1; continue }
+            let responseDate = try responseDate(row)
+            storageDates += responseDate == nil ? 1 : 0
+            guard let date = responseDate ?? DatabaseUsage.date(row["created_at"]) else {
+                withoutDate += 1
+                continue
+            }
             let generation = row["generation_model"]
             if let generation, auxiliaryGenerators.contains(generation) { auxiliary += 1 }
             let usage = row["raw_usage"].flatMap { JSONValue.parse(Data($0.utf8)) }.flatMap(JSONValue.object) ?? [:]
@@ -84,23 +101,36 @@ enum DevinLoader {
             var metadata = try UsageMetadataCapture.capture(
                 usage: usage, record: row, model: model,
                 origin: generation == nil || auxiliaryGenerators.contains(generation ?? "") ? "selected" : "reported",
-                source: source)
+                source: source, precision: responseDate == nil ? "storage" : "event")
             metadata.requestedModel = row["session_model"]
             events.append(
                 TokenEvent(
                     date: date, tool: .devin,
                     model: effectiveModel(generation: generation, session: row["session_model"]),
                     input: fullInput, output: output, cache: cache, total: total,
-                    sourceEventID: row["source_id"].map { "\(row["session_id"] ?? ""):\($0)" }, metadata: metadata
+                    sourceEventID: JSONValue.string(row["message_id"]).map {
+                        "\(row["session_id"] ?? ""):message:\($0)"
+                    } ?? row["source_id"].map { "\(row["session_id"] ?? ""):\($0)" }, metadata: metadata
                 ))
         }
         let detail =
-            "Uso por resposta do agente, atribuido ao momento da mensagem, incluindo subagentes. "
+            "Uso por resposta unica do agente, no horario proprio da resposta, incluindo subagentes. "
+            + "Copias de nodes da mesma mensagem nao sao chamadas adicionais. "
             + "As GUIs Devin e Devin - Next compartilham este banco do CLI. "
             + "Modelo efetivo por resposta (generation_model), com fallback para o modelo da sessao; "
             + "passos auxiliares (compactor, summarizer) contam no modelo da sessao: \(auxiliary). "
             + "Cache de leitura e de criacao entra no IN, conforme a fonte. "
-            + "Respostas sem consumo positivo: \(withoutUse); sem data valida: \(withoutDate)."
+            + "Respostas sem consumo positivo: \(withoutUse); sem data valida: \(withoutDate). "
+            + "Respostas sem horario proprio da resposta: \(storageDates), atribuidas apenas a gravacao."
         return (events, detail)
+    }
+
+    private static func responseDate(_ row: [String: String]) throws -> Date? {
+        guard let value = row["response_created_at"] else { return nil }
+        guard !["true", "false", "array", "object"].contains(row["response_date_type"] ?? ""),
+              let date = JSONValue.date(value) ?? DatabaseUsage.date(value) else {
+            throw LoaderError.message("Devin: horario proprio da resposta invalido; importacao interrompida.")
+        }
+        return date
     }
 }
