@@ -12,6 +12,7 @@ enum OpenCodexLoader {
         var events: [TokenEvent] = []
         var seen: [String: [Int]] = [:]
         var unreported = 0
+        var divergentDetails = 0
         try FileWalker.forEachJSONL(in: file) { line in
             guard let data = line.data(using: .utf8),
                   let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
@@ -38,7 +39,7 @@ enum OpenCodexLoader {
             // O writer OpenCodex normaliza IN e OUT inclusivos antes do usage.jsonl.
             // Cache e raciocinio detalham esses contadores; soma-los duplicaria consumo.
             let cache = try DatabaseUsage.sum([cached, cacheWrite])
-            guard cache <= input, reasoning <= output else { throw LoaderError.message("OpenCodex: detalhes excedem IN ou OUT.") }
+            if cache > input || reasoning > output { divergentDetails += 1 }
             guard try DatabaseUsage.sum([input, output]) > 0 else { return }
             let counters = [input, output, cache, total]
             if let earlier = seen[id] {
@@ -57,6 +58,9 @@ enum OpenCodexLoader {
         }
         if unreported > 0 {
             AppLog.cache.notice("OpenCodex: \(unreported, privacy: .public) requests sem uso reportado ignorados")
+        }
+        if divergentDetails > 0 {
+            AppLog.loader.notice("OpenCodex: \(divergentDetails, privacy: .public) registros com detalhes acima de IN/OUT; contadores reportados preservados sem soma adicional")
         }
         return events.sorted { $0.date < $1.date }
     }

@@ -165,6 +165,19 @@ struct ImportMetadataTests {
         }
     }
 
+    @Test func openCodexDetalheXaiAcimaDeOutPreservaContadoresReportados() throws {
+        try fixture { root in
+            let file = root.appendingPathComponent("usage.jsonl")
+            try write([["requestId": "r", "timestamp": 1700000000000, "usageStatus": "reported",
+                        "provider": "xai", "model": "modelo", "totalTokens": 193191,
+                        "usage": ["inputTokens": 192352, "outputTokens": 839,
+                                  "cachedInputTokens": 189952, "reasoningOutputTokens": 2650]]], to: file)
+            let event = try #require(OpenCodexLoader.load(file: file).first)
+            #expect(event.input == 192352 && event.output == 839 && event.total == 193191)
+            #expect(event.metadata?.reasoningTokens == 2650)
+        }
+    }
+
     @Test func dshCompletaSomenteResidualComprovadoEMarcaCoberturaIntegral() throws {
         try fixture { root in
             let session = root.appendingPathComponent("sessions/s/session.v3.jsonl")
