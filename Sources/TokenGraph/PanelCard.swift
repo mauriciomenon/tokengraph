@@ -275,11 +275,7 @@ extension PanelCard {
     /// Periodo resolvido do painel, visivel no rodape do grafico e no PNG
     /// exportado: sem ele, a imagem solta nao diz a que periodo se refere.
     private var periodoCaption: String {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .short
-        formatter.timeStyle = .short
-        let range = panelRange
-        return "Período: \(formatter.string(from: range.lowerBound)) → \(formatter.string(from: range.upperBound))"
+        "Per\u{00ED}odo: \(TokenFormat.periodo(panelRange))"
     }
 
     private var headerMetrics: some View {

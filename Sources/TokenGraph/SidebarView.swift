@@ -106,11 +106,7 @@ struct SidebarView: View {
     }
 
     private var rangeCaption: String {
-        let range = store.range
-        let formatter = DateFormatter()
-        formatter.dateStyle = .short
-        formatter.timeStyle = .short
-        return "\(formatter.string(from: range.lowerBound)) → \(formatter.string(from: range.upperBound))"
+        TokenFormat.periodo(store.range)
     }
 
     private func addChartButton(_ kind: ChartKind) -> some View {

@@ -66,10 +66,7 @@ struct ChartExportItemView: View {
     }
 
     static func periodCaption(_ range: ClosedRange<Date>) -> String {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .short
-        formatter.timeStyle = .short
-        return "Período: \(formatter.string(from: range.lowerBound)) → \(formatter.string(from: range.upperBound))"
+        "Per\u{00ED}odo: \(TokenFormat.periodo(range))"
     }
 }
 
