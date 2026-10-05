@@ -21,7 +21,8 @@ public struct ToolDetection: Identifiable, Sendable {
 
     public static var executableDirectories: [URL] {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let paths = (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map(String.init)
+        let paths =
+            (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map(String.init)
             + ["/opt/homebrew/bin", "/usr/local/bin", "\(home)/.local/bin", "\(home)/.cargo/bin", "\(home)/.bun/bin"]
         return Array(Set(paths.filter { $0.hasPrefix("/") })).sorted().map { URL(fileURLWithPath: $0) }
     }
@@ -55,8 +56,9 @@ public struct ToolDetection: Identifiable, Sendable {
             let applications = applicationDirectories.flatMap { directory in
                 tool.applicationNames.map { directory.appendingPathComponent($0) }
             }.filter { exists($0.appendingPathComponent("Contents/Info.plist").path) }.map(\.path)
-            return ToolDetection(tool: tool, dataPaths: Array(Set(data)).sorted(),
-                                 programPaths: Array(Set(commands + applications)).sorted())
+            return ToolDetection(
+                tool: tool, dataPaths: Array(Set(data)).sorted(),
+                programPaths: Array(Set(commands + applications)).sorted())
         }.sorted { $0.tool.title.localizedStandardCompare($1.tool.title) == .orderedAscending }
     }
 
@@ -74,7 +76,7 @@ public struct ToolDetection: Identifiable, Sendable {
         let known = Set(ToolID.allCases.flatMap(\.commandNames))
         return names.filter { candidate in
             !known.contains(candidate)
-            && executableDirectories.contains { executable($0.appendingPathComponent(candidate).path) }
+                && executableDirectories.contains { executable($0.appendingPathComponent(candidate).path) }
         }.sorted()
     }
 }

@@ -42,11 +42,14 @@ public extension ExportNaming {
     /// identificador do tipo; grupo usa o nome do grupo saneado. Sem espacos,
     /// ASCII, carimbo ISO basico — mesmas regras do export de painel.
     static func batchName(kind: ChartKind, group: String, at date: Date = Date()) -> String {
-        let sanitized = String(group.map { character -> Character in
-            let ascii = character.isASCII && (character.isLetter || character.isNumber
-                || character == "-" || character == "_")
-            return ascii ? character : "_"
-        })
+        let sanitized = String(
+            group.map { character -> Character in
+                let ascii =
+                    character.isASCII
+                    && (character.isLetter || character.isNumber
+                        || character == "-" || character == "_")
+                return ascii ? character : "_"
+            })
         let stem = sanitized.isEmpty ? kind.rawValue : sanitized
         let stamp = DateFormatter()
         stamp.locale = Locale(identifier: "en_US_POSIX")

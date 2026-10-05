@@ -11,10 +11,13 @@ struct SidebarView: View {
     var body: some View {
         Form {
             Section("Período") {
-                Picker("Preset", selection: Binding(
-                    get: { store.preset },
-                    set: { store.applyPreset($0) }
-                )) {
+                Picker(
+                    "Preset",
+                    selection: Binding(
+                        get: { store.preset },
+                        set: { store.applyPreset($0) }
+                    )
+                ) {
                     ForEach(PeriodPreset.allCases) { preset in
                         Text(preset.title).tag(preset)
                     }
@@ -22,14 +25,18 @@ struct SidebarView: View {
                 // Faixa personalizada recolhida: so aparece com o preset
                 // Personalizado, que e o unico em que De/Até sao editaveis.
                 if store.preset == .custom {
-                    DatePicker("De", selection: Binding(
-                        get: { store.customFrom },
-                        set: { store.setCustomPeriodFrom($0) }
-                    ), displayedComponents: [.date, .hourAndMinute])
-                    DatePicker("Até", selection: Binding(
-                        get: { store.customTo },
-                        set: { store.setCustomPeriodTo($0) }
-                    ), displayedComponents: [.date, .hourAndMinute])
+                    DatePicker(
+                        "De",
+                        selection: Binding(
+                            get: { store.customFrom },
+                            set: { store.setCustomPeriodFrom($0) }
+                        ), displayedComponents: [.date, .hourAndMinute])
+                    DatePicker(
+                        "Até",
+                        selection: Binding(
+                            get: { store.customTo },
+                            set: { store.setCustomPeriodTo($0) }
+                        ), displayedComponents: [.date, .hourAndMinute])
                 }
                 Text(rangeCaption)
                     .font(.caption)

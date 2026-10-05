@@ -40,7 +40,7 @@ struct VisibleToolsTests {
         let store = store([
             event(.codex, tokens: 300),
             event(.claude, tokens: 500),
-            event(.cursor, tokens: 100),
+            event(.cursor, tokens: 100)
         ])
         let visiveis = store.visibleTools(range: range(), panel: makePanel(), limit: 2)
         #expect(visiveis == [.claude, .codex])
@@ -50,7 +50,7 @@ struct VisibleToolsTests {
         let store = store([
             event(.codex, tokens: 300),
             event(.claude, tokens: 500),
-            event(.cursor, tokens: 100),
+            event(.cursor, tokens: 100)
         ])
         var panel = makePanel()
         panel.pinnedTools = [.cursor]
@@ -61,7 +61,7 @@ struct VisibleToolsTests {
     @Test @MainActor func numeroZeroEscondeTudoMenosAsFixadas() {
         let store = store([
             event(.codex, tokens: 300),
-            event(.claude, tokens: 500),
+            event(.claude, tokens: 500)
         ])
         var panel = makePanel()
         panel.pinnedTools = [.codex]

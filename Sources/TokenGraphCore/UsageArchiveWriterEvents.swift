@@ -1,0 +1,147 @@
+import Foundation
+import SQLite3
+
+extension UsageArchiveWriter {
+    struct EventIdentity {
+        let key: String
+        let fingerprint: String
+    }
+    func appendEvents() throws {
+        for (order, event) in snapshot.events.enumerated() {
+            try Task.checkCancellation()
+            guard ContinuousClock.now < deadline else {
+                throw UsageArchive.Failure.sqlite("Tempo limite ao gravar historico")
+            }
+            try validate(event)
+            let normalized = normalizedModels[event.model] ?? Aggregation.normalizedModel(event.model)
+            normalizedModels[event.model] = normalized
+            let fingerprint = try UsageIdentity.fingerprint(event, normalizedModel: normalized)
+            let identifiedKey = event.sourceEventID.map { "\(event.tool.rawValue):id:\($0)" }
+            if let key = identifiedKey, let earlier = identities[key] {
+                guard earlier == fingerprint else {
+                    throw UsageArchive.Failure.duplicateIdentity(event.tool)
+                }
+                try UsageArchive.enrichUnknown(
+                    database, statement: enrich, event: event,
+                    identity: EventIdentity(key: key, fingerprint: fingerprint), encoder: encoder)
+                duplicateIdentities = true
+                continue
+            }
+            if let legacyImport, let identifiedKey,
+                try UsageArchive.preserveLegacyConflict(
+                    database, path: legacyImport.0,
+                    identity: EventIdentity(key: identifiedKey, fingerprint: fingerprint), event: event,
+                    encoder: encoder) {
+                identities[identifiedKey] = fingerprint
+                continue
+            }
+            let ordinal = occurrences[fingerprint, default: 0]
+            occurrences[fingerprint] = ordinal + 1
+            let anonymousKey = "\(event.tool.rawValue):hash:\(fingerprint):\(ordinal)"
+            let key = identifiedKey ?? anonymousKey
+            if identifiedKey != nil {
+                identities[key] = fingerprint
+                try promoteIdentity(event, fingerprint: fingerprint, key: key, anonymousKey: anonymousKey)
+            }
+            try insertEvent(event, identity: EventIdentity(key: key, fingerprint: fingerprint), order: order)
+            try recordEventRelations(event, identity: EventIdentity(key: key, fingerprint: fingerprint))
+        }
+    }
+    func validate(_ event: TokenEvent) throws {
+        guard event.input >= 0, event.output >= 0, event.cache >= 0, event.total >= 0,
+            event.date.timeIntervalSince1970.isFinite,
+            event.date >= Date.distantPast, event.date <= Date.distantFuture
+        else {
+            throw UsageArchive.Failure.invalidEvent
+        }
+    }
+
+    func promoteIdentity(_ event: TokenEvent, fingerprint: String, key: String, anonymousKey: String) throws {
+        if let coverLegacy, let retireAnonymousLegacy {
+            try UsageArchive.coverAnonymousLegacy(
+                database, candidate: coverLegacy, retire: retireAnonymousLegacy,
+                event: event, identity: EventIdentity(key: key, fingerprint: fingerprint))
+        }
+        if latest {
+            UsageArchive.reset(redundant)
+            UsageArchive.bindText(redundant, 1, anonymousKey)
+            UsageArchive.bindText(redundant, 2, key)
+            try UsageArchive.stepDone(database, redundant)
+            UsageArchive.reset(promote)
+            UsageArchive.bindText(promote, 1, key)
+            UsageArchive.bindText(promote, 2, anonymousKey)
+            try UsageArchive.stepDone(database, promote)
+        }
+    }
+
+    func insertEvent(_ event: TokenEvent, identity: EventIdentity, order: Int) throws {
+        let key = identity.key
+        let fingerprint = identity.fingerprint
+        UsageArchive.reset(insert)
+        UsageArchive.bindText(insert, 1, key)
+        UsageArchive.bindText(insert, 2, fingerprint)
+        sqlite3_bind_double(insert, 3, event.date.timeIntervalSince1970)
+        UsageArchive.bindText(insert, 4, event.tool.rawValue)
+        UsageArchive.bindText(insert, 5, event.model)
+        sqlite3_bind_int64(insert, 6, Int64(event.input))
+        sqlite3_bind_int64(insert, 7, Int64(event.output))
+        sqlite3_bind_int64(insert, 8, Int64(event.cache))
+        sqlite3_bind_int64(insert, 9, Int64(event.total))
+        UsageArchive.bindText(insert, 10, event.provider)
+        UsageArchive.bindText(insert, 11, event.qualifiedModel)
+        if let fallback = event.modelFallback {
+            sqlite3_bind_int(insert, 12, fallback ? 1 : 0)
+        } else {
+            sqlite3_bind_null(insert, 12)
+        }
+        UsageArchive.bindText(insert, 13, event.sourceEventID)
+        UsageArchive.bindText(
+            insert, 14, try event.metadata.map { try UsageArchive.jsonString($0, encoder: encoder) })
+        UsageArchive.bindText(insert, 15, latest ? generation : "historical")
+        sqlite3_bind_int64(insert, 16, Int64(order))
+        sqlite3_bind_double(insert, 17, event.date.timeIntervalSinceReferenceDate)
+        let legacyTag = legacyImport?.0
+        UsageArchive.bindText(insert, 18, legacyTag)
+        UsageArchive.bindText(
+            insert, 19, event.tool == .codex ? UsageIdentity.rolloutID(event.metadata?.sourcePath) : nil)
+        sqlite3_bind_int(insert, 20, latest ? 1 : 0)
+        try UsageArchive.stepDone(database, insert)
+    }
+
+    func recordEventRelations(_ event: TokenEvent, identity: EventIdentity) throws {
+        let key = identity.key
+        let fingerprint = identity.fingerprint
+        if legacyImport != nil, let scope = UsageIdentity.rolloutID(event.metadata?.sourcePath),
+            options.retiredLegacyScopes.contains(scope) || options.unverifiedLegacyScopes.contains(scope) {
+            let marker =
+                options.unverifiedLegacyScopes.contains(scope)
+                ? "unverified-legacy-rollout:" : "legacy-covered-rollout:"
+            legacyRetirements.append((key, marker + scope))
+        } else if legacyImport != nil, options.unverifiedLegacyFingerprints.contains(fingerprint) {
+            legacyRetirements.append((key, "unverified-legacy-overlap:" + fingerprint))
+        }
+        if !latest {
+            try UsageArchive.enrichUnknown(
+                database, statement: enrich, event: event, identity: identity, encoder: encoder)
+        }
+        if let current {
+            UsageArchive.reset(current)
+            UsageArchive.bindText(current, 1, key)
+            sqlite3_bind_int(current, 2, event.metadata?.reconciledResidual == true ? 1 : 0)
+            try UsageArchive.stepDone(database, current)
+        }
+        if latest {
+            for oldFingerprint in event.metadata?.supersededLegacyFingerprints ?? []
+            where oldFingerprint != fingerprint {
+                legacyReplacements.append(
+                    LegacyReplacement(
+                        key: key, tool: event.tool.rawValue, path: event.metadata?.sourcePath,
+                        fingerprint: oldFingerprint))
+            }
+            for replaced in event.metadata?.supersededSourceEventIDs ?? []
+            where replaced != event.sourceEventID {
+                replacements.append(Replacement(key: key, tool: event.tool.rawValue, replaced: replaced))
+            }
+        }
+    }
+}

@@ -3,8 +3,11 @@ import CryptoKit
 
 // Hermes armazena contadores acumulados, sem horarios de consumo por chamada.
 enum HermesLoader {
-    static func load(database: URL = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent(".hermes/state.db"), historicalEvents: [TokenEvent] = []) throws -> (events: [TokenEvent], detail: String) {
+    static func load(
+        database: URL = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".hermes/state.db"),
+        historicalEvents: [TokenEvent] = []
+    ) throws -> (events: [TokenEvent], detail: String) {
         guard FileManager.default.fileExists(atPath: database.path) else { return ([], "Banco Hermes ausente.") }
         let snapshot = try SQLite.onlineBackup(of: database)
         defer {
@@ -36,7 +39,8 @@ enum HermesLoader {
             let fields = [
                 "session_id", "model", "task", "input_tokens", "output_tokens", "cache_read_tokens",
                 "cache_write_tokens", "reasoning_tokens", "cost", "currency", "billing_provider",
-                "billing_base_url", "billing_mode", "estimated_cost_usd", "actual_cost_usd", "cost_status", "cost_source"
+                "billing_base_url", "billing_mode", "estimated_cost_usd", "actual_cost_usd", "cost_status",
+                "cost_source"
             ]
             let select = fields.map { modelColumns.contains($0) ? $0 : "NULL AS \($0)" }.joined(separator: ",")
             for row in try SQLite.query(snapshot, sql: "SELECT \(select) FROM session_model_usage") {
@@ -47,7 +51,8 @@ enum HermesLoader {
     }
 
     private static func reconcile(
-        _ sessions: [[String: String]], modelRows: [String: [[String: String]]], source: URL, historicalEvents: [TokenEvent]
+        _ sessions: [[String: String]], modelRows: [String: [[String: String]]], source: URL,
+        historicalEvents: [TokenEvent]
     ) throws -> (events: [TokenEvent], detail: String) {
         var events: [TokenEvent] = []
         var open = 0
@@ -63,51 +68,80 @@ enum HermesLoader {
             let started = DatabaseUsage.date(session["started_at"])
             if ended == nil { open += 1 }
             guard let date = ended ?? started else { undated += 1; continue }
-            var remaining = try counters(session)
-            var sessionExcess = 0
-            let original = try makeEvent(remaining, date: date, model: session["model"] ?? "", row: session, session: session, source: source)
-            let firstIndex = events.count
-            var currentDetails: [TokenEvent] = []
-            for row in modelRows[session["id"] ?? ""] ?? [] {
-                if let event = try makeEvent(counters(row), date: date, model: row["model"] ?? "", row: row, session: session, source: source) {
-                    events.append(event)
-                    if (row["task"] ?? "").isEmpty { currentDetails.append(event) }
-                }
-            }
-            let measured = UsageMetadataCapture.reconciliationEvents(current: currentDetails,
-                historical: historicalEvents.filter { $0.tool == .hermes && $0.metadata?.sessionID == session["id"]
-                    && $0.metadata?.timePrecision == "session" && $0.sourceEventID?.hasSuffix(":") == true && $0.date <= date })
-            for event in measured {
-                let cacheRead = event.metadata?.cacheReadTokens ?? 0
-                let cacheWrite = event.metadata?.cacheWriteTokens ?? 0
-                guard try DatabaseUsage.sum([cacheRead, cacheWrite]) == event.cache else {
-                    throw LoaderError.message("Hermes: historico sem divisao de cache comprovada.")
-                }
-                let values = [event.input - event.cache, event.output, cacheRead, cacheWrite]
-                for index in remaining.indices {
-                    if values[index] > remaining[index] { sessionExcess += 1 }
-                    remaining[index] = max(0, remaining[index] - values[index])
-                }
-            }
-            excess += sessionExcess
-            if var event = try makeEvent(remaining, date: date, model: session["model"] ?? "", row: session, session: session, source: source) {
-                if let original, event.total != original.total {
-                    event.metadata?.supersededLegacyFingerprints = [try UsageIdentity.fingerprint(original)]
-                    event.metadata?.reconciledResidual = sessionExcess == 0 && !measured.isEmpty
-                }
-                events.append(event)
-            }
-            else if events.count > firstIndex, remaining.allSatisfy({ $0 == 0 }) {
-                events[firstIndex].metadata?.supersededSourceEventIDs = ["\(session["id"] ?? ""):residual"]
-                if let original { events[firstIndex].metadata?.supersededLegacyFingerprints = [try UsageIdentity.fingerprint(original)] }
-            }
+            let loaded = try sessionEvents(
+                session, date: date, modelRows: modelRows, source: source,
+                historicalEvents: historicalEvents)
+            events.append(contentsOf: loaded.events)
+            excess += loaded.excess
         }
-        let detail = "Totais por sessao, atribuidos ao encerramento; horarios de chamadas indisponiveis. "
+        let detail =
+            "Totais por sessao, atribuidos ao encerramento; horarios de chamadas indisponiveis. "
             + "Sem encerramento, usado o inicio: \(open)/\(sessions.count) sessoes (podem estar ativas). "
             + "Sem data valida: \(undated) sessoes omitidas. Agregados multidiarios ficam concentrados nesta data. "
             + "Ocorrencias de contadores por modelo acima do saldo principal: \(excess); "
             + "valores da fonte preservados, sem criar delta para o excesso."
         return (events, detail)
+    }
+
+    private static func sessionEvents(
+        _ session: [String: String], date: Date, modelRows: [String: [[String: String]]],
+        source: URL, historicalEvents: [TokenEvent]
+    ) throws -> (events: [TokenEvent], excess: Int) {
+        var events: [TokenEvent] = []
+        var remaining = try counters(session)
+        var sessionExcess = 0
+        let original = try makeEvent(
+            remaining, date: date, row: session, session: session, source: source)
+        let firstIndex = events.count
+        var currentDetails: [TokenEvent] = []
+        for row in modelRows[session["id"] ?? ""] ?? [] {
+            if let event = try makeEvent(
+                counters(row), date: date, row: row, session: session, source: source) {
+                events.append(event)
+                if (row["task"] ?? "").isEmpty { currentDetails.append(event) }
+            }
+        }
+        let measured = UsageMetadataCapture.reconciliationEvents(
+            current: currentDetails,
+            historical: historicalEvents.filter {
+                $0.tool == .hermes && $0.metadata?.sessionID == session["id"]
+                    && $0.metadata?.timePrecision == "session" && $0.sourceEventID?.hasSuffix(":") == true
+                    && $0.date <= date
+            })
+        sessionExcess = try subtract(measured, from: &remaining)
+        if var event = try makeEvent(
+            remaining, date: date, row: session, session: session, source: source) {
+            if let original, event.total != original.total {
+                event.metadata?.supersededLegacyFingerprints = [try UsageIdentity.fingerprint(original)]
+                event.metadata?.reconciledResidual = sessionExcess == 0 && !measured.isEmpty
+            }
+            events.append(event)
+        } else if events.count > firstIndex, remaining.allSatisfy({ $0 == 0 }) {
+            events[firstIndex].metadata?.supersededSourceEventIDs = ["\(session["id"] ?? ""):residual"]
+            if let original {
+                events[firstIndex].metadata?.supersededLegacyFingerprints = [
+                    try UsageIdentity.fingerprint(original)
+                ]
+            }
+        }
+        return (events, sessionExcess)
+    }
+
+    private static func subtract(_ measured: [TokenEvent], from remaining: inout [Int]) throws -> Int {
+        var excess = 0
+        for event in measured {
+            let cacheRead = event.metadata?.cacheReadTokens ?? 0
+            let cacheWrite = event.metadata?.cacheWriteTokens ?? 0
+            guard try DatabaseUsage.sum([cacheRead, cacheWrite]) == event.cache else {
+                throw LoaderError.message("Hermes: historico sem divisao de cache comprovada.")
+            }
+            let values = [event.input - event.cache, event.output, cacheRead, cacheWrite]
+            for index in remaining.indices {
+                if values[index] > remaining[index] { excess += 1 }
+                remaining[index] = max(0, remaining[index] - values[index])
+            }
+        }
+        return excess
     }
 
     private static func counters(_ row: [String: String]) throws -> [Int] {
@@ -116,25 +150,37 @@ enum HermesLoader {
         }
     }
 
-    private static func makeEvent(_ values: [Int], date: Date, model: String, row: [String: String], session: [String: String], source: URL) throws -> TokenEvent? {
+    private static func makeEvent(
+        _ values: [Int], date: Date, row: [String: String], session: [String: String], source: URL
+    ) throws -> TokenEvent? {
+        let model = row["model"] ?? ""
         let cache = try DatabaseUsage.sum([values[2], values[3]])
         let input = try DatabaseUsage.sum([values[0], cache])
         let total = try DatabaseUsage.sum([input, values[1]])
         guard total > 0 else { return nil }
-        var metadata = try UsageMetadataCapture.capture(usage: row.filter { $0.key.contains("tokens") || $0.key.contains("cost") || $0.key == "currency" }, record: row,
-            model: model, origin: row["session_id"] == nil ? "selected" : "reported", source: source, precision: "session")
+        var metadata = try UsageMetadataCapture.capture(
+            usage: row.filter { $0.key.contains("tokens") || $0.key.contains("cost") || $0.key == "currency" },
+            record: row,
+            model: model, origin: row["session_id"] == nil ? "selected" : "reported", source: source,
+            precision: "session")
         metadata.sessionID = session["id"]
         metadata.cacheReadTokens = values[2]
         metadata.cacheWriteTokens = values[3]
-        if let start = DatabaseUsage.date(session["started_at"]), let end = DatabaseUsage.date(session["ended_at"]), end >= start {
+        if let start = DatabaseUsage.date(session["started_at"]), let end = DatabaseUsage.date(session["ended_at"]),
+            end >= start {
             metadata.durationMilliseconds = end.timeIntervalSince(start) * 1000
         }
         let billing = ["billing_provider", "billing_base_url", "billing_mode"].map { row[$0] ?? "" }
-        let route = billing.allSatisfy(\.isEmpty) ? "" : ":" + SHA256.hash(data: try JSONEncoder().encode(billing))
-            .map { String(format: "%02x", $0) }.joined()
+        let route =
+            billing.allSatisfy(\.isEmpty)
+            ? ""
+            : ":"
+                + SHA256.hash(data: try JSONEncoder().encode(billing))
+                .map { String(format: "%02x", $0) }.joined()
         let identity = row["session_id"] == nil ? "residual" : "\(model)\(route):\(row["task"] ?? "")"
-        return TokenEvent(date: date, tool: .hermes, model: model, input: input,
-                          output: values[1], cache: cache, total: total,
-                          sourceEventID: "\(session["id"] ?? ""):\(identity)", metadata: metadata)
+        return TokenEvent(
+            date: date, tool: .hermes, model: model, input: input,
+            output: values[1], cache: cache, total: total,
+            sourceEventID: "\(session["id"] ?? ""):\(identity)", metadata: metadata)
     }
 }

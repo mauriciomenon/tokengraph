@@ -1,6 +1,6 @@
-import Foundation
 import CryptoKit
 import Darwin
+import Foundation
 
 extension UsageArchive {
     private struct RecoveryIntent: Codable {
@@ -30,9 +30,12 @@ extension UsageArchive {
         return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
-    static func publishValidatedCopy(_ copy: URL, to destination: URL, replacingValid: Bool = false,
-                                     afterRemovingAuxiliary: (() throws -> Void)? = nil) throws {
-        try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+    static func publishValidatedCopy(
+        _ copy: URL, to destination: URL, replacingValid: Bool = false,
+        afterRemovingAuxiliary: (() throws -> Void)? = nil
+    ) throws {
+        try FileManager.default.createDirectory(
+            at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
         try withCoordination(destination, exclusive: true) {
             var preserve = false
             if FileManager.default.fileExists(atPath: destination.path) {
@@ -48,57 +51,77 @@ extension UsageArchive {
             }
             try withReplacementLock(destination) { descriptor in
                 let id = UUID().uuidString
-                var originalHash: String?
-                var originalWalHash: String?
-                let files = [destination] + ["-wal", "-shm"].map { URL(fileURLWithPath: destination.path + $0) }
-                for file in files where FileManager.default.fileExists(atPath: file.path) {
-                    try Task.checkCancellation()
-                    let contents: Data
-                    if file == destination, let descriptor {
-                        // Outro FD do mesmo inode liberaria os locks POSIX.
-                        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: false)
-                        if !preserve {
-                            originalHash = try recoveryDigest(handle: handle)
-                            continue
-                        }
-                        contents = try handle.readToEnd() ?? Data()
-                        originalHash = recoveryDigest(contents)
-                    } else {
-                        contents = try Data(contentsOf: file, options: .mappedIfSafe)
-                        if file.path == destination.path + "-wal" { originalWalHash = recoveryDigest(contents) }
-                    }
-                    if preserve {
-                        let preserved = URL(fileURLWithPath: file.path + ".corrupt-" + id)
-                        try contents.write(to: preserved, options: .withoutOverwriting)
-                        try synchronizeRecoveryFile(preserved)
-                    }
-                }
+                let (originalHash, originalWalHash) = try readRecoveryEvidence(
+                    at: destination, descriptor: descriptor, preserving: preserve, id: id)
                 try Task.checkCancellation()
-                try stageRecovery(copy, at: destination, id: id, originalHash: originalHash,
-                                  originalWalHash: originalWalHash)
+                try stageRecovery(
+                    copy, at: destination, id: id, originalHash: originalHash,
+                    originalWalHash: originalWalHash)
                 try finishRecovery(at: destination, afterRemovingAuxiliary: afterRemovingAuxiliary)
             }
-            if preserve { AppLog.cache.warning("Arquivo corrompido preservado antes da publicacao de copia validada") }
+            if preserve {
+                AppLog.cache.warning("Arquivo corrompido preservado antes da publicacao de copia validada")
+            }
         }
     }
 
-    static func stageRecovery(_ copy: URL, at destination: URL, id: String, originalHash: String?,
-                              originalWalHash: String?) throws {
+    static func readRecoveryEvidence(
+        at destination: URL, descriptor: Int32?, preserving: Bool, id: String
+    ) throws -> (String?, String?) {
+        var originalHash: String?
+        var originalWalHash: String?
+        let files =
+            [destination] + ["-wal", "-shm"].map { URL(fileURLWithPath: destination.path + $0) }
+        for file in files where FileManager.default.fileExists(atPath: file.path) {
+            try Task.checkCancellation()
+            let contents: Data
+            if file == destination, let descriptor {
+                // Outro FD do mesmo inode liberaria os locks POSIX.
+                let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: false)
+                if !preserving {
+                    originalHash = try recoveryDigest(handle: handle)
+                    continue
+                }
+                contents = try handle.readToEnd() ?? Data()
+                originalHash = recoveryDigest(contents)
+            } else {
+                contents = try Data(contentsOf: file, options: .mappedIfSafe)
+                if file.path == destination.path + "-wal" {
+                    originalWalHash = recoveryDigest(contents)
+                }
+            }
+            if preserving {
+                let preserved = URL(fileURLWithPath: file.path + ".corrupt-" + id)
+                try contents.write(to: preserved, options: .withoutOverwriting)
+                try synchronizeRecoveryFile(preserved)
+            }
+        }
+        return (originalHash, originalWalHash)
+    }
+
+    static func stageRecovery(
+        _ copy: URL, at destination: URL, id: String, originalHash: String?,
+        originalWalHash: String?
+    ) throws {
         let stage = URL(fileURLWithPath: destination.path + ".recovery-" + id + ".sqlite3")
         let marker = URL(fileURLWithPath: destination.path + ".recovery.json")
         let data = try Data(contentsOf: copy, options: .mappedIfSafe)
         try data.write(to: stage, options: .withoutOverwriting)
         do {
             try synchronizeRecoveryFile(stage)
-            let intent = RecoveryIntent(id: id, originalHash: originalHash,
-                                        originalWalHash: originalWalHash, stageHash: recoveryDigest(data))
+            let intent = RecoveryIntent(
+                id: id, originalHash: originalHash,
+                originalWalHash: originalWalHash, stageHash: recoveryDigest(data))
             try JSONEncoder().encode(intent).write(to: marker, options: .atomic)
             try synchronizeRecoveryFile(marker)
             try synchronizeRecoveryFile(destination.deletingLastPathComponent())
         } catch {
             if !recoveryPending(at: destination) {
-                do { try FileManager.default.removeItem(at: stage) }
-                catch { AppLog.cache.error("Falha ao limpar estagio de recuperacao: \(error.localizedDescription, privacy: .public)") }
+                do { try FileManager.default.removeItem(at: stage) } catch {
+                    AppLog.cache.error(
+                        "Falha ao limpar estagio de recuperacao: \(error.localizedDescription, privacy: .public)"
+                    )
+                }
             }
             throw error
         }
@@ -111,7 +134,8 @@ extension UsageArchive {
             let intent = try recoveryIntent(at: destination)
             let stage = URL(fileURLWithPath: destination.path + ".recovery-" + intent.id + ".sqlite3")
             try validate(at: stage)
-            guard recoveryDigest(try Data(contentsOf: stage, options: .mappedIfSafe)) == intent.stageHash else {
+            guard recoveryDigest(try Data(contentsOf: stage, options: .mappedIfSafe)) == intent.stageHash
+            else {
                 throw Failure.sqlite("Estagio de recuperacao alterado; arquivos preservados")
             }
             try withReplacementLock(destination) { descriptor in
@@ -119,13 +143,17 @@ extension UsageArchive {
                 if let descriptor {
                     let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: false)
                     currentHash = try recoveryDigest(handle: handle)
-                } else { currentHash = nil }
+                } else {
+                    currentHash = nil
+                }
                 guard currentHash == intent.originalHash || currentHash == intent.stageHash else {
-                    throw Failure.sqlite("Historico alterado durante recuperacao pendente; arquivos preservados")
+                    throw Failure.sqlite(
+                        "Historico alterado durante recuperacao pendente; arquivos preservados")
                 }
                 let wal = URL(fileURLWithPath: destination.path + "-wal")
                 if FileManager.default.fileExists(atPath: wal.path),
-                   recoveryDigest(try Data(contentsOf: wal, options: .mappedIfSafe)) != intent.originalWalHash {
+                    recoveryDigest(try Data(contentsOf: wal, options: .mappedIfSafe))
+                        != intent.originalWalHash {
                     throw Failure.sqlite("WAL alterado durante recuperacao pendente; arquivos preservados")
                 }
                 try finishRecovery(at: destination)
@@ -145,7 +173,9 @@ extension UsageArchive {
         try Task.checkCancellation()
         for suffix in ["-wal", "-shm"] {
             let file = URL(fileURLWithPath: destination.path + suffix)
-            if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
+            if FileManager.default.fileExists(atPath: file.path) {
+                try FileManager.default.removeItem(at: file)
+            }
         }
         try afterRemovingAuxiliary?()
         try data.write(to: destination, options: .atomic)
@@ -153,8 +183,11 @@ extension UsageArchive {
         try synchronizeRecoveryFile(destination.deletingLastPathComponent())
         try FileManager.default.removeItem(at: URL(fileURLWithPath: destination.path + ".recovery.json"))
         try synchronizeRecoveryFile(destination.deletingLastPathComponent())
-        do { try FileManager.default.removeItem(at: stage) }
-        catch { AppLog.cache.error("Recuperacao concluida, mas estagio nao foi removido: \(error.localizedDescription, privacy: .public)") }
+        do { try FileManager.default.removeItem(at: stage) } catch {
+            AppLog.cache.error(
+                "Recuperacao concluida, mas estagio nao foi removido: \(error.localizedDescription, privacy: .public)"
+            )
+        }
     }
 
     private static func recoveryIntent(at destination: URL) throws -> RecoveryIntent {

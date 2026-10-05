@@ -1,0 +1,126 @@
+import Foundation
+import SQLite3
+
+final class UsageArchiveWriter {
+    let database: OpaquePointer
+    let deadline: ContinuousClock.Instant
+    let snapshot: UsageSnapshot
+    let options: UsageArchive.WriteOptions
+    let latest: Bool
+    let generation: String
+    let encoder = JSONEncoder()
+    var resources: [OpaquePointer] = []
+    var enrich: OpaquePointer!
+    var insert: OpaquePointer!
+    var current: OpaquePointer?
+    var promote: OpaquePointer!
+    var redundant: OpaquePointer!
+    var coverLegacy: OpaquePointer?
+    var retireAnonymousLegacy: OpaquePointer?
+    var supersede: OpaquePointer!
+    var occurrences: [String: Int] = [:]
+    var normalizedModels: [String: String] = [:]
+    var identities: [String: String] = [:]
+    var replacements: [Replacement] = []
+    var legacyReplacements: [LegacyReplacement] = []
+    var duplicateIdentities = false
+    var legacyRetirements: [(key: String, scope: String)] = []
+    var modernRepresentation: Bool { options.legacyImport == nil || snapshot.version >= 8 }
+    var legacyImport: (String, FileStamp)? { options.legacyImport }
+
+    struct Replacement {
+        let key: String
+        let tool: String
+        let replaced: String
+    }
+    struct LegacyReplacement {
+        let key: String
+        let tool: String
+        let path: String?
+        let fingerprint: String
+    }
+
+    init(
+        database: OpaquePointer, deadline: ContinuousClock.Instant,
+        snapshot: UsageSnapshot, options: UsageArchive.WriteOptions
+    ) throws {
+        self.database = database
+        self.deadline = deadline
+        self.snapshot = snapshot
+        self.options = options
+        let previous = try UsageArchive.descriptor(database)
+        let previousSnapshot = try previous.map { try UsageArchive.decodeDescriptor($0.0) }
+        let origin = try UsageArchive.prepare(database, "SELECT legacy_source FROM import_state WHERE id=1")
+        defer { sqlite3_finalize(origin) }
+        let originStep = sqlite3_step(origin)
+        guard originStep == SQLITE_ROW || originStep == SQLITE_DONE else {
+            throw UsageArchive.databaseError(database)
+        }
+        let previousLegacy = originStep == SQLITE_ROW ? UsageArchive.text(origin, 0) : nil
+        latest =
+            previousSnapshot.map {
+                if options.legacyImport != nil, previousLegacy == nil { return false }
+                if options.legacyImport != nil, snapshot.version < 8, $0.version >= 8 { return false }
+                return options.legacyImport == nil && previousLegacy != nil || snapshot.savedAt >= $0.savedAt
+            } ?? true
+        generation = previous?.1 ?? UUID().uuidString
+        encoder.outputFormatting = [.sortedKeys]
+    }
+
+    deinit { resources.forEach { sqlite3_finalize($0) } }
+
+    func prepareOwned(_ sql: String) throws -> OpaquePointer {
+        let statement = try UsageArchive.prepare(database, sql)
+        resources.append(statement)
+        return statement
+    }
+
+    func prepareStatements() throws {
+        try UsageArchive.execute(
+            database,
+            """
+            CREATE TEMP TABLE current_keys(
+                event_key TEXT PRIMARY KEY,reconciled_residual INTEGER NOT NULL)
+            """)
+        let clearLegacy = modernRepresentation ? "NULL" : "usage_events.legacy_import"
+        enrich = try prepareOwned(
+            """
+            UPDATE usage_events SET
+              provider=COALESCE(provider,?),qualified_model=COALESCE(qualified_model,?),
+              model_fallback=COALESCE(model_fallback,?),
+              metadata_json=CASE WHEN ? IS NULL THEN metadata_json
+                WHEN json_valid(json_extract(metadata_json,'$.rawUsageJSON'))
+                  AND json_valid(json_extract(?,'$.rawUsageJSON'))
+                THEN json_set(json_patch(?,COALESCE(metadata_json,'{}')),'$.rawUsageJSON',
+                  json_patch(json_extract(?,'$.rawUsageJSON'),
+                json_extract(metadata_json,'$.rawUsageJSON')) || '')
+                ELSE json_patch(?,COALESCE(metadata_json,'{}')) END
+            WHERE event_key=? AND fingerprint=?
+            """)
+        insert = try prepareOwned(insertionSQL)
+        current = latest ? try prepareOwned("INSERT OR IGNORE INTO current_keys VALUES(?,?)") : nil
+        promote = try prepareOwned(
+            """
+            UPDATE usage_events SET event_key=?,legacy_import=\(clearLegacy)
+              WHERE event_key=? AND source_event_id IS NULL AND legacy_import IS NULL
+            """)
+        redundant = try prepareOwned(
+            """
+            DELETE FROM usage_events WHERE event_key=? AND source_event_id IS NULL AND legacy_import IS NULL
+                AND EXISTS(SELECT 1 FROM usage_events WHERE event_key=?)
+            """)
+        coverLegacy = legacyImport == nil ? try prepareOwned(UsageArchive.anonymousLegacyCandidateSQL) : nil
+        retireAnonymousLegacy =
+            legacyImport == nil
+            ? try prepareOwned(
+                "UPDATE usage_events SET superseded_by=? WHERE event_key=? AND legacy_import IS NOT NULL")
+            : nil
+        supersede = try prepareOwned(
+            """
+            UPDATE usage_events SET superseded_by=?
+            WHERE tool=? AND source_event_id=? AND event_key!=? AND superseded_by IS NOT ?
+                AND NOT EXISTS(SELECT 1 FROM current_keys
+                WHERE current_keys.event_key=usage_events.event_key AND reconciled_residual=1)
+            """)
+    }
+}

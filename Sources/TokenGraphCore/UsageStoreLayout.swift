@@ -1,0 +1,136 @@
+import Foundation
+
+extension UsageStore {
+    func restorePersistedLayout() {
+        guard var restored = self.settings.panelLayout else {
+            panels = ChartPanel.defaultLayout(available: Set(ToolID.allCases), settings: self.settings)
+            return
+        }
+        var normalized = false
+        if !self.settings.migratedVerticalLog {
+            // Migracao unica da 0.42: paineis verticais existentes abrem
+            // com Log ligado; toggles posteriores do usuario persistem.
+            self.settings.migratedVerticalLog = true
+            for index in restored.panels.indices where restored.panels[index].kind == .modelsVertical {
+                restored.panels[index].logScale = true
+            }
+            normalized = true
+        }
+        // Titulo e um nome curto: colagem longa persistida por versao
+        // anterior volta ao titulo padrao do tipo do grafico, e a limpeza sai
+        // do disco na mesma abertura. Titulos padrao antigos ganham a
+        // dimensao ferramenta descrita (0.61: Linha/Barras/empilhado).
+        if normalizePanelTitles(&restored.panels) { normalized = true }
+        if normalizePanelTitles(&restored.closedPanels) { normalized = true }
+        if normalized {
+            self.settings.panelLayout = restored
+            if persistSettings { saveSettings() }
+        }
+        panels = restored.panels
+        closedPanels = restored.closedPanels
+        knownAvailableTools =
+            restored.knownAvailableTools.isEmpty
+            ? Set(ToolID.allCases) : restored.knownAvailableTools
+        userChangedPanels = true
+        didSeedPanels = true
+    }
+
+    /// Migracao unica da 0.78: nenhuma colecao salva mantem rosa/magenta. O
+    /// desenho ja ignora rosa em qualquer posicao (Palette.dePinked); migrar o
+    /// valor guardado faz a paleta das preferencias mostrar a cor real.
+    func migrateNoPinkColors() {
+        guard !self.settings.migratedNoPinkColors else { return }
+        self.settings.migratedNoPinkColors = true
+        for index in self.settings.collections.indices {
+            let hexByTool = self.settings.collections[index].hexByTool
+            for (tool, text) in hexByTool {
+                guard let value = UInt32(text, radix: 16), Palette.isPinkHex(value) else { continue }
+                self.settings.collections[index].hexByTool[tool] = String(
+                    format: "%06X", Palette.dePinked(value))
+            }
+        }
+        if persistSettings { saveSettings() }
+    }
+
+    /// Normaliza os titulos de uma lista de paineis: migracao de titulos
+    /// padrao antigos (ganham a dimensao ferramenta) e guarda acceptedTitle
+    /// (colagem longa/vazia volta ao titulo padrao do tipo). Devolve se algo
+    /// mudou, para o chamador gravar o layout de volta.
+    func normalizePanelTitles(_ panels: inout [ChartPanel]) -> Bool {
+        var changed = false
+        for index in panels.indices {
+            let kind = panels[index].kind
+            if let legacy = kind.legacyDefaultTitle, panels[index].title == legacy {
+                panels[index].title = kind.title
+                changed = true
+            }
+            if kind.renamedLegacyTitles.contains(panels[index].title) {
+                panels[index].title = kind.title
+                changed = true
+            }
+            // Titulo automatico de OUTRO grafico (painel trocou de tipo antes de
+            // a troca renomear o cabecalho): volta ao nome do tipo do painel.
+            if panels[index].title != kind.title,
+                ChartKind.allCases.contains(where: { other in
+                    other != kind && ChartPanel.isAutoTitle(panels[index].title, kind: other)
+                }) {
+                panels[index].title = kind.title
+                changed = true
+            }
+            let accepted = ChartPanel.acceptedTitle(panels[index].title, kind: kind)
+            if accepted != panels[index].title {
+                panels[index].title = accepted
+                changed = true
+            }
+        }
+        return changed
+    }
+
+    /// Periodo escolhido sobrevive a reabertura: abrir o app ou atualizar
+    /// dados nao volta ao padrao de 1 semana (era o flip diario e semanal do
+    /// heatmap). Correntes reancoram no instante atual; custom restaura as
+    /// datas gravadas.
+    func restorePersistedPeriod() {
+        preset = self.settings.periodPreset ?? .last7d
+        let now = Date()
+        customTo = now
+        customFrom = Aggregation.range(preset: preset, from: now, to: now, now: now).lowerBound
+        guard preset == .custom else { return }
+        if let savedFrom = self.settings.customPeriodFrom { customFrom = savedFrom }
+        if let savedTo = self.settings.customPeriodTo { customTo = savedTo }
+    }
+
+    public func editPanel<Value: Equatable>(
+        _ id: UUID, keyPath: WritableKeyPath<ChartPanel, Value>, value: Value,
+        captureUndo: Bool = true, now: Date = Date()
+    ) {
+        guard let index = panels.firstIndex(where: { $0.id == id }) else { return }
+        // Titulo sempre sob guarda: colagem acidental de texto longo nao vira
+        // titulo de grafico; texto que enche o limite ou vazio volta ao nome
+        // padrao do tipo (guarda tambem aplicada no carregamento).
+        let applied: Value
+        if keyPath == \ChartPanel.title, let text = value as? String {
+            applied = ChartPanel.acceptedTitle(text, kind: panels[index].kind) as? Value ?? value
+        } else {
+            applied = value
+        }
+        guard panels[index][keyPath: keyPath] != applied else { return }
+        userChangedPanels = true
+        if captureUndo { captureBeforeEdit() }
+        let previousKind = panels[index].kind
+        let previousTitle = panels[index].title
+        panels[index][keyPath: keyPath] = applied
+        // Titulo automatico acompanha a troca de tipo: quem sai de "Skills por
+        // chamada" para "Skills por ferramenta" nao fica com o nome antigo no
+        // cabecalho. Titulo escrito pelo usuario e preservado.
+        if keyPath == \ChartPanel.kind, let newKind = applied as? ChartKind,
+            previousKind != newKind,
+            ChartPanel.isAutoTitle(previousTitle, kind: previousKind) {
+            panels[index].title = newKind.defaultPanelTitle
+        }
+        if keyPath == \ChartPanel.usesCustomScale || keyPath == \ChartPanel.scalePreset {
+            slideCustomScalePanels(only: id, now: now)
+        }
+        persistPanelLayout()
+    }
+}

@@ -14,13 +14,18 @@ struct UsageRefreshIO: Sendable {
     var history: (@Sendable (UsageSnapshot) throws -> [TokenEvent])?
     var reconciliationHistory: (@Sendable () throws -> [TokenEvent])?
     var archiveWarnings: (@Sendable () throws -> [String])?
-    var loadHistorical: (@Sendable (ToolID, UsageSnapshot?, [String: FileStamp], Bool, [URL], [TokenEvent]) -> UsageLoadResult)?
+    var loadHistorical:
+        (
+            @Sendable (ToolID, UsageSnapshot?, [String: FileStamp], Bool, [URL], [TokenEvent]) ->
+                UsageLoadResult
+        )?
     /// Raizes extras por ferramenta definidas na janela de ferramentas.
     var customRoots: [ToolID: [URL]] = [:]
-    var load: @Sendable (ToolID, UsageSnapshot?, [String: FileStamp], Bool, [URL])
-        -> UsageLoadResult = {
-            UsageLoaders.load($0, previous: $1, stamps: $2, force: $3, customRoots: $4)
-        }
+    var load:
+        @Sendable (ToolID, UsageSnapshot?, [String: FileStamp], Bool, [URL])
+            -> UsageLoadResult = {
+                UsageLoaders.load($0, previous: $1, stamps: $2, force: $3, customRoots: $4)
+            }
     /// Suspensao opcional no inicio de cada passada: deixa o teste colocar uma
     /// recarga "em andamento" de forma deterministica, sem depender de corrida.
     var beforeRun: (@Sendable () async -> Void)?
@@ -37,14 +42,55 @@ struct RefreshOutcome: Sendable {
 }
 
 enum UsageRefresh {
-    static func run(previous: UsageSnapshot?, stamps: [String: FileStamp], failedTools: Set<ToolID> = [],
-                    force: Bool,
-                    refreshRemote: Bool, retrySave: Bool = false,
-                    now: Date = Date(), io storage: UsageRefreshIO) -> RefreshOutcome {
+    static func run(
+        previous: UsageSnapshot?, stamps: [String: FileStamp], failedTools: Set<ToolID> = [],
+        force: Bool,
+        refreshRemote: Bool, retrySave: Bool = false,
+        now: Date = Date(), io storage: UsageRefreshIO
+    ) -> RefreshOutcome {
         let cancelled = RefreshOutcome(
             snapshot: previous ?? UsageSnapshot(savedAt: now, stamps: [:], events: []),
             fromCache: true, cancelled: true)
         guard !Task.isCancelled else { return cancelled }
+        let (cache, diagnostics) = prepareCache(previous)
+        let invalidIndex = !diagnostics.isEmpty
+        if invalidIndex { AppLog.refresh.notice("\(diagnostics[0], privacy: .public)") }
+        if !force, !refreshRemote, !invalidIndex, let cache, cache.fileRanges != nil,
+            // Recarga de fundo nao busca Cursor remoto: o cache dele vencido nao
+            // impede o caminho leve.
+            UsageCache.canReuse(
+                cache, stamps: stamps, now: now, requiresFreshCursor: force || refreshRemote) {
+            var reused = cache
+            if reused.statuses == nil { reused.statuses = UsageStore.makeStatuses(from: reused.events) }
+            if retrySave { return persist(reused, fromCache: true, diagnostics: [], storage: storage) }
+            return RefreshOutcome(snapshot: reused, fromCache: true)
+        }
+        let historical: [TokenEvent]
+        do { historical = try storage.reconciliationHistory?() ?? [] } catch is CancellationError {
+            return cancelled
+        } catch {
+            let message = "Falha ao ler historico para reconciliar fontes: \(error.localizedDescription)"
+            AppLog.refresh.error("\(message, privacy: .public)")
+            return RefreshOutcome(
+                snapshot: previous ?? UsageSnapshot(savedAt: now, stamps: [:], events: []),
+                fromCache: true, cacheError: message, persisted: false)
+        }
+        var refresh = RefreshState(
+            cache: cache, stamps: stamps, now: now, diagnostics: diagnostics, failedTools: failedTools)
+        refresh.events.reserveCapacity(cache?.events.count ?? 0)
+        for tool in ToolID.allCases {
+            guard !Task.isCancelled else { return cancelled }
+            refresh.load(
+                tool,
+                policy: RefreshPolicy(
+                    force: force, refreshRemote: refreshRemote, invalidIndex: invalidIndex),
+                storage: storage, historical: historical)
+        }
+        guard !Task.isCancelled else { return cancelled }
+        return refresh.finish(storage: storage)
+    }
+
+    private static func prepareCache(_ previous: UsageSnapshot?) -> (UsageSnapshot?, [String]) {
         var cache = previous
         var diagnostics: [String] = []
         if let previous, previous.version != UsageSnapshot.currentVersion {
@@ -54,36 +100,7 @@ enum UsageRefresh {
             cache?.fileRanges = nil
             diagnostics.append("Indice de arquivos do cache invalido; Codex sera relido.")
         }
-        let invalidIndex = !diagnostics.isEmpty
-        if invalidIndex { AppLog.refresh.notice("\(diagnostics[0], privacy: .public)") }
-        if !force, !refreshRemote, !invalidIndex, let cache, cache.fileRanges != nil,
-           // Recarga de fundo nao busca Cursor remoto: o cache dele vencido nao
-           // impede o caminho leve.
-           UsageCache.canReuse(
-               cache, stamps: stamps, now: now, requiresFreshCursor: force || refreshRemote) {
-            var reused = cache
-            if reused.statuses == nil { reused.statuses = UsageStore.makeStatuses(from: reused.events) }
-            if retrySave { return persist(reused, fromCache: true, diagnostics: [], storage: storage) }
-            return RefreshOutcome(snapshot: reused, fromCache: true)
-        }
-        let historical: [TokenEvent]
-        do { historical = try storage.reconciliationHistory?() ?? [] }
-        catch is CancellationError { return cancelled }
-        catch {
-            let message = "Falha ao ler historico para reconciliar fontes: \(error.localizedDescription)"
-            AppLog.refresh.error("\(message, privacy: .public)")
-            return RefreshOutcome(snapshot: previous ?? UsageSnapshot(savedAt: now, stamps: [:], events: []),
-                                  fromCache: true, cacheError: message, persisted: false)
-        }
-        var refresh = RefreshState(
-            cache: cache, stamps: stamps, now: now, diagnostics: diagnostics, failedTools: failedTools)
-        refresh.events.reserveCapacity(cache?.events.count ?? 0)
-        for tool in ToolID.allCases {
-            guard !Task.isCancelled else { return cancelled }
-            refresh.load(tool, force: force, refreshRemote: refreshRemote, invalidIndex: invalidIndex, storage: storage, historical: historical)
-        }
-        guard !Task.isCancelled else { return cancelled }
-        return refresh.finish(storage: storage)
+        return (cache, diagnostics)
     }
 
     fileprivate static func persist(
@@ -94,8 +111,7 @@ enum UsageRefresh {
         }
         var diagnostics = diagnostics
         var persisted = true
-        do { try storage.save(snapshot) }
-        catch is CancellationError {
+        do { try storage.save(snapshot) } catch is CancellationError {
             return RefreshOutcome(snapshot: snapshot, fromCache: true, cancelled: true)
         } catch let error as UsageCache.BackupFailure {
             AppLog.cache.error("\(error.localizedDescription, privacy: .public)")
@@ -112,6 +128,12 @@ enum UsageRefresh {
         )
     }
 }
+private struct RefreshPolicy {
+    let force: Bool
+    let refreshRemote: Bool
+    let invalidIndex: Bool
+}
+
 private struct RefreshState {
     let cache: UsageSnapshot?
     let stamps: [String: FileStamp]
@@ -159,8 +181,11 @@ private struct RefreshState {
     }
 
     mutating func load(
-        _ tool: ToolID, force: Bool, refreshRemote: Bool, invalidIndex: Bool, storage: UsageRefreshIO, historical: [TokenEvent]
+        _ tool: ToolID, policy: RefreshPolicy, storage: UsageRefreshIO, historical: [TokenEvent]
     ) {
+        let force = policy.force
+        let refreshRemote = policy.refreshRemote
+        let invalidIndex = policy.invalidIndex
         let oldStatus = oldStatuses.first { $0.tool == tool }
         // Cursor na recarga de fundo: o cache da ferramenta vence em 300 s e o
         // piso do timer e 10 min, entao o caminho leve SEMPRE caia no export
@@ -169,7 +194,7 @@ private struct RefreshState {
         // e com cache em maos, os eventos do Cursor sao preservados; o primeiro
         // carregamento (sem cache) continua buscando normalmente.
         if tool == .cursor, !force, !refreshRemote, cache != nil {
-            var status = oldStatus ?? ToolStatus(tool: tool, available: true, eventCount: 0)
+            let status = oldStatus ?? ToolStatus(tool: tool, available: true, eventCount: 0)
             preserveEvents(tool, offset: events.count)
             preserveStamps(tool, customRoots: storage.customRoots[tool] ?? [])
             statuses.append(status)
@@ -188,19 +213,28 @@ private struct RefreshState {
             force || (tool == .cursor && refreshRemote)
             || (tool == .codex
                 && (invalidIndex || cache?.fileRanges == nil
-            || cache?.failedTools.contains(ToolID.codex.rawValue) == true))
-        let reuse = !toolForce && cache.map {
-            UsageCache.canReuseTool(
-                tool, snapshot: $0, stamps: stamps, now: now, customRoots: storage.customRoots[tool] ?? []
-            )
-        } == true && oldStatus != nil
+                    || cache?.failedTools.contains(ToolID.codex.rawValue) == true))
+        let reuse =
+            !toolForce
+            && cache.map {
+                UsageCache.canReuseTool(
+                    tool, snapshot: $0, stamps: stamps, now: now, customRoots: storage.customRoots[tool] ?? []
+                )
+            } == true && oldStatus != nil
         let loaded: UsageLoadResult?
-        if reuse { loaded = nil }
-        else if let loader = storage.loadHistorical {
+        if reuse {
+            loaded = nil
+        } else if let loader = storage.loadHistorical {
             loaded = loader(tool, cache, stamps, toolForce, storage.customRoots[tool] ?? [], historical)
         } else {
             loaded = storage.load(tool, cache, stamps, toolForce, storage.customRoots[tool] ?? [])
         }
+        applyLoadedEvents(loaded, oldStatus: oldStatus, tool: tool, reuse: reuse, storage: storage)
+    }
+
+    mutating func applyLoadedEvents(
+        _ loaded: UsageLoadResult?, oldStatus: ToolStatus?, tool: ToolID, reuse: Bool, storage: UsageRefreshIO
+    ) {
         guard var status = loaded?.status ?? oldStatus else { return }
         let preserve = reuse || status.warning != nil
         let offset = events.count
@@ -265,13 +299,15 @@ private struct RefreshState {
     }
 
     mutating func finish(storage: UsageRefreshIO) -> RefreshOutcome {
-        var snapshot = UsageSnapshot(savedAt: now, stamps: acceptedStamps, events: events,
-                                     failedTools: failed.sorted(), statuses: statuses, cursorSavedAt: cursorSavedAt,
-                                     fileRanges: indexedCodex ? ranges : nil,
-                                     codexModernFiles: codexModernFiles)
+        var snapshot = UsageSnapshot(
+            savedAt: now, stamps: acceptedStamps, events: events,
+            failedTools: failed.sorted(), statuses: statuses, cursorSavedAt: cursorSavedAt,
+            fileRanges: indexedCodex ? ranges : nil,
+            codexModernFiles: codexModernFiles)
         if !snapshot.hasValidFileRanges {
             snapshot.fileRanges = nil
-            diagnostics.append("Indice produzido pelo carregador invalido; reutilizacao por arquivo desativada.")
+            diagnostics.append(
+                "Indice produzido pelo carregador invalido; reutilizacao por arquivo desativada.")
         }
         return UsageRefresh.persist(snapshot, fromCache: false, diagnostics: diagnostics, storage: storage)
     }

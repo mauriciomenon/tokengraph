@@ -128,7 +128,7 @@ extension PeriodPresetTests {
         #expect(PeriodPreset.allCases.map(\.title) == [
             "Hoje", "Últimas 24 h", "Semana atual", "Últimos 7 dias", "Últimas 2 semanas",
             "Mês atual", "Últimos 30 dias", "Últimos 3 meses", "Últimos 6 meses", "Ano atual",
-            "Últimos 365 dias", "Personalizado",
+            "Últimos 365 dias", "Personalizado"
         ])
     }
 
@@ -184,9 +184,9 @@ extension PeriodPresetTests {
         #expect(fino == .weeks1, "90 dias x 6 ferramentas deveria engrossar para semana")
 
         // Periodo curto: barra larga, nao mexe.
-        let ok = SampleInterval.legivelParaBarras(
+        let valido = SampleInterval.legivelParaBarras(
             escolhido: .hours1, janela: 2 * 86_400.0, ferramentas: 6, largura: 1_500, piso: 4)
-        #expect(ok == .hours1)
+        #expect(valido == .hours1)
 
         // Piso do AGRUPADO deriva do grupo (barra >= 5 pt, vao 1,5, 75%):
         // 7 dias x 6 ferramentas precisa de fatia de ~48 pt por ferramenta na

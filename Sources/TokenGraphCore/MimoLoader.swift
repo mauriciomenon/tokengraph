@@ -5,8 +5,10 @@ import Foundation
 // modelo solicitado vem da ultima mensagem do usuario da sessao (regra
 // por-registro), porque as respostas nao carregam o proprio modelo.
 enum MimoLoader {
-    static func load(database: URL = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent(".local/share/mimocode/mimocode.db")) throws -> (events: [TokenEvent], detail: String) {
+    static func load(
+        database: URL = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".local/share/mimocode/mimocode.db")
+    ) throws -> (events: [TokenEvent], detail: String) {
         guard FileManager.default.fileExists(atPath: database.path) else { return ([], "Banco MiMoCode ausente.") }
         // Banco vivo em WAL: leitura direta primeiro e, em falha, copia
         // consistente (mesma politica do Devin).
@@ -21,34 +23,38 @@ enum MimoLoader {
                 throw LoaderError.message("MiMo: schema do banco nao suportado.")
             }
             let identityColumn = partColumns.contains("id") ? "p.id" : "json_extract(p.data, '$.id')"
-            let rows = try SQLite.query(snapshot, sql: """
-                SELECT \(identityColumn) AS source_id, p.session_id AS session_id, p.message_id AS message_id,
-                p.time_created AS created_at,
-                json_extract(p.data, '$.tokens') AS raw_usage,
-                json_extract(p.data, '$.cost') AS cost,
-                json_extract(p.data, '$.tokens.input') AS input_tokens,
-                json_extract(p.data, '$.tokens.output') AS output_tokens,
-                json_extract(p.data, '$.tokens.reasoning') AS reasoning_tokens,
-                json_extract(p.data, '$.tokens.cache.read') AS cache_read_tokens,
-                json_extract(p.data, '$.tokens.cache.write') AS cache_write_tokens,
-                (SELECT json_extract(mu.data, '$.model')
-                 FROM message mu
-                 WHERE mu.session_id = p.session_id
-                   AND json_valid(mu.data)
-                   AND json_extract(mu.data, '$.role') = 'user'
-                   AND json_extract(mu.data, '$.model.modelID') IS NOT NULL
-                   AND mu.time_created <= p.time_created
-                 ORDER BY mu.time_created DESC LIMIT 1) AS model_info
-                FROM part p
-                WHERE json_valid(p.data)
-                AND json_extract(p.data, '$.type') = 'step-finish'
-                ORDER BY p.time_created
-                """)
+            let rows = try SQLite.query(
+                snapshot,
+                sql: """
+                    SELECT \(identityColumn) AS source_id, p.session_id AS session_id, p.message_id AS message_id,
+                    p.time_created AS created_at,
+                    json_extract(p.data, '$.tokens') AS raw_usage,
+                    json_extract(p.data, '$.cost') AS cost,
+                    json_extract(p.data, '$.tokens.input') AS input_tokens,
+                    json_extract(p.data, '$.tokens.output') AS output_tokens,
+                    json_extract(p.data, '$.tokens.reasoning') AS reasoning_tokens,
+                    json_extract(p.data, '$.tokens.cache.read') AS cache_read_tokens,
+                    json_extract(p.data, '$.tokens.cache.write') AS cache_write_tokens,
+                    (SELECT json_extract(mu.data, '$.model')
+                     FROM message mu
+                     WHERE mu.session_id = p.session_id
+                       AND json_valid(mu.data)
+                       AND json_extract(mu.data, '$.role') = 'user'
+                       AND json_extract(mu.data, '$.model.modelID') IS NOT NULL
+                       AND mu.time_created <= p.time_created
+                     ORDER BY mu.time_created DESC LIMIT 1) AS model_info
+                    FROM part p
+                    WHERE json_valid(p.data)
+                    AND json_extract(p.data, '$.type') = 'step-finish'
+                    ORDER BY p.time_created
+                    """)
             return try events(from: rows, source: database)
         }
     }
 
-    private static func events(from rows: [[String: String]], source: URL) throws -> (events: [TokenEvent], detail: String) {
+    private static func events(from rows: [[String: String]], source: URL) throws -> (
+        events: [TokenEvent], detail: String
+    ) {
         var events: [TokenEvent] = []
         var withoutUse = 0
         var withoutDate = 0
@@ -72,15 +78,17 @@ enum MimoLoader {
             let model = JSONValue.string(info["modelID"]) ?? ""
             let provider = JSONValue.string(info["providerID"])
             if model.isEmpty { withoutModel += 1 }
-            events.append(TokenEvent(
-                date: date, tool: .mimo, model: model,
-                input: fullInput, output: fullOutput, cache: cache, total: total,
-                provider: provider,
-                sourceEventID: row["source_id"].map { "\(row["session_id"] ?? ""):\($0)" },
-                metadata: try UsageMetadataCapture.capture(
-                    usage: row["raw_usage"].flatMap { JSONValue.parse(Data($0.utf8)) }.flatMap(JSONValue.object) ?? [:],
-                    record: row, model: model, origin: "selected", source: source)
-            ))
+            events.append(
+                TokenEvent(
+                    date: date, tool: .mimo, model: model,
+                    input: fullInput, output: fullOutput, cache: cache, total: total,
+                    provider: provider,
+                    sourceEventID: row["source_id"].map { "\(row["session_id"] ?? ""):\($0)" },
+                    metadata: try UsageMetadataCapture.capture(
+                        usage: row["raw_usage"].flatMap { JSONValue.parse(Data($0.utf8)) }.flatMap(JSONValue.object)
+                            ?? [:],
+                        record: row, model: model, origin: "selected", source: source)
+                ))
         }
         let detail =
             "Uso por passo do agente (step-finish) no banco do MiMoCode, compartilhado pelo CLI mimo "

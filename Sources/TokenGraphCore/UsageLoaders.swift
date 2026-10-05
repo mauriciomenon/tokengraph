@@ -21,11 +21,15 @@ enum UsageLoaders {
 
     static func load(
         _ tool: ToolID, previous: UsageSnapshot? = nil,
-        stamps: [String: FileStamp] = [:], force: Bool = true, customRoots: [URL] = [], historicalEvents: [TokenEvent] = []
+        stamps: [String: FileStamp] = [:], force: Bool = true, customRoots: [URL] = [],
+        historicalEvents: [TokenEvent] = []
     ) -> UsageLoadResult {
         do {
             let loaded = try collect(
-                tool: tool, previous: previous, stamps: stamps, force: force, customRoots: customRoots, historicalEvents: historicalEvents)
+                tool: tool,
+                context: LoadContext(
+                    previous: previous, stamps: stamps, force: force,
+                    customRoots: customRoots, historicalEvents: historicalEvents))
             return UsageLoadResult(
                 events: loaded.events,
                 status: try summarize(tool, events: loaded.events, detail: loaded.detail),
@@ -46,106 +50,138 @@ enum UsageLoaders {
         var detail: String?
         var fileRanges: [String: Range<Int>] = [:]
         var codexModernFiles: Set<String> = []
+        var customRootsCovered = false
     }
 
-    private static func collect(
-        tool: ToolID, previous: UsageSnapshot?, stamps: [String: FileStamp], force: Bool, customRoots: [URL], historicalEvents: [TokenEvent]
-    ) throws -> CollectedLoad {
+    private struct LoadContext {
+        let previous: UsageSnapshot?
+        let stamps: [String: FileStamp]
+        let force: Bool
+        let customRoots: [URL]
+        let historicalEvents: [TokenEvent]
+    }
+
+    private static func collect(tool: ToolID, context: LoadContext) throws -> CollectedLoad {
+        var collected = try canonicalLoad(tool: tool, context: context)
+        if !collected.customRootsCovered, !context.customRoots.isEmpty {
+            try appendCustomRoots(tool: tool, roots: context.customRoots, collected: &collected)
+        }
+        return collected
+    }
+
+    private static func canonicalLoad(tool: ToolID, context: LoadContext) throws -> CollectedLoad {
+        let customRoots = context.customRoots
+        let historicalEvents = context.historicalEvents
+        if [.claude, .opencode, .piCLI, .gemini, .codex].contains(tool) {
+            return try fileLoad(tool: tool, context: context)
+        }
+        if [.qwen, .grok, .devin].contains(tool) { return try sessionLoad(tool, historical: historicalEvents) }
         var collected = CollectedLoad()
         var events: [TokenEvent]
         var detail: String?
-        var fileRanges: [String: Range<Int>] = [:]
-        var codexModernFiles: Set<String> = []
         /// Os arm que ja varrem as origens customizadas (catch-all) marcam aqui,
         /// para o complemento abaixo nao contar a mesma pasta duas vezes.
         var customJaCobertas = false
         switch tool {
-            case .claude, .opencode, .piCLI, .gemini:
-                events = try localEvents(tool, historicalEvents: historicalEvents)
-            case .codex:
-                let loaded = try CodexLoader.load(
-                    previous: previous, stamps: stamps, force: force,
-                    roots: UsageSources.stampRoots(for: tool, custom: customRoots))
-                events = loaded.events
-                fileRanges = loaded.fileRanges
-                codexModernFiles = loaded.modernFiles
-                customJaCobertas = true
-            case .cursor:
-                let export = try CursorLoader.load()
-                events = export.events
-                detail = export.detail
-            case .zcode:
-                let loaded = try ZcodeLoader.load(historicalEvents: historicalEvents)
-                events = loaded.events
-                detail = loaded.detail
-            case .hermes:
-                let loaded = try HermesLoader.load(historicalEvents: historicalEvents)
-                events = loaded.events
-                detail = loaded.detail
-            case .qwen:
-                events = try QwenLoader.load(historicalEvents: historicalEvents)
-                detail = "Consumo do cliente Qwen, inclusive modelos de outros provedores. "
-                    + "Registros de API prevalecem sobre chats da mesma sessao."
-            case .grok:
-                events = try GrokLoader.load()
-                detail = "Totais por prompt concluido, incluindo subagentes; atribuidos ao encerramento do prompt."
-            case .devin:
-                let loaded = try DevinLoader.load()
-                events = loaded.events
-                detail = loaded.detail
-            case .mimo, .opencodex, .bito:
-                let loaded = try databaseBackedEvents(tool)
-                events = loaded.0
-                detail = loaded.1
-            case .agy:
-                let loaded = try AntigravityCLILoader.load()
-                events = loaded.events
-                detail = loaded.detail
-            case .copilot:
-                let loaded = try CopilotLoader.load(roots: UsageSources.stampRoots(for: tool, custom: customRoots), historicalEvents: historicalEvents)
-                events = loaded.events
-                detail = loaded.detail
-                customJaCobertas = true
-            case .dsh:
-                let loaded = try DSHLoader.load(roots: UsageSources.stampRoots(for: tool, custom: customRoots), historicalEvents: historicalEvents)
-                events = loaded.events
-                detail = loaded.detail
-                customJaCobertas = true
-            case .omp, .codewhale, .antigravity, .codeamp, .freeamp, .vscode,
-                .cursorAgent, .qcoder, .minicode, .kimi, .ccswitch, .openclaude, .cline, .continueAgent,
-                .factory, .kiro, .openclaw, .roo, .aider, .kilocode,
-                .minimax, .augment, .codeium, .ccMirror, .windsurf, .amp:
-                let loaded = try extraUsage(tool, customRoots: customRoots)
-                events = loaded.events
-                detail = loaded.detail
-                customJaCobertas = true
+        case .cursor, .zcode, .hermes, .agy:
+            return try measuredLoad(tool, historical: historicalEvents)
+        case .mimo, .opencodex, .bito:
+            let loaded = try databaseBackedEvents(tool)
+            events = loaded.0
+            detail = loaded.1
+        case .copilot:
+            let loaded = try CopilotLoader.load(
+                roots: UsageSources.stampRoots(for: tool, custom: customRoots), historicalEvents: historicalEvents)
+            events = loaded.events
+            detail = loaded.detail
+            customJaCobertas = true
+        case .dsh:
+            let loaded = try DSHLoader.load(
+                roots: UsageSources.stampRoots(for: tool, custom: customRoots), historicalEvents: historicalEvents)
+            events = loaded.events
+            detail = loaded.detail
+            customJaCobertas = true
+        case .omp, .codewhale, .antigravity, .codeamp, .freeamp, .vscode,
+            .cursorAgent, .qcoder, .minicode, .kimi, .ccswitch, .openclaude, .cline, .continueAgent,
+            .factory, .kiro, .openclaw, .roo, .aider, .kilocode,
+            .minimax, .augment, .codeium, .ccMirror, .windsurf, .amp:
+            let loaded = try extraUsage(tool, customRoots: customRoots)
+            events = loaded.events
+            detail = loaded.detail
+            customJaCobertas = true
+        case .claude, .opencode, .piCLI, .gemini, .codex, .qwen, .grok, .devin:
+            preconditionFailure("Fonte de arquivo ja coletada.")
+        }
+        collected.events = events
+        collected.detail = detail
+        collected.customRootsCovered = customJaCobertas
+        return collected
+    }
+
+    private static func measuredLoad(_ tool: ToolID, historical: [TokenEvent]) throws -> CollectedLoad {
+        switch tool {
+        case .cursor:
+            let loaded = try CursorLoader.load()
+            return CollectedLoad(events: loaded.events, detail: loaded.detail)
+        case .zcode:
+            let loaded = try ZcodeLoader.load(historicalEvents: historical)
+            return CollectedLoad(events: loaded.events, detail: loaded.detail)
+        case .hermes:
+            let loaded = try HermesLoader.load(historicalEvents: historical)
+            return CollectedLoad(events: loaded.events, detail: loaded.detail)
+        case .agy:
+            let loaded = try AntigravityCLILoader.load()
+            return CollectedLoad(events: loaded.events, detail: loaded.detail)
+        default:
+            preconditionFailure("Fonte medida sem carregador.")
+        }
+    }
+
+    private static func sessionLoad(_ tool: ToolID, historical: [TokenEvent]) throws -> CollectedLoad {
+        switch tool {
+        case .qwen:
+            return CollectedLoad(
+                events: try QwenLoader.load(historicalEvents: historical),
+                detail: "Consumo do cliente Qwen, inclusive modelos de outros provedores. "
+                    + "Registros de API prevalecem sobre chats da mesma sessao.")
+        case .grok:
+            return CollectedLoad(
+                events: try GrokLoader.load(),
+                detail: "Totais por prompt concluido, incluindo subagentes; atribuidos ao encerramento do prompt.")
+        case .devin:
+            let loaded = try DevinLoader.load()
+            return CollectedLoad(events: loaded.events, detail: loaded.detail)
+        default:
+            preconditionFailure("Fonte de sessao sem carregador.")
+        }
+    }
+
+    private static func appendCustomRoots(tool: ToolID, roots: [URL], collected: inout CollectedLoad) throws {
+        let extras = UsageSources.extraRoots(for: tool, custom: roots)
+        // A origem pode CONTER a raiz canonica: nesse caso ela e lida, e a
+        // subarvore canonica e pulada (os mesmos arquivos ja vieram do
+        // carregador dedicado).
+        let cobertas = UsageSources.coveredSubroots(for: tool, custom: roots)
+        if !extras.isEmpty {
+            let carregado = try ExtraJSONLLoader.loadWithCoverage(
+                tool, roots: extras, skipInside: cobertas)
+            collected.events.append(contentsOf: carregado.events)
+            if collected.detail == nil, carregado.undatedEventCount > 0 {
+                collected.detail = "\(carregado.undatedEventCount) eventos sem data ignorados."
             }
-            // Origens customizadas valem para TODA ferramenta: o loader dedicado
-            // le o caminho canonico e as pastas declaradas entram pela varredura
-            // generica. Antes elas eram aceitas na interface e descartadas aqui.
-            if !customJaCobertas, !customRoots.isEmpty {
-                // Direto no loader com as raizes EXTRAS: passar por `extraUsage`
-                // traria as raizes canonicas de novo, e a varredura e recursiva,
-                // entao uma origem acima de uma canonica tambem dobraria.
-                let extras = UsageSources.extraRoots(for: tool, custom: customRoots)
-                // A origem pode CONTER a raiz canonica: nesse caso ela e lida, e a
-                // subarvore canonica e pulada (os mesmos arquivos ja vieram do
-                // carregador dedicado).
-                let cobertas = UsageSources.coveredSubroots(for: tool, custom: customRoots)
-                if !extras.isEmpty {
-                    let carregado = try ExtraJSONLLoader.loadWithCoverage(
-                        tool, roots: extras, skipInside: cobertas)
-                    events.append(contentsOf: carregado.events)
-                    if detail == nil, carregado.undatedEventCount > 0 {
-                        detail = "\(carregado.undatedEventCount) eventos sem data ignorados."
-                    }
-                }
-            }
-            collected.events = events
-            collected.detail = detail
-            collected.fileRanges = fileRanges
-            collected.codexModernFiles = codexModernFiles
-            return collected
+        }
+    }
+
+    private static func fileLoad(tool: ToolID, context: LoadContext) throws -> CollectedLoad {
+        if tool != .codex {
+            return CollectedLoad(events: try localEvents(tool, historicalEvents: context.historicalEvents))
+        }
+        let loaded = try CodexLoader.load(
+            previous: context.previous, stamps: context.stamps, force: context.force,
+            roots: UsageSources.stampRoots(for: tool, custom: context.customRoots))
+        return CollectedLoad(
+            events: loaded.events, fileRanges: loaded.fileRanges,
+            codexModernFiles: loaded.modernFiles, customRootsCovered: true)
     }
 
     private static func databaseBackedEvents(_ tool: ToolID) throws -> ([TokenEvent], String?) {
@@ -156,9 +192,11 @@ enum UsageLoaders {
         case .bito:
             return try BitoWingmanLoader.load()
         case .opencodex:
-            return (try OpenCodexLoader.load(),
-                    "Uso por request reportado pelo provedor (usage.jsonl). "
-                        + "IN e OUT ja incluem cache e raciocinio, preservados como detalhes.")
+            return (
+                try OpenCodexLoader.load(),
+                "Uso por request reportado pelo provedor (usage.jsonl). "
+                    + "IN e OUT ja incluem cache e raciocinio, preservados como detalhes."
+            )
         default:
             return ([], nil)
         }
@@ -174,7 +212,9 @@ enum UsageLoaders {
         }
     }
 
-    private static func extraUsage(_ tool: ToolID, customRoots: [URL] = []) throws -> (events: [TokenEvent], detail: String?) {
+    private static func extraUsage(_ tool: ToolID, customRoots: [URL] = []) throws -> (
+        events: [TokenEvent], detail: String?
+    ) {
         var detail: String?
         let loaded = try ExtraJSONLLoader.loadWithCoverage(
             tool, roots: UsageSources.stampRoots(for: tool, custom: customRoots)
@@ -203,8 +243,9 @@ enum UsageLoaders {
             let nextOutput = output.addingReportingOverflow(event.output)
             let nextTotal = total.addingReportingOverflow(event.total)
             guard event.input >= 0, event.output >= 0, event.total >= 0, event.cache >= 0,
-                  event.cache <= event.input,
-                  !nextInput.overflow, !nextOutput.overflow, !nextTotal.overflow else {
+                event.cache <= event.input,
+                !nextInput.overflow, !nextOutput.overflow, !nextTotal.overflow
+            else {
                 throw LoaderError.message("\(tool.title): contagem de tokens invalida ou fora do limite")
             }
             input = nextInput.partialValue
@@ -218,150 +259,13 @@ enum UsageLoaders {
         let difference = total - classified.partialValue
         var detail = detail
         if difference != 0 {
-            let coverage = "Historico importado: diferenca entre TOTAL e IN + OUT de "
+            let coverage =
+                "Historico importado: diferenca entre TOTAL e IN + OUT de "
                 + "\(TokenFormat.people(difference)) tokens, conforme informado pela fonte."
             detail = [detail, coverage].compactMap { $0 }.joined(separator: " ")
         }
-        return ToolStatus(tool: tool, available: !events.isEmpty || tool.isPresentOnDisk,
-                          eventCount: events.count, input: input, output: output, total: total, detail: detail)
-    }
-}
-
-enum ClaudeLoader {
-    static func load(roots: [URL] = [
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/projects"),
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/claude/projects")
-    ]) throws -> [TokenEvent] {
-        var events: [TokenEvent] = []
-        for root in roots where FileManager.default.fileExists(atPath: root.path) {
-            for file in try FileWalker.filesChecked(in: root, extensions: ["jsonl"]) {
-                try FileWalker.forEachJSONL(in: file) { line in
-                    guard let object = JSONValue.object(try JSONSerialization.jsonObject(with: Data(line.utf8))) else { return }
-                    guard let message = JSONValue.object(object["message"]),
-                          let usage = JSONValue.object(message["usage"]) else { return }
-                    let cacheRead = try DatabaseUsage.count(usage["cache_read_input_tokens"])
-                    let cacheWrite = try DatabaseUsage.count(usage["cache_creation_input_tokens"])
-                    let input = try DatabaseUsage.sum([DatabaseUsage.count(usage["input_tokens"]), cacheRead, cacheWrite])
-                    let output = try DatabaseUsage.count(usage["output_tokens"])
-                    let total = try DatabaseUsage.sum([input, output])
-                    guard total > 0 else { return }
-                    guard let date = JSONValue.date(object["timestamp"]) else {
-                        throw LoaderError.message("Claude: consumo sem data valida.")
-                    }
-                    events.append(
-                            TokenEvent(
-                                date: date,
-                                tool: .claude,
-                                model: JSONValue.string(message["model"]) ?? "",
-                                input: input,
-                                output: output,
-                                cache: try DatabaseUsage.sum([cacheRead, cacheWrite]),
-                                total: total, sourceEventID: JSONValue.string(message["id"]),
-                                metadata: try UsageMetadataCapture.capture(usage: usage, record: object.merging(message) { _, rhs in rhs }, model: JSONValue.string(message["model"]) ?? "", source: file)
-                            )
-                        )
-                }
-            }
-        }
-        return try ExtraJSONLLoader.uniqueEvents(events)
-    }
-}
-
-enum PiLoader {
-    static func load(root: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".pi/agent/sessions")) throws -> [TokenEvent] {
-        guard FileManager.default.fileExists(atPath: root.path) else { return [] }
-        var events: [TokenEvent] = []
-        for file in try FileWalker.filesChecked(in: root, extensions: ["jsonl"]) {
-            try FileWalker.forEachJSONL(in: file) { line in
-                guard let object = JSONValue.object(try JSONSerialization.jsonObject(with: Data(line.utf8))) else { return }
-                guard JSONValue.string(object["type"]) == "message" else { return }
-                let message = JSONValue.object(object["message"]) ?? object
-                guard JSONValue.string(message["role"]) == "assistant",
-                      let usage = JSONValue.object(message["usage"]) else { return }
-                let cacheRead = try DatabaseUsage.count(usage["cacheRead"])
-                let cacheWrite = try DatabaseUsage.count(usage["cacheWrite"])
-                let input = try DatabaseUsage.sum([DatabaseUsage.count(usage["input"]), cacheRead, cacheWrite])
-                let output = try DatabaseUsage.count(usage["output"])
-                let total = try usage["totalTokens"].map { try DatabaseUsage.count($0) } ?? DatabaseUsage.sum([input, output])
-                guard total > 0 else { return }
-                guard let date = JSONValue.date(object["timestamp"]) ?? JSONValue.date(message["timestamp"]) else {
-                    throw LoaderError.message("Pi: consumo sem data valida.")
-                }
-                events.append(
-                    TokenEvent(
-                        date: date,
-                        tool: .piCLI,
-                        model: JSONValue.string(message["model"]) ?? "",
-                        input: input,
-                        output: output,
-                        cache: try DatabaseUsage.sum([cacheRead, cacheWrite]),
-                        total: total,
-                        provider: JSONValue.string(message["provider"]) ?? JSONValue.string(object["provider"]),
-                        sourceEventID: JSONValue.string(object["id"]) ?? JSONValue.string(message["id"]),
-                        metadata: try UsageMetadataCapture.capture(usage: usage, record: object.merging(message) { _, rhs in rhs }, model: JSONValue.string(message["model"]) ?? "", source: file)
-                    )
-                )
-            }
-        }
-        return try ExtraJSONLLoader.uniqueEvents(events)
-    }
-}
-
-enum GeminiLoader {
-    static func load(root: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".gemini/tmp"))
-        throws -> [TokenEvent] {
-        guard FileManager.default.fileExists(atPath: root.path) else { return [] }
-        var events: [TokenEvent] = []
-        var seen = Set<String>()
-        for file in try FileWalker.filesChecked(in: root, extensions: ["json"]) {
-            guard UsageSources.accepts(file, tool: .gemini, in: root) else { continue }
-            guard let object = JSONValue.object(try JSONSerialization.jsonObject(with: Data(contentsOf: file))) else {
-                throw LoaderError.message("Gemini: historico com JSON invalido.")
-            }
-            let sessionId = JSONValue.string(object["sessionId"]) ?? file.lastPathComponent
-            let messages = object["messages"] as? [Any] ?? []
-            for (index, item) in messages.enumerated() {
-                guard let message = JSONValue.object(item), var event = try event(message) else { continue }
-                let identity = JSONValue.string(message["id"]).map { "id:\($0)" } ?? "index:\(index)"
-                let key = "\(sessionId)-\(identity)"
-                event.sourceEventID = JSONValue.string(message["id"]).map { "\(sessionId):\($0)" }
-                event.metadata?.sessionID = JSONValue.string(object["sessionId"])
-                event.metadata?.sourcePath = file.path
-                if seen.insert(key).inserted {
-                    events.append(event)
-                }
-            }
-        }
-        return events
-    }
-
-    static func event(_ message: [String: Any]) throws -> TokenEvent? {
-        guard JSONValue.string(message["type"]) == "gemini",
-              let tokens = JSONValue.object(message["tokens"]) else { return nil }
-        let input = try DatabaseUsage.count(tokens["input"])
-        let output = try DatabaseUsage.sum([
-            DatabaseUsage.count(tokens["output"]), DatabaseUsage.count(tokens["thoughts"])
-        ])
-        let cache = try DatabaseUsage.count(tokens["cached"])
-        // promptTokenCount ja inclui cache. Tool-use nao e saida gerada.
-        let reported = tokens["total"] is NSNull ? nil : tokens["total"]
-        let total = try reported.map { try DatabaseUsage.count($0) } ?? DatabaseUsage.sum([input, output])
-        guard total > 0 else { return nil }
-        guard let date = JSONValue.date(message["timestamp"]) else {
-            throw LoaderError.message("Gemini: consumo sem data valida.")
-        }
-        return TokenEvent(date: date, tool: .gemini, model: JSONValue.string(message["model"]) ?? "",
-                          input: input, output: output, cache: cache, total: total,
-                          metadata: try UsageMetadataCapture.capture(usage: tokens, record: message, model: JSONValue.string(message["model"]) ?? ""))
-    }
-}
-
-enum LoaderError: LocalizedError {
-    case message(String)
-
-    var errorDescription: String? {
-        switch self {
-        case .message(let text): text
-        }
+        return ToolStatus(
+            tool: tool, available: !events.isEmpty || tool.isPresentOnDisk,
+            eventCount: events.count, input: input, output: output, total: total, detail: detail)
     }
 }

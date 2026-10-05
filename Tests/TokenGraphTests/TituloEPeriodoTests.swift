@@ -114,7 +114,7 @@ extension TituloEPeriodoTests {
 }
 
 extension TituloEPeriodoTests {
-    @Test @MainActor func trocaDeTipoRenomeiaTituloAutomatico() {
+    @Test @MainActor func trocaDeTipoRenomeiaTituloAutomatico() throws {
         // Trocar o tipo no seletor nao pode deixar o cabecalho com o nome do
         // grafico antigo (era o caso das tres skills): titulo automatico segue
         // o tipo novo; nome escrito pelo usuario fica onde esta.
@@ -127,7 +127,7 @@ extension TituloEPeriodoTests {
                 colorMode: .brand
             )
         ])
-        let id = try! #require(store.panels.first?.id)
+        let id = try #require(store.panels.first?.id)
         store.editPanel(id, keyPath: \.kind, value: ChartKind.skillByTool)
         #expect(store.panels.first?.title == ChartKind.skillByTool.title)
         store.editPanel(id, keyPath: \.kind, value: ChartKind.skillByModel)
@@ -137,7 +137,6 @@ extension TituloEPeriodoTests {
         #expect(store.panels.first?.title == "Meu painel")
     }
 }
-
 
 extension TituloEPeriodoTests {
     @Test @MainActor func eventosDeSkillVivemNoStoreSemTocarOBancoReal() async {
@@ -168,7 +167,7 @@ extension TituloEPeriodoTests {
             panels: [
                 ChartPanel(title: "Skills por chamada", kind: .skillByTool, tools: [], colorMode: .brand),
                 ChartPanel(title: "Acumulado", kind: .heatmap, tools: [], colorMode: .brand),
-                ChartPanel(title: "Meu painel", kind: .skillByModel, tools: [], colorMode: .brand),
+                ChartPanel(title: "Meu painel", kind: .skillByModel, tools: [], colorMode: .brand)
             ],
             closedPanels: [], knownAvailableTools: [])
         let store = UsageStore(settings: settings, installedTools: [])
@@ -205,7 +204,7 @@ extension TituloEPeriodoTests {
         let store = UsageStore(settings: AppSettings(), installedTools: [])
         store.replacePanels([
             ChartPanel(title: "Skills por chamada", kind: .skillByTool, tools: [], colorMode: .brand),
-            ChartPanel(title: "Empilhamento por ferramenta", kind: .line, tools: [], colorMode: .brand),
+            ChartPanel(title: "Empilhamento por ferramenta", kind: .line, tools: [], colorMode: .brand)
         ])
         store.flushPanelLayout()
         #expect(store.panels[0].title == ChartKind.skillByTool.title)

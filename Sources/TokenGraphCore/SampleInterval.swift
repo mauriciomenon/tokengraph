@@ -1,0 +1,144 @@
+import Foundation
+
+public enum BucketGranularity: Sendable {
+    case hour
+    case day
+}
+
+/// Tamanho de cada amostra dos graficos temporais, escolhido no painel. A escada
+/// cobre de uma hora a quatro semanas, com alinhamento de calendario (hora dentro
+/// do dia, dia no inicio do dia, semanas contadas de uma segunda de 1970).
+public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStringConvertible {
+    case hours1, hours6, hours12, days1, weeks1, weeks2, weeks4
+
+    public var description: String {
+        switch self {
+        case .hours1: "1 hora"
+        case .hours6: "6 horas"
+        case .hours12: "12 horas"
+        case .days1: "1 dia"
+        case .weeks1: "1 semana"
+        case .weeks2: "2 semanas"
+        case .weeks4: "4 semanas"
+        }
+    }
+
+    public var seconds: Int {
+        switch self {
+        case .hours1: 3600
+        case .hours6: 21_600
+        case .hours12: 43_200
+        case .days1: 86_400
+        case .weeks1: 604_800
+        case .weeks2: 1_209_600
+        case .weeks4: 2_419_200
+        }
+    }
+
+    /// Bloco ao qual a data pertence.
+    public func floor(_ date: Date, calendar: Calendar = .current) -> Date {
+        switch self {
+        case .hours1, .hours6, .hours12:
+            let inicio = calendar.startOfDay(for: date)
+            // Hora de RELOGIO (component), nao horas decorridas: no dia da virada
+            // de horario de verao as duas diferem e o bloco de 6 h/12 h caia na
+            // hora errada (barra de 06:00 desenhada as 05:00 ou as 23:00).
+            let horas = calendar.component(.hour, from: date)
+            let passo = max(1, seconds / 3600)
+            return calendar.date(byAdding: .hour, value: (horas / passo) * passo, to: inicio) ?? inicio
+        case .days1:
+            return calendar.startOfDay(for: date)
+        case .weeks1, .weeks2, .weeks4:
+            // Grade de semanas ancorada em SEGUNDA-feira, igual para 1, 2 e 4
+            // semanas e igual a grade do heatmap. O deslocamento sai do proprio
+            // dia (0 = segunda ... 6 = domingo) e nao do inicio de semana do
+            // calendario: era isso que jogava segunda a sabado para o grupo da
+            // semana ANTERIOR (o piso nao era idempotente).
+            let segunda = calendar.mondayStart(of: date)
+            let passo = max(1, seconds / (7 * 86_400))
+            guard passo > 1,
+                let referencia = calendar.date(from: DateComponents(year: 1970, month: 1, day: 5))
+            else { return segunda }
+            let semanas = Int((segunda.timeIntervalSince(referencia) / (7 * 86_400)).rounded())
+            let inicio = (semanas / passo) * passo
+            return calendar.date(byAdding: .day, value: inicio * 7, to: referencia) ?? segunda
+        }
+    }
+
+    /// Inicio do bloco seguinte ao informado.
+    public func next(after inicio: Date, calendar: Calendar = .current) -> Date? {
+        switch self {
+        case .hours1, .hours6, .hours12:
+            return calendar.date(byAdding: .hour, value: max(1, seconds / 3600), to: inicio)
+        case .days1:
+            // startOfDay depois de somar: sem isso o cursor "anda" 01:00 nos dias
+            // seguintes a virada de horario de verao a meia-noite e o bloco nao
+            // casa mais com a chave do dia (as barras ficavam vazias).
+            let seguinte = calendar.date(byAdding: .day, value: 1, to: inicio) ?? inicio
+            return calendar.startOfDay(for: seguinte)
+        case .weeks1, .weeks2, .weeks4:
+            let seguinte = calendar.date(byAdding: .day, value: seconds / 86_400, to: inicio) ?? inicio
+            return calendar.startOfDay(for: seguinte)
+        }
+    }
+
+    /// Regra automatica de cada familia de grafico.
+    public static func automatic(for range: ClosedRange<Date>) -> SampleInterval {
+        let segundos = range.upperBound.timeIntervalSince(range.lowerBound)
+        if segundos <= 2 * 86_400 { return .hours1 }
+        return segundos <= 120 * 86_400 ? .days1 : .weeks1
+    }
+
+    /// Escada de intervalos para engrossar barras agrupadas.
+    static let escadaLegivel: [SampleInterval] =
+        [.hours1, .hours6, .hours12, .days1, .weeks1, .weeks2, .weeks4]
+
+    /// Barras agrupadas inteligentes em relacao ao periodo: enquanto a largura
+    /// estimada de cada barra (faixa do bloco dividida pelas ferramentas do
+    /// grupo) ficar abaixo do piso, o intervalo engrossa um passo. Periodos
+    /// longos com intervalo fino viravam fio de cabelo com espaco morto.
+    public static func legivelParaBarras(
+        escolhido: SampleInterval, janela: Double, ferramentas: Int, largura: Double, piso: Double = 3
+    ) -> SampleInterval {
+        guard let indice = escadaLegivel.firstIndex(of: escolhido) else { return escolhido }
+        var atual = escolhido
+        for passo in indice..<escadaLegivel.count {
+            atual = escadaLegivel[passo]
+            let blocos = max(1.0, janela / Double(atual.seconds))
+            let larguraBarra = largura / blocos / Double(max(1, ferramentas))
+            if larguraBarra >= piso { return atual }
+        }
+        return atual
+    }
+
+    /// Intervalo automatico de LINHA: o grafico de linha LIGA ponto a ponto,
+    /// entao o desenho anguloso vem de passo grosso demais — uma amostra por DIA
+    /// numa semana liga 7 totais diarios em reta e esconde o formato real do dia
+    /// (era o comportamento do `automatic`, que escolhe por DURACAO). Aqui o
+    /// passo e o MAIS FINO da escada que ainda caiba na largura com pelo menos
+    /// `minimoPorPonto` de largura por amostra: semana sai de 6 em 6 h, dois dias
+    /// de hora em hora, mes de 12 em 12 h. Nenhum valor e inventado (mesmo dado
+    /// real, passo menor) e a legenda "Cada ponto cobre X" acompanha.
+    ///
+    /// Nunca devolve passo MAIS GROSSO que a regra por duracao: o automatico de
+    /// linha so pode ficar mais fino, nunca piorar periodos longos.
+    public static func automaticoParaLinha(
+        range: ClosedRange<Date>, largura: Double, minimoPorPonto: Double = 12
+    ) -> SampleInterval {
+        let janela = range.upperBound.timeIntervalSince(range.lowerBound)
+        let larguraValida = max(80, largura)
+        var escolhido = escadaLegivel.last ?? .weeks4
+        for passo in escadaLegivel {
+            let pontos = max(1.0, janela / Double(passo.seconds))
+            if larguraValida / pontos >= minimoPorPonto {
+                escolhido = passo
+                break
+            }
+        }
+        let porDuracao = automatic(for: range)
+        guard let indiceEscolhido = escadaLegivel.firstIndex(of: escolhido),
+            let indiceDuracao = escadaLegivel.firstIndex(of: porDuracao)
+        else { return escolhido }
+        return indiceEscolhido <= indiceDuracao ? escolhido : porDuracao
+    }
+}

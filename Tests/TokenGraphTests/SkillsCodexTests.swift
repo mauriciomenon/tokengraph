@@ -24,7 +24,10 @@ struct SkillsCodexTests {
     @Test func leituraDeSkillDePluginContaPeloNomeDaSkill() {
         let json = item(
             acao: "read",
-            caminho: "/Users/menon/.codex/plugins/cache/openai-curated-remote/coderabbit/1.1.4/skills/coderabbit-review/SKILL.md")
+            caminho:
+                "/Users/menon/.codex/plugins/cache/openai-curated-remote/"
+                + "coderabbit/1.1.4/skills/coderabbit-review/SKILL.md"
+        )
         #expect(SkillUsageLoader.codexSkillName(itemJSON: json) == "coderabbit-review")
     }
 
@@ -87,11 +90,11 @@ struct SkillsCodexTests {
     /// `config.toml` que cita uma skill virava uso dela.
     @Test func caminhoCitadoNoConteudoNaoConta() {
         let json = """
-        {"type":"commandExecution","id":"exec-2","command":"sed -n '1,220p' ~/.codex/config.toml",\
-        "commandActions":[{"type":"read","command":"sed -n '1,220p' ~/.codex/config.toml",\
-        "name":"config.toml","path":"/Users/menon/.codex/config.toml"}],\
-        "aggregatedOutput":"# veja /Users/menon/.agents/skills/render-deploy/SKILL.md"}
-        """
+            {"type":"commandExecution","id":"exec-2","command":"sed -n '1,220p' ~/.codex/config.toml",\
+            "commandActions":[{"type":"read","command":"sed -n '1,220p' ~/.codex/config.toml",\
+            "name":"config.toml","path":"/Users/menon/.codex/config.toml"}],\
+            "aggregatedOutput":"# veja /Users/menon/.agents/skills/render-deploy/SKILL.md"}
+            """
         #expect(SkillUsageLoader.codexSkillName(itemJSON: json) == nil)
     }
 
@@ -108,7 +111,10 @@ struct SkillsCodexTests {
     /// `<nome>` vinha de um texto de ajuda (`.../skills/<nome>/SKILL.md`) e
     /// aparecia no painel como skill chamada, em segundo lugar.
     @Test func placeholderETextoCitadoNaoSaoNomeDeSkill() {
-        let recusados = ["<nome>", "${skill}", "a b", "\"aspas\"", "../etc", "*", "**", "r*", "[a-z]", "a/../b", "nome>", "{x}", "nome\t"]
+        let recusados = [
+            "<nome>", "${skill}", "a b", "\"aspas\"", "../etc", "*", "**", "r*", "[a-z]", "a/../b", "nome>", "{x}",
+            "nome\t"
+        ]
         for nome in recusados {
             #expect(!SkillUsageLoader.validSkillName(nome), "aceitou nome invalido: \(nome)")
         }
@@ -120,7 +126,7 @@ struct SkillsCodexTests {
             "adversarial-review", "code-review", "computer-use", "surgical-patch",
             "superpowers:systematic-debugging", "computer-use:computer-use",
             "coderabbit-review", "i-have-adhd", "w11arm-vm-access", "glm-5.3-tool",
-            "commit_2", "_legacy", "testing-qa", "caveman-evidence-review",
+            "commit_2", "_legacy", "testing-qa", "caveman-evidence-review"
         ]
         for nome in aceitos {
             #expect(SkillUsageLoader.validSkillName(nome), "recusou nome valido: \(nome)")

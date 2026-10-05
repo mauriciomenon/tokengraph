@@ -1,0 +1,303 @@
+import AppKit
+import Charts
+import SwiftUI
+import TokenGraphCore
+import os
+
+/// Janela "Exportar graficos": linhas com checkbox, nome longo do grafico,
+/// periodo, destino (arquivo ou grupo) e nome do grupo. Mesmo formato da
+/// janela de origens das ferramentas, com rolagem quando cresce.
+struct ExportChartsWindow: View {
+    @Bindable var store: UsageStore
+    @State private var status: String?
+    @State private var editingGroup: UUID?
+    @State private var exportMode: ExportMode = .themed
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                header
+                if let status {
+                    Text(status)
+                        .font(.caption)
+                        .textSelection(.enabled)
+                }
+                Divider()
+                columnLabels
+                ForEach(store.settings.exportRows) { row in
+                    rowView(row)
+                }
+            }
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(minWidth: 760, minHeight: 420, idealHeight: 520)
+        .navigationTitle("Exportar gráficos")
+        .background(store.settings.theme.background)
+        // Janela propria nao herda o esquema da principal: sem isto o texto
+        // resolvia pelo esquema do macOS (tema claro com macOS escuro = texto
+        // branco sobre fundo claro). Fixado no ambiente, como no render.
+        .environment(
+            \.colorScheme, ExportCanvas.scheme(theme: store.settings.theme, current: colorScheme))
+    }
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            Button(allEnabled ? "Desmarcar todos" : "Marcar todos") {
+                var rows = store.settings.exportRows
+                let target = !allEnabled
+                for index in rows.indices { rows[index].enabled = target }
+                store.settings.exportRows = rows
+                store.saveSettings()
+            }
+            Button("Adicionar linha") {
+                store.settings.exportRows.append(
+                    ChartExportRow(kind: .line, preset: .last7d))
+                store.saveSettings()
+            }
+            Spacer(minLength: 12)
+            Picker("Exportar com", selection: $exportMode) {
+                ForEach(ExportMode.allCases) { modo in
+                    Text(modo.title).tag(modo)
+                }
+            }
+            .frame(width: 260)
+            .help("Com o tema usa o fundo do tema; sem o tema o PNG sai transparente")
+            Button("Exportar…") {
+                Task { @MainActor in
+                    await store.ensureSkillEvents()
+                    export()
+                }
+            }
+            .buttonStyle(.borderedProminent)
+        }
+    }
+
+    private var allEnabled: Bool {
+        !store.settings.exportRows.isEmpty && store.settings.exportRows.allSatisfy(\.enabled)
+    }
+
+    private var columnLabels: some View {
+        HStack(spacing: 12) {
+            Text("").frame(width: 22)
+            Text("Gráfico").frame(width: 200, alignment: .leading)
+            Text("Período").frame(width: 135, alignment: .leading)
+            Text("Saída").frame(width: 85, alignment: .leading)
+            Text("Grupo").frame(width: 165, alignment: .leading)
+            Text("").frame(width: 26)
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(.secondary)
+    }
+
+    /// Proximos nomes numerados livres (grupo1, grupo2, ...) — listados sem
+    /// cabecalho: o pedido foi nao EXIBIR o texto "Sugestoes", nao tirar os
+    /// grupos da lista.
+    private var suggestedGroups: [String] {
+        var suggestions: [String] = []
+        var number = 1
+        let used = Set(groupsInUse)
+        while suggestions.count < 3 {
+            let candidate = "grupo\(number)"
+            if !used.contains(candidate) { suggestions.append(candidate) }
+            number += 1
+        }
+        return suggestions
+    }
+
+    /// Grupos ja usados em outras linhas (sem vazios), para o menu listar.
+    private var groupsInUse: [String] {
+        Array(Set(store.settings.exportRows.map(\.group).filter { !$0.isEmpty })).sorted()
+    }
+
+    /// Coluna Grupo: menu com grupos em uso e sugestoes; "Outro nome..."
+    /// abre digitacao livre para aquela linha.
+    private func groupField(_ row: ChartExportRow) -> some View {
+        Group {
+            if editingGroup == row.id {
+                TextField("Grupo", text: rowBinding(row.id, \.group))
+                    .onSubmit { editingGroup = nil }
+            } else {
+                Menu {
+                    Button("Nenhum") { setGroup("", on: row.id) }
+                    if !row.group.isEmpty {
+                        Button(row.group) { setGroup(row.group, on: row.id) }
+                    }
+                    ForEach(suggestedGroups.filter { $0 != row.group }, id: \.self) { name in
+                        Button(name) { setGroup(name, on: row.id) }
+                    }
+                    if !groupsInUse.isEmpty {
+                        Section("Em uso") {
+                            ForEach(groupsInUse.filter { $0 != row.group }, id: \.self) { name in
+                                Button(name) { setGroup(name, on: row.id) }
+                            }
+                        }
+                    }
+                    Divider()
+                    Button("Personalizado…") { editingGroup = row.id }
+                } label: {
+                    HStack {
+                        Text(row.group.isEmpty ? "Nenhum" : row.group)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                    }
+                }
+                .frame(width: 165)
+                .disabled(!row.grouped)
+                .opacity(row.grouped ? 1 : 0.4)
+            }
+        }
+        .frame(width: 165)
+    }
+
+    private func setGroup(_ name: String, on id: UUID) {
+        if let index = store.settings.exportRows.firstIndex(where: { $0.id == id }) {
+            store.settings.exportRows[index].group = name
+            store.saveSettings()
+        }
+    }
+
+    /// Binding de coluna que grava as preferencias a cada mudanca.
+    private func rowBinding<Value>(
+        _ id: UUID, _ keyPath: WritableKeyPath<ChartExportRow, Value>
+    ) -> Binding<Value> {
+        Binding(
+            get: {
+                settingsRow(id)?[keyPath: keyPath] ?? ChartExportRow(kind: .line, preset: .last7d)[keyPath: keyPath]
+            },
+            set: { value in
+                if let index = store.settings.exportRows.firstIndex(where: { $0.id == id }) {
+                    store.settings.exportRows[index][keyPath: keyPath] = value
+                    store.saveSettings()
+                }
+            }
+        )
+    }
+
+    private func settingsRow(_ id: UUID) -> ChartExportRow? {
+        store.settings.exportRows.first { $0.id == id }
+    }
+
+    private func rowView(_ row: ChartExportRow) -> some View {
+        HStack(spacing: 12) {
+            Toggle("Incluir \(row.kind.title)", isOn: rowBinding(row.id, \.enabled))
+                .labelsHidden()
+                .frame(width: 22)
+            Picker("Gráfico", selection: rowBinding(row.id, \.kind)) {
+                ForEach(ChartKind.allCases) { kind in
+                    Text(kind.title).tag(kind)
+                }
+            }
+            .frame(width: 200)
+            Picker("Período", selection: rowBinding(row.id, \.preset)) {
+                ForEach(PeriodPreset.allCases.filter { $0 != .custom }) { preset in
+                    Text(preset.title).tag(preset)
+                }
+            }
+            .frame(width: 135)
+            Picker("Saída", selection: rowBinding(row.id, \.grouped)) {
+                Text("Arquivo").tag(false)
+                Text("Grupo").tag(true)
+            }
+            .frame(width: 85)
+            groupField(row)
+            Button {
+                store.settings.exportRows.removeAll { $0.id == row.id }
+                store.saveSettings()
+            } label: {
+                Image(systemName: "minus.circle")
+            }
+            .buttonStyle(.borderless)
+            .help("Remove a linha")
+            .frame(width: 26)
+        }
+    }
+
+}
+
+private extension ExportChartsWindow {
+    /// Exporta: linhas habilitadas; grupo junta varios graficos numa unica
+    /// imagem vertical. Pede a pasta uma vez e grava tudo com nomes curtos.
+    private func export() {
+        let rows = store.settings.exportRows.filter(\.enabled)
+        guard !rows.isEmpty else { status = "Nenhuma linha marcada."; return }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.message = "Escolha a pasta para gravar os PNGs"
+        guard panel.runModal() == .OK, let folder = panel.url else { return }
+        var groups: [String: [ChartExportRow]] = [:]
+        var singles: [ChartExportRow] = []
+        for row in rows {
+            if row.grouped {
+                let name = row.group.trimmingCharacters(in: .whitespaces)
+                groups[name.isEmpty ? "grupo" : name, default: []].append(row)
+            } else {
+                singles.append(row)
+            }
+        }
+        var written = 0
+        var usedNames = Set<String>()
+        // Duas linhas do mesmo tipo no mesmo segundo colidiriam: suffixo.
+        func uniqueName(_ base: String) -> String {
+            var name = base
+            var suffix = 2
+            let dot = base.lastIndex(of: ".") ?? base.endIndex
+            while usedNames.contains(name) {
+                name = base[..<dot] + "-\(suffix)" + base[dot...]
+                suffix += 1
+            }
+            usedNames.insert(name)
+            return name
+        }
+        for row in singles {
+            let name = uniqueName(ExportNaming.batchName(kind: row.kind, group: ""))
+            if render([row], to: folder, name: name) { written += 1 }
+        }
+        for (name, groupRows) in groups.sorted(by: { $0.key < $1.key }) {
+            let file = uniqueName(ExportNaming.batchName(kind: groupRows[0].kind, group: name))
+            if render(groupRows, to: folder, name: file) { written += 1 }
+        }
+        status = written > 0 ? "\(written) arquivo(s) em \(folder.path)" : "Falha ao gravar."
+    }
+
+    @MainActor
+    private func render(_ rows: [ChartExportRow], to folder: URL, name: String) -> Bool {
+        let content = VStack(spacing: 28) {
+            ForEach(rows) { row in
+                ChartExportItemView(
+                    store: store, kind: row.kind, preset: row.preset,
+                    mode: exportMode, scheme: colorScheme)
+            }
+        }
+        let conteudo =
+            content
+            .frame(width: ExportCanvas.width - ExportCanvas.padding * 2)
+            .padding(ExportCanvas.padding)
+            .background(
+                ExportCanvas.background(theme: store.settings.theme, mode: exportMode) ?? Color.clear
+            )
+            .environment(
+                \.colorScheme,
+                ExportCanvas.scheme(theme: store.settings.theme, current: colorScheme))
+        let renderer = ImageRenderer(content: conteudo)
+        renderer.scale = 2
+        renderer.isOpaque = exportMode == .themed
+        guard let image = renderer.nsImage,
+            let tiff = image.tiffRepresentation,
+            let bitmap = NSBitmapImageRep(data: tiff),
+            let data = bitmap.representation(using: .png, properties: [:])
+        else { return false }
+        do {
+            try data.write(to: folder.appendingPathComponent(name))
+            return true
+        } catch {
+            Logger(subsystem: "br.menon.tokengraph", category: "export").error(
+                "Falha ao gravar PNG: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
+    }
+}

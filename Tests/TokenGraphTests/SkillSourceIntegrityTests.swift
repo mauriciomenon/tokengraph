@@ -21,18 +21,23 @@ struct SkillSourceIntegrityTests {
             let second = root.appendingPathComponent("b.db")
             try Data("aa".utf8).write(to: first)
             try Data("bb".utf8).write(to: second)
-            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1)], ofItemAtPath: first.path)
-            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 10)], ofItemAtPath: second.path)
+            try FileManager.default.setAttributes(
+                [.modificationDate: Date(timeIntervalSince1970: 1)], ofItemAtPath: first.path)
+            try FileManager.default.setAttributes(
+                [.modificationDate: Date(timeIntervalSince1970: 10)], ofItemAtPath: second.path)
             let before = try SkillUsageLoader.stamp(for: [first, second])
-            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 2)], ofItemAtPath: first.path)
+            try FileManager.default.setAttributes(
+                [.modificationDate: Date(timeIntervalSince1970: 2)], ofItemAtPath: first.path)
             #expect(try SkillUsageLoader.stamp(for: [first, second]) != before)
             let alias = root.appendingPathComponent("alias.db")
             try Data("aa".utf8).write(to: alias)
-            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1)], ofItemAtPath: alias.path)
+            try FileManager.default.setAttributes(
+                [.modificationDate: Date(timeIntervalSince1970: 1)], ofItemAtPath: alias.path)
             #expect(try SkillUsageLoader.stamp(for: [alias, second]) != before)
             let stable = try SkillUsageLoader.stamp(for: [first, second])
             try Data("cc".utf8).write(to: first)
-            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 2)], ofItemAtPath: first.path)
+            try FileManager.default.setAttributes(
+                [.modificationDate: Date(timeIntervalSince1970: 2)], ofItemAtPath: first.path)
             #expect(try SkillUsageLoader.stamp(for: [first, second]) != stable)
         }
     }
@@ -43,11 +48,14 @@ struct SkillSourceIntegrityTests {
             var connection: OpaquePointer?
             #expect(sqlite3_open(database.path, &connection) == SQLITE_OK)
             defer { sqlite3_close(connection) }
-            #expect(sqlite3_exec(connection,
-                "CREATE TABLE history(created_at REAL, skill_name TEXT, thread_id TEXT); "
-                + "INSERT INTO history VALUES(1700000000,'review','t1')", nil, nil, nil) == SQLITE_OK)
-            let old = SkillEvent(skill: "review", model: "modelo-antigo",
-                                 date: Date(timeIntervalSince1970: 1_700_000_000), tool: "fixture")
+            #expect(
+                sqlite3_exec(
+                    connection,
+                    "CREATE TABLE history(created_at REAL, skill_name TEXT, thread_id TEXT); "
+                        + "INSERT INTO history VALUES(1700000000,'review','t1')", nil, nil, nil) == SQLITE_OK)
+            let old = SkillEvent(
+                skill: "review", model: "modelo-antigo",
+                date: Date(timeIntervalSince1970: 1_700_000_000), tool: "fixture")
             let cacheURL = root.appendingPathComponent("skills.json")
             let cache = SkillUsageLoader.SkillCache(regra: 7, stamps: [:], stamp: nil, events: [old])
             let bytes = try JSONEncoder().encode(cache)
@@ -88,8 +96,9 @@ struct SkillSourceIntegrityTests {
     }
 
     @Test func metadadoAusenteNaoApagaModeloHistoricoDaMesmaInvocacao() {
-        let old = SkillEvent(skill: "review", model: "modelo-conhecido",
-                             date: Date(timeIntervalSince1970: 1_700_000_000), tool: "fixture")
+        let old = SkillEvent(
+            skill: "review", model: "modelo-conhecido",
+            date: Date(timeIntervalSince1970: 1_700_000_000), tool: "fixture")
         let incomplete = SkillEvent(skill: old.skill, model: "", date: old.date, tool: old.tool)
         #expect(SkillUsageLoader.merged(previous: [old], incoming: [incomplete], tool: old.tool) == [old])
     }

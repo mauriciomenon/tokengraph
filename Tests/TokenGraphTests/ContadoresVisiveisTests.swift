@@ -61,7 +61,7 @@ extension AggregationTests {
             [
                 SkillEvent(skill: "commit", model: "gpt-5", date: dentro, tool: "codex"),
                 SkillEvent(skill: "commit", model: "gpt-5", date: dentro, tool: "codex"),
-                SkillEvent(skill: "deslop", model: "mimo-auto", date: fora, tool: "mimocode"),
+                SkillEvent(skill: "deslop", model: "mimo-auto", date: fora, tool: "mimocode")
             ]
         }
         _ = await store.ensureSkillEvents(force: true)

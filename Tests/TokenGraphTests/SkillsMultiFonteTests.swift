@@ -22,7 +22,7 @@ struct SkillsMultiFonteTests {
             SkillEvent(skill: "commit", model: "gpt-5.6-sol", date: Date(), tool: "zcode"),
             SkillEvent(skill: "commit", model: "gpt-5.6-sol", date: Date(), tool: "zcode"),
             SkillEvent(skill: "deslop", model: "mimo-auto", date: Date(), tool: "mimocode"),
-            SkillEvent(skill: "deslop", model: "mimo-auto", date: Date(), tool: "deslop-extra"),
+            SkillEvent(skill: "deslop", model: "mimo-auto", date: Date(), tool: "deslop-extra")
         ]
         let porFerramenta = SkillUsageLoader.statsByTool(eventos)
         #expect(porFerramenta.first { $0.name == "zcode" }?.calls == 2)

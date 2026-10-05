@@ -22,7 +22,7 @@ extension UsageStore {
     /// proxima recarga manual. Janelas moveis seguem deslizando so no refresh.
     public func slideCurrentPeriodIfNeeded(now: Date = Date(), calendar: Calendar = .current) {
         guard let anchor = preset.currentStart(now, calendar: calendar),
-              customFrom != anchor
+            customFrom != anchor
         else { return }
         customTo = now
         customFrom = anchor
@@ -75,12 +75,13 @@ extension UsageStore {
             if let panelID, panels[index].id != panelID { continue }
             guard panels[index].usesCustomScale, panels[index].scalePreset != .custom else { continue }
             panels[index].scaleTo = now
-            panels[index].scaleFrom = Aggregation.range(
-                preset: panels[index].scalePreset,
-                from: now,
-                to: now,
-                now: now
-            ).lowerBound
+            panels[index].scaleFrom =
+                Aggregation.range(
+                    preset: panels[index].scalePreset,
+                    from: now,
+                    to: now,
+                    now: now
+                ).lowerBound
         }
     }
 }

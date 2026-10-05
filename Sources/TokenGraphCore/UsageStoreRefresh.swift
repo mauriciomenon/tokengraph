@@ -28,8 +28,11 @@ extension UsageStore {
         await loadSnapshotIfNeeded()
         guard !Task.isCancelled, !refreshCancellationRequested else { return }
         if let cache = diskSnapshot {
-            if let display = snapshotDisplayEvents { events = display }
-            else if refreshIO.history == nil || events.isEmpty { events = cache.events }
+            if let display = snapshotDisplayEvents {
+                events = display
+            } else if refreshIO.history == nil || events.isEmpty {
+                events = cache.events
+            }
             statuses = snapshotDisplayStatuses ?? (cache.statuses ?? []).uniqueByTool()
             loadedFromCache = true
             lastDiskRead = cache.savedAt
@@ -41,60 +44,6 @@ extension UsageStore {
         guard !Task.isCancelled, !refreshCancellationRequested else { return }
         seedPanelsIfNeeded()
         await drainRefreshQueue()
-    }
-
-    private func loadSnapshotIfNeeded() async {
-        guard !didLoadSnapshot else { return }
-        let refresh = refreshIO
-        let task = Task.detached(priority: .userInitiated) {
-            let cached: UsageSnapshot?
-            do { cached = try refresh.loadCache() }
-            catch {
-                return (nil as UsageSnapshot?, nil as [TokenEvent]?,
-                        Optional("Falha ao carregar arquivo de uso: \(error.localizedDescription)"), nil as [ToolStatus]?, false)
-            }
-            guard var snapshot = cached else {
-                return (nil as UsageSnapshot?, nil as [TokenEvent]?, nil as String?, nil as [ToolStatus]?, true)
-            }
-            if snapshot.statuses == nil {
-                dispatchPrecondition(condition: .notOnQueue(.main))
-                snapshot.statuses = UsageStore.makeStatuses(from: snapshot.events)
-            }
-            do {
-                let display = try refresh.history?(snapshot)
-                let statuses = display.map { UsageStore.makeDisplayStatuses(from: $0, source: snapshot.statuses ?? []) }
-                return (snapshot, display, nil as String?, statuses, true)
-            } catch {
-                return (snapshot, nil as [TokenEvent]?, "Falha ao ler historico: \(error.localizedDescription)", nil as [ToolStatus]?, true)
-            }
-        }
-        cancelSnapshotLoad = { task.cancel() }
-        defer { cancelSnapshotLoad = nil }
-        let loaded = await withTaskCancellationHandler {
-            await task.value
-        } onCancel: {
-            task.cancel()
-        }
-        guard !Task.isCancelled, !refreshCancellationRequested else { return }
-        diskSnapshot = loaded.0
-        snapshotDisplayEvents = loaded.1
-        snapshotReadError = loaded.2
-        snapshotDisplayStatuses = loaded.3
-        if let error = loaded.2 {
-            lastError = error
-            AppLog.refresh.error("\(error, privacy: .public)")
-        }
-        if var snapshot = diskSnapshot {
-            let stored = snapshot.statuses ?? []
-            let unique = stored.uniqueByTool()
-            if unique.count != stored.count {
-                cacheWasCorrupt = true
-                AppLog.refresh.warning("cache com \(stored.count - unique.count, privacy: .public) status repetidos; releitura completa")
-            }
-            snapshot.statuses = unique
-            diskSnapshot = snapshot
-        }
-        didLoadSnapshot = loaded.4
     }
 
     public func refreshFromDisk(force: Bool, refreshRemote: Bool = false) async {
@@ -116,7 +65,7 @@ extension UsageStore {
     }
 
     private func drainRefreshQueue() async {
-        while (pendingForcedRefresh || pendingRemoteRefresh), !Task.isCancelled, !refreshCancellationRequested {
+        while pendingForcedRefresh || pendingRemoteRefresh, !Task.isCancelled, !refreshCancellationRequested {
             let force = pendingForcedRefresh
             let remote = pendingRemoteRefresh
             pendingForcedRefresh = false
@@ -195,56 +144,11 @@ extension UsageStore {
         let reuseDisplay = !events.isEmpty && snapshotReadError == nil
         var refresh = refreshIO
         refresh.customRoots = customRootsByTool
+        let request = DiskRefreshRequest(
+            previous: previous, started: started, retrySave: retrySave,
+            reuseDisplay: reuseDisplay, force: force, refreshRemote: refreshRemote)
         let task = Task.detached(priority: .userInitiated) {
-            var result: RefreshOutcome
-            do {
-                let scan = try refresh.stamps(refresh.customRoots)
-                result = UsageRefresh.run(previous: previous, stamps: scan.stamps,
-                                          failedTools: scan.failedTools,
-                                          force: force,
-                                          refreshRemote: refreshRemote, retrySave: retrySave,
-                                          now: started, io: refresh)
-            } catch is CancellationError {
-                return RefreshOutcome(
-                    snapshot: previous ?? UsageSnapshot(savedAt: started, stamps: [:], events: []),
-                    fromCache: true, cancelled: true)
-            } catch {
-                AppLog.refresh.error("falha ao verificar fontes: \(error.localizedDescription, privacy: .public)")
-                result = RefreshOutcome(snapshot: previous ?? UsageSnapshot(savedAt: started, stamps: [:], events: []),
-                    fromCache: true, cacheError: "Falha ao verificar fontes: \(error.localizedDescription)",
-                    persisted: !retrySave)
-            }
-            guard !Task.isCancelled, !result.cancelled else {
-                result.cancelled = true
-                return result
-            }
-            do {
-                let warnings = try refresh.archiveWarnings?() ?? []
-                if !warnings.isEmpty {
-                    result.cacheError = ([result.cacheError].compactMap { $0 } + warnings).joined(separator: "\n")
-                }
-            } catch {
-                let warning = "Falha ao ler avisos do arquivo de uso: \(error.localizedDescription)"
-                result.cacheError = [result.cacheError, warning].compactMap { $0 }.joined(separator: "\n")
-            }
-            if result.snapshot.statuses == nil {
-                dispatchPrecondition(condition: .notOnQueue(.main))
-                result.snapshot.statuses = UsageStore.makeStatuses(from: result.snapshot.events)
-            }
-            if let history = refresh.history,
-               !result.fromCache || !reuseDisplay || (retrySave && result.persisted) {
-                do {
-                    let display = try history(result.snapshot)
-                    result.displayEvents = display
-                    result.displayStatuses = UsageStore.makeDisplayStatuses(
-                        from: display, source: result.snapshot.statuses ?? [])
-                }
-                catch {
-                    let message = "Falha ao ler historico: \(error.localizedDescription)"
-                    result.cacheError = [result.cacheError, message].compactMap { $0 }.joined(separator: "\n")
-                }
-            }
-            return result
+            UsageStore.readDiskRefresh(using: refresh, request: request)
         }
         refreshTask = task
         if Task.isCancelled || refreshCancellationRequested { task.cancel() }
@@ -255,62 +159,19 @@ extension UsageStore {
         }
         refreshTask = nil
         guard !Task.isCancelled, !refreshCancellationRequested, !outcome.cancelled else { return }
-        if outcome.persisted {
-            diskSnapshot = outcome.snapshot
-            unpersistedSnapshot = nil
-        } else {
-            unpersistedSnapshot = outcome.snapshot
-        }
-        if outcome.snapshot.hasValidFileRanges { cacheWasCorrupt = false }
-        if preset != .custom {
-            let now = Date()
-            customTo = now
-            customFrom = Aggregation.range(preset: preset, from: now, to: now, now: now).lowerBound
-        }
-        slideCustomScalePanels()
-        // A arvore de paineis so precisa ser derrubada quando os eventos foram
-        // recarregados de fato; recarga leve com cache reutilizado ja atualiza
-        // a UI pelos observables, e manter o redrawToken preserva foco e scroll.
-        let dataReloaded = !outcome.fromCache || events.isEmpty || (retrySave && outcome.persisted)
-        if dataReloaded {
-            if let display = outcome.displayEvents { events = display }
-            else if refreshIO.history == nil || events.isEmpty { events = outcome.snapshot.events }
-        } else {
-            clearAggregationCaches()
-        }
-        snapshotDisplayEvents = events
-        snapshotReadError = refreshIO.history != nil && dataReloaded && outcome.displayEvents == nil
-            ? outcome.cacheError : nil
-        if let error = outcome.cacheError {
-            AppLog.refresh.notice("recarga com aviso: \(error, privacy: .public)")
-        }
-        let errors = [settingsReadError, settingsWriteError, outcome.cacheError].compactMap { $0 }
-        lastError = errors.isEmpty ? nil : errors.joined(separator: "\n")
-        if let display = outcome.displayStatuses { statuses = display }
-        else if refreshIO.history == nil { statuses = (outcome.snapshot.statuses ?? []).uniqueByTool() }
-        snapshotDisplayStatuses = statuses
-        loadedFromCache = outcome.fromCache
-        lastDiskRead = outcome.snapshot.savedAt
-        seedPanelsIfNeeded()
-        recordScan(started: started, usedCache: outcome.fromCache)
-        let duracao = String(format: "%.1f", lastScanDuration ?? 0)
-        AppLog.refresh.notice(
-            "recarga concluida: duracao \(duracao, privacy: .public)s, cache=\(outcome.fromCache ? "sim" : "nao", privacy: .public), eventos=\(outcome.snapshot.events.count, privacy: .public)")
-        if dataReloaded { redraw() }
-        // Skills entram no mesmo ciclo: abrir, Atualizar dados e a recarga de
-        // fundo releem as fontes (cada banco com stamp proprio, entao sem
-        // mudanca a leitura e barata).
-        await ensureSkillEvents(force: true)
+        await applyRefreshOutcome(outcome, started: started, retrySave: retrySave)
     }
 
-    private func recordScan(started: Date, usedCache: Bool) {
+    func recordScan(started: Date, usedCache: Bool) {
         lastScanDuration = Date().timeIntervalSince(started)
         lastScanUsedCache = usedCache
         cacheByteCount = refreshIO.size()
     }
 
-    nonisolated static func makeDisplayStatuses(from events: [TokenEvent], source: [ToolStatus]) -> [ToolStatus] {
-        let sources = Dictionary(source.uniqueByTool().map { ($0.tool, $0) }, uniquingKeysWith: { first, _ in first })
+    nonisolated static func makeDisplayStatuses(from events: [TokenEvent], source: [ToolStatus])
+        -> [ToolStatus] {
+        let sources = Dictionary(
+            source.uniqueByTool().map { ($0.tool, $0) }, uniquingKeysWith: { first, _ in first })
         return makeStatuses(from: events).map { status in
             var display = status
             if let current = sources[status.tool] {
@@ -336,7 +197,8 @@ extension UsageStore {
             current.total = total.overflow ? Int.max : total.partialValue
             if input.overflow || output.overflow || total.overflow {
                 current.warning = "Soma de contadores excede o limite numerico."
-                AppLog.refresh.error("soma de contadores fora do limite: \(event.tool.rawValue, privacy: .public)")
+                AppLog.refresh.error(
+                    "soma de contadores fora do limite: \(event.tool.rawValue, privacy: .public)")
             }
             byTool[event.tool] = current
         }

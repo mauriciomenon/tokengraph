@@ -103,7 +103,8 @@ extension UsageStore {
     /// Desligados continuam listados, para poderem voltar.
     public func sidebarModels(range: ClosedRange<Date>) -> [ModelStat] {
         let inventory = inventoryByModel(range: range)
-        let stats = inventory
+        let stats =
+            inventory
             .filter { $0.value.total > 0 }
             .map { ModelStat(name: $0.key, tokens: $0.value.total) }
         switch settings.modelSort {

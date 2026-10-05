@@ -26,7 +26,7 @@ struct OrdemDosGraficosTests {
         let store = UsageStore(settings: AppSettings(), installedTools: [])
         store.replacePanels([
             painel(.line), painel(.cumulative), painel(.heatmap), painel(.stackedTools),
-            painel(.models), painel(.skillUsage),
+            painel(.models), painel(.skillUsage)
         ])
         store.organizePanels()
         #expect(store.panels.map(\.kind) == [.heatmap, .models, .skillUsage, .stackedTools, .line, .cumulative])

@@ -117,7 +117,8 @@ extension Aggregation {
             guard !name.isEmpty else { continue }
             totals[name, default: 0] += event.total
         }
-        return totals
+        return
+            totals
             .filter { $0.value > 0 }
             .map { ModelStat(name: $0.key, tokens: $0.value) }
             .sorted {
@@ -164,7 +165,7 @@ extension Aggregation {
         guard let last = days.last else { return 0 }
         let fimDoDia = calendar.startOfDay(for: end)
         if !calendar.isDate(last, inSameDayAs: fimDoDia),
-           !calendar.isDate(last, inSameDayAs: calendar.date(byAdding: .day, value: -1, to: fimDoDia) ?? fimDoDia) {
+            !calendar.isDate(last, inSameDayAs: calendar.date(byAdding: .day, value: -1, to: fimDoDia) ?? fimDoDia) {
             return 0
         }
         var current = 1
@@ -203,7 +204,8 @@ extension Aggregation {
             guard !name.isEmpty else { continue }
             totals[name, default: 0] += event.total
         }
-        return totals
+        return
+            totals
             .filter { $0.value > 0 }
             .sorted {
                 if $0.value != $1.value { return $0.value > $1.value }
@@ -263,7 +265,8 @@ extension Aggregation {
     ) -> [String] {
         guard grand > 0 else { return [] }
         let pinned = Set(pinned.map(normalizedModel))
-        let rows = totals
+        let rows =
+            totals
             .map { ModelStat(name: $0.key, tokens: $0.value) }
             .sorted { lhs, rhs in
                 if lhs.tokens != rhs.tokens {
@@ -293,7 +296,8 @@ extension Aggregation {
             guard !name.isEmpty else { continue }
             totals[name, default: 0] += event.total
         }
-        return totals
+        return
+            totals
             .filter { $0.value > 0 }
             .map { ModelStat(name: $0.key, tokens: $0.value) }
             .sorted {
@@ -322,7 +326,8 @@ extension Aggregation {
                 for: event.date, interval: intervalo, calendar: calendar, cache: &floorCache)
             totals[ModelBucketKey(date: floored, model: name), default: 0] += event.total
         }
-        return totals
+        return
+            totals
             .map { ModelPoint(date: max($0.key.date, range.lowerBound), model: $0.key.model, tokens: $0.value) }
             .sorted { lhs, rhs in
                 if lhs.date != rhs.date {

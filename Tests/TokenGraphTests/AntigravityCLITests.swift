@@ -19,7 +19,7 @@ struct AntigravityCLITests {
             "created_at": "2026-10-04T21:17:16Z",
             "input_tokens": 2_550,
             "output_tokens": 2_590,
-            "cache_read_tokens": 44_802,
+            "cache_read_tokens": 44_802
         ]
         let evento = try #require(TokenExtractor.event(tool: .agy, object: linha))
         #expect(evento.tool == .agy)
@@ -34,7 +34,7 @@ struct AntigravityCLITests {
         let linha: [String: Any] = [
             "created_at": "2026-10-04T21:11:19Z",
             "input_tokens": 28_384,
-            "output_tokens": 116,
+            "output_tokens": 116
         ]
         let evento = try #require(TokenExtractor.event(tool: .agy, object: linha))
         #expect(evento.input == 28_384)
@@ -99,11 +99,23 @@ struct AntigravityCLITests {
             .appendingPathComponent("brain/conversa-a/.system_generated/logs")
         try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
         let linhas = [
-            #"{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-10-04T18:11:14Z","content":"<USER_SETTINGS_CHANGE>\nThe user changed setting `Model Selection` from None to Gemini 3.8 Flash (High).\n</USER_SETTINGS_CHANGE>"}"#,
-            #"{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-10-04T18:11:19Z","input_tokens":100,"output_tokens":10,"cache_read_tokens":0}"#,
-            #"{"step_index":2,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-10-04T18:12:19Z","input_tokens":200,"output_tokens":20,"cache_read_tokens":0}"#,
-            #"{"step_index":3,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-10-04T18:13:00Z","content":"<USER_SETTINGS_CHANGE>\nThe user changed setting `Model Selection` from Gemini 3.8 Flash (High) to Gemini 3.8 Pro.\n</USER_SETTINGS_CHANGE>"}"#,
-            #"{"step_index":4,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-10-04T18:13:10Z","input_tokens":300,"output_tokens":30,"cache_read_tokens":0}"#,
+            #"{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","# +
+            #""created_at":"2026-10-04T18:11:14Z","# +
+            #""content":"<USER_SETTINGS_CHANGE>\nThe user changed setting `Model Selection` from None "# +
+            #"to Gemini 3.8 Flash (High).\n</USER_SETTINGS_CHANGE>"}"#,
+            #"{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","# +
+            #""created_at":"2026-10-04T18:11:19Z","input_tokens":100,"output_tokens":10,"# +
+            #""cache_read_tokens":0}"#,
+            #"{"step_index":2,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","# +
+            #""created_at":"2026-10-04T18:12:19Z","input_tokens":200,"output_tokens":20,"# +
+            #""cache_read_tokens":0}"#,
+            #"{"step_index":3,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","# +
+            #""created_at":"2026-10-04T18:13:00Z","# +
+            #""content":"<USER_SETTINGS_CHANGE>\nThe user changed setting `Model Selection` from Gemini "# +
+            #"3.8 Flash (High) to Gemini 3.8 Pro.\n</USER_SETTINGS_CHANGE>"}"#,
+            #"{"step_index":4,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","# +
+            #""created_at":"2026-10-04T18:13:10Z","input_tokens":300,"output_tokens":30,"# +
+            #""cache_read_tokens":0}"#
         ]
         try (linhas.joined(separator: "\n") + "\n")
             .write(to: logs.appendingPathComponent("transcript.jsonl"), atomically: true, encoding: .utf8)
@@ -111,7 +123,7 @@ struct AntigravityCLITests {
         let loaded = try AntigravityCLILoader.load(root: raiz)
         #expect(loaded.events.count == 3)
         #expect(loaded.events.map(\.model) == [
-            "Gemini 3.8 Flash (High)", "Gemini 3.8 Flash (High)", "Gemini 3.8 Pro",
+            "Gemini 3.8 Flash (High)", "Gemini 3.8 Flash (High)", "Gemini 3.8 Pro"
         ])
         #expect(loaded.events.map(\.input) == [100, 200, 300])
     }

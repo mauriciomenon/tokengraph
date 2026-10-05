@@ -1,0 +1,160 @@
+import Foundation
+
+enum ClaudeLoader {
+    static func load(
+        roots: [URL] = [
+            FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/projects"),
+            FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/claude/projects")
+        ]
+    ) throws -> [TokenEvent] {
+        var events: [TokenEvent] = []
+        for root in roots where FileManager.default.fileExists(atPath: root.path) {
+            for file in try FileWalker.filesChecked(in: root, extensions: ["jsonl"]) {
+                try FileWalker.forEachJSONL(in: file) { line in
+                    guard let object = JSONValue.object(try JSONSerialization.jsonObject(with: Data(line.utf8))) else {
+                        return
+                    }
+                    guard let message = JSONValue.object(object["message"]),
+                        let usage = JSONValue.object(message["usage"])
+                    else { return }
+                    let cacheRead = try DatabaseUsage.count(usage["cache_read_input_tokens"])
+                    let cacheWrite = try DatabaseUsage.count(usage["cache_creation_input_tokens"])
+                    let input = try DatabaseUsage.sum([
+                        DatabaseUsage.count(usage["input_tokens"]), cacheRead, cacheWrite
+                    ])
+                    let output = try DatabaseUsage.count(usage["output_tokens"])
+                    let total = try DatabaseUsage.sum([input, output])
+                    guard total > 0 else { return }
+                    guard let date = JSONValue.date(object["timestamp"]) else {
+                        throw LoaderError.message("Claude: consumo sem data valida.")
+                    }
+                    events.append(
+                        TokenEvent(
+                            date: date,
+                            tool: .claude,
+                            model: JSONValue.string(message["model"]) ?? "",
+                            input: input,
+                            output: output,
+                            cache: try DatabaseUsage.sum([cacheRead, cacheWrite]),
+                            total: total, sourceEventID: JSONValue.string(message["id"]),
+                            metadata: try UsageMetadataCapture.capture(
+                                usage: usage, record: object.merging(message) { _, rhs in rhs },
+                                model: JSONValue.string(message["model"]) ?? "", source: file)
+                        )
+                    )
+                }
+            }
+        }
+        return try ExtraJSONLLoader.uniqueEvents(events)
+    }
+}
+
+enum PiLoader {
+    static func load(
+        root: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".pi/agent/sessions")
+    ) throws -> [TokenEvent] {
+        guard FileManager.default.fileExists(atPath: root.path) else { return [] }
+        var events: [TokenEvent] = []
+        for file in try FileWalker.filesChecked(in: root, extensions: ["jsonl"]) {
+            try FileWalker.forEachJSONL(in: file) { line in
+                guard let object = JSONValue.object(try JSONSerialization.jsonObject(with: Data(line.utf8))) else {
+                    return
+                }
+                guard JSONValue.string(object["type"]) == "message" else { return }
+                let message = JSONValue.object(object["message"]) ?? object
+                guard JSONValue.string(message["role"]) == "assistant",
+                    let usage = JSONValue.object(message["usage"])
+                else { return }
+                let cacheRead = try DatabaseUsage.count(usage["cacheRead"])
+                let cacheWrite = try DatabaseUsage.count(usage["cacheWrite"])
+                let input = try DatabaseUsage.sum([DatabaseUsage.count(usage["input"]), cacheRead, cacheWrite])
+                let output = try DatabaseUsage.count(usage["output"])
+                let total =
+                    try usage["totalTokens"].map { try DatabaseUsage.count($0) } ?? DatabaseUsage.sum([input, output])
+                guard total > 0 else { return }
+                guard let date = JSONValue.date(object["timestamp"]) ?? JSONValue.date(message["timestamp"]) else {
+                    throw LoaderError.message("Pi: consumo sem data valida.")
+                }
+                events.append(
+                    TokenEvent(
+                        date: date,
+                        tool: .piCLI,
+                        model: JSONValue.string(message["model"]) ?? "",
+                        input: input,
+                        output: output,
+                        cache: try DatabaseUsage.sum([cacheRead, cacheWrite]),
+                        total: total,
+                        provider: JSONValue.string(message["provider"]) ?? JSONValue.string(object["provider"]),
+                        sourceEventID: JSONValue.string(object["id"]) ?? JSONValue.string(message["id"]),
+                        metadata: try UsageMetadataCapture.capture(
+                            usage: usage, record: object.merging(message) { _, rhs in rhs },
+                            model: JSONValue.string(message["model"]) ?? "", source: file)
+                    )
+                )
+            }
+        }
+        return try ExtraJSONLLoader.uniqueEvents(events)
+    }
+}
+
+enum GeminiLoader {
+    static func load(root: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".gemini/tmp"))
+        throws -> [TokenEvent] {
+        guard FileManager.default.fileExists(atPath: root.path) else { return [] }
+        var events: [TokenEvent] = []
+        var seen = Set<String>()
+        for file in try FileWalker.filesChecked(in: root, extensions: ["json"]) {
+            guard UsageSources.accepts(file, tool: .gemini, in: root) else { continue }
+            guard let object = JSONValue.object(try JSONSerialization.jsonObject(with: Data(contentsOf: file))) else {
+                throw LoaderError.message("Gemini: historico com JSON invalido.")
+            }
+            let sessionId = JSONValue.string(object["sessionId"]) ?? file.lastPathComponent
+            let messages = object["messages"] as? [Any] ?? []
+            for (index, item) in messages.enumerated() {
+                guard let message = JSONValue.object(item), var event = try event(message) else { continue }
+                let identity = JSONValue.string(message["id"]).map { "id:\($0)" } ?? "index:\(index)"
+                let key = "\(sessionId)-\(identity)"
+                event.sourceEventID = JSONValue.string(message["id"]).map { "\(sessionId):\($0)" }
+                event.metadata?.sessionID = JSONValue.string(object["sessionId"])
+                event.metadata?.sourcePath = file.path
+                if seen.insert(key).inserted {
+                    events.append(event)
+                }
+            }
+        }
+        return events
+    }
+
+    static func event(_ message: [String: Any]) throws -> TokenEvent? {
+        guard JSONValue.string(message["type"]) == "gemini",
+            let tokens = JSONValue.object(message["tokens"])
+        else { return nil }
+        let input = try DatabaseUsage.count(tokens["input"])
+        let output = try DatabaseUsage.sum([
+            DatabaseUsage.count(tokens["output"]), DatabaseUsage.count(tokens["thoughts"])
+        ])
+        let cache = try DatabaseUsage.count(tokens["cached"])
+        // promptTokenCount ja inclui cache. Tool-use nao e saida gerada.
+        let reported = tokens["total"] is NSNull ? nil : tokens["total"]
+        let total = try reported.map { try DatabaseUsage.count($0) } ?? DatabaseUsage.sum([input, output])
+        guard total > 0 else { return nil }
+        guard let date = JSONValue.date(message["timestamp"]) else {
+            throw LoaderError.message("Gemini: consumo sem data valida.")
+        }
+        return TokenEvent(
+            date: date, tool: .gemini, model: JSONValue.string(message["model"]) ?? "",
+            input: input, output: output, cache: cache, total: total,
+            metadata: try UsageMetadataCapture.capture(
+                usage: tokens, record: message, model: JSONValue.string(message["model"]) ?? ""))
+    }
+}
+
+enum LoaderError: LocalizedError {
+    case message(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .message(let text): text
+        }
+    }
+}

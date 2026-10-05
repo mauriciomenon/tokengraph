@@ -45,7 +45,7 @@ struct CustomSourceTests {
             try #"{"input_tokens":7,"output_tokens":3,"timestamp":1789481219}"#
                 .write(to: file, atomically: true, encoding: .utf8)
 
-            let loaded = try UsageLoaders.load(.qcoder, customRoots: [root])
+            let loaded = UsageLoaders.load(.qcoder, customRoots: [root])
             #expect(loaded.events.count == 1)
             #expect(loaded.events.first?.total == 10)
 
@@ -69,18 +69,18 @@ struct CustomSourceTests {
     @Test func raizesCustomizadasAcompanhamStampsECarga() throws {
         let box = RootsBox()
         let root = URL(fileURLWithPath: "/tmp/fonte-custom")
-        var io = UsageRefreshIO(loadCache: { nil }, save: { _ in }, size: { 0 })
-        io.customRoots = [.omp: [root]]
-        io.stamps = { custom in
+        var refreshIO = UsageRefreshIO(loadCache: { nil }, save: { _ in }, size: { 0 })
+        refreshIO.customRoots = [.omp: [root]]
+        refreshIO.stamps = { custom in
             box.stamps = custom
             return .empty
         }
-        io.load = { tool, _, _, _, custom in
+        refreshIO.load = { tool, _, _, _, custom in
             box.loadByTool[tool] = custom
             return UsageLoadResult(events: [], status: ToolStatus(tool: tool, available: false, eventCount: 0))
         }
-        _ = UsageRefresh.run(previous: nil, stamps: try io.stamps(io.customRoots).stamps, force: false,
-                             refreshRemote: false, io: io)
+        _ = UsageRefresh.run(previous: nil, stamps: try refreshIO.stamps(refreshIO.customRoots).stamps, force: false,
+                             refreshRemote: false, io: refreshIO)
         #expect(box.stamps[.omp] == [root])
         #expect(box.loadByTool[.omp] == [root])
         #expect(box.loadByTool[.claude] == [])

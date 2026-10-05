@@ -63,7 +63,7 @@ public enum Palette {
         return modelHexes[Int(hash % UInt64(modelHexes.count))]
     }
 
-    private static func hexDistance(_ first: UInt32, _ second: UInt32) -> Double {
+    static func hexDistance(_ first: UInt32, _ second: UInt32) -> Double {
         let deltaRed = Double((first >> 16) & 0xFF) - Double((second >> 16) & 0xFF)
         let deltaGreen = Double((first >> 8) & 0xFF) - Double((second >> 8) & 0xFF)
         let deltaBlue = Double(first & 0xFF) - Double(second & 0xFF)
@@ -72,7 +72,7 @@ public enum Palette {
 
     // Conversoes HSL para derivar variantes do tom natural do modelo.
 
-    private struct RGBtoHSLResult {
+    struct RGBtoHSLResult {
         var hue: Double
         var saturation: Double
         var lightness: Double
@@ -84,7 +84,7 @@ public enum Palette {
         var blue: Double
     }
 
-    private static func hexToHSL(_ hex: UInt32) -> RGBtoHSLResult {
+    static func hexToHSL(_ hex: UInt32) -> RGBtoHSLResult {
         let red = Double((hex >> 16) & 0xFF) / 255
         let green = Double((hex >> 8) & 0xFF) / 255
         let blue = Double(hex & 0xFF) / 255
@@ -109,7 +109,7 @@ public enum Palette {
             hue: degrees < 0 ? degrees + 360 : degrees, saturation: saturation, lightness: lightness)
     }
 
-    private static func hslHex(_ hue: Double, _ saturation: Double, _ lightness: Double) -> UInt32 {
+    static func hslHex(_ hue: Double, _ saturation: Double, _ lightness: Double) -> UInt32 {
         let chroma = (1 - abs(2 * lightness - 1)) * saturation
         let normalized = hue.truncatingRemainder(dividingBy: 360)
         let match = chroma * (1 - abs((normalized / 60).truncatingRemainder(dividingBy: 2) - 1))
@@ -164,7 +164,8 @@ public enum Palette {
         // Rosa e permitido para itens pouco usados (fora das primeiras
         // posicoes) e proibido em destaque, como o usuario definiu.
         for (position, model) in models.enumerated() {
-            let chosen = candidates(for: model, allowPink: position >= safeHighlightCount)
+            let chosen =
+                candidates(for: model, allowPink: position >= safeHighlightCount)
                 .drop { used.contains($0) }
                 .max { first, second in
                     nearestDistance(first, to: used) < nearestDistance(second, to: used)
@@ -215,279 +216,4 @@ public enum Palette {
             blue: rgb.blueComponent * 0.55)
     }
 
-    public static func heatmapSteps(for tools: Set<ToolID>, mode: ColorMode, settings: AppSettings, scheme: ColorScheme)
-        -> [Color] {
-        switch mode {
-        case .brand:
-            // Rampa do TEMA, sempre. Antes, com UMA ferramenta, a rampa vinha da
-            // cor daquela ferramenta em opacidades: o painel de uma ferramenta
-            // ignorava o tema inteiro e, se a cor fosse o verde-agua do mimo, a
-            // grade ficava verde em gruvbox, dracula e catppuccin — justamente os
-            // temas de paleta bem definida.
-            return settings.theme.heatmapSteps(for: scheme)
-        case .discreteBlue:
-            return scheme == .dark
-                ? [Color(hex: 0x1E3A8A), Color(hex: 0x60A5FA)]
-                : [Color(hex: 0xBFDBFE), Color(hex: 0x1D4ED8)]
-        case .discreteGreen:
-            return scheme == .dark
-                ? [Color(hex: 0x14532D), Color(hex: 0x4ADE80)]
-                : [Color(hex: 0xBBF7D0), Color(hex: 0x15803D)]
-        case .github:
-            return scheme == .dark
-                ? [Color(hex: 0x0E4429), Color(hex: 0x006D32), Color(hex: 0x26A641), Color(hex: 0x39D353)]
-                : [Color(hex: 0x9BE9A8), Color(hex: 0x40C463), Color(hex: 0x30A14E), Color(hex: 0x216E39)]
-        case .fire:
-            return scheme == .dark
-                ? [Color(hex: 0x7C2D12), Color(hex: 0xC2410C), Color(hex: 0xF97316), Color(hex: 0xFDE68A)]
-                : [Color(hex: 0xFED7AA), Color(hex: 0xFB923C), Color(hex: 0xEA580C), Color(hex: 0x9A3412)]
-        case .ice:
-            return scheme == .dark
-                ? [Color(hex: 0x164E63), Color(hex: 0x0891B2), Color(hex: 0x67E8F9), Color(hex: 0xCFFAFE)]
-                : [Color(hex: 0xA5F3FC), Color(hex: 0x22D3EE), Color(hex: 0x0891B2), Color(hex: 0x155E75)]
-        case .mono:
-            return scheme == .dark
-                ? [Color(hex: 0x404040), Color(hex: 0xA3A3A3), Color(hex: 0xE5E5E5)]
-                : [Color(hex: 0xD4D4D4), Color(hex: 0x737373), Color(hex: 0x171717)]
-        }
-    }
-
-    /// Degraus do heatmap COMO SAO DESENHADOS: toda rampa passa pelo mesmo
-    /// afastamento do fundo do painel que `heatmapPalette` aplica. No modo
-    /// `brand` com mais de uma ferramenta a rampa vinha CRUA do tema e, em 10
-    /// temas escuros, o primeiro degrau era exatamente a cor do cartao: dia com
-    /// pouco uso ficava identico a dia sem uso e a escala perdia o primeiro nivel.
-    public static func heatmapDisplaySteps(
-        for tools: Set<ToolID>, mode: ColorMode, settings: AppSettings, scheme: ColorScheme,
-        surface: Color? = nil
-    ) -> [Color] {
-        let alvo = surface ?? resolvedTheme(settings.theme, scheme: scheme).card
-        return heatmapSteps(for: tools, mode: mode, settings: settings, scheme: scheme).map {
-            lifted($0, from: alvo, minimum: 0.09)
-        }
-    }
-
-    /// Hex configurado da ferramenta: colecao ativa do usuario ou padrao.
-    /// Rosa e trocado pelo mesmo tom fora da faixa proibida.
-    private static func configuredHex(for tool: ToolID, settings: AppSettings) -> UInt32 {
-        if let hex = settings.activeCollection.hexByTool[tool.rawValue], let value = UInt32(hex, radix: 16) {
-            return dePinked(value)
-        }
-        return dePinked(tool.defaultHex)
-    }
-
-    /// Variante de luminosidade do mesmo tom: fator positivo clareia
-    /// (mistura com branco), negativo escurece; o matiz e preservado.
-    private static func shadedVariant(_ hex: UInt32, factor: Double) -> UInt32 {
-        func channel(_ shift: UInt32) -> UInt32 {
-            let value = Double((hex >> shift) & 0xFF)
-            let adjusted = factor >= 0 ? value + (255 - value) * factor : value * (1 + factor)
-            return UInt32(min(255, max(0, adjusted.rounded())))
-        }
-        return (channel(16) << 16) | (channel(8) << 8) | channel(0)
-    }
-
-    /// Cores por ferramenta com desempate de vizinhanca na ordem de
-    /// exibicao: em modo marca, ferramentas vizinhas com cores configuradas
-    /// quase iguais recebem variantes de luminosidade do proprio tom,
-    /// preservando o matiz escolhido pelo usuario. Outros modos seguem a
-    /// resolucao de series original.
-    public static func distinctSeriesColors(
-        for tools: [ToolID], mode: ColorMode, settings: AppSettings, scheme: ColorScheme
-    ) -> [Color] {
-        guard mode == .brand else {
-            return tools.enumerated().map { index, tool in
-                seriesColor(for: tool, index: index, mode: mode, settings: settings, scheme: scheme)
-            }
-        }
-        return distinctToolHexes(for: tools, settings: settings).map { Color(hex: $0) }
-    }
-
-    /// Hexes por ferramenta com desempate deterministico GLOBAL: a atribuicao
-    /// roda sobre a ordem CANONICA de todas as ferramentas (alfabetica por
-    /// identificador), nunca sobre o conjunto visivel do painel. Assim o mesmo
-    /// tool tem a mesma cor em qualquer superficie (grafico com 3 ou 30 itens,
-    /// sidebar, swatch, menu), atendendo ao pedido de cores condizentes.
-    ///
-    /// Regra da variante: o hex configurado VENCE; a variante (luminosidade e,
-    /// como ultimo recurso, matiz) so entra quando o tom colide com uma cor ja
-    /// atribuida (distancia RGB abaixo do limiar). Era o problema das listas
-    /// grandes: maximizar distancia sempre empurrava variante em ferramentas
-    /// tardias cujo tom base ja era distinguivel.
-    public static func distinctToolHexes(for tools: [ToolID], settings: AppSettings) -> [UInt32] {
-        let atribuido = canonicalToolHexes(settings: settings)
-        return tools.map { atribuido[$0] ?? configuredHex(for: $0, settings: settings) }
-    }
-
-    /// Limiar de colisao na distancia RGB: abaixo disso o tom configurado
-    /// enfrenta outro ja atribuido e a variante entra.
-    static let limiarColisaoHex: Double = 50
-
-    private static func canonicalToolHexes(settings: AppSettings) -> [ToolID: UInt32] {
-        let variantFactors: [Double] = [0, 0.3, -0.3, 0.5, -0.5, 0.65, -0.65]
-        let hueSteps: [Double] = [0, 22, -22, 44, -44, 66, -66]
-        var atribuido: [ToolID: UInt32] = [:]
-        var used: [UInt32] = []
-        for tool in ToolID.allCases.sorted(by: { $0.rawValue < $1.rawValue }) {
-            // Rosa banido GLOBAL: com cor fixa por ferramenta, a mesma
-            // ferramenta pode ser destaque num periodo e pouco usada noutro, e
-            // o rosa nao pode depender da posicao de exibicao.
-            let base = configuredHex(for: tool, settings: settings)
-            var candidate = base
-            if !used.isEmpty, nearestDistance(base, to: used) < limiarColisaoHex {
-                var candidates: [UInt32] = []
-                for hueStep in hueSteps {
-                    let hueBase = hueStep == 0 ? base : rotatedHue(base, degrees: hueStep)
-                    for factor in variantFactors {
-                        let variant = shadedVariant(hueBase, factor: factor)
-                        // Indigo rodado 66 graus cai exatamente no magenta: era
-                        // dai que saia o "codex rosa" nas barras por ferramenta.
-                        if isPinkHex(variant) { continue }
-                        candidates.append(variant)
-                    }
-                }
-                candidate = candidates
-                    .drop { used.contains($0) }
-                    .max { first, second in
-                        nearestDistance(first, to: used) < nearestDistance(second, to: used)
-                    } ?? base
-            }
-            let safe = dePinked(candidate)
-            atribuido[tool] = safe
-            used.append(safe)
-        }
-        return atribuido
-    }
-
-    /// Rotaciona o matiz mantendo saturacao e luminancia (ultimo recurso de
-    /// separacao; o hex configurado segue intacto enquanto ha espaco).
-    private static func rotatedHue(_ hex: UInt32, degrees: Double) -> UInt32 {
-        let color = hexToHSL(hex)
-        return hslHex(color.hue + degrees, color.saturation, color.lightness)
-    }
-
-    private static func nearestDistance(_ hex: UInt32, to recent: [UInt32]) -> Double {
-        recent.map { hexDistance($0, hex) }.min() ?? 0
-    }
-
-    public static func seriesColor(
-        for tool: ToolID,
-        index: Int,
-        mode: ColorMode,
-        settings: AppSettings,
-        scheme: ColorScheme
-    ) -> Color {
-        if mode == .brand {
-            return color(for: tool, settings: settings)
-        }
-        let steps = heatmapSteps(for: [tool], mode: mode, settings: settings, scheme: scheme)
-        return steps[min(index, steps.count - 1)]
-    }
-
-    public static func empty(scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(hex: 0x292524) : Color(hex: 0xE5E7EB)
-    }
-
-    public static func fill(tokens: Int, maxTokens: Int, steps: [Color], empty: Color) -> Color {
-        guard tokens > 0, maxTokens > 0, !steps.isEmpty else { return empty }
-        let scaled = pow(Double(tokens) / Double(maxTokens), 0.7)
-        let index = min(steps.count - 1, max(0, Int(ceil(scaled * Double(steps.count)) - 1)))
-        return steps[index]
-    }
-
-}
-
-public extension Color {
-    init(hex: UInt32, opacity: Double = 1) {
-        let red = Double((hex >> 16) & 0xFF) / 255
-        let green = Double((hex >> 8) & 0xFF) / 255
-        let blue = Double(hex & 0xFF) / 255
-        self.init(.sRGB, red: red, green: green, blue: blue, opacity: opacity)
-    }
-}
-
-extension Palette {
-    /// Tom do quadrado sem uso e degraus da escala com contraste garantido
-    /// contra o FUNDO DO PROPRIO TEMA (clareia em tema escuro, escurece em tema
-    /// claro). Cada tema e conferido por teste: nenhum tom pode ficar na cor do
-    /// fundo, porque o dia com pouco uso virava buraco na grade (Everforest).
-    public static func heatmapPalette(
-        theme: AppTheme, scheme: ColorScheme, surface: Color? = nil
-    ) -> (empty: Color, steps: [Color]) {
-        // Contraste ancorado no fundo do PAINEL (`theme.card`), que e onde a
-        // grade realmente e desenhada: ancorar em `theme.background` garantia o
-        // afastamento do FUNDO DA JANELA e, nos temas em que o cartao difere
-        // dele, o fio do quadrado ficava na cor do proprio painel e a grade
-        // sumia. Em tema escuro a escala clareia, em claro escurece, ate a
-        // diferenca minima de luminosidade; o matiz de cada tema e preservado.
-        // `.system` usa cores DINAMICAS do macOS: fora da aparencia em uso elas
-        // nao convertem para sRGB e a garantia de contraste escapava (era o caso
-        // do tema do sistema, onde a grade ficava invisivel). Resolve para o
-        // tema concreto do esquema antes de calcular.
-        let efetivo = resolvedTheme(theme, scheme: scheme)
-        // `surface` e a superficie REALMENTE pintada: na tela e o cartao do
-        // painel, no PNG e o fundo do tema (o export nao desenha cartao).
-        // Derivar da superficie errada zera a garantia de contraste.
-        let alvo = surface ?? efetivo.card
-        let base = lifted(empty(scheme: scheme), from: alvo, minimum: 0.09)
-        let degraus = efetivo.heatmapSteps(for: scheme).map {
-            lifted($0, from: alvo, minimum: 0.09)
-        }
-        return (base, degraus)
-    }
-
-    /// Tema concreto para o calculo de cor: `.system` vale como o tema claro ou
-    /// escuro equivalente, porque as cores dinamicas nao resolvem fora da
-    /// aparencia em uso.
-    static func resolvedTheme(_ theme: AppTheme, scheme: ColorScheme) -> AppTheme {
-        theme == .system ? (scheme == .dark ? .dark : .light) : theme
-    }
-
-    /// Afasta a cor do fundo do tema ate a diferenca minima de luminosidade,
-    /// preservando o matiz (clareia sobre fundo escuro, escurece sobre claro).
-    static func lifted(_ color: Color, from background: Color, minimum: Double) -> Color {
-        guard let rgb = NSColor(color).usingColorSpace(.sRGB),
-              let fundo = NSColor(background).usingColorSpace(.sRGB)
-        else { return color }
-        var red = rgb.redComponent
-        var green = rgb.greenComponent
-        var blue = rgb.blueComponent
-        let alvo = luminance(fundo)
-        let cresce = alvo < 0.5
-        var passos = 0
-        func atual() -> Double {
-            let atual = NSColor(srgbRed: red, green: green, blue: blue, alpha: 1)
-            return luminance(atual)
-        }
-        while passos < 40 {
-            let delta = atual() - alvo
-            if cresce ? delta >= minimum : delta <= -minimum { break }
-            let fator = 0.12
-            if cresce {
-                red += (1 - red) * fator
-                green += (1 - green) * fator
-                blue += (1 - blue) * fator
-            } else {
-                red *= (1 - fator)
-                green *= (1 - fator)
-                blue *= (1 - fator)
-            }
-            passos += 1
-        }
-        return Color(.sRGB, red: red, green: green, blue: blue, opacity: 1)
-    }
-
-    /// Luminosidade relativa (WCAG) de uma cor.
-    public static func luminance(_ color: Color) -> Double {
-        guard let rgb = NSColor(color).usingColorSpace(.sRGB) else { return 0 }
-        return luminance(rgb)
-    }
-
-    private static func luminance(_ rgb: NSColor) -> Double {
-        func channel(_ value: Double) -> Double {
-            value <= 0.03928 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
-        }
-        return 0.2126 * channel(rgb.redComponent) + 0.7152 * channel(rgb.greenComponent)
-            + 0.0722 * channel(rgb.blueComponent)
-    }
 }

@@ -100,7 +100,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         .skillUsage, .skillByTool, .skillByModel,
         .stackedTools, .stackedModels,
         .line, .modelLines,
-        .cumulative, .bar,
+        .cumulative, .bar
     ]
 
     /// Graficos principais: o conjunto que a acao "Abrir graficos principais"

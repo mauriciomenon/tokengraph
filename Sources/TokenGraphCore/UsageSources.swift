@@ -60,23 +60,15 @@ enum UsageSources {
         }
     }
 
+    private static let extensionRegistry: [ToolID: Set<String>] = [
+        .claude: ["jsonl"], .codex: ["jsonl"], .piCLI: ["jsonl"], .qwen: ["jsonl"], .grok: ["jsonl"],
+        .gemini: ["json"], .agy: ["db"], .copilot: ["db", "jsonl"], .dsh: ["json", "jsonl", "zstd"],
+        .zcode: ["jsonl", "sqlite"], .opencodex: ["jsonl"], .hermes: ["db"], .opencode: ["db", "json"],
+        .devin: ["db", "vscdb"], .mimo: ["db"], .bito: ["db"], .cursor: ["vscdb"]
+    ]
+
     static func extensions(for tool: ToolID) -> Set<String> {
-        switch tool {
-        case .claude, .codex, .piCLI, .qwen, .grok: ["jsonl"]
-        case .gemini: ["json"]
-        case .agy: ["db"]
-        case .copilot: ["db", "jsonl"]
-        case .dsh: ["json", "jsonl", "zstd"]
-        case .zcode: ["jsonl", "sqlite"]
-        case .opencodex: ["jsonl"]
-        case .hermes: ["db"]
-        case .opencode: ["db", "json"]
-        case .devin: ["db", "vscdb"]
-        case .mimo: ["db"]
-        case .bito: ["db"]
-        case .cursor: ["vscdb"]
-        default: ["json", "jsonl"]
-        }
+        return extensionRegistry[tool] ?? ["json", "jsonl"]
     }
 
     static func accepts(_ file: URL, tool: ToolID, in root: URL) -> Bool {
@@ -98,11 +90,6 @@ enum UsageSources {
         case .opencode:
             return (ext == "db" && relative.count == 1 && file.lastPathComponent.hasPrefix("opencode"))
                 || (ext == "json" && relative.starts(with: ["storage", "message"]))
-        case .agy:
-            // O CLI do Antigravity le so o indice de conversas no topo da pasta
-            // do CLI; os transcripts (fonte real do consumo) ficam em pasta
-            // OCULTA e sao lidos direto pelo caminho, sem varredura.
-            return relative.count == 1 && file.lastPathComponent == "conversation_summaries.db"
         case .copilot:
             if ext == "db" {
                 return relative.count <= 1 && ["data.db", "session-store.db"].contains(file.lastPathComponent)
@@ -110,6 +97,22 @@ enum UsageSources {
             return file.lastPathComponent == "events.jsonl"
                 && (relative.isEmpty || relative.count == 2 && root.lastPathComponent == "session-state"
                     || relative.count == 3 && relative.first == "session-state")
+        case .agy, .dsh, .hermes, .zcode, .opencodex, .devin, .mimo, .cursor:
+            return acceptsDatabase(file, tool: tool, relative: relative, ext: ext)
+        case .claude, .codex, .piCLI:
+            return true
+        default:
+            return ExtraJSONLLoader.isUsageFile(file, in: root)
+        }
+    }
+
+    private static func acceptsDatabase(_ file: URL, tool: ToolID, relative: [String], ext: String) -> Bool {
+        switch tool {
+        case .agy:
+            // O CLI do Antigravity le so o indice de conversas no topo da pasta
+            // do CLI; os transcripts (fonte real do consumo) ficam em pasta
+            // OCULTA e sao lidos direto pelo caminho, sem varredura.
+            return relative.count == 1 && file.lastPathComponent == "conversation_summaries.db"
         case .dsh:
             return ext != "zstd" || file.deletingPathExtension().pathExtension == "jsonl"
         case .hermes:
@@ -130,10 +133,8 @@ enum UsageSources {
             return relative.count == 1 && file.lastPathComponent == "mimocode.db"
         case .cursor:
             return relative.isEmpty && file.lastPathComponent == "state.vscdb"
-        case .claude, .codex, .piCLI:
-            return true
         default:
-            return ExtraJSONLLoader.isUsageFile(file, in: root)
+            return false
         }
     }
 

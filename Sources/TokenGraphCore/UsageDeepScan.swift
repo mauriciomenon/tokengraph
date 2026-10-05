@@ -53,8 +53,10 @@ public enum UsageDeepScan {
         var findings: [Finding] = []
         var seen = Set<String>()
         for (base, maxDepth) in bases {
-            guard let names = try? FileManager.default.contentsOfDirectory(
-                at: base, includingPropertiesForKeys: [.isDirectoryKey]) else { continue }
+            guard
+                let names = try? FileManager.default.contentsOfDirectory(
+                    at: base, includingPropertiesForKeys: [.isDirectoryKey])
+            else { continue }
             var queue: [(URL, Int)] = names.map { ($0, 0) }
             while let (url, depth) = queue.popLast() {
                 let values = try? url.resourceValues(forKeys: [.isDirectoryKey])

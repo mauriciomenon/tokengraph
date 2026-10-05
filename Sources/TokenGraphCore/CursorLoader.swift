@@ -57,29 +57,8 @@ enum CursorLoader {
                 var request = URLRequest(url: url, timeoutInterval: 10)
                 request.setValue("text/csv", forHTTPHeaderField: "Accept")
                 for (key, value) in headers { request.setValue(value, forHTTPHeaderField: key) }
-                let result = FetchBox()
-                let semaphore = DispatchSemaphore(value: 0)
-                let task = session.dataTask(with: request) { body, response, error in
-                    result.data = body
-                    result.response = response
-                    result.error = error
-                    semaphore.signal()
-                }
-                task.resume()
-                var finished = false
-                while DispatchTime.now() < deadline {
-                    if Task.isCancelled { task.cancel(); throw CancellationError() }
-                    if semaphore.wait(timeout: min(deadline, DispatchTime.now() + .milliseconds(50))) == .success {
-                        finished = true
-                        break
-                    }
-                }
-                try Task.checkCancellation()
-                guard finished else {
-                    task.cancel()
-                    last = "excedeu o tempo limite"
-                    continue
-                }
+                let result = try fetch(request, session: session, deadline: deadline)
+                guard let result else { last = "excedeu o tempo limite"; continue }
                 if let error = result.error { last = error.localizedDescription; continue }
                 do {
                     return try validatedExport(data: result.data, response: result.response)
@@ -89,12 +68,39 @@ enum CursorLoader {
         throw LoaderError.message("Falha ao exportar CSV do Cursor: \(last)")
     }
 
+    private static func fetch(_ request: URLRequest, session: URLSession, deadline: DispatchTime) throws -> FetchBox? {
+        let result = FetchBox()
+        let semaphore = DispatchSemaphore(value: 0)
+        let task = session.dataTask(with: request) { body, response, error in
+            result.data = body
+            result.response = response
+            result.error = error
+            semaphore.signal()
+        }
+        task.resume()
+        var finished = false
+        while DispatchTime.now() < deadline {
+            if Task.isCancelled { task.cancel(); throw CancellationError() }
+            if semaphore.wait(timeout: min(deadline, DispatchTime.now() + .milliseconds(50))) == .success {
+                finished = true
+                break
+            }
+        }
+        try Task.checkCancellation()
+        guard finished else {
+            task.cancel()
+            return nil
+        }
+        return result
+    }
+
     static func validatedExport(data: Data?, response: URLResponse?) throws -> Export {
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw LoaderError.message("HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)")
         }
         guard http.mimeType != "text/html", http.mimeType != "application/json",
-              let data, let text = String(data: data, encoding: .utf8) else {
+            let data, let text = String(data: data, encoding: .utf8)
+        else {
             throw LoaderError.message("Cursor retornou conteudo diferente de CSV; verifique a sessao")
         }
         return try parseCSV(text)
@@ -111,7 +117,8 @@ enum CursorLoader {
             payload += String(repeating: "=", count: 4 - remainder)
         }
         guard let data = Data(base64Encoded: payload),
-              let object = JSONValue.object(JSONValue.parse(data)) else {
+            let object = JSONValue.object(JSONValue.parse(data))
+        else {
             return nil
         }
         return JSONValue.string(object["sub"])
@@ -123,10 +130,13 @@ enum CursorLoader {
         let headers = first.map {
             $0.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\u{feff}", with: "")
         }
-        guard Set(headers).count == headers.count else { throw LoaderError.message("CSV Cursor com cabecalhos repetidos.") }
+        guard Set(headers).count == headers.count else {
+            throw LoaderError.message("CSV Cursor com cabecalhos repetidos.")
+        }
         guard let dateColumn = headers.firstIndex(of: "Date"),
-              let totalColumn = headers.firstIndex(of: "Total Tokens") ?? headers.firstIndex(of: "Tokens"),
-              let modelColumn = headers.firstIndex(of: "Model") else {
+            let totalColumn = headers.firstIndex(of: "Total Tokens") ?? headers.firstIndex(of: "Tokens"),
+            let modelColumn = headers.firstIndex(of: "Model")
+        else {
             throw LoaderError.message("CSV Cursor sem colunas Date, Model e Total Tokens")
         }
         let inputNames = ["Input (w/ Cache Write)", "Input (w/o Cache Write)", "Cache Read"]
@@ -144,36 +154,59 @@ enum CursorLoader {
             guard let total = Int(rawTotal), total >= 0 else {
                 throw LoaderError.message("CSV Cursor: TOTAL invalido na linha \(offset + 2)")
             }
-            func tokens(_ column: Int?) throws -> Int {
-                guard let column else { return 0 }
-                let value = row[column].trimmingCharacters(in: .whitespaces)
-                if value.isEmpty { return 0 }
-                guard let number = Int(value), number >= 0 else {
-                    throw LoaderError.message("CSV Cursor: tokens invalidos na linha \(offset + 2)")
-                }
-                return number
+            if let event = try csvEvent(
+                row, total: total, date: date, offset: offset,
+                columns: CSVColumns(
+                    headers: headers, model: modelColumn, input: inputColumns,
+                    output: outputColumn, cache: cacheColumn)) {
+                events.append(event)
             }
-            var input = 0
-            for column in inputColumns {
-                let value = try tokens(column)
-                let addition = input.addingReportingOverflow(value)
-                guard !addition.overflow else { throw LoaderError.message("CSV Cursor: IN fora do limite") }
-                input = addition.partialValue
-            }
-            let output = try tokens(outputColumn)
-            guard input <= total, output <= total - input else {
-                throw LoaderError.message("CSV Cursor: IN/OUT excedem TOTAL na linha \(offset + 2)")
-            }
-            guard total > 0 else { continue }
-            let fields = Dictionary(uniqueKeysWithValues: zip(headers, row))
-            var metadata = try UsageMetadataCapture.capture(usage: fields.filter { $0.key.contains("Tokens") || $0.key.contains("Cache") || $0.key == "Cost" }, record: fields, model: row[modelColumn])
-            metadata.cacheReadTokens = try tokens(cacheColumn)
-            metadata.cost = fields["Cost"]
-            events.append(TokenEvent(date: date, tool: .cursor, model: row[modelColumn], input: input,
-                                     output: output, cache: try tokens(cacheColumn), total: total,
-                                     sourceEventID: fields["Request ID"] ?? fields["ID"], metadata: metadata))
         }
         return Export(events: events, missingTokens: missing)
+    }
+
+    private struct CSVColumns {
+        let headers: [String]
+        let model: Int
+        let input: [Int]
+        let output: Int?
+        let cache: Int?
+    }
+
+    private static func csvEvent(
+        _ row: [String], total: Int, date: Date, offset: Int, columns: CSVColumns
+    ) throws -> TokenEvent? {
+        func tokens(_ column: Int?) throws -> Int {
+            guard let column else { return 0 }
+            let value = row[column].trimmingCharacters(in: .whitespaces)
+            if value.isEmpty { return 0 }
+            guard let number = Int(value), number >= 0 else {
+                throw LoaderError.message("CSV Cursor: tokens invalidos na linha \(offset + 2)")
+            }
+            return number
+        }
+        var input = 0
+        for column in columns.input {
+            let value = try tokens(column)
+            let addition = input.addingReportingOverflow(value)
+            guard !addition.overflow else { throw LoaderError.message("CSV Cursor: IN fora do limite") }
+            input = addition.partialValue
+        }
+        let output = try tokens(columns.output)
+        guard input <= total, output <= total - input else {
+            throw LoaderError.message("CSV Cursor: IN/OUT excedem TOTAL na linha \(offset + 2)")
+        }
+        guard total > 0 else { return nil }
+        let fields = Dictionary(uniqueKeysWithValues: zip(columns.headers, row))
+        var metadata = try UsageMetadataCapture.capture(
+            usage: fields.filter { $0.key.contains("Tokens") || $0.key.contains("Cache") || $0.key == "Cost" },
+            record: fields, model: row[columns.model])
+        metadata.cacheReadTokens = try tokens(columns.cache)
+        metadata.cost = fields["Cost"]
+        return TokenEvent(
+            date: date, tool: .cursor, model: row[columns.model], input: input,
+            output: output, cache: try tokens(columns.cache), total: total,
+            sourceEventID: fields["Request ID"] ?? fields["ID"], metadata: metadata)
     }
 
     private static func csvRows(_ text: String) throws -> [[String]] {

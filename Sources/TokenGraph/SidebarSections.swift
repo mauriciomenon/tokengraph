@@ -11,24 +11,31 @@ struct SidebarToolsSection: View {
         let alphabetical = sidebar.sorted { $0.title < $1.title }
         // Mesma resolucao de cores das series (desempate de vizinhanca na
         // ordem alfabetica), para o tint do toggle bater com os graficos.
-        let colorByTitle = Dictionary(uniqueKeysWithValues: zip(
-            alphabetical.map(\.title),
-            Palette.distinctSeriesColors(
-                for: alphabetical,
-                mode: .brand,
-                settings: store.settings,
-                scheme: colorScheme
-            )
-        ))
+        let colorByTitle = Dictionary(
+            uniqueKeysWithValues: zip(
+                alphabetical.map(\.title),
+                Palette.distinctSeriesColors(
+                    for: alphabetical,
+                    mode: .brand,
+                    settings: store.settings,
+                    scheme: colorScheme
+                )
+            ))
         // Linha com 2 faixas (era 3): 6 cabem onde cabiam 4, sem mudar fontes.
-        let tools = expansion == .compact
+        let tools =
+            expansion == .compact
             ? Array(sidebar.prefix(VisibleLimits.tools(store.settings))) : sidebar
         let counts = store.statuses.reduce(into: [ToolID: Int]()) { $0[$1.tool] = max($1.eventCount, $0[$1.tool] ?? 0) }
         Section("Ferramentas neste Mac") {
-            Picker("Ordenar", selection: Binding(
-                get: { store.settings.toolSort },
-                set: { store.settings.toolSort = $0; store.saveSettings() }
-            )) {
+            Picker(
+                "Ordenar",
+                selection: Binding(
+                    get: { store.settings.toolSort },
+                    set: {
+                        store.settings.toolSort = $0; store.saveSettings()
+                    }
+                )
+            ) {
                 Text("Total").tag(ToolSortMode.usage)
                 Text("Alfabético").tag(ToolSortMode.alphabetical)
             }
@@ -47,7 +54,9 @@ struct SidebarToolsSection: View {
                     expansion: $expansion,
                     visibleCount: Binding(
                         get: { store.settings.toolVisibleCount },
-                        set: { store.settings.toolVisibleCount = $0; store.saveSettings() }
+                        set: {
+                            store.settings.toolVisibleCount = $0; store.saveSettings()
+                        }
                     ),
                     total: sidebar.count,
                     moreHelp: "Mostra as demais ferramentas com consumo no período"
@@ -60,10 +69,13 @@ struct SidebarToolsSection: View {
         let enabled = store.isToolEnabled(tool)
         let period = store.periodInventoryByTool[tool] ?? TokenTotals()
         return HStack(alignment: .center, spacing: 8) {
-            Toggle("Ligar \(tool.title)", isOn: Binding(
-                get: { enabled },
-                set: { store.setToolEnabled(tool, enabled: $0) }
-            ))
+            Toggle(
+                "Ligar \(tool.title)",
+                isOn: Binding(
+                    get: { enabled },
+                    set: { store.setToolEnabled(tool, enabled: $0) }
+                )
+            )
             .labelsHidden()
             .toggleStyle(.switch)
             .controlSize(.mini)
@@ -108,13 +120,19 @@ struct SidebarModelsSection: View {
         // uma vez sobre a ordem canonica de uso), para o toggle bater com as
         // series em qualquer painel.
         let hexByModel = store.canonicalModelHexes()
-        let rows = expansion == .compact
+        let rows =
+            expansion == .compact
             ? Array(models.prefix(max(0, VisibleLimits.modelBars(store.settings)))) : models
         Section("Modelos") {
-            Picker("Ordenar", selection: Binding(
-                get: { store.settings.modelSort },
-                set: { store.settings.modelSort = $0; store.saveSettings() }
-            )) {
+            Picker(
+                "Ordenar",
+                selection: Binding(
+                    get: { store.settings.modelSort },
+                    set: {
+                        store.settings.modelSort = $0; store.saveSettings()
+                    }
+                )
+            ) {
                 Text("Total").tag(ToolSortMode.usage)
                 Text("Alfabético").tag(ToolSortMode.alphabetical)
             }
@@ -135,7 +153,9 @@ struct SidebarModelsSection: View {
                     expansion: $expansion,
                     visibleCount: Binding(
                         get: { store.settings.modelVisibleCount },
-                        set: { store.settings.modelVisibleCount = $0; store.saveSettings() }
+                        set: {
+                            store.settings.modelVisibleCount = $0; store.saveSettings()
+                        }
                     ),
                     total: models.count,
                     moreHelp: "Mostra os demais modelos com consumo no período"
@@ -147,10 +167,13 @@ struct SidebarModelsSection: View {
     private func modelRow(_ stat: ModelStat, totals: TokenTotals, color: Color) -> some View {
         let enabled = store.isModelEnabled(stat.name)
         return HStack(alignment: .center, spacing: 8) {
-            Toggle("Ligar \(stat.name)", isOn: Binding(
-                get: { enabled },
-                set: { store.setModelEnabled(stat.name, enabled: $0) }
-            ))
+            Toggle(
+                "Ligar \(stat.name)",
+                isOn: Binding(
+                    get: { enabled },
+                    set: { store.setModelEnabled(stat.name, enabled: $0) }
+                )
+            )
             .labelsHidden()
             .toggleStyle(.switch)
             .controlSize(.mini)
@@ -219,10 +242,15 @@ private struct SidebarListFooter: View {
                 Text("Visível:")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                Picker("Exibir", selection: Binding(
-                    get: { exibido },
-                    set: { visibleCount = $0; expansion = .compact }
-                )) {
+                Picker(
+                    "Exibir",
+                    selection: Binding(
+                        get: { exibido },
+                        set: {
+                            visibleCount = $0; expansion = .compact
+                        }
+                    )
+                ) {
                     ForEach(0...max(min(total, maximum), 0), id: \.self) { Text("\($0)").tag($0) }
                 }
                 .labelsHidden()

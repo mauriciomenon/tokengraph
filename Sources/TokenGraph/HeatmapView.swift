@@ -11,7 +11,7 @@ struct HeatmapView: View {
     var settings: AppSettings
     /// Intervalo escolhido no painel: define a coluna da grade (coarse ate
     /// caber na largura). nil = automatico pela largura.
-    var intervalo: SampleInterval? = nil
+    var intervalo: SampleInterval?
     /// Exportacao PNG: sem rolagem (o ImageRenderer nao laid-outiza
     /// ScrollView e a grade sairia vazia) e com fundo solido no cartao de
     /// modelos (materiais nao renderizam no export).
@@ -53,7 +53,8 @@ struct HeatmapView: View {
         let outlineWidth: CGFloat = 1
         // Qualquer rampa passa pelo afastamento do fundo do PAINEL: no modo
         // brand a rampa crua do tema tem o primeiro degrau igual ao cartao.
-        let steps = colorMode == .brand
+        let steps =
+            colorMode == .brand
             ? Palette.heatmapDisplaySteps(
                 for: tools, mode: colorMode, settings: settings, scheme: colorScheme, surface: superficie)
             : themePalette.steps
@@ -126,14 +127,14 @@ struct HeatmapView: View {
                         // grade nao abrir buracos no meio do periodo. Fora do
                         // periodo (preenchimento das pontas) segue quase
                         // invisivel.
-                        // TODO dia tem quadrado: o degrade (tons cada vez mais
+                        // Cada dia tem quadrado: o degrade (tons cada vez mais
                         // solidos) representa QUANTO teve de acao; dia sem uso
                         // fica no tom de base, e o preenchimento das pontas fora
                         // do periodo fica mais leve, sem sumir.
                         // Dia sem uso fica so com a ENVOLTORIA do quadrado (sem
                         // pintura, como pedido) e quem tem uso recebe o degrau da
                         // escala: e a cor que separa "pouco uso" de "nenhum uso".
-                        // Borda em TODO quadrado (inclusive fora do periodo):
+                        // Borda em cada quadrado (inclusive fora do periodo):
                         // e a borda que desenha a grade. A cor de preenchimento
                         // e que diz se houve uso e quanto — dia sem uso fica so
                         // com a borda.
@@ -159,7 +160,7 @@ struct HeatmapView: View {
                 .frame(width: gridWidth, height: canvasHeight)
                 .overlay(alignment: .topLeading) {
                     if let celula = hoveredCell, settings.heatmapHoverTop > 0 {
-                        heatmapHoverCard(celula, maxColumns: maxColumns)
+                        heatmapHoverCard(celula, maxColumns: maxColumns, scheme: colorScheme)
                             .background(
                                 GeometryReader { proxy in
                                     Color.clear
@@ -198,10 +199,12 @@ struct HeatmapView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(Aggregation.heatmapColumnCaption(
-                        columns: grid.columns, range: range, maxColumns: maxColumns, escolhido: intervalo))
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                    Text(
+                        Aggregation.heatmapColumnCaption(
+                            columns: grid.columns, range: range, maxColumns: maxColumns, escolhido: intervalo)
+                    )
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
                     Text("pico \(compact(grid.max))")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -268,36 +271,6 @@ struct HeatmapView: View {
         }
     }
 
-    /// Lista de modelos DENTRO da area do grafico, no estilo do slopmeter:
-    /// cartao translucido e discreto sobreposto a grade. Nenhum dado e
-    /// perdido — as duas listas (Mais usados e Uso recente quando nao
-    /// redundante) continuam completas; as sequencias ficam fora, abaixo.
-    private func heatmapModelsOverlay(_ info: HeatmapInsights) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if !info.topModels.isEmpty {
-                heatmapModelsColumn("Mais usados", info.topModels)
-            }
-            if !info.recentIsRedundant {
-                heatmapModelsColumn(
-                    "Uso recente (\(info.recentWindowDays == 1 ? "1 dia" : "\(info.recentWindowDays) dias"))",
-                    info.recentModels)
-            }
-        }
-        .padding(8)
-        .background(
-            // Material nao renderiza no export: fundo solido do tema la.
-            isExport
-                ? AnyShapeStyle(settings.theme.card)
-                : AnyShapeStyle(.ultraThinMaterial),
-            in: RoundedRectangle(cornerRadius: 8)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(settings.theme.cardBorder, lineWidth: 0.5)
-        )
-        .padding(EdgeInsets(top: 20, leading: 8, bottom: 8, trailing: 8))
-    }
-
     /// Celula sob o ponteiro: a grade e desenhada em Canvas a partir da origem,
     /// entao a coluna e a linha saem da mesma conta do desenho.
     private func heatmapCell(
@@ -319,7 +292,9 @@ struct HeatmapView: View {
         return min(esquerda, max(0, gridWidth - cardSize.width))
     }
 
-    private func cardOffsetY(_ celula: HeatmapCell, cellHeight: CGFloat, gap: CGFloat, canvasHeight: CGFloat) -> CGFloat {
+    private func cardOffsetY(
+        _ celula: HeatmapCell, cellHeight: CGFloat, gap: CGFloat, canvasHeight: CGFloat
+    ) -> CGFloat {
         let topo = CGFloat(celula.rowIndex) * (cellHeight + gap)
         let abaixo = topo + cellHeight + 6
         // Cartao mais alto que a grade: encosta no topo em vez de estourar por
@@ -330,122 +305,4 @@ struct HeatmapView: View {
         return max(0, canvasHeight - cardSize.height)
     }
 
-    /// Cartao do mouse over: bloco, modelos e ferramentas mais usados NAQUELE
-    /// bloco, no limite de Settings. O conteudo vem da propria celula (mesma
-    /// passada da grade): refazer a janela por fora dava outro conjunto, porque a
-    /// celula e a interseccao da coluna com a faixa de hora do dia.
-    private func heatmapHoverCard(_ celula: HeatmapCell, maxColumns: Int) -> some View {
-        let limite = max(1, min(settings.heatmapHoverTop, HeatmapHover.maximumEntries))
-        let modelos = Array(celula.hover.models.prefix(limite))
-        let ferramentas = Array(celula.hover.tools.prefix(limite))
-        // Cores resolvidas sobre as ferramentas do PAINEL em ordem alfabetica,
-        // como nas legendas e no hover dos outros graficos. Resolver sobre o
-        // subconjunto da celula dava variante diferente para a MESMA ferramenta
-        // (a cor depende da ordem e dos vizinhos do conjunto).
-        let alfabetica = tools.sorted { $0.title < $1.title }
-        let coresPorFerramenta = Dictionary(uniqueKeysWithValues: zip(
-            alfabetica,
-            Palette.distinctSeriesColors(
-                for: alfabetica, mode: colorMode, settings: settings, scheme: colorScheme)))
-        let inicio = celula.spanStart ?? Calendar.current.startOfDay(for: celula.date)
-        let hexes = store.canonicalModelHexes()
-        return VStack(alignment: .leading, spacing: 4) {
-            Text(Aggregation.hoverLabel(inicio, range: range, interval: intervaloDoRotulo(maxColumns: maxColumns)))
-                .font(.system(size: 11, weight: .semibold))
-            if modelos.isEmpty && ferramentas.isEmpty {
-                Text("Sem uso neste bloco").font(.system(size: 11)).foregroundStyle(.secondary)
-            }
-            if !modelos.isEmpty {
-                Text("Modelos").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
-                ForEach(modelos, id: \.name) { modelo in
-                    HStack(spacing: 6) {
-                        SeriesDot(color: Color(hex: hexes[modelo.name] ?? Palette.fallbackModelHex))
-                        Text(modelo.name).font(.system(size: 11))
-                            .foregroundStyle(settings.theme.text)
-                            .lineLimit(1).fixedSize(horizontal: true, vertical: false)
-                        Spacer(minLength: 8)
-                        Text(compact(modelo.tokens)).font(.system(size: 11))
-                    }
-                }
-            }
-            if !ferramentas.isEmpty {
-                Text("Ferramentas").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
-                ForEach(ferramentas, id: \.name) { item in
-                    HStack(spacing: 6) {
-                        SeriesDot(
-                            color: ToolID(rawValue: item.name).flatMap { coresPorFerramenta[$0] }
-                                ?? settings.theme.text)
-                        Text(ToolID(rawValue: item.name)?.title ?? item.name).font(.system(size: 11))
-                            .foregroundStyle(settings.theme.text)
-                            .lineLimit(1).fixedSize(horizontal: true, vertical: false)
-                        Spacer(minLength: 8)
-                        Text(compact(item.tokens)).font(.system(size: 11))
-                    }
-                }
-            }
-        }
-        .padding(8)
-        // Largura do CONTEUDO com folga de 8 pt (o padding), nunca a largura
-        // toda do painel: a overlay propoe a area inteira e o Spacer das linhas
-        // aceita, esticando o cartao de ponta a ponta.
-        .fixedSize(horizontal: true, vertical: false)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(settings.theme.cardBorder, lineWidth: 0.5))
-        .shadow(radius: 2)
-    }
-
-    /// Rotulo do bloco: hora (passo da coluna) na grade horaria, dia fora dela.
-    private func intervaloDoRotulo(maxColumns: Int) -> SampleInterval {
-        guard Aggregation.granularity(for: range) == .hour else { return .days1 }
-        let colunaHoras = Aggregation.heatmapColumnHours(
-            for: range, maxColumns: maxColumns, calendar: .current, escolhido: intervalo)
-        return colunaHoras <= 1 ? .hours1 : (colunaHoras <= 6 ? .hours6 : .hours12)
-    }
-
-    private func heatmapModelsColumn(_ title: String, _ models: [ModelStat]) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
-            ForEach(Array(models.prefix(4).enumerated()), id: \.offset) { _, stat in
-                HStack(spacing: 6) {
-                    Text(stat.name)
-                        .font(.caption2)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Text(compact(stat.tokens))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-
-    private func streakInsights(_ info: HeatmapInsights) -> some View {
-        HStack(alignment: .top, spacing: 24) {
-            insightBlock("Maior sequencia", info.longestStreak == 1 ? "1 dia" : "\(info.longestStreak) dias")
-            insightBlock("Sequencia atual", info.currentStreak == 1 ? "1 dia" : "\(info.currentStreak) dias")
-        }
-    }
-
-    private func bannerMetric(_ title: String, _ value: Int) -> some View {
-        VStack(alignment: .trailing, spacing: 2) {
-            Text(title)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
-            Text(compact(value))
-                .font(.title3.monospacedDigit().weight(.semibold))
-        }
-    }
-
-    private func insightBlock(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(.subheadline.weight(.semibold))
-                .textSelection(.enabled)
-        }
-    }
 }

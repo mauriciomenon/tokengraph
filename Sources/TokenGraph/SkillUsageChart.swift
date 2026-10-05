@@ -72,7 +72,9 @@ struct SkillUsageChart: View {
                     }
                 }
                 .padding(.vertical, 4)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { altura in
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: { altura in
                     measuredListHeight = altura
                 }
                 VStack(alignment: .leading, spacing: 8) {
@@ -85,22 +87,21 @@ struct SkillUsageChart: View {
                                     max(measuredListHeight > 0 ? measuredListHeight : estimativa, 120),
                                     tetoLista))
                     }
-                    if temMais {
-                        Button {
-                            store.settings.skillVisibleCount += pageSize
-                            store.saveSettings()
-                        } label: {
-                            Label(
-                                "Exibir mais \(min(pageSize, stats.count - visibleCount))",
-                                systemImage: "chevron.down"
-                            )
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                    }
+                    if temMais { moreButton(total: stats.count) }
                 }
             }
         }
+    }
+
+    private func moreButton(total: Int) -> some View {
+        Button {
+            store.settings.skillVisibleCount += pageSize
+            store.saveSettings()
+        } label: {
+            Label("Exibir mais \(min(pageSize, total - visibleCount))", systemImage: "chevron.down")
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
     }
 
     private func barRow(

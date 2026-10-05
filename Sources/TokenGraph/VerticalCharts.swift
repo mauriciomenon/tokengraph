@@ -199,23 +199,26 @@ struct VerticalToolBarChart: View {
     }
 
     var body: some View {
-        let tools = Set(store.visibleTools(
-            range: range, panel: panel,
-            limit: VisibleLimits.tools(store.settings)))
+        let tools = Set(
+            store.visibleTools(
+                range: range, panel: panel,
+                limit: VisibleLimits.tools(store.settings)))
         let totals = store.totalsByTool(range: range)
         let alphabetical = tools.sorted { $0.title < $1.title }
         // Mesma resolucao de cores do Linha/Barras por ferramenta (ordem
         // alfabetica), para as colunas baterem com as series.
-        let colorByTool = Dictionary(uniqueKeysWithValues: zip(
-            alphabetical.map(\.rawValue),
-            Palette.distinctSeriesColors(
-                for: alphabetical,
-                mode: panel.colorMode,
-                settings: store.settings,
-                scheme: colorScheme
-            )
-        ))
-        let todas: [Row] = tools
+        let colorByTool = Dictionary(
+            uniqueKeysWithValues: zip(
+                alphabetical.map(\.rawValue),
+                Palette.distinctSeriesColors(
+                    for: alphabetical,
+                    mode: panel.colorMode,
+                    settings: store.settings,
+                    scheme: colorScheme
+                )
+            ))
+        let todas: [Row] =
+            tools
             .map { Row(tool: $0, tokens: totals[$0]?.total ?? 0) }
             .filter { $0.tokens > 0 }
             .sorted {

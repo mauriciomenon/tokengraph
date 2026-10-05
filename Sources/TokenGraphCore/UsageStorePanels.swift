@@ -113,7 +113,7 @@ extension UsageStore {
     /// no grafico mesmo fora do numero de itens exibidos.
     public func togglePinnedTool(_ tool: ToolID, in panelID: UUID) {
         guard let index = panels.firstIndex(where: { $0.id == panelID }),
-              panels[index].kind.usesTools
+            panels[index].kind.usesTools
         else { return }
         userChangedPanels = true
         pushUndo()
@@ -125,7 +125,7 @@ extension UsageStore {
 
     public func togglePinnedModel(_ model: String, in panelID: UUID) {
         guard let index = panels.firstIndex(where: { $0.id == panelID }),
-              panels[index].kind.usesModels
+            panels[index].kind.usesModels
         else { return }
         userChangedPanels = true
         pushUndo()

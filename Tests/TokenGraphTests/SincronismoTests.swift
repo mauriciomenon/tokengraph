@@ -75,22 +75,22 @@ extension AggregationTests {
     /// Tres paineis de skill abrindo juntos nao podem abrir os bancos tres vezes.
     @Test @MainActor func cargasDeSkillConcorrentesSaoCoalescidas() async {
         let store = UsageStore(settings: AppSettings(), installedTools: [])
-        final class Contador: @unchecked Sendable { var n = 0 }
+        final class Contador: @unchecked Sendable { var passadas = 0 }
         let contador = Contador()
         store.skillEventsLoader = {
-            contador.n += 1
+            contador.passadas += 1
             try? await Task.sleep(nanoseconds: 60_000_000)
             return [SkillEvent(skill: "commit", model: "gpt-5", date: Date(), tool: "codex")]
         }
         // Paineis abrem juntos e chamam SEM force: uma carga so.
-        async let a = store.ensureSkillEvents()
-        async let b = store.ensureSkillEvents()
-        async let c = store.ensureSkillEvents()
-        let resultados = await [a, b, c]
-        #expect(contador.n == 1, "carga de skills rodou \(contador.n) vezes")
+        async let primeira = store.ensureSkillEvents()
+        async let segunda = store.ensureSkillEvents()
+        async let terceira = store.ensureSkillEvents()
+        let resultados = await [primeira, segunda, terceira]
+        #expect(contador.passadas == 1, "carga de skills rodou \(contador.passadas) vezes")
         #expect(resultados.allSatisfy { $0.count == 1 })
         // Pedido FORCADO (fim de recarga) nao aceita a carga em voo: refaz.
         _ = await store.ensureSkillEvents(force: true)
-        #expect(contador.n == 2)
+        #expect(contador.passadas == 2)
     }
 }

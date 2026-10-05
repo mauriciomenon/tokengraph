@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import TokenGraphCore
 
 struct RefreshHistoricalTests {
@@ -8,8 +9,7 @@ struct RefreshHistoricalTests {
             .appendingPathComponent("tg-residual-test-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer {
-            do { try FileManager.default.removeItem(at: directory) }
-            catch { Issue.record(error) }
+            do { try FileManager.default.removeItem(at: directory) } catch { Issue.record(error) }
         }
         let url = directory.appendingPathComponent("usage.sqlite3")
         let date = Date(timeIntervalSince1970: 1_700_000_000)

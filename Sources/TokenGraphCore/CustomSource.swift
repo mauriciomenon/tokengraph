@@ -70,7 +70,8 @@ public enum SourceScanner {
         result.isReadable = true
         let url = URL(fileURLWithPath: path)
         do {
-            result.usageFileCount = try usageFileCount(in: url, tool: tool, isDirectory: result.isDirectory, limit: limit)
+            result.usageFileCount = try usageFileCount(
+                in: url, tool: tool, isDirectory: result.isDirectory, limit: limit)
         } catch {
             result.problem = "Falha ao varrer a pasta: \(error.localizedDescription)"
             return result

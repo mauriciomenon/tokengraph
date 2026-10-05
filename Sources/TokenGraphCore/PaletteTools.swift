@@ -1,0 +1,143 @@
+import AppKit
+import SwiftUI
+
+extension Palette {
+    /// Hex configurado da ferramenta: colecao ativa do usuario ou padrao.
+    /// Rosa e trocado pelo mesmo tom fora da faixa proibida.
+    static func configuredHex(for tool: ToolID, settings: AppSettings) -> UInt32 {
+        if let hex = settings.activeCollection.hexByTool[tool.rawValue], let value = UInt32(hex, radix: 16) {
+            return dePinked(value)
+        }
+        return dePinked(tool.defaultHex)
+    }
+
+    /// Variante de luminosidade do mesmo tom: fator positivo clareia
+    /// (mistura com branco), negativo escurece; o matiz e preservado.
+    static func shadedVariant(_ hex: UInt32, factor: Double) -> UInt32 {
+        func channel(_ shift: UInt32) -> UInt32 {
+            let value = Double((hex >> shift) & 0xFF)
+            let adjusted = factor >= 0 ? value + (255 - value) * factor : value * (1 + factor)
+            return UInt32(min(255, max(0, adjusted.rounded())))
+        }
+        return (channel(16) << 16) | (channel(8) << 8) | channel(0)
+    }
+
+    /// Cores por ferramenta com desempate de vizinhanca na ordem de
+    /// exibicao: em modo marca, ferramentas vizinhas com cores configuradas
+    /// quase iguais recebem variantes de luminosidade do proprio tom,
+    /// preservando o matiz escolhido pelo usuario. Outros modos seguem a
+    /// resolucao de series original.
+    public static func distinctSeriesColors(
+        for tools: [ToolID], mode: ColorMode, settings: AppSettings, scheme: ColorScheme
+    ) -> [Color] {
+        guard mode == .brand else {
+            return tools.enumerated().map { index, tool in
+                seriesColor(for: tool, index: index, mode: mode, settings: settings, scheme: scheme)
+            }
+        }
+        return distinctToolHexes(for: tools, settings: settings).map { Color(hex: $0) }
+    }
+
+    /// Hexes por ferramenta com desempate deterministico GLOBAL: a atribuicao
+    /// roda sobre a ordem CANONICA de todas as ferramentas (alfabetica por
+    /// identificador), nunca sobre o conjunto visivel do painel. Assim o mesmo
+    /// tool tem a mesma cor em qualquer superficie (grafico com 3 ou 30 itens,
+    /// sidebar, swatch, menu), atendendo ao pedido de cores condizentes.
+    ///
+    /// Regra da variante: o hex configurado VENCE; a variante (luminosidade e,
+    /// como ultimo recurso, matiz) so entra quando o tom colide com uma cor ja
+    /// atribuida (distancia RGB abaixo do limiar). Era o problema das listas
+    /// grandes: maximizar distancia sempre empurrava variante em ferramentas
+    /// tardias cujo tom base ja era distinguivel.
+    public static func distinctToolHexes(for tools: [ToolID], settings: AppSettings) -> [UInt32] {
+        let atribuido = canonicalToolHexes(settings: settings)
+        return tools.map { atribuido[$0] ?? configuredHex(for: $0, settings: settings) }
+    }
+
+    /// Limiar de colisao na distancia RGB: abaixo disso o tom configurado
+    /// enfrenta outro ja atribuido e a variante entra.
+    static let limiarColisaoHex: Double = 50
+
+    private static func canonicalToolHexes(settings: AppSettings) -> [ToolID: UInt32] {
+        let variantFactors: [Double] = [0, 0.3, -0.3, 0.5, -0.5, 0.65, -0.65]
+        let hueSteps: [Double] = [0, 22, -22, 44, -44, 66, -66]
+        var atribuido: [ToolID: UInt32] = [:]
+        var used: [UInt32] = []
+        for tool in ToolID.allCases.sorted(by: { $0.rawValue < $1.rawValue }) {
+            // Rosa banido GLOBAL: com cor fixa por ferramenta, a mesma
+            // ferramenta pode ser destaque num periodo e pouco usada noutro, e
+            // o rosa nao pode depender da posicao de exibicao.
+            let base = configuredHex(for: tool, settings: settings)
+            var candidate = base
+            if !used.isEmpty, nearestDistance(base, to: used) < limiarColisaoHex {
+                var candidates: [UInt32] = []
+                for hueStep in hueSteps {
+                    let hueBase = hueStep == 0 ? base : rotatedHue(base, degrees: hueStep)
+                    for factor in variantFactors {
+                        let variant = shadedVariant(hueBase, factor: factor)
+                        // Indigo rodado 66 graus cai exatamente no magenta: era
+                        // dai que saia o "codex rosa" nas barras por ferramenta.
+                        if isPinkHex(variant) { continue }
+                        candidates.append(variant)
+                    }
+                }
+                candidate =
+                    candidates
+                    .drop { used.contains($0) }
+                    .max { first, second in
+                        nearestDistance(first, to: used) < nearestDistance(second, to: used)
+                    } ?? base
+            }
+            let safe = dePinked(candidate)
+            atribuido[tool] = safe
+            used.append(safe)
+        }
+        return atribuido
+    }
+
+    /// Rotaciona o matiz mantendo saturacao e luminancia (ultimo recurso de
+    /// separacao; o hex configurado segue intacto enquanto ha espaco).
+    private static func rotatedHue(_ hex: UInt32, degrees: Double) -> UInt32 {
+        let color = hexToHSL(hex)
+        return hslHex(color.hue + degrees, color.saturation, color.lightness)
+    }
+
+    static func nearestDistance(_ hex: UInt32, to recent: [UInt32]) -> Double {
+        recent.map { hexDistance($0, hex) }.min() ?? 0
+    }
+
+    public static func seriesColor(
+        for tool: ToolID,
+        index: Int,
+        mode: ColorMode,
+        settings: AppSettings,
+        scheme: ColorScheme
+    ) -> Color {
+        if mode == .brand {
+            return color(for: tool, settings: settings)
+        }
+        let steps = heatmapSteps(for: [tool], mode: mode, settings: settings, scheme: scheme)
+        return steps[min(index, steps.count - 1)]
+    }
+
+    public static func empty(scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(hex: 0x292524) : Color(hex: 0xE5E7EB)
+    }
+
+    public static func fill(tokens: Int, maxTokens: Int, steps: [Color], empty: Color) -> Color {
+        guard tokens > 0, maxTokens > 0, !steps.isEmpty else { return empty }
+        let scaled = pow(Double(tokens) / Double(maxTokens), 0.7)
+        let index = min(steps.count - 1, max(0, Int(ceil(scaled * Double(steps.count)) - 1)))
+        return steps[index]
+    }
+
+}
+
+public extension Color {
+    init(hex: UInt32, opacity: Double = 1) {
+        let red = Double((hex >> 16) & 0xFF) / 255
+        let green = Double((hex >> 8) & 0xFF) / 255
+        let blue = Double(hex & 0xFF) / 255
+        self.init(.sRGB, red: red, green: green, blue: blue, opacity: opacity)
+    }
+}

@@ -44,9 +44,9 @@ struct PanelCard: View {
                         // sobrescrita pela digitacao em andamento).
                         if !titleFocused || titleDraft == antigo { titleDraft = novo }
                     }
-                .font(.headline)
-                .textFieldStyle(.plain)
-                .frame(minWidth: 80, maxWidth: .infinity)
+                    .font(.headline)
+                    .textFieldStyle(.plain)
+                    .frame(minWidth: 80, maxWidth: .infinity)
                 if panel.kind != .heatmap && ![.skillUsage, .skillByTool, .skillByModel].contains(panel.kind) {
                     ViewThatFits(in: .horizontal) {
                         headerMetrics
@@ -101,7 +101,9 @@ struct PanelCard: View {
                         panelToggles
                     }
                     VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 12) { panelPickers; visibleCountPicker; bucketIntervalPicker }
+                        HStack(spacing: 12) {
+                            panelPickers; visibleCountPicker; bucketIntervalPicker
+                        }
                         panelToggles
                     }
                 }
@@ -109,7 +111,11 @@ struct PanelCard: View {
                 intervalCaption
                 chart
                     .frame(maxWidth: .infinity)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { larguraGrafico = $0 }
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.width
+                    } action: {
+                        larguraGrafico = $0
+                    }
                     // Skills mede o proprio conteudo (poucos itens = painel
                     // curto, sem area vazia embaixo); heatmap e barras por
                     // modelo tambem dispensam altura minima.
@@ -146,11 +152,13 @@ struct PanelCard: View {
         }
     }
 
-    private func edit<Value: Equatable>(_ keyPath: WritableKeyPath<ChartPanel, Value>) -> Binding<Value> {
-        Binding(get: { panel[keyPath: keyPath] }, set: { value in
-            guard panel[keyPath: keyPath] != value else { return }
-            store.editPanel(panel.id, keyPath: keyPath, value: value)
-        })
+    func edit<Value: Equatable>(_ keyPath: WritableKeyPath<ChartPanel, Value>) -> Binding<Value> {
+        Binding(
+            get: { panel[keyPath: keyPath] },
+            set: { value in
+                guard panel[keyPath: keyPath] != value else { return }
+                store.editPanel(panel.id, keyPath: keyPath, value: value)
+            })
     }
 
     /// Largura do container do grafico, medida: alimenta a decisao de
@@ -176,10 +184,14 @@ struct PanelCard: View {
                 range: panelRange,
                 largura: larguraGrafico > 70 ? Double(larguraGrafico - 65) : 1_500)
         }
-        let porBloco = panel.kind == .bar
-            ? max(1, store.visibleTools(
-                range: panelRange, panel: panel,
-                limit: VisibleLimits.tools(store.settings)).count)
+        let porBloco =
+            panel.kind == .bar
+            ? max(
+                1,
+                store.visibleTools(
+                    range: panelRange, panel: panel,
+                    limit: VisibleLimits.tools(store.settings)
+                ).count)
             : 1
         return SampleInterval.legivelParaBarras(
             escolhido: escolhido,
@@ -201,161 +213,17 @@ struct PanelCard: View {
             let intervalo = intervaloEfetivo ?? SampleInterval.automatic(for: panelRange)
             Text(
                 (panel.kind.usesBars ? "Cada barra cobre " : "Cada ponto cobre ")
-                    + intervalo.description)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .help(
-                    """
-                        Intervalo escolhido no seletor Intervalo (ou o automatico do periodo). \
-                        Intervalos sem registros aparecem como zero.
-                        """
-                )
-        }
-    }
-
-    private var panelPickers: some View {
-        HStack(spacing: 12) {
-            Picker("Tipo", selection: edit(\.kind)) {
-                ForEach(ChartKind.allCases) { Text($0.title).tag($0) }
-            }
-            if panel.kind.usesModels {
-                ModelPinMenu(store: store, panel: panel, range: panelRange)
-            } else if panel.kind.usesTools {
-                // Mesma mecanica do Adicionar modelo, adaptada para ferramenta.
-                // O seletor de cores saiu: ele mudava a paleta de TODAS as
-                // ferramentas de uma vez, sem desfazer.
-                ToolPinMenu(store: store, panel: panel, range: panelRange)
-            }
-        }
-        .fixedSize(horizontal: true, vertical: false)
-    }
-
-    /// Controle "Visivel: N" dos paineis de barras: fica na linha do cabecalho,
-    /// a direita do ultimo seletor e a esquerda dos botoes, e usa o MESMO numero
-    /// da lista correspondente na sidebar (mudar num lugar vale no outro).
-    /// Seletor do intervalo de cada barra: so nos paineis empilhados, que sao os
-    /// que sofrem com intervalo apertado. "Automatico" e o valor que produz o
-    /// grafico legivel (hora em janela curta, dia no resto, semana em periodos
-    /// longos).
-    @ViewBuilder private var bucketIntervalPicker: some View {
-        // O seletor Intervalo define a grade do mapa de calor tambem (uma so
-        // coisa define o painel inteiro).
-        if panel.kind.isTimeSeries || panel.kind == .heatmap {
-            Picker("Intervalo", selection: edit(\.bucketInterval)) {
-                Text("Automatico").tag(SampleInterval?.none)
-                ForEach(SampleInterval.allCases, id: \.self) { intervalo in
-                    Text(intervalo.description).tag(SampleInterval?.some(intervalo))
-                }
-            }
-            .fixedSize()
-            .help("Intervalo de cada amostra do painel. Automatico usa o passo mais fino que cabe amostras legiveis na largura atual; nas barras o passo engrossa sozinho quando a barra ficaria fina demais.")
-        }
-    }
-
-    @ViewBuilder private var visibleCountPicker: some View {
-        switch panel.kind {
-        case .models, .modelsVertical:
-            VisibleCountControl(
-                count: Binding(
-                    get: { VisibleLimits.modelBars(store.settings) },
-                    set: { store.settings.modelVisibleCount = $0; store.saveSettings() }
-                ),
-                help: "Quantidade de modelos desenhados no painel, de 0 a \(VisibleCountControl.maxVisible). E o mesmo numero da lista de modelos da sidebar."
+                    + intervalo.description
             )
-        case .modelLines, .stackedModels:
-            // Estes dois desenham pelo ajuste "Modelos visiveis" (Settings), entao
-            // o seletor do cabecalho mexe no MESMO numero, com o mesmo piso de 5.
-            VisibleCountControl(
-                count: Binding(
-                    get: { VisibleLimits.modelSeries(store.settings) },
-                    set: { store.settings.modelBarLimit = $0; store.saveSettings() }
-                ),
-                help: """
-                    Quantidade de modelos desenhados no painel, de 5 a \
-                    \(VisibleCountControl.maxVisible). E o mesmo ajuste de Modelos visiveis, \
-                    em Settings. Modelos abaixo de 1% do total do periodo nao aparecem.
-                    """,
-                minimum: 5
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .help(
+                """
+                Intervalo escolhido no seletor Intervalo (ou o automatico do periodo). \
+                Intervalos sem registros aparecem como zero.
+                """
             )
-        case .line, .bar, .cumulative, .stackedTools, .toolsVertical:
-            VisibleCountControl(
-                count: Binding(
-                    get: { VisibleLimits.tools(store.settings) },
-                    set: { store.settings.toolVisibleCount = $0; store.saveSettings() }
-                ),
-                help: "Quantidade de ferramentas desenhadas no painel, de 0 a \(VisibleCountControl.maxVisible). E o mesmo numero da lista de ferramentas da sidebar."
-            )
-        case .skillUsage, .skillByTool, .skillByModel:
-            VisibleCountControl(
-                count: Binding(
-                    get: { VisibleLimits.skills(store.settings) },
-                    set: { store.settings.skillVisibleCount = $0; store.saveSettings() }
-                ),
-                help: "Quantidade de linhas desenhadas no painel. O botao de exibir mais soma 12 a cada clique, e o seletor acompanha o total desenhado.",
-                maximum: max(VisibleCountControl.maxVisible, VisibleLimits.skills(store.settings))
-            )
-        default:
-            EmptyView()
         }
-    }
-
-    private var panelToggles: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { rangeToggles; displayToggles }
-                .fixedSize(horizontal: true, vertical: false)
-            VStack(alignment: .leading, spacing: 8) { rangeToggles; displayToggles }
-        }
-        .toggleStyle(.checkbox)
-    }
-
-    private var rangeToggles: some View {
-        HStack(spacing: 12) {
-            if ![.skillUsage, .skillByTool, .skillByModel].contains(panel.kind) {
-                Toggle("Periodo proprio", isOn: edit(\.usesCustomScale))
-            }
-            if ![.skillUsage, .skillByTool, .skillByModel].contains(panel.kind) {
-                Toggle("Cortar inicio vazio", isOn: edit(\.bestFit))
-                    .help("Remove o trecho inicial sem dados. Mantem o periodo quando ha menos de dois eventos.")
-            }
-        }
-        .fixedSize(horizontal: true, vertical: false)
-    }
-
-    private var displayToggles: some View {
-        HStack(spacing: 12) {
-            if panel.kind != .heatmap && ![.skillUsage, .skillByTool, .skillByModel].contains(panel.kind) {
-                Toggle("Log", isOn: edit(\.logScale))
-                    .help("Escala logaritmica. Barras positivas agrupadas com base em 1.")
-            }
-            Toggle("Esconder zerados", isOn: edit(\.hideZeroTools))
-        }
-        .fixedSize(horizontal: true, vertical: false)
-    }
-
-    private var panelRange: ClosedRange<Date> {
-        store.resolvedRange(panel: panel)
-    }
-
-    private var scaleFields: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { scaleControls }
-            VStack(alignment: .leading, spacing: 10) { scaleControls }
-        }
-    }
-
-    @ViewBuilder private var scaleControls: some View {
-        Picker("Periodo", selection: edit(\.scalePreset)) {
-            ForEach(PeriodPreset.allCases) { preset in
-                Text(preset.title).tag(preset)
-            }
-        }
-        .frame(width: 160)
-        DatePicker("De", selection: edit(\.scaleFrom), displayedComponents: [.date, .hourAndMinute])
-            .disabled(panel.scalePreset != .custom)
-            .opacity(panel.scalePreset == .custom ? 1 : 0.45)
-        DatePicker("Até", selection: edit(\.scaleTo), displayedComponents: [.date, .hourAndMinute])
-            .disabled(panel.scalePreset != .custom)
-            .opacity(panel.scalePreset == .custom ? 1 : 0.45)
     }
 
     private var exportBody: some View {

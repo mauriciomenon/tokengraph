@@ -35,7 +35,8 @@ extension Aggregation {
         while cursor < range.upperBound, centros.count < 400 {
             centros.append(
                 barSpan(for: cursor, interval: interval, calendar: calendar).center)
-            cursor = interval.next(after: cursor, calendar: calendar)
+            cursor =
+                interval.next(after: cursor, calendar: calendar)
                 ?? range.upperBound.addingTimeInterval(1)
         }
         guard !centros.isEmpty else { return [] }
@@ -43,18 +44,19 @@ extension Aggregation {
         // ULTIMO bloco sempre rotulado (cobertura ate o fim).
         let maximoRotulos = max(2, min(16, Int(larguraRotulos / larguraRotulo)))
         let stride = max(1, (centros.count + maximoRotulos - 1) / maximoRotulos)
-        var rotulados = stride == 1
+        var rotulados =
+            stride == 1
             ? centros
             : centros.enumerated().compactMap { indice, centro in
                 indice % stride == 0 || indice == centros.count - 1 ? centro : nil
-              }
+            }
         // Stride > 1 pode encostar o ultimo no penultimo: dropa o penultimo.
         if stride > 1, rotulados.count >= 2,
-           rotulados[rotulados.count - 2] == centros[max(0, centros.count - 2)],
-           rotulados.last == centros.last,
-           centros.count >= 2,
-           rotulados.count >= 2,
-           centros[centros.count - 1].timeIntervalSince(centros[centros.count - 2])
+            rotulados[rotulados.count - 2] == centros[max(0, centros.count - 2)],
+            rotulados.last == centros.last,
+            centros.count >= 2,
+            rotulados.count >= 2,
+            centros[centros.count - 1].timeIntervalSince(centros[centros.count - 2])
                 < Double(interval.seconds) {
             rotulados.remove(at: rotulados.count - 2)
         }
@@ -100,7 +102,8 @@ extension Aggregation {
         while cursor < range.upperBound, centros.count < 400 {
             centros.append(
                 barSpan(for: cursor, interval: interval, calendar: calendar).center)
-            cursor = interval.next(after: cursor, calendar: calendar)
+            cursor =
+                interval.next(after: cursor, calendar: calendar)
                 ?? range.upperBound.addingTimeInterval(1)
         }
         return centros
@@ -126,7 +129,7 @@ extension Aggregation {
         // Bloco horario em periodo MULTI-DIA: a hora sozinha nao diz o dia.
         // Meia-noite ancora o dia; as demais mostram dia+hora.
         if let range, range.upperBound.timeIntervalSince(range.lowerBound) > 86_400,
-           !calendar.isDate(bloco, inSameDayAs: range.lowerBound) {
+            !calendar.isDate(bloco, inSameDayAs: range.lowerBound) {
             return dayMonthLabel(bloco, calendar: calendar) + " " + hora
         }
         return hora

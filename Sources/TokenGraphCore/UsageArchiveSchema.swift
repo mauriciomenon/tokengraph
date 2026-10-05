@@ -1,0 +1,111 @@
+import Foundation
+import SQLite3
+
+extension UsageArchive {
+    static func checkedSchema(_ database: OpaquePointer, at url: URL, writing: Bool, existed: Bool) throws
+        -> Int32 {
+        let versionStatement = try prepare(database, "PRAGMA user_version")
+        guard sqlite3_step(versionStatement) == SQLITE_ROW else {
+            sqlite3_finalize(versionStatement)
+            throw databaseError(database)
+        }
+        let version = sqlite3_column_int(versionStatement, 0)
+        sqlite3_finalize(versionStatement)
+        if existed, version == 0,
+            (try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.int64Value == 0 {
+            throw Failure.corrupt("Inicializacao interrompida deixou arquivo vazio")
+        }
+        guard version == 1 || version == 2 || (writing && !existed && version == 0) else {
+            throw Failure.schema(version)
+        }
+        return version
+    }
+
+    static func prepareSchema(_ database: OpaquePointer, version: Int32) throws {
+        try execute(database, "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;")
+        if version == 0 { try createSchema(database) }
+        if version == 1 { try upgradeSchema(database) }
+        try execute(
+            database,
+            """
+            CREATE INDEX IF NOT EXISTS usage_legacy_fingerprint
+              ON usage_events(tool,fingerprint) WHERE source_event_id IS NULL;
+            CREATE TABLE IF NOT EXISTS usage_legacy_imports(path TEXT PRIMARY KEY,stamp TEXT NOT NULL,warning \
+            TEXT,snapshot BLOB);
+            CREATE TABLE IF NOT EXISTS usage_legacy_failures(path TEXT PRIMARY KEY,detail TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS usage_legacy_conflicts(
+              path TEXT NOT NULL,event_key TEXT NOT NULL,fingerprint TEXT NOT NULL,
+              event BLOB NOT NULL,diagnostic TEXT NOT NULL,PRIMARY KEY(path,event_key,fingerprint));
+            CREATE TABLE IF NOT EXISTS usage_legacy_snapshots(
+              path TEXT NOT NULL,stamp TEXT NOT NULL,content BLOB NOT NULL,PRIMARY KEY(path,stamp));
+            """)
+        if !(try columns(database, table: "usage_legacy_imports")).contains("snapshot") {
+            try execute(database, "ALTER TABLE usage_legacy_imports ADD COLUMN snapshot BLOB")
+        }
+        if !(try columns(database, table: "usage_events")).contains("legacy_scope") {
+            try execute(database, "ALTER TABLE usage_events ADD COLUMN legacy_scope TEXT")
+        }
+        if !(try columns(database, table: "import_state")).contains("legacy_source") {
+            try execute(database, "ALTER TABLE import_state ADD COLUMN legacy_source TEXT")
+        }
+        try execute(
+            database,
+            """
+            CREATE INDEX IF NOT EXISTS usage_legacy_scope ON usage_events(legacy_import,legacy_scope)
+              WHERE legacy_import IS NOT NULL;
+            CREATE INDEX IF NOT EXISTS usage_retired_markers ON usage_events(superseded_by)
+              WHERE superseded_by IS NOT NULL;
+            """)
+    }
+
+    static func createSchema(_ database: OpaquePointer) throws {
+        try execute(
+            database,
+            """
+            BEGIN IMMEDIATE;
+            CREATE TABLE IF NOT EXISTS usage_events(
+              event_key TEXT PRIMARY KEY,fingerprint TEXT NOT NULL,event_date REAL NOT NULL,
+              reference_date REAL NOT NULL,tool TEXT NOT NULL,
+              model TEXT NOT NULL,input_tokens INTEGER NOT NULL CHECK(input_tokens>=0),
+              output_tokens INTEGER NOT NULL CHECK(output_tokens>=0),
+              cache_tokens INTEGER NOT NULL CHECK(cache_tokens>=0),
+              total_tokens INTEGER NOT NULL CHECK(total_tokens>=0),provider TEXT,
+              qualified_model TEXT,model_fallback INTEGER,source_event_id TEXT,metadata_json TEXT,
+              active_generation TEXT NOT NULL,active_order INTEGER NOT NULL,superseded_by TEXT,
+              legacy_import TEXT,legacy_scope TEXT);
+            CREATE INDEX IF NOT EXISTS usage_tool_date ON usage_events(tool,event_date);
+            CREATE INDEX IF NOT EXISTS usage_model_date ON usage_events(model,event_date);
+            CREATE INDEX IF NOT EXISTS usage_generation ON usage_events(active_generation,active_order);
+            CREATE UNIQUE INDEX IF NOT EXISTS usage_source_id
+              ON usage_events(tool,source_event_id) WHERE source_event_id IS NOT NULL;
+            CREATE TABLE IF NOT EXISTS import_state(
+              id INTEGER PRIMARY KEY CHECK(id=1),snapshot BLOB NOT NULL,generation TEXT NOT NULL,legacy_source TEXT);
+            PRAGMA user_version=2;
+            COMMIT;
+            """)
+    }
+
+    static func upgradeSchema(_ database: OpaquePointer) throws {
+        try execute(database, "BEGIN IMMEDIATE")
+        var migrated = false
+        defer { if !migrated { rollback(database) } }
+        if !(try columns(database, table: "usage_events")).contains("legacy_import") {
+            try execute(database, "ALTER TABLE usage_events ADD COLUMN legacy_import TEXT")
+        }
+        try execute(
+            database,
+            """
+            CREATE TABLE IF NOT EXISTS usage_legacy_imports(path TEXT PRIMARY KEY,stamp TEXT NOT \
+            NULL,warning TEXT,snapshot BLOB)
+            """
+        )
+        if !(try columns(database, table: "usage_legacy_imports")).contains("warning") {
+            try execute(database, "ALTER TABLE usage_legacy_imports ADD COLUMN warning TEXT")
+        }
+        if !(try columns(database, table: "usage_legacy_imports")).contains("snapshot") {
+            try execute(database, "ALTER TABLE usage_legacy_imports ADD COLUMN snapshot BLOB")
+        }
+        try execute(database, "PRAGMA user_version=2; COMMIT")
+        migrated = true
+    }
+}

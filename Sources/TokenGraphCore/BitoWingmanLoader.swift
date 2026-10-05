@@ -14,12 +14,14 @@ enum BitoWingmanLoader {
             return ([], "Banco do Bito Wingman ausente.")
         }
         return try SQLite.withSnapshot(of: database, timeout: .seconds(30)) { snapshot in
-            let rows = try SQLite.query(snapshot, sql: """
-                SELECT *
-                FROM llm_request_tracking
-                WHERE success = 1
-                ORDER BY timestamp
-                """)
+            let rows = try SQLite.query(
+                snapshot,
+                sql: """
+                    SELECT *
+                    FROM llm_request_tracking
+                    WHERE success = 1
+                    ORDER BY timestamp
+                    """)
             var events: [TokenEvent] = []
             for row in rows {
                 let input = try DatabaseUsage.count(row["input_tokens"])
@@ -38,7 +40,11 @@ enum BitoWingmanLoader {
                         input: try DatabaseUsage.sum([input, cacheCriado, cacheLido]), output: output,
                         cache: try DatabaseUsage.sum([cacheCriado, cacheLido]), total: total,
                         sourceEventID: row["id"],
-                        metadata: try UsageMetadataCapture.capture(usage: row.filter { $0.key.contains("tokens") || $0.key.contains("cost") || $0.key.contains("duration") || $0.key.contains("latency") || $0.key == "currency" }, record: row, model: model, source: database))
+                        metadata: try UsageMetadataCapture.capture(
+                            usage: row.filter {
+                                $0.key.contains("tokens") || $0.key.contains("cost") || $0.key.contains("duration")
+                                    || $0.key.contains("latency") || $0.key == "currency"
+                            }, record: row, model: model, source: database))
                 )
             }
             return (events, "Uso por requisicao reportado pelo Bito Wingman (llm_request_tracking).")

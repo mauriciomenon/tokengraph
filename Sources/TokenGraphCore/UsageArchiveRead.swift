@@ -1,0 +1,142 @@
+import Darwin
+import Foundation
+import SQLite3
+
+extension UsageArchive {
+    static func load(at url: URL) throws -> UsageSnapshot? {
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        return try withDatabase(url, writing: false) { database, deadline in
+            try execute(database, "BEGIN")
+            defer { rollback(database) }
+            guard let descriptor = try descriptor(database) else { return nil }
+            var snapshot = try decodeDescriptor(descriptor.0)
+            snapshot.events = try readEvents(
+                database,
+                sql: """
+                    SELECT \(eventColumns) FROM usage_events WHERE active_generation=? ORDER BY active_order
+                    """, bind: descriptor.1, deadline: deadline)
+            return snapshot
+        }
+    }
+
+    static func events(at url: URL, tools: Set<ToolID>? = nil, excludingLegacy: Bool = false) throws
+        -> [TokenEvent] {
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            throw Failure.sqlite("Arquivo historico ausente")
+        }
+        if tools?.isEmpty == true { return [] }
+        let selected = tools?.map(\.rawValue).sorted() ?? []
+        let parameters = Array(repeating: "?", count: selected.count).joined(separator: ",")
+        let filter = selected.isEmpty ? "" : " AND tool IN (\(parameters))"
+        return try withDatabase(url, writing: false) { database, deadline in
+            let legacyFilter: String
+            if excludingLegacy, try columns(database, table: "usage_events").contains("legacy_import") {
+                if try columns(database, table: "usage_legacy_imports").contains("snapshot") {
+                    legacyFilter =
+                        " " + """
+                            AND (legacy_import IS NULL OR legacy_import IN(
+                              SELECT path FROM usage_legacy_imports
+                              WHERE json_extract(CAST(snapshot AS TEXT),'$.version')>=8))
+                            """
+                } else {
+                    legacyFilter = " AND legacy_import IS NULL"
+                }
+            } else {
+                legacyFilter = ""
+            }
+            return try readEvents(
+                database,
+                sql: """
+                    SELECT \(eventColumns) FROM usage_events
+                    WHERE superseded_by IS NULL\(filter)\(legacyFilter) ORDER BY tool,event_date,event_key
+                    """, bindings: selected, deadline: deadline)
+        }
+    }
+
+    static func descriptor(_ database: OpaquePointer) throws -> (Data, String)? {
+        let statement = try prepare(database, "SELECT snapshot,generation FROM import_state WHERE id=1")
+        defer { sqlite3_finalize(statement) }
+        let result = sqlite3_step(statement)
+        if result == SQLITE_DONE { return nil }
+        guard result == SQLITE_ROW, let generation = text(statement, 1) else {
+            throw databaseError(database)
+        }
+        return (try data(statement, column: 0), generation)
+    }
+
+    static func decodeDescriptor(_ data: Data) throws -> UsageSnapshot {
+        struct Header: Decodable { var version: Int }
+        let version = try JSONDecoder().decode(Header.self, from: data).version
+        guard (4...UsageSnapshot.currentVersion).contains(version) else {
+            throw Failure.schema(Int32(clamping: version))
+        }
+        return try JSONDecoder().decode(UsageSnapshot.self, from: data)
+    }
+
+    static func readEvents(
+        _ database: OpaquePointer, sql: String, bind: String? = nil, bindings: [String] = [],
+        deadline: ContinuousClock.Instant, retainEvents: Bool = true
+    ) throws -> [TokenEvent] {
+        let statement = try prepare(database, sql)
+        defer { sqlite3_finalize(statement) }
+        if let bind { bindText(statement, 1, bind) }
+        for (index, value) in bindings.enumerated() { bindText(statement, Int32(index + 1), value) }
+        var events: [TokenEvent] = []
+        let decoder = JSONDecoder()
+        while true {
+            try Task.checkCancellation()
+            guard ContinuousClock.now < deadline else {
+                throw Failure.sqlite("Tempo limite ao ler historico")
+            }
+            let result = sqlite3_step(statement)
+            if result == SQLITE_DONE { return events }
+            guard result == SQLITE_ROW else { throw databaseError(database) }
+            let event = try readEvent(statement, decoder: decoder)
+            if retainEvents { events.append(event) }
+        }
+    }
+
+    static func readEvent(_ statement: OpaquePointer, decoder: JSONDecoder) throws -> TokenEvent {
+        guard let toolText = text(statement, 1), let model = text(statement, 2) else {
+            throw Failure.invalidEvent
+        }
+        guard let tool = ToolID(rawValue: toolText) else {
+            throw Failure.sqlite("Ferramenta do historico nao suportada; arquivo preservado")
+        }
+        try validateEventColumns(statement)
+        let dateType = sqlite3_column_type(statement, 0)
+        guard dateType == SQLITE_FLOAT || dateType == SQLITE_INTEGER else { throw Failure.invalidEvent }
+        let timestamp = sqlite3_column_double(statement, 0)
+        let input = Int(sqlite3_column_int64(statement, 3))
+        let output = Int(sqlite3_column_int64(statement, 4))
+        let cache = Int(sqlite3_column_int64(statement, 5))
+        let total = Int(sqlite3_column_int64(statement, 6))
+        guard timestamp.isFinite, input >= 0, output >= 0, cache >= 0, total >= 0 else {
+            throw Failure.invalidEvent
+        }
+        let date = Date(timeIntervalSinceReferenceDate: timestamp)
+        guard date >= Date.distantPast, date <= Date.distantFuture else { throw Failure.invalidEvent }
+        let metadata = try text(statement, 11).map {
+            try decoder.decode(UsageMetadata.self, from: Data($0.utf8))
+        }
+        let fallback =
+            sqlite3_column_type(statement, 9) == SQLITE_NULL
+            ? nil : sqlite3_column_int(statement, 9) != 0
+        return TokenEvent(
+            date: date, tool: tool, model: model,
+            input: input, output: output, cache: cache, total: total, provider: text(statement, 7),
+            qualifiedModel: text(statement, 8), modelFallback: fallback,
+            sourceEventID: text(statement, 10), metadata: metadata)
+    }
+    static func validateEventColumns(_ statement: OpaquePointer) throws {
+        guard (3...6).allSatisfy({ sqlite3_column_type(statement, Int32($0)) == SQLITE_INTEGER }) else {
+            throw Failure.invalidEvent
+        }
+        if sqlite3_column_type(statement, 9) != SQLITE_NULL {
+            guard sqlite3_column_type(statement, 9) == SQLITE_INTEGER,
+                [0, 1].contains(sqlite3_column_int(statement, 9))
+            else { throw Failure.invalidEvent }
+        }
+    }
+
+}

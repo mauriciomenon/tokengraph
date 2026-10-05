@@ -1,11 +1,13 @@
 import Foundation
 import SQLite3
 import Testing
+
 @testable import TokenGraphCore
 
 struct SQLiteSessionTests {
     private func fixture(_ body: (URL, OpaquePointer) throws -> Void) throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("tg-session-\(UUID().uuidString)")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "tg-session-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer {
             do { try FileManager.default.removeItem(at: root) } catch {
@@ -17,9 +19,11 @@ struct SQLiteSessionTests {
         #expect(sqlite3_open(path.path, &writer) == SQLITE_OK)
         let connection = try #require(writer)
         defer { sqlite3_close(connection) }
-        #expect(sqlite3_exec(connection,
-            "PRAGMA journal_mode=WAL; CREATE TABLE t(n INTEGER); INSERT INTO t VALUES(1)",
-            nil, nil, nil) == SQLITE_OK)
+        #expect(
+            sqlite3_exec(
+                connection,
+                "PRAGMA journal_mode=WAL; CREATE TABLE t(n INTEGER); INSERT INTO t VALUES(1)",
+                nil, nil, nil) == SQLITE_OK)
         try body(path, connection)
     }
 
@@ -46,8 +50,10 @@ struct SQLiteSessionTests {
             let before = try Data(contentsOf: source)
             try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path)
             defer {
-                do { try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path) }
-                catch { Issue.record(error) }
+                do {
+                    try FileManager.default.setAttributes(
+                        [.posixPermissions: 0o755], ofItemAtPath: directory.path)
+                } catch { Issue.record(error) }
             }
             #expect(try SQLite.query(source, sql: "SELECT n FROM t").first?["n"] == "1")
             #expect(try Data(contentsOf: source) == before)
@@ -78,10 +84,12 @@ struct SQLiteSessionTests {
             let started = ContinuousClock.now
             do {
                 _ = try SQLite.withSnapshot(of: path, timeout: .milliseconds(30)) {
-                    try SQLite.query($0, sql: """
-                        WITH RECURSIVE nums(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM nums WHERE n<100000000)
-                        SELECT sum(n) FROM nums
-                        """)
+                    try SQLite.query(
+                        $0,
+                        sql: """
+                            WITH RECURSIVE nums(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM nums WHERE n<100000000)
+                            SELECT sum(n) FROM nums
+                            """)
                 }
                 Issue.record("Consulta excedeu deadline sem erro")
             } catch SQLiteError.timeout(let name) {
@@ -107,7 +115,8 @@ struct SQLiteSessionTests {
     }
 
     @Test func tarefaCanceladaNaoIniciaConsultaOuBackup() async throws {
-        let path = FileManager.default.temporaryDirectory.appendingPathComponent("tg-cancel-\(UUID().uuidString).db")
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "tg-cancel-\(UUID().uuidString).db")
         let task = Task.detached {
             while !Task.isCancelled { await Task.yield() }
             return try SQLite.withSnapshot(of: path) { _ in 1 }
@@ -122,10 +131,13 @@ struct SQLiteSessionTests {
     }
 
     @Test func cancelamentoInterrompeConsultaEmExecucao() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("tg-cancel-query-\(UUID().uuidString)")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "tg-cancel-query-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer {
-            do { try FileManager.default.removeItem(at: root) } catch { Issue.record("Falha na limpeza: \(error)") }
+            do { try FileManager.default.removeItem(at: root) } catch {
+                Issue.record("Falha na limpeza: \(error)")
+            }
         }
         let path = root.appendingPathComponent("source.db")
         var writer: OpaquePointer?
@@ -136,10 +148,12 @@ struct SQLiteSessionTests {
             defer { started.continuation.finish() }
             try SQLite.withSnapshot(of: path) { session in
                 started.continuation.yield(())
-                return try SQLite.query(session, sql: """
-                    WITH RECURSIVE nums(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM nums WHERE n<100000000)
-                    SELECT sum(n) FROM nums
-                    """)
+                return try SQLite.query(
+                    session,
+                    sql: """
+                        WITH RECURSIVE nums(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM nums WHERE n<100000000)
+                        SELECT sum(n) FROM nums
+                        """)
             }
         }
         var signalled = false
@@ -161,7 +175,9 @@ struct SQLiteSessionTests {
 
     @Test func lockRespeitaDeadlineCompletoSemRepetirCallback() throws {
         try fixture { path, writer in
-            #expect(sqlite3_exec(writer, "PRAGMA journal_mode=DELETE; BEGIN EXCLUSIVE", nil, nil, nil) == SQLITE_OK)
+            #expect(
+                sqlite3_exec(writer, "PRAGMA journal_mode=DELETE; BEGIN EXCLUSIVE", nil, nil, nil)
+                    == SQLITE_OK)
             var calls = 0
             let started = ContinuousClock.now
             do {
@@ -177,10 +193,13 @@ struct SQLiteSessionTests {
     }
 
     @Test func limpezaDeBackupPreservaProcessoAtivoEArquivosAlheios() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("tg-cleanup-\(UUID().uuidString)")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "tg-cleanup-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer {
-            do { try FileManager.default.removeItem(at: root) } catch { Issue.record("Falha na limpeza: \(error)") }
+            do { try FileManager.default.removeItem(at: root) } catch {
+                Issue.record("Falha na limpeza: \(error)")
+            }
         }
         let active = root.appendingPathComponent(
             "tokengraph-sqlite-\(ProcessInfo.processInfo.processIdentifier)-\(UUID().uuidString)")

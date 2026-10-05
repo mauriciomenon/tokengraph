@@ -44,7 +44,14 @@ struct TokenGraphApp: App {
                 Divider()
                 Button("Organizar paineis") { store.organizePanels() }
                     .disabled(store.panels.isEmpty)
-                    .help("Reordena os paineis: heatmap, verticais, barras por modelo, skills, empilhamento e linha no fim")
+                    .help(
+
+                        """
+                        Reordena os paineis: heatmap, verticais, barras por modelo, skills, empilhamento e \
+                        linha no fim
+                        """
+
+                    )
                 Button("Abrir graficos principais") { store.openMainPanels() }
                     .help("Heatmap, barras verticais por ferramenta e por modelo e barras por modelo")
                 Divider()

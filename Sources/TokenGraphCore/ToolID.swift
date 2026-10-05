@@ -187,7 +187,7 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .amp:
             return [
                 home.appendingPathComponent(".amp"),
-                home.appendingPathComponent(".config/amp"),
+                home.appendingPathComponent(".config/amp")
             ]
         case .zcode:
             return [
@@ -285,5 +285,5 @@ extension ToolID {
         case .opencodex: 0xA78BFA
         case .bito: 0x0891B2
         }
-}
+    }
 }

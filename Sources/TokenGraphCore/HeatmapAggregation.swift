@@ -14,16 +14,7 @@ extension Aggregation {
                 events: events, range: range, tools: tools, calendar: calendar,
                 maxColumns: maxColumns, intervalo: intervalo)
         }
-        // A grade daqui e de DIAS (7 linhas): o bloco tem de ser um dia. Sem
-        // intervalo, `automatic` cai em semana acima de 120 dias e a grade
-        // inteira colapsa numa linha so.
-        let combined = combinedBuckets(from: buckets(
-            events: events, range: range, tools: tools, calendar: calendar, interval: .days1))
-        // Dois buckets podem cair no mesmo dia civil (transicao de horario de
-        // verao); somar em vez de supor chave unica evita derrubar o app.
-        let byDate = combined.reduce(into: [Date: Int]()) { totals, bucket in
-            totals[calendar.startOfDay(for: bucket.date), default: 0] += bucket.tokens
-        }
+        let usage = dailyHeatmapUsage(events: events, range: range, tools: tools, calendar: calendar)
         var calendar = calendar
         calendar.firstWeekday = 2
         let startDay = calendar.startOfDay(for: range.lowerBound)
@@ -31,16 +22,9 @@ extension Aggregation {
         let gridStart = calendar.mondayStart(of: startDay)
         // Vai ate o DOMINGO da ultima semana: sem isso a coluna final saia
         // incompleta e a grade ficava assimetrica em relacao a coluna de rotulos.
-        let ultimoDia = calendar.date(byAdding: .day, value: 6 - ((calendar.component(.weekday, from: endDay) + 5) % 7), to: endDay) ?? endDay
-        var modelosPorDia: [Date: [String: Int]] = [:]
-        var toolsPorDia: [Date: [ToolID: Int]] = [:]
-        for event in lazyFiltered(events, range: range, tools: tools) {
-            let dia = calendar.startOfDay(for: event.date)
-            if !event.model.isEmpty {
-                modelosPorDia[dia, default: [:]][Aggregation.normalizedModel(event.model), default: 0] += event.total
-            }
-            toolsPorDia[dia, default: [:]][event.tool, default: 0] += event.total
-        }
+        let ultimoDia =
+            calendar.date(byAdding: .day, value: 6 - ((calendar.component(.weekday, from: endDay) + 5) % 7), to: endDay)
+            ?? endDay
         var cells: [HeatmapCell] = []
         var maxTokens = 0
         var cursor = gridStart
@@ -51,14 +35,16 @@ extension Aggregation {
                 column += 1
             }
             let inRange = cursor >= startDay && cursor <= endDay
-            let tokens = inRange ? (byDate[cursor] ?? 0) : 0
+            let tokens = inRange ? (usage.totals[cursor] ?? 0) : 0
             maxTokens = max(maxTokens, tokens)
             // O mouse over de um dia fala SO daquele dia: horas e modelos saem
             // da mesma chave do total, nao de uma janela recalculada por fora.
-            let hover = inRange
+            let hover =
+                inRange
                 ? HeatmapHover(
-                    models: hoverEntries(modelosPorDia[cursor] ?? [:]),
-                    tools: hoverEntries((toolsPorDia[cursor] ?? [:]).reduce(into: [String: Int]()) { $0[$1.key.rawValue] = $1.value }))
+                    models: hoverEntries(usage.models[cursor] ?? [:]),
+                    tools: hoverEntries(
+                        (usage.tools[cursor] ?? [:]).reduce(into: [String: Int]()) { $0[$1.key.rawValue] = $1.value }))
                 : HeatmapHover()
             var celula = HeatmapCell(date: cursor, tokens: inRange ? tokens : -1, weekIndex: column, rowIndex: row)
             celula.spanStart = cursor
@@ -80,6 +66,38 @@ extension Aggregation {
         )
     }
 
+    private struct DailyHeatmapUsage {
+        let totals: [Date: Int]
+        let models: [Date: [String: Int]]
+        let tools: [Date: [ToolID: Int]]
+    }
+
+    private static func dailyHeatmapUsage(
+        events: [TokenEvent], range: ClosedRange<Date>, tools: Set<ToolID>, calendar: Calendar
+    ) -> DailyHeatmapUsage {
+        // A grade daqui e de DIAS (7 linhas): o bloco tem de ser um dia. Sem
+        // intervalo, `automatic` cai em semana acima de 120 dias e a grade
+        // inteira colapsa numa linha so.
+        let combined = combinedBuckets(
+            from: buckets(
+                events: events, range: range, tools: tools, calendar: calendar, interval: .days1))
+        // Dois buckets podem cair no mesmo dia civil (transicao de horario de
+        // verao); somar em vez de supor chave unica evita derrubar o app.
+        let byDate = combined.reduce(into: [Date: Int]()) { totals, bucket in
+            totals[calendar.startOfDay(for: bucket.date), default: 0] += bucket.tokens
+        }
+        var modelosPorDia: [Date: [String: Int]] = [:]
+        var toolsPorDia: [Date: [ToolID: Int]] = [:]
+        for event in lazyFiltered(events, range: range, tools: tools) {
+            let dia = calendar.startOfDay(for: event.date)
+            if !event.model.isEmpty {
+                modelosPorDia[dia, default: [:]][Aggregation.normalizedModel(event.model), default: 0] += event.total
+            }
+            toolsPorDia[dia, default: [:]][event.tool, default: 0] += event.total
+        }
+        return DailyHeatmapUsage(totals: byDate, models: modelosPorDia, tools: toolsPorDia)
+    }
+
     /// Ordem de uso das entradas do mouse over, limitada ao teto guardado.
     private static func hoverEntries(_ totals: [String: Int]) -> [HeatmapHoverEntry] {
         totals.map { HeatmapHoverEntry(name: $0.key, tokens: $0.value) }
@@ -97,27 +115,16 @@ extension Aggregation {
         let rowHours = heatmapRowHours(for: range, calendar: calendar)
         let rows = 24 / rowHours
         let lowerDay = calendar.startOfDay(for: range.lowerBound)
-        let origin = calendar.isDate(range.lowerBound, inSameDayAs: range.upperBound)
+        let origin =
+            calendar.isDate(range.lowerBound, inSameDayAs: range.upperBound)
             ? lowerDay : range.lowerBound
         let originSeconds = origin.timeIntervalSince1970 + Double(calendar.timeZone.secondsFromGMT(for: origin))
         let endSeconds =
             range.upperBound.timeIntervalSince1970 + Double(calendar.timeZone.secondsFromGMT(for: range.upperBound))
         let columns = max(24 / columnHours, Int(ceil((endSeconds - originSeconds) / Double(columnHours * 3600))))
-        let originComponents = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: origin)
-        var cells = (0..<columns).flatMap { column in
-            var components = originComponents
-            components.hour = (components.hour ?? 0) + column * columnHours
-            let date = calendar.date(from: components) ?? origin
-            components.hour = (components.hour ?? 0) + columnHours
-            let end = calendar.date(from: components) ?? date
-            let outside = date > range.upperBound || end <= range.lowerBound
-            return (0..<rows).map { row in
-                var celula = HeatmapCell(date: date, tokens: outside ? -1 : 0, weekIndex: column, rowIndex: row)
-                celula.spanStart = date
-                celula.spanEnd = end
-                return celula
-            }
-        }
+        var cells = hourlyCells(
+            origin: origin, dimensions: (columns, rows), columnHours: columnHours,
+            range: range, calendar: calendar)
         var maxTokens = 0
         var modelosPorCelula: [Int: [String: Int]] = [:]
         var toolsPorCelula: [Int: [ToolID: Int]] = [:]
@@ -132,19 +139,44 @@ extension Aggregation {
             cells[index].tokens = max(0, cells[index].tokens) + event.total
             maxTokens = max(maxTokens, cells[index].tokens)
             if !event.model.isEmpty {
-                modelosPorCelula[index, default: [:]][Aggregation.normalizedModel(event.model), default: 0] += event.total
+                modelosPorCelula[index, default: [:]][Aggregation.normalizedModel(event.model), default: 0] +=
+                    event.total
             }
             toolsPorCelula[index, default: [:]][event.tool, default: 0] += event.total
         }
         for index in cells.indices where cells[index].tokens > 0 {
             cells[index].hover = HeatmapHover(
                 models: hoverEntries(modelosPorCelula[index] ?? [:]),
-                tools: hoverEntries((toolsPorCelula[index] ?? [:]).reduce(into: [String: Int]()) { $0[$1.key.rawValue] = $1.value }))
+                tools: hoverEntries(
+                    (toolsPorCelula[index] ?? [:]).reduce(into: [String: Int]()) { $0[$1.key.rawValue] = $1.value }))
         }
         return HeatmapResult(
             cells: cells, max: maxTokens, rows: rows, columns: columns,
             rowLabels: (0..<rows).map { String(format: "%02dh", $0 * rowHours) }
         )
+    }
+
+    private static func hourlyCells(
+        origin: Date, dimensions: (columns: Int, rows: Int), columnHours: Int,
+        range: ClosedRange<Date>, calendar: Calendar
+    ) -> [HeatmapCell] {
+        let columns = dimensions.columns
+        let rows = dimensions.rows
+        let originComponents = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: origin)
+        return (0..<columns).flatMap { column in
+            var components = originComponents
+            components.hour = (components.hour ?? 0) + column * columnHours
+            let date = calendar.date(from: components) ?? origin
+            components.hour = (components.hour ?? 0) + columnHours
+            let end = calendar.date(from: components) ?? date
+            let outside = date > range.upperBound || end <= range.lowerBound
+            return (0..<rows).map { row in
+                var celula = HeatmapCell(date: date, tokens: outside ? -1 : 0, weekIndex: column, rowIndex: row)
+                celula.spanStart = date
+                celula.spanEnd = end
+                return celula
+            }
+        }
     }
 
     /// Dias de conteúdo do período (duração), não contagem inclusiva (7 ≠ 8).
@@ -174,7 +206,7 @@ extension Aggregation {
         case .days1, .weeks1, .weeks2, .weeks4: inicio = 24
         case nil: inicio = 1
         }
-        guard let escolhido else {
+        if escolhido == nil {
             for hours in [1, 2, 4, 6, 8, 12] where (totalHours + hours - 1) / hours <= cap {
                 return hours
             }
@@ -190,12 +222,12 @@ extension Aggregation {
     public static func heatmapRowHours(for range: ClosedRange<Date>, calendar: Calendar = .current) -> Int {
         let days = heatmapContentDays(for: range, calendar: calendar)
         if days <= 1 {
-            return 24 // 1 dia: tempo no eixo X (colunas de 1h)
+            return 24  // 1 dia: tempo no eixo X (colunas de 1h)
         }
         if days <= 21 {
-            return 4 // semana: 00h…20h (6 linhas)
+            return 4  // semana: 00h…20h (6 linhas)
         }
-        return 2 // mês: 12 linhas de 2h
+        return 2  // mês: 12 linhas de 2h
     }
 
     /// slotsPerDay = colunas por dia (eixo X); rowHours = faixa vertical (eixo Y). Escalas separadas.
@@ -223,8 +255,10 @@ extension Aggregation {
         guard columns > 0 else { return [] }
 
         func label(for column: Int) -> String? {
-            guard let cell = cells.first(where: { $0.weekIndex == column && $0.rowIndex == 0 })
-                    ?? cells.first(where: { $0.weekIndex == column }) else {
+            guard
+                let cell = cells.first(where: { $0.weekIndex == column && $0.rowIndex == 0 })
+                    ?? cells.first(where: { $0.weekIndex == column })
+            else {
                 return nil
             }
             return formatter.string(from: cell.date)

@@ -1,0 +1,52 @@
+import Foundation
+
+extension UsageArchiveWriter {
+    static let mergedMetadata = """
+        CASE WHEN excluded.metadata_json IS NULL THEN usage_events.metadata_json
+        WHEN json_valid(json_extract(usage_events.metadata_json,'$.rawUsageJSON'))
+          AND json_valid(json_extract(excluded.metadata_json,'$.rawUsageJSON'))
+        THEN json_set(json_patch(COALESCE(usage_events.metadata_json,'{}'),excluded.metadata_json),
+            '$.rawUsageJSON',json_patch(json_extract(usage_events.metadata_json,'$.rawUsageJSON'),
+            json_extract(excluded.metadata_json,'$.rawUsageJSON')) || '')
+        ELSE json_patch(COALESCE(usage_events.metadata_json,'{}'),excluded.metadata_json) END
+        """
+
+    var insertionSQL: String {
+        let clearLegacy = modernRepresentation ? "NULL" : "usage_events.legacy_import"
+        return """
+            INSERT INTO usage_events(event_key,fingerprint,event_date,tool,model,input_tokens,output_tokens,
+              cache_tokens,total_tokens,provider,qualified_model,model_fallback,source_event_id,
+              metadata_json,active_generation,active_order,reference_date,legacy_import,legacy_scope)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            ON CONFLICT(event_key) DO UPDATE SET
+              fingerprint=excluded.fingerprint,event_date=excluded.event_date,
+              reference_date=excluded.reference_date,model=excluded.model,
+              input_tokens=excluded.input_tokens,output_tokens=excluded.output_tokens,
+              cache_tokens=excluded.cache_tokens,total_tokens=excluded.total_tokens,
+              provider=COALESCE(excluded.provider,usage_events.provider),source_event_id=excluded.source_event_id,
+              qualified_model=COALESCE(excluded.qualified_model,usage_events.qualified_model),
+              model_fallback=COALESCE(excluded.model_fallback,usage_events.model_fallback),
+              metadata_json=(\(Self.mergedMetadata)),
+              legacy_import=\(clearLegacy),
+              legacy_scope=COALESCE(excluded.legacy_scope,usage_events.legacy_scope),
+              active_generation=excluded.active_generation,active_order=excluded.active_order,
+              superseded_by=CASE WHEN (\(modernRepresentation ? 1 : 0)=1 AND usage_events.legacy_import IS NOT NULL)
+                OR json_extract(excluded.metadata_json,'$.reconciledResidual')=1
+                THEN NULL ELSE usage_events.superseded_by END
+            WHERE ? AND (usage_events.fingerprint != excluded.fingerprint
+              OR usage_events.model IS NOT excluded.model
+              OR (excluded.provider IS NOT NULL AND usage_events.provider IS NOT excluded.provider)
+              OR (excluded.qualified_model IS NOT NULL
+                AND usage_events.qualified_model IS NOT excluded.qualified_model)
+              OR (excluded.model_fallback IS NOT NULL
+                AND usage_events.model_fallback IS NOT excluded.model_fallback)
+              OR usage_events.source_event_id IS NOT excluded.source_event_id
+              OR usage_events.metadata_json IS NOT (\(Self.mergedMetadata))
+              OR usage_events.active_generation != excluded.active_generation
+              OR usage_events.active_order != excluded.active_order
+              OR (\(modernRepresentation ? 1 : 0)=1 AND usage_events.legacy_import IS NOT NULL)
+              OR (json_extract(excluded.metadata_json,'$.reconciledResidual')=1
+                AND usage_events.superseded_by IS NOT NULL))
+            """
+    }
+}

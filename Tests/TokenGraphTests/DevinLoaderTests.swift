@@ -73,7 +73,7 @@ struct DevinLoaderTests {
                 "gemini-3-8-flash-medium",
                 "swe-2-high",
                 "swe-2-high",
-                "swe-2-high",
+                "swe-2-high"
             ])
             #expect(result.detail.contains("passos auxiliares (compactor, summarizer) contam no modelo da sessao: 1"))
         }

@@ -41,9 +41,16 @@ struct ToolsWindow: View {
                 }
                 .controlSize(.small)
             }
-            Text("Instaladas aparecem normalmente. As demais tem suporte do TokenGraph e ficam esmaecidas ate o programa ser detectado.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Text(
+
+                """
+                Instaladas aparecem normalmente. As demais tem suporte do TokenGraph e ficam \
+                esmaecidas ate o programa ser detectado.
+                """
+
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
             if store.toolDetections.isEmpty {
                 ProgressView("Verificando caminhos...")
             }
@@ -67,10 +74,13 @@ struct ToolsWindow: View {
         let color = Palette.color(for: tool, settings: store.settings)
         let period = store.periodInventoryByTool[tool] ?? TokenTotals()
         return HStack(spacing: 12) {
-            Toggle("Ligar \(tool.title)", isOn: Binding(
-                get: { enabled },
-                set: { store.setToolEnabled(tool, enabled: $0) }
-            ))
+            Toggle(
+                "Ligar \(tool.title)",
+                isOn: Binding(
+                    get: { enabled },
+                    set: { store.setToolEnabled(tool, enabled: $0) }
+                )
+            )
             .labelsHidden()
             .toggleStyle(.switch)
             .controlSize(.mini)
@@ -96,9 +106,10 @@ struct ToolsWindow: View {
                 .foregroundStyle(.secondary)
         }
         .opacity(installed && period.total > 0 ? 1 : 0.45)
-        .help(installed
-            ? "\(store.statuses.first { $0.tool == tool }?.eventCount ?? 0) eventos no disco"
-            : "Sem programa detectado neste Mac")
+        .help(
+            installed
+                ? "\(store.statuses.first { $0.tool == tool }?.eventCount ?? 0) eventos no disco"
+                : "Sem programa detectado neste Mac")
     }
 
     /// Varredura profunda: fontes candidatas encontradas no sistema, com a
@@ -121,9 +132,9 @@ struct ToolsWindow: View {
                 "Procura historicos de consumo na pasta do usuario, no Application Support e nas raizes "
                     + "XDG, inclusive de ferramentas desinstaladas. So nomes de arquivos: nada e aberto."
             )
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
             if store.deepScanFindings.isEmpty {
                 Text("Nenhuma varredura executada ainda, ou nada encontrado.")
                     .foregroundStyle(.secondary)
@@ -147,9 +158,17 @@ struct ToolsWindow: View {
     private var sourcesSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Origens adicionais").font(.headline)
-            Text("Aponte uma pasta ou arquivo com historico de uma ferramenta suportada. A validacao usa as mesmas regras da varredura: caminho existente, leitura permitida e arquivos de uso reconhecidos.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Text(
+
+                """
+                Aponte uma pasta ou arquivo com historico de uma ferramenta suportada. A validacao \
+                usa as mesmas regras da varredura: caminho existente, leitura permitida e arquivos \
+                de uso reconhecidos.
+                """
+
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
             if store.settings.customSources.isEmpty {
                 Text("Nenhuma origem adicional.").foregroundStyle(.secondary)
             }
@@ -217,7 +236,8 @@ struct ToolsWindow: View {
 
     private func validationMessage(_ validation: SourceValidation) -> String {
         if let problem = validation.problem { return problem }
-        let files = validation.usageFileCount == 1
+        let files =
+            validation.usageFileCount == 1
             ? "1 arquivo de uso reconhecido"
             : "\(validation.usageFileCount) arquivos de uso reconhecidos"
         return "Origem valida: \(files)."

@@ -119,8 +119,7 @@ public struct ContentView: View {
             // configuravel (piso 10 min; adaptativo pela duracao medida).
             while !Task.isCancelled {
                 guard let minutes = store.effectiveAutoRefreshMinutes else { return }
-                do { try await Task.sleep(for: .seconds(minutes * 60)) }
-                catch { return }
+                do { try await Task.sleep(for: .seconds(minutes * 60)) } catch { return }
                 guard !Task.isCancelled else { return }
                 await store.runAutoRefresh()
             }

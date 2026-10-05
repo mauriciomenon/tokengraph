@@ -46,15 +46,17 @@ extension UsageStore {
     public func openMainPanels() {
         var changed = false
         for kind in ChartKind.mainPanels where !panels.contains(where: { $0.kind == kind }) {
-            var panel = closedPanels.first { $0.kind == kind } ?? ChartPanel(
-                title: kind.defaultPanelTitle,
-                kind: kind,
-                tools: panels.first?.tools ?? (availableTools.isEmpty ? diskTools : availableTools),
-                colorMode: settings.defaultColorMode,
-                bestFit: settings.defaultBestFit,
-                logScale: kind == .modelsVertical || kind == .toolsVertical,
-                hideZeroTools: settings.hideZeroTools
-            )
+            var panel =
+                closedPanels.first { $0.kind == kind }
+                ?? ChartPanel(
+                    title: kind.defaultPanelTitle,
+                    kind: kind,
+                    tools: panels.first?.tools ?? (availableTools.isEmpty ? diskTools : availableTools),
+                    colorMode: settings.defaultColorMode,
+                    bestFit: settings.defaultBestFit,
+                    logScale: kind == .modelsVertical || kind == .toolsVertical,
+                    hideZeroTools: settings.hideZeroTools
+                )
             if !panels.isEmpty { panel.tools = sharedTools }
             if let index = closedPanels.firstIndex(where: { $0.id == panel.id }) {
                 closedPanels.remove(at: index)
@@ -78,10 +80,10 @@ extension UsageStore {
 
     /// Move um tipo uma posicao na ordem personalizada; a lista em vigor vira
     /// a base, para o primeiro movimento ja gravar a ordem completa.
-    public func movePanelKind(_ kind: ChartKind, up: Bool) {
+    public func movePanelKind(_ kind: ChartKind, up ascending: Bool) {
         var order = organizationOrder
         guard let index = order.firstIndex(of: kind) else { return }
-        let target = up ? index - 1 : index + 1
+        let target = ascending ? index - 1 : index + 1
         guard order.indices.contains(target) else { return }
         order.swapAt(index, target)
         setCustomPanelOrder(order)

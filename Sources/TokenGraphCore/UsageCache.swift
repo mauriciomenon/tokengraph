@@ -1,0 +1,177 @@
+import Foundation
+
+enum UsageCache {
+    struct BackupFailure: LocalizedError {
+        var detail: String
+        var errorDescription: String? { "Historico gravado, mas backup pendente: \(detail)" }
+    }
+    static func load(sources: [URL]? = nil) -> UsageSnapshot? {
+        if sources == nil {
+            do { return try loadChecked() } catch {
+                AppLog.cache.error(
+                    "Historico SQLite nao carregado: \(error.localizedDescription, privacy: .public)")
+                return nil
+            }
+        }
+        var eleito: UsageSnapshot?
+        for url in sources ?? AppPaths.cacheSources {
+            do {
+                let data = try Data(contentsOf: url)
+                let snapshot =
+                    try data.starts(with: Data("bplist00".utf8))
+                    ? PropertyListDecoder().decode(UsageSnapshot.self, from: data)
+                    : JSONDecoder().decode(UsageSnapshot.self, from: data)
+                if (4...UsageSnapshot.currentVersion).contains(snapshot.version) {
+                    // Duas copias do cache (suporte e portatil): vale a MAIS NOVA,
+                    // nao a primeira que decodifica. Antes uma copia principal
+                    // velha vencia a portatil fresca e o app varria tudo de novo.
+                    if eleito == nil || snapshot.savedAt > eleito!.savedAt { eleito = snapshot }
+                    continue
+                }
+                AppLog.cache.notice(
+                    """
+                    versao de cache nao suportada em \(url.path, privacy: .public): \
+                    \(snapshot.version, privacy: .public)
+                    """
+                )
+            } catch CocoaError.fileReadNoSuchFile {
+                continue
+            } catch {
+                AppLog.cache.error(
+                    """
+                    falha ao ler cache em \(url.path, privacy: .public): \
+                    \(error.localizedDescription, privacy: .public)
+                    """
+                )
+            }
+        }
+        return eleito
+    }
+
+    static func loadChecked(
+        archiveURL: URL = AppPaths.archiveFile, backupURL: URL = AppPaths.archiveBackup,
+        sources: [URL] = AppPaths.cacheSources
+    ) throws -> UsageSnapshot? {
+        _ = try UsageArchive.resumeRecovery(at: archiveURL)
+        var snapshot: UsageSnapshot?
+        do {
+            snapshot = try UsageArchive.load(at: archiveURL)
+            if snapshot == nil, FileManager.default.fileExists(atPath: backupURL.path) {
+                try UsageArchive.recover(from: backupURL, to: archiveURL)
+                snapshot = try UsageArchive.load(at: archiveURL)
+            }
+        } catch {
+            guard UsageArchive.isCorruption(error) else { throw error }
+            try UsageArchive.recover(from: backupURL, to: archiveURL)
+            snapshot = try UsageArchive.load(at: archiveURL)
+        }
+        let changed = try importLegacyCaches(at: archiveURL, sources: sources)
+        if changed {
+            do {
+                try UsageArchive.backup(from: archiveURL, to: backupURL)
+                try UsageArchive.clearLegacyFailure(path: backupURL.path, at: archiveURL)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                let warning = "Falha no backup apos migracao: \(error.localizedDescription)"
+                AppLog.cache.error("\(warning, privacy: .public)")
+                try UsageArchive.recordLegacyFailure(path: backupURL.path, detail: warning, at: archiveURL)
+            }
+        }
+        return changed ? try UsageArchive.load(at: archiveURL) : snapshot
+    }
+
+    /// `requiresFreshCursor` falso (recarga de fundo, que nao busca o export do
+    /// Cursor) aceita o cache do Cursor vencido: o TTL de 300 s dele sempre vence
+    /// o piso de 10 min do timer, e sem isso a recarga leve nunca era leve.
+    static func canReuse(
+        _ snapshot: UsageSnapshot, stamps: [String: FileStamp], now: Date = Date(),
+        requiresFreshCursor: Bool = true
+    ) -> Bool {
+        snapshot.version == UsageSnapshot.currentVersion && snapshot.failedTools.isEmpty
+            && snapshot.stamps == stamps
+            && (!requiresFreshCursor || cursorIsFresh(snapshot, now: now))
+    }
+
+    static func cursorIsFresh(_ snapshot: UsageSnapshot, now: Date) -> Bool {
+        guard let saved = snapshot.cursorSavedAt else { return false }
+        let age = now.timeIntervalSince(saved)
+        return age >= 0 && age < 300
+    }
+
+    static func canReuseTool(
+        _ tool: ToolID, snapshot: UsageSnapshot, stamps: [String: FileStamp], now: Date,
+        customRoots: [URL] = []
+    ) -> Bool {
+        guard snapshot.version == UsageSnapshot.currentVersion, !snapshot.failedTools.contains(tool.rawValue)
+        else {
+            return false
+        }
+        if tool == .cursor && !cursorIsFresh(snapshot, now: now) { return false }
+        let roots = UsageSources.stampRoots(for: tool, custom: customRoots).map(\.path)
+        func belongs(_ path: String) -> Bool {
+            roots.contains { path == $0 || path.hasPrefix($0 + "/") }
+        }
+        return snapshot.stamps.filter { belongs($0.key) } == stamps.filter { belongs($0.key) }
+    }
+
+    static func save(_ snapshot: UsageSnapshot, destinations: [URL]? = nil) throws {
+        if destinations == nil {
+            _ = try UsageArchive.resumeRecovery(at: AppPaths.archiveFile)
+            if !FileManager.default.fileExists(atPath: AppPaths.archiveFile.path),
+                FileManager.default.fileExists(atPath: AppPaths.archiveBackup.path) {
+                try UsageArchive.recover(from: AppPaths.archiveBackup, to: AppPaths.archiveFile)
+            }
+            let migrated = try importLegacyCaches(at: AppPaths.archiveFile, sources: AppPaths.cacheSources)
+            try UsageArchive.save(snapshot, at: AppPaths.archiveFile)
+            do {
+                let backup = AppPaths.archiveBackup
+                let attributes: [FileAttributeKey: Any]
+                do {
+                    attributes = try FileManager.default.attributesOfItem(atPath: backup.path)
+                } catch CocoaError.fileReadNoSuchFile { attributes = [:] }
+                let saved = attributes[.modificationDate] as? Date
+                let failed = try UsageArchive.hasLegacyFailure(path: backup.path, at: AppPaths.archiveFile)
+                if migrated || failed || saved == nil || Date().timeIntervalSince(saved!) >= 86_400 {
+                    try UsageArchive.backup(from: AppPaths.archiveFile, to: backup)
+                    try UsageArchive.clearLegacyFailure(path: backup.path, at: AppPaths.archiveFile)
+                }
+            } catch {
+                throw BackupFailure(detail: error.localizedDescription)
+            }
+            return
+        }
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        let data = try encoder.encode(snapshot)
+        var failure: Error?
+        for url in destinations ?? [AppPaths.cacheFile, AppPaths.portableCache] {
+            do {
+                try data.write(to: url, options: .atomic)
+            } catch {
+                AppLog.cache.error(
+                    """
+                    falha ao gravar cache em \(url.path, privacy: .public): \
+                    \(error.localizedDescription, privacy: .public)
+                    """
+                )
+                failure = error
+            }
+        }
+        if let failure { throw failure }
+    }
+
+    static func sizeOnDisk(paths: [URL]? = nil) -> Int64 {
+        // Uma copia so: o cache vive em dois arquivos identicos (suporte e
+        // portatil) e os `usage-cache.json` legados nunca mais sao escritos.
+        // Somar tudo inflava o indicador para cerca do dobro.
+        let selected =
+            paths ?? [AppPaths.archiveFile, URL(fileURLWithPath: AppPaths.archiveFile.path + "-wal")]
+        let sizes =
+            selected
+            .compactMap { (try? $0.resourceValues(forKeys: [.fileSizeKey]))?.fileSize }
+            .map(Int64.init)
+        return paths == nil ? sizes.reduce(0, +) : sizes.max() ?? 0
+    }
+
+}

@@ -15,7 +15,8 @@ enum JSONValue {
         if groups.count > 1 {
             let first = groups[0].hasPrefix("-") ? groups[0].dropFirst() : groups[0][...]
             guard (1...3).contains(first.count), first.allSatisfy(\.isNumber),
-                  groups.dropFirst().allSatisfy({ $0.count == 3 && $0.allSatisfy(\.isNumber) }) else { return nil }
+                groups.dropFirst().allSatisfy({ $0.count == 3 && $0.allSatisfy(\.isNumber) })
+            else { return nil }
         }
         return Int(text.replacingOccurrences(of: ",", with: ""))
     }
@@ -88,8 +89,10 @@ enum JSONValue {
         }
         // SQLite datetime('now') usa UTC, sem sufixo de fuso. A estrategia
         // precisa incluir a hora; somente ano/mes/dia ignorava o restante.
-        if let parsed = try? Date(text, strategy: .iso8601.year().month().day()
-            .dateTimeSeparator(.space).time(includingFractionalSeconds: false)) {
+        if let parsed = try? Date(
+            text,
+            strategy: .iso8601.year().month().day()
+                .dateTimeSeparator(.space).time(includingFractionalSeconds: false)) {
             return date(parsed)
         }
         if text.count == 10, let parsed = try? Date(text, strategy: .iso8601.year().month().day()) {
@@ -141,16 +144,18 @@ enum FileWalker {
             return []
         }
         var failure: Error?
-        guard let enumerator = FileManager.default.enumerator(
-            at: directory,
-            includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey],
-            options: [.skipsHiddenFiles],
-            errorHandler: { _, error in
-                if (error as? CocoaError)?.code == .fileReadNoSuchFile { return true }
-                failure = error
-                return false
-            }
-        ) else {
+        guard
+            let enumerator = FileManager.default.enumerator(
+                at: directory,
+                includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey],
+                options: [.skipsHiddenFiles],
+                errorHandler: { _, error in
+                    if (error as? CocoaError)?.code == .fileReadNoSuchFile { return true }
+                    failure = error
+                    return false
+                }
+            )
+        else {
             throw LoaderError.message("Nao foi possivel enumerar fontes em \(directory.path).")
         }
         var result: [URL] = []
@@ -158,12 +163,12 @@ enum FileWalker {
             try Task.checkCancellation()
             do {
                 if excludingDirectories.contains(url.lastPathComponent),
-                   try readResources(url, [.isDirectoryKey]).isDirectory == true {
+                    try readResources(url, [.isDirectoryKey]).isDirectory == true {
                     enumerator.skipDescendants()
                     continue
                 }
                 if extensions.contains(url.pathExtension.lowercased()),
-                   try readResources(url, [.isRegularFileKey]).isRegularFile == true {
+                    try readResources(url, [.isRegularFileKey]).isRegularFile == true {
                     result.append(url)
                 }
             } catch CocoaError.fileReadNoSuchFile {
@@ -200,7 +205,10 @@ enum FileWalker {
         guard maxBytes > 0 else { throw JSONLError.invalidLimit }
         let handle = try FileHandle(forReadingFrom: file)
         defer {
-            do { try handle.close() } catch { AppLog.loader.error("falha ao fechar \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)") }
+            do { try handle.close() } catch {
+                AppLog.loader.error(
+                    "falha ao fechar \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            }
         }
         var reader = JSONLReader(file: file, maxBytes: maxBytes)
         while try autoreleasepool(invoking: {

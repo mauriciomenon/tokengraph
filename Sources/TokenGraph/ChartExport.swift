@@ -14,7 +14,8 @@ enum ChartExport {
         mode: ExportMode = .themed, scheme: ColorScheme = .light
     ) {
         let resolvido = ExportCanvas.scheme(theme: theme, current: scheme)
-        let conteudo = view
+        let conteudo =
+            view
             .frame(width: ExportCanvas.width - ExportCanvas.padding * 2)
             .padding(ExportCanvas.padding)
             .background(ExportCanvas.background(theme: theme, mode: mode) ?? Color.clear)

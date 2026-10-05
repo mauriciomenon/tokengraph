@@ -1,0 +1,145 @@
+import Foundation
+
+extension UsageStore {
+    public var availableTools: Set<ToolID> {
+        Set(ToolID.allCases.filter(isToolEnabled))
+    }
+
+    /// Eventos das ferramentas ligadas na barra lateral. Toda agregação usa isto.
+    /// Totais do período global, sem filtro de ferramenta ligada. Inventário da sidebar.
+    public var periodInventoryByTool: [ToolID: TokenTotals] {
+        let current = range
+        if let periodToolsCache, periodToolsCache.range == current {
+            return periodToolsCache.totals
+        }
+        let totals = Aggregation.totalsByTool(events: events, range: current)
+        periodToolsCache = (current, totals)
+        return totals
+    }
+
+    public var activeEvents: [TokenEvent] {
+        if settings.disabledTools.isEmpty { return events }
+        if let enabledEventsCache { return enabledEventsCache }
+        let disabled = Set(settings.disabledTools)
+        let result = events.filter { !disabled.contains($0.tool.rawValue) }
+        enabledEventsCache = result
+        return result
+    }
+
+    public var periodTotals: TokenTotals {
+        totals(range: range, tools: Set(ToolID.allCases))
+    }
+
+    public var warningStatuses: [ToolStatus] {
+        statuses.filter { $0.warning != nil || $0.detail != nil }
+    }
+
+    /// Falso quando as preferencias vieram injetadas: nenhuma escrita em disco
+    /// do usuario (settings ou cache) e permitida nesse modo.
+    public var persistsUserData: Bool { persistSettings }
+
+    /// Persiste o layout da edicao atual antes de retornar ao chamador.
+    func persistPanelLayout() {
+        panelLayoutDirty = true
+        flushPanelLayout()
+    }
+
+    /// Grava agora o layout pendente, somente quando houve mudanca real.
+    public func flushPanelLayout() {
+        guard panelLayoutDirty else { return }
+        panelLayoutDirty = false
+        // Guarda de titulo tambem aqui: qualquer mutacao de layout conserta
+        // titulo automatico que ficou apontando para outro grafico, sem
+        // depender de a carga ter passado pela normalizacao.
+        _ = normalizePanelTitles(&panels)
+        _ = normalizePanelTitles(&closedPanels)
+        let layout = PanelLayout(
+            panels: panels, closedPanels: closedPanels, knownAvailableTools: knownAvailableTools
+        )
+        guard settings.panelLayout != layout else { return }
+        settings.panelLayout = layout
+    }
+
+    func updateCustomRoots() {
+        var grouped: [ToolID: [URL]] = [:]
+        for source in settings.customSources {
+            let url = URL(fileURLWithPath: SourceScanner.expand(source.path))
+            grouped[source.tool, default: []].append(url)
+        }
+        customRootsByTool = grouped
+    }
+
+    public func redraw() {
+        redrawToken = UUID()
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+        }
+    }
+
+    public func flushSettings() {
+        saveSettings()
+    }
+
+    public func saveSettings() {
+        guard persistSettings else { return }
+        guard settingsReadError == nil else {
+            lastError = settingsReadError
+            return
+        }
+        guard settings != lastPersistedSettings else { return }
+        do {
+            try SettingsStore.save(settings, to: settingsDestination, expectedOriginal: lastPersistedSettings)
+            lastPersistedSettings = settings
+            if lastError == settingsWriteError { lastError = settingsReadError }
+            settingsWriteError = nil
+        } catch {
+            settingsWriteError = "Falha ao gravar preferencias: \(error.localizedDescription)"
+            lastError = settingsWriteError
+        }
+    }
+
+    public func saveCurrentColors(name: String) {
+        var collection = settings.activeCollection
+        collection.id = UUID()
+        collection.name = name
+        settings.collections.append(collection)
+        settings.activeCollectionID = collection.id
+        saveSettings()
+    }
+
+    func seedPanelsIfNeeded() {
+        if !didSeedPanels && !userChangedPanels {
+            panels = ChartPanel.defaultLayout(available: availableTools, settings: settings)
+            didSeedPanels = true
+            knownAvailableTools = availableTools
+            return
+        }
+        let newcomers = availableTools.subtracting(knownAvailableTools)
+        knownAvailableTools = availableTools
+        guard !newcomers.isEmpty else { return }
+        for index in panels.indices {
+            panels[index].tools.formUnion(newcomers)
+        }
+    }
+
+    func pushUndo() {
+        // Qualquer acao nova invalida o refazer (comportamento padrao de
+        // desfazer/refazer).
+        redoStack.removeAll()
+        undoStack.append(
+            UISnapshot(
+                closedPanels: closedPanels,
+                enabledTools: settings.enabledTools,
+                disabledTools: settings.disabledTools,
+                disabledModels: settings.disabledModels,
+                panels: panels,
+                preset: preset,
+                customFrom: customFrom,
+                customTo: customTo
+            ))
+        if undoStack.count > 5 {
+            undoStack.removeFirst(undoStack.count - 5)
+        }
+    }
+
+}

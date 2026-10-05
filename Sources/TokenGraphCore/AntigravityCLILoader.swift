@@ -14,8 +14,10 @@ import Foundation
 /// `cache_read_tokens` SEPARADO do input, como Claude e Pi — o cache entra no IN
 /// pelo `TokenExtractor`.
 enum AntigravityCLILoader {
-    static func load(root: URL = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent(".gemini/antigravity-cli")) throws -> (events: [TokenEvent], detail: String) {
+    static func load(
+        root: URL = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".gemini/antigravity-cli")
+    ) throws -> (events: [TokenEvent], detail: String) {
         let brain = root.appendingPathComponent("brain")
         let conversas: [String]
         do {
@@ -27,7 +29,8 @@ enum AntigravityCLILoader {
         var lidas = 0
         var semTranscript = 0
         for conversa in conversas.sorted() {
-            let transcript = brain
+            let transcript =
+                brain
                 .appendingPathComponent(conversa)
                 .appendingPathComponent(transcriptRelativePath)
             guard FileManager.default.fileExists(atPath: transcript.path) else {
@@ -40,33 +43,44 @@ enum AntigravityCLILoader {
             // (High)"). A nota vale do passo em diante — troca no meio da sessao
             // muda so os passos seguintes (regra por-registro), e sessao sem a
             // nota fica sem modelo.
-            var modelo = ""
-            try FileWalker.forEachJSONL(in: transcript) { linha in
-                guard let objeto = JSONValue.object(
-                    try JSONSerialization.jsonObject(with: Data(linha.utf8))) else { return }
-                if let texto = JSONValue.string(objeto["content"]),
-                   let trocado = Self.modeloDaNota(texto) {
-                    modelo = trocado
-                }
-                guard var evento = try TokenExtractor.checkedEvent(
-                    tool: .agy, object: objeto, fallbackModel: modelo) else { return }
-                evento.metadata?.requestedModel = modelo.isEmpty ? nil : modelo
-                evento.metadata?.effectiveModel = nil
-                evento.metadata?.modelOrigin = modelo.isEmpty ? nil : "selected"
-                evento.metadata?.sessionID = conversa
-                evento.metadata?.sourcePath = transcript.path
-                events.append(evento)
-            }
+            events.append(contentsOf: try conversationEvents(transcript, session: conversa))
         }
         events.sort { $0.date < $1.date }
         let detalhe: String
         if semTranscript > 0 {
-            detalhe = "Consumo por passo do CLI do Antigravity; "
+            detalhe =
+                "Consumo por passo do CLI do Antigravity; "
                 + "\(lidas) conversa(s) lida(s), \(semTranscript) sem transcript."
         } else {
             detalhe = "Consumo por passo do CLI do Antigravity (transcript por conversa)."
         }
         return (events, detalhe)
+    }
+
+    private static func conversationEvents(_ transcript: URL, session conversa: String) throws -> [TokenEvent] {
+        var events: [TokenEvent] = []
+        var modelo = ""
+        try FileWalker.forEachJSONL(in: transcript) { linha in
+            guard
+                let objeto = JSONValue.object(
+                    try JSONSerialization.jsonObject(with: Data(linha.utf8)))
+            else { return }
+            if let texto = JSONValue.string(objeto["content"]),
+                let trocado = Self.modeloDaNota(texto) {
+                modelo = trocado
+            }
+            guard
+                var evento = try TokenExtractor.checkedEvent(
+                    tool: .agy, object: objeto, fallbackModel: modelo)
+            else { return }
+            evento.metadata?.requestedModel = modelo.isEmpty ? nil : modelo
+            evento.metadata?.effectiveModel = nil
+            evento.metadata?.modelOrigin = modelo.isEmpty ? nil : "selected"
+            evento.metadata?.sessionID = conversa
+            evento.metadata?.sourcePath = transcript.path
+            events.append(evento)
+        }
+        return events
     }
 
     /// Modelo a partir da nota de configuracao do transcript:
@@ -76,7 +90,8 @@ enum AntigravityCLILoader {
     /// agrupamento de variantes do app cuida do sufixo de esforco.
     static func modeloDaNota(_ texto: String) -> String? {
         guard texto.contains("<USER_SETTINGS_CHANGE>"), texto.contains("Model Selection"),
-              let faixa = texto.range(of: " to ") else { return nil }
+            let faixa = texto.range(of: " to ")
+        else { return nil }
         let resto = texto[faixa.upperBound...]
         let frase = resto.components(separatedBy: ". ").first ?? ""
         let linha = frase.split(separator: "\n").first.map(String.init) ?? frase

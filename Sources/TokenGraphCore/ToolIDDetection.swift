@@ -3,8 +3,7 @@ import Foundation
 extension ToolID {
     public var isPresentOnDisk: Bool {
         if self == .cursor {
-            let database = FileManager.default.homeDirectoryForCurrentUser
-                AppPaths.cursorStateDatabase
+            let database = AppPaths.cursorStateDatabase
             return FileManager.default.fileExists(atPath: database.path)
         }
         return sessionRoots.contains { FileManager.default.fileExists(atPath: $0.path) }
@@ -23,10 +22,10 @@ extension ToolID {
         case .antigravity: ["gemini/antigravity"]
         case .qcoder: ["qcoder", "qoder"]
         case .claude, .codex, .cursor, .opencode, .piCLI, .gemini, .omp, .agy, .hermes, .grok,
-             .codewhale, .dsh, .codeamp, .freeamp, .vscode, .cursorAgent, .devin, .minicode, .kimi,
-             .openclaude,
-             .cline, .continueAgent, .factory, .kiro, .openclaw, .qwen, .roo, .copilot,
-             .kilocode, .augment, .codeium, .ccMirror, .windsurf, .amp, .zcode:
+            .codewhale, .dsh, .codeamp, .freeamp, .vscode, .cursorAgent, .devin, .minicode, .kimi,
+            .openclaude,
+            .cline, .continueAgent, .factory, .kiro, .openclaw, .qwen, .roo, .copilot,
+            .kilocode, .augment, .codeium, .ccMirror, .windsurf, .amp, .zcode:
             [rawValue]
         }
     }

@@ -1,0 +1,157 @@
+import Foundation
+
+extension UsageCache {
+    struct LegacyHeader: Decodable {
+        var version: Int
+        var savedAt: Date
+    }
+    struct LegacyCandidate {
+        let url: URL
+        let stamp: FileStamp
+        let header: LegacyHeader
+    }
+
+    static func importLegacyCaches(at archiveURL: URL, sources: [URL]) throws -> Bool {
+        var changed = false
+        for candidate in try legacyCandidates(at: archiveURL, sources: sources) {
+            try Task.checkCancellation()
+            if try importLegacyCandidate(candidate, at: archiveURL) { changed = true }
+        }
+        return changed
+    }
+
+    static func legacyCandidates(at archiveURL: URL, sources: [URL]) throws -> [LegacyCandidate] {
+        let imported = try UsageArchive.legacyImports(at: archiveURL)
+        var pending: [LegacyCandidate] = []
+        for source in Set(sources).sorted(by: { $0.path < $1.path }) {
+            try Task.checkCancellation()
+            var sourceStamp: FileStamp?
+            var sourceData: Data?
+            do {
+                let stamp = try checkedStamp(for: source)
+                if imported[source.path] == stamp { continue }
+                let data = try Data(contentsOf: source, options: .mappedIfSafe)
+                sourceStamp = stamp
+                sourceData = data
+                let header =
+                    try data.starts(with: Data("bplist00".utf8))
+                    ? PropertyListDecoder().decode(LegacyHeader.self, from: data)
+                    : JSONDecoder().decode(LegacyHeader.self, from: data)
+                guard (4...UsageSnapshot.currentVersion).contains(header.version) else {
+                    throw UsageArchive.Failure.schema(Int32(clamping: header.version))
+                }
+                pending.append(LegacyCandidate(url: source, stamp: stamp, header: header))
+            } catch CocoaError.fileReadNoSuchFile {
+                continue
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                try recordLegacyReadFailure(
+                    error, source: source, archive: archiveURL,
+                    stamp: sourceStamp, content: sourceData)
+            }
+        }
+        // Formatos com modelo corrigido entram antes dos anteriores a v8.
+        pending.sort {
+            $0.header.version == $1.header.version
+                ? $0.header.savedAt > $1.header.savedAt : $0.header.version > $1.header.version
+        }
+        return pending
+    }
+
+    static func readLegacyCandidate(
+        _ candidate: LegacyCandidate, at archiveURL: URL
+    ) throws -> (snapshot: UsageSnapshot, content: Data)? {
+        let source = candidate.url
+        let stamp = candidate.stamp
+        let original: UsageSnapshot
+        let originalData: Data
+        do {
+            originalData = try Data(contentsOf: source, options: .mappedIfSafe)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            try recordLegacyReadFailure(error, source: source, archive: archiveURL)
+            return nil
+        }
+        do {
+            original =
+                try originalData.starts(with: Data("bplist00".utf8))
+                ? PropertyListDecoder().decode(UsageSnapshot.self, from: originalData)
+                : JSONDecoder().decode(UsageSnapshot.self, from: originalData)
+            guard (4...UsageSnapshot.currentVersion).contains(original.version) else {
+                throw UsageArchive.Failure.schema(Int32(clamping: original.version))
+            }
+            guard try checkedStamp(for: source) == stamp else {
+                throw LoaderError.message("Cache legado mudou durante a leitura: \(source.lastPathComponent)")
+            }
+            guard
+                original.events.allSatisfy({ event in
+                    event.input >= 0 && event.output >= 0 && event.cache >= 0 && event.total >= 0
+                        && event.date.timeIntervalSince1970.isFinite
+                        && event.date >= Date.distantPast && event.date <= Date.distantFuture
+                })
+            else { throw UsageArchive.Failure.invalidEvent }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            try recordLegacyReadFailure(
+                error, source: source, archive: archiveURL,
+                stamp: stamp, content: originalData)
+            return nil
+        }
+        return (original, originalData)
+    }
+
+    static func importLegacyCandidate(_ candidate: LegacyCandidate, at archiveURL: URL) throws -> Bool {
+        guard var input = try readLegacyCandidate(candidate, at: archiveURL) else {
+            return false
+        }
+        let original = LegacyMigrationInput(input.snapshot)
+        normalizeLegacySnapshot(&input.snapshot)
+        var reference = LegacyMigrationReference(archiveURL: archiveURL)
+        try reference.identifyAnonymous(in: &input.snapshot)
+        var coverage = LegacyMigrationReference.RolloutCoverage()
+        if original.version < 8 {
+            do {
+                coverage = try reference.reconcileRollouts(in: &input.snapshot)
+            } catch UsageArchive.Failure.invalidEvent {
+                try recordLegacyReadFailure(
+                    UsageArchive.Failure.invalidEvent, source: candidate.url,
+                    archive: archiveURL, stamp: candidate.stamp, content: input.content)
+                return false
+            }
+        }
+        let overlaps =
+            original.version < UsageSnapshot.currentVersion
+            ? try reference.uncertainOverlaps(original: original, migrated: input.snapshot) : []
+        let warning =
+            coverage.unverified.isEmpty && overlaps.isEmpty
+            ? nil
+            : """
+            Representacao legada sem identidade ou cobertura demonstrada: registros preservados \
+            fora dos totais; consumo adicional nao confirmado.
+            """
+        do {
+            try UsageArchive.save(
+                input.snapshot, at: archiveURL,
+                legacyImport: (candidate.url.path, candidate.stamp), retiredLegacyScopes: coverage.covered,
+                unverifiedLegacyScopes: coverage.unverified, legacyWarning: warning,
+                unverifiedLegacyFingerprints: overlaps, legacyContent: input.content)
+        } catch let error as UsageArchive.Failure {
+            switch error {
+            case .invalidEvent, .duplicateIdentity:
+                try recordLegacyReadFailure(
+                    error, source: candidate.url, archive: archiveURL, stamp: candidate.stamp, content: input.content)
+                return false
+            default: throw error
+            }
+        } catch let error as EncodingError {
+            try recordLegacyReadFailure(
+                error, source: candidate.url, archive: archiveURL, stamp: candidate.stamp, content: input.content)
+            return false
+        }
+        if let warning { AppLog.cache.warning("\(warning, privacy: .public)") }
+        return true
+    }
+}

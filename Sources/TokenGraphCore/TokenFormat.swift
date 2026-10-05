@@ -77,11 +77,14 @@ public enum ToolOrder {
 /// ate segundos (formato basico, sem dois-pontos, portavel em qualquer disco).
 public enum ExportNaming {
     public static func fileName(_ title: String, at date: Date = Date()) -> String {
-        let sanitized = String(title.map { character -> Character in
-            let ascii = character.isASCII && (character.isLetter || character.isNumber
-                || character == "-" || character == "_")
-            return ascii ? character : "_"
-        })
+        let sanitized = String(
+            title.map { character -> Character in
+                let ascii =
+                    character.isASCII
+                    && (character.isLetter || character.isNumber
+                        || character == "-" || character == "_")
+                return ascii ? character : "_"
+            })
         let stamp = DateFormatter()
         stamp.locale = Locale(identifier: "en_US_POSIX")
         stamp.dateFormat = "yyyy-MM-dd'T'HHmmss"

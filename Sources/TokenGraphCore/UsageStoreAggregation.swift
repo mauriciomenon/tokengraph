@@ -271,7 +271,8 @@ extension UsageStore {
         maxColumns: Int = 52,
         intervalo: SampleInterval? = nil
     ) -> HeatmapResult {
-        let columnHours = Aggregation.granularity(for: range) == .hour
+        let columnHours =
+            Aggregation.granularity(for: range) == .hour
             ? Aggregation.heatmapColumnHours(
                 for: range, maxColumns: maxColumns, escolhido: intervalo) : 0
         let key = aggKey("heatmap", range, tools, "\(columnHours)")
@@ -298,7 +299,8 @@ extension UsageStore {
 
     public func resolvedRange(panel: ChartPanel) -> ClosedRange<Date> {
         let global = range
-        let extra = "\(panel.id.uuidString)|\(panel.usesCustomScale)|\(panel.scalePreset.rawValue)|"
+        let extra =
+            "\(panel.id.uuidString)|\(panel.usesCustomScale)|\(panel.scalePreset.rawValue)|"
             + "\(panel.scaleFrom.timeIntervalSince1970)|\(panel.scaleTo.timeIntervalSince1970)|\(panel.bestFit)"
         var selectedPanel = panel
         selectedPanel.tools = panels.isEmpty ? panel.tools : sharedTools

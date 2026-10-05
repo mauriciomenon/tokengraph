@@ -10,7 +10,8 @@ enum UsageIdentity {
         let file = URL(fileURLWithPath: path)
         let name = file.deletingPathExtension().lastPathComponent
         guard file.pathExtension.lowercased() == "jsonl", name.hasPrefix("rollout-"),
-              let id = UUID(uuidString: String(name.suffix(36))) else { return nil }
+            let id = UUID(uuidString: String(name.suffix(36)))
+        else { return nil }
         return id.uuidString.lowercased()
     }
 
@@ -20,9 +21,11 @@ enum UsageIdentity {
         }
         var payload = Data()
         payload.reserveCapacity(128)
-        let numbers = [event.date.timeIntervalSinceReferenceDate.bitPattern,
-                       UInt64(bitPattern: Int64(event.input)), UInt64(bitPattern: Int64(event.output)),
-                       UInt64(bitPattern: Int64(event.cache)), UInt64(bitPattern: Int64(event.total))]
+        let numbers = [
+            event.date.timeIntervalSinceReferenceDate.bitPattern,
+            UInt64(bitPattern: Int64(event.input)), UInt64(bitPattern: Int64(event.output)),
+            UInt64(bitPattern: Int64(event.cache)), UInt64(bitPattern: Int64(event.total))
+        ]
         for number in numbers {
             var littleEndian = number.littleEndian
             withUnsafeBytes(of: &littleEndian) { payload.append(contentsOf: $0) }
@@ -39,6 +42,9 @@ enum UsageIdentity {
             hex.append(hexDigits[Int(byte >> 4)])
             hex.append(hexDigits[Int(byte & 15)])
         }
-        return String(decoding: hex, as: UTF8.self)
+        guard let fingerprint = String(bytes: hex, encoding: .utf8) else {
+            throw UsageArchive.Failure.invalidEvent
+        }
+        return fingerprint
     }
 }

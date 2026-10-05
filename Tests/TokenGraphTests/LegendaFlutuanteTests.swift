@@ -43,7 +43,7 @@ extension AggregationTests {
         let itens = [
             (date: grade, tokens: 10),
             (date: grade, tokens: 5),
-            (date: grade.addingTimeInterval(7 * 86400), tokens: 3),
+            (date: grade.addingTimeInterval(7 * 86400), tokens: 3)
         ]
         let picos = Aggregation.drawnPeaks(
             itens, date: { $0.date }, tokens: { $0.tokens }, interval: .weeks1,

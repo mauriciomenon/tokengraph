@@ -319,4 +319,59 @@ extension ZcodeLoaderTests {
         #expect(try ZcodeLoader.process(line: ["type": "model_complete"], currentModel: &model) == nil)
     }
 
+    @Test(arguments: [10, 999], [false, true])
+    func historicalTranscriptMessageUsesLedgerIdentityAfterFileRemoval(
+        historicalTotal: Int, missingSourcePath: Bool
+    ) throws {
+        try fixture { connection, agents in
+            try database(connection, sql: schema)
+            try transcript(agents, session: "s", messageID: "m", total: historicalTotal)
+            var old = try #require(try ZcodeLoader.load(database: connection, agents: agents).events.first)
+            old.metadata?.supersededSourceEventIDs = ["request:a", "request:b"]
+            if missingSourcePath { old.metadata?.sourcePath = nil }
+            let historical = [old]
+            let archive = connection.deletingLastPathComponent().appendingPathComponent("usage.sqlite3")
+            try UsageArchive.save(UsageSnapshot(savedAt: Date(), stamps: [:], events: historical), at: archive)
+            try FileManager.default.removeItem(at: agents)
+            try database(connection, sql: """
+                INSERT INTO model_usage VALUES('a','s','m','ledger',1700000000000,NULL,10,2,8,0,12);
+                INSERT INTO model_usage VALUES('b','s','m','ledger',1700000000000,NULL,20,3,9,0,23);
+                """)
+            let result = try ZcodeLoader.load(database: connection, agents: agents, historicalEvents: historical)
+            #expect(result.events.count == 2)
+            #expect(result.events.reduce(0) { $0 + $1.total } == 35)
+            #expect(Set(result.events.compactMap(\.sourceEventID)) == ["request:a", "request:b"])
+            #expect(result.events.allSatisfy { $0.model == "ledger" })
+            let winner = try #require(result.events.first {
+                $0.metadata?.supersededSourceEventIDs?.contains("m") == true
+            })
+            #expect(winner.metadata?.supersededLegacyFingerprints?.contains(try UsageIdentity.fingerprint(old)) == true)
+            try UsageArchive.save(UsageSnapshot(savedAt: Date(), stamps: [:], events: result.events), at: archive)
+            let visible = try UsageArchive.events(at: archive)
+            #expect(visible.count == 2)
+            #expect(visible.reduce(0) { $0 + $1.total } == 35)
+            #expect(try SQLite.query(archive, sql: "SELECT COUNT(*) AS count FROM usage_events").first?["count"] == "3")
+            let repeated = try ZcodeLoader.load(database: connection, agents: agents,
+                                               historicalEvents: historical + visible)
+            #expect(repeated.events.count == 2)
+            #expect(repeated.events.reduce(0) { $0 + $1.total } == 35)
+        }
+    }
+
+    @Test func historicalMessageFromDifferentSessionRemainsIndependent() throws {
+        try fixture { connection, agents in
+            try database(connection, sql: schema)
+            try transcript(agents, session: "old-session", messageID: "m", total: 999)
+            let historical = try ZcodeLoader.load(database: connection, agents: agents).events
+            try FileManager.default.removeItem(at: agents)
+            try database(connection, sql: """
+                INSERT INTO model_usage VALUES('a','new-session','m','ledger',1700000000000,NULL,10,2,8,0,12);
+                """)
+            let result = try ZcodeLoader.load(database: connection, agents: agents, historicalEvents: historical)
+            #expect(result.events.count == 2)
+            #expect(result.events.reduce(0) { $0 + $1.total } == 1011)
+            #expect(result.events.allSatisfy { $0.metadata?.supersededSourceEventIDs?.contains("m") != true })
+        }
+    }
+
 }
