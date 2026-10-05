@@ -3,6 +3,13 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.154.0] - 2026-10-04
+
+### Alterado
+
+- `AntigravityCLILoader` nao depende mais do banco do CLI: varre `brain/` direto (`contentsOfDirectory`, que NAO pula pasta oculta) e le o transcript canonico de cada conversa. Alem de nao depender do indice estar atualizado, evita a leitura de SQLite em banco WAL do CLI — o indice `conversation_summaries.db` fica so como carimbo da varredura. Verificado no app: **Agy com 56 eventos**, exatamente os passos com token do transcript real.
+- `agy` estava em `disabledTools` nas preferencias: **ferramenta desabilitada nao aparece na sidebar nem consome**, mesmo com loader correto. A lista ficou vazia e o Agy entrou.
+
 ## [0.153.0] - 2026-10-04
 
 ### Corrigido

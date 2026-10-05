@@ -2,6 +2,12 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.154
+
+- `AntigravityCLILoader` sem SQLite: varre `brain/` com `contentsOfDirectory` (nao pula pasta oculta) e le `<conversa>/.system_generated/logs/transcript.jsonl`. O `conversation_summaries.db` fica so como carimbo. Medido no app: Agy = 56 eventos (os passos com token do transcript).
+- Ferramenta em `disabledTools` nao aparece nem consome: `agy` estava la. Regra de operacao: ao reclamar de ferramenta invisivel, conferir `disabledTools` ANTES de investigar loader.
+- Banco WAL sem `-shm` (mimo, agy) nao abre em somente-leitura: `SQLite.withDatabase` ja tem a reserva leitura-escrita + `PRAGMA query_only`, que recria o `-shm`; a leitura com `immutable=1` e o caminho de inspecao manual.
+
 ## Rodada local 0.153
 
 - Agy (CLI do Antigravity) com consumo: raiz = `~/.gemini/antigravity-cli`; a varredura aceita SO o `conversation_summaries.db` (indice de conversas) e o `AntigravityCLILoader` le o transcript de cada conversa direto pelo caminho (`brain/<conversa>/.system_generated/logs/transcript.jsonl`) — o transcript esta em pasta OCULTA e `FileWalker` usa `skipsHiddenFiles`, entao a varredura nunca o alcancaria. Campos: `created_at`, `input_tokens`, `output_tokens`, `cache_read_tokens` (cache SEPARADO do input: `TokenExtractor` passou a aceitar `cache_read_tokens`/`cache_creation_tokens`). Testes em `AntigravityCLITests`.

@@ -62,18 +62,11 @@ struct AntigravityCLITests {
             raiz.appendingPathComponent("settings.json"), tool: .agy, in: raiz))
     }
 
-    /// Caminho do transcript a partir do indice: o `app_data_dir` do banco e o
-    /// nome da pasta (`antigravity-cli`) e o id da conversa fecha o caminho; sem
-    /// `app_data_dir` vale a propria pasta do CLI.
-    @Test func caminhoDoTranscriptVemDoIndice() {
-        let cli = URL(fileURLWithPath: "/Users/exemplo/.gemini/antigravity-cli")
-        let comIndice = AntigravityCLILoader.transcriptURL(
-            conversation: "abc", appDataDir: "antigravity-cli", cliRoot: cli)
-        #expect(comIndice.path.hasSuffix(
-            "/.gemini/antigravity-cli/brain/abc/.system_generated/logs/transcript.jsonl"))
-        let semIndice = AntigravityCLILoader.transcriptURL(
-            conversation: "abc", appDataDir: "", cliRoot: cli)
-        #expect(semIndice.path.hasSuffix(
-            "/.gemini/antigravity-cli/brain/abc/.system_generated/logs/transcript.jsonl"))
+    /// Caminho canonico do transcript dentro de cada conversa: o loader le
+    /// `brain/<conversa>/.system_generated/logs/transcript.jsonl` direto (pasta
+    /// oculta), sem depender do banco do CLI.
+    @Test func caminhoDoTranscriptEMeioDeCadaConversa() {
+        #expect(AntigravityCLILoader.transcriptRelativePath
+            == ".system_generated/logs/transcript.jsonl")
     }
 }
