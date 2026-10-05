@@ -1,5 +1,13 @@
 # Pendencias de recuperacao
 
+## Importacao e persistencia 0.160
+
+- Correcoes da auditoria entregues: historico SQLite, metadata opcional, preferencias estritas, somas verificadas, fila/cancelamento, snapshots consistentes, fallback readonly, custom roots/skills, stamps e reconciliacao parcial. Ver `docs/VALIDACAO_0.160.md`; auditoria original preservada como diagnostico anterior.
+- SwiftLint global: 476 alertas na passagem final, incluindo novos alertas de estilo/estrutura. Resultado global falha; separar mudancas de estilo em slice proprio, evitando refatoracao transversal sem beneficio comprovado.
+- Perfil controlado de memoria da GUI completa continua pendente. Metadata compacta reduziu RSS do harness de 489,6 para 269,3 MiB na mesma amostra; GUI intermediaria amostrada em 916.896 KiB. Nao afirmar ausencia de regressao ou ausencia de vazamentos a partir do harness.
+- Backup SQLite tem intervalo de 24 h; o primario WAL/FULL e atual. Ensaios SIGKILL passaram, sem prova de durabilidade em falta de energia/hardware nem crash multiprocesso simultaneo.
+- Dados sem fonte restante e ja descartados pelo cache antigo nao podem ser reconstruidos. Novas colunas/aliases de produtores e identidades compartilhadas exigem contrato e fixtures; requestedModel nao comprova effectiveModel.
+
 ## Fontes locais 0.158
 
 - GUI0.158: captura dos graficos empilhados mostrou rotulos 23:00 e 05/10 sobrepostos na extremidade direita do eixo X. Nenhuma view/grafico foi alterado neste slice; comparar baseline e isolar a densidade dos ticks antes de propor patch. Memoria amostrada da GUI completa chegou a 879.536 KiB durante carga e 650.112 KiB em repouso; nao confundir essa medida com RSS 21.889.024 bytes do smoke dos leitores. Perfil comparativo controlado continua pendente.
@@ -30,7 +38,7 @@
 - Kimi CLI e Cursor Agent sem contador local reconhecido: uso nao medido. Cursor Agent inclui armazenamento binario com schema nao decodificado. Nao inventar tokens a partir do texto dos transcripts.
 - Pi usa as raizes padrao; diretorios externos configurados por variaveis do CLI precisam selecao explicita de fonte no app. Gemini JSONL de versoes mais recentes ainda nao tem leitor dedicado; formato JSON existente corrigido na 0.20.
 - Redesenho semantico dos eixos do heatmap depende de proposta visual aprovada. Grade completa preserva a distribuicao temporal atual, inclusive celulas sem intersecao horaria.
-- Gravacao de settings corrigida e testada. Falhas de leitura/migracao ainda precisam tratamento explicito em rodada especifica.
+- Gravacao, leitura e migracao de settings corrigidas e testadas na 0.160, com arquivo ilegivel protegido e recuperacao explicita.
 - SwiftLint continua zerado na 0.26. Semgrep sem achados, com parsing parcial de macros em AggregationHeatmapTests, CodexLoaderTests, SourceSelectionTests e SurfaceLoaderTests; nao contar linhas nao analisadas como verificadas. Testes de permissao exigem usuario sem privilegios de root; foram executados sob UID 501.
 - Empacotamento seleciona motor native do SwiftPM com scratch separado por arquitetura em .build/package-ARCH. Esse motor esta depreciado no toolchain atual; migrar para produtos isolados do swiftbuild antes de sua remocao.
 - Build release e 227 testes da 0.26 validados em macOS arm64. Intel fora do escopo por pedido do usuario; Windows/Linux nao suportados pela interface SwiftUI atual.

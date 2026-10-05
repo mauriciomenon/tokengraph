@@ -2,6 +2,15 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.160
+
+- Persistencia agora usa historico SQLite proprio em `usage.sqlite3`, separado do indice das fontes atuais. WAL/FULL, schema v1, snapshot v13, transacao por lote e backup em `.tokengraph/usage-backup.sqlite3`. Fonte removida nao apaga consumo importado; agregados substituidos ficam arquivados sem dupla soma.
+- Reasoning, cache read/write, modelo solicitado/servido/origem, identidades, proveniencia, duracao, custo e uso bruto limitado sao opcionais e preservados quando fornecidos. Metadados parciais nao apagam campos anteriores. Modelo selecionado nao prova modelo servido.
+- Preferencias com leitura estrita, backup/recuperacao registrados, gravacao imediata e conflito entre instancias. Overflow e dados invalidos viram erro; fila de bootstrap, remoto seletivo, cancelamento e retry de save foram estabilizados. Importacao pertence ao Store: fechar janela conserva o processo; Quit termina, sem daemon externo.
+- Fontes SQLite usam uma transacao de leitura por callback e nao abrem a fonte READWRITE. O antigo fallback READWRITE/query_only descrito na 0.154 foi substituido. Banco checkpointado sem WAL/journal admite copia temporaria somente com stamps estaveis e quick_check.
+- Reconciliacao parcial consulta o historico em seis ferramentas. Hermes inclui rota de cobranca na identidade; Devin distingue mensagens do mesmo request; Bito sem chave unica usa chave anonima. OpenCodex preserva IN/OUT inclusivos sem adicionar cache/reasoning outra vez.
+- 626 testes em 49 suites e 15 interrupcoes do writer isolado passaram. Dados pessoais anteriores foram preservados e migrados, incluindo snapshot de 305.327 eventos que o app antigo depois reduziu a 70.821. Evidencias, limites, commits locais e entrega em `docs/VALIDACAO_0.160.md`. SwiftLint global permanece falhando; sem push.
+
 ## Rodada local 0.159
 
 - Regra de esforco cumprida tambem para nomes entre parenteses: `Gemini 3.8 Flash (High)` aparece como `gemini 3.8 flash`. A lista fechada da 0.37 continua vigente; Flash, Pro, versoes e anotacoes desconhecidas permanecem distintos. Loader e eventos brutos nao mudam; cache de uso continua v12.
