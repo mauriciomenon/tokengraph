@@ -34,12 +34,14 @@ extension RefreshTests {
         #expect(reads.withLock { $0 } == 2)
     }
 
-    @Test @MainActor func falhaPersistenteDoHistoricoMantemAvisoENovasTentativas() async {
+    @Test(arguments: [false, true]) @MainActor
+    func falhaPersistenteDoHistoricoMantemAvisoENovasTentativas(comAvisoDoArquivo: Bool) async {
         enum Failure: Error { case history }
         let reads = OSAllocatedUnfairLock(initialState: 0)
         let old = snapshot()
         var injected = refreshIO()
         injected.loadCache = { old }
+        injected.archiveWarnings = { comAvisoDoArquivo ? ["Aviso do arquivo"] : [] }
         injected.history = { _ in
             reads.withLock { $0 += 1 }
             throw Failure.history
@@ -50,6 +52,7 @@ extension RefreshTests {
         #expect(store.events == old.events)
         #expect(store.snapshotReadError?.contains("historico") == true)
         #expect(store.lastError?.contains("historico") == true)
+        if comAvisoDoArquivo { #expect(store.lastError?.contains("Aviso do arquivo") == true) }
         await store.refreshFromDisk(force: false)
         #expect(store.snapshotReadError?.contains("historico") == true)
         #expect(store.lastError?.contains("historico") == true)

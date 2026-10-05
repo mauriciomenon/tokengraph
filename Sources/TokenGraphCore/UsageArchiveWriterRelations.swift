@@ -22,8 +22,35 @@ extension UsageArchiveWriter {
     }
 
     func replaceSourceIdentities() throws {
+        try recoverDeclaredSourceIdentities()
+        let reactivate: OpaquePointer?
+        if latest, legacyImport == nil, !replacements.isEmpty {
+            reactivate = try UsageArchive.prepare(
+                database,
+                """
+                UPDATE usage_events SET superseded_by=NULL
+                WHERE superseded_by=(SELECT replaced.event_key FROM usage_events AS replaced
+                  WHERE replaced.tool=? AND replaced.source_event_id=? AND replaced.event_key!=?
+                    AND NOT EXISTS(SELECT 1 FROM current_keys
+                      WHERE current_keys.event_key=replaced.event_key AND reconciled_residual=1))
+                  AND tool=? AND source_event_id IS NOT NULL AND legacy_import IS NULL
+                  AND EXISTS(SELECT 1 FROM current_keys
+                    WHERE current_keys.event_key=usage_events.event_key)
+                """)
+        } else {
+            reactivate = nil
+        }
+        defer { sqlite3_finalize(reactivate) }
         for replacement in replacements {
             try Task.checkCancellation()
+            if let reactivate {
+                UsageArchive.reset(reactivate)
+                UsageArchive.bindText(reactivate, 1, replacement.tool)
+                UsageArchive.bindText(reactivate, 2, replacement.replaced)
+                UsageArchive.bindText(reactivate, 3, replacement.key)
+                UsageArchive.bindText(reactivate, 4, replacement.tool)
+                try UsageArchive.stepDone(database, reactivate)
+            }
             UsageArchive.reset(supersede)
             UsageArchive.bindText(supersede, 1, replacement.key)
             UsageArchive.bindText(supersede, 2, replacement.tool)
