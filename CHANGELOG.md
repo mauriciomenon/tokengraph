@@ -3,6 +3,13 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.155.0] - 2026-10-04
+
+### Adicionado
+
+- **Copilot (GitHub) com loader**: o consumo fica em `~/.copilot/data.db`, tabela `sessions` (`total_input_tokens`, `total_output_tokens`, `total_cached_tokens`, `total_reasoning_tokens`, `model`, datas em ISO8601). São totais ACUMULADOS por sessão, sem horário por chamada, então sai um evento por sessão datado no início dela (mesma escolha do Hermes); o cache entra no IN (vem separado do input, como Claude e Pi) e o raciocínio entra no OUT. Antes a pasta `~/.copilot` era varrida só por `json/jsonl` e o banco ficava de fora. No disco de hoje o banco tem 0 sessões (nada a somar ainda): o teste monta um banco com o MESMO esquema e confere o evento.
+- Testes: `CopilotLoaderTests` (cache no IN e raciocínio no OUT, sessão sem uso não vira evento, schema desconhecido falha alto). 491 testes.
+
 ## [0.154.0] - 2026-10-04
 
 ### Alterado

@@ -2,6 +2,13 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.155
+
+- **Copilot com loader**: `~/.copilot/data.db`, tabela `sessions` (totais acumulados por sessao: `total_input_tokens`, `total_output_tokens`, `total_cached_tokens`, `total_reasoning_tokens`, `model`, datas ISO8601). Um evento por sessao datado no inicio; cache no IN, raciocinio no OUT (`CopilotLoader`, `UsageSources.extensions(.copilot) = ["db"]`). A pasta era varrida so por json/jsonl e o banco ficava de fora.
+- **Codex desktop = mesmo `~/.codex`**: rollouts com `cwd` dentro de `Application Support/Codex` aparecem em `~/.codex/sessions`, entao app e CLI compartilham o armazenamento e o loader do Codex ja cobre os dois (verificado no disco).
+- **Claude Desktop conferido POR DENTRO (nao so por JSON)**: `IndexedDB/https_claude.ai_0.indexeddb.blob` e `Local Storage/leveldb` nao tem uso (o unico casamento e TEXTO DE INTERFACE: "usage dashboard", "tokens em excesso"); `local-agent-mode-sessions` e o workspace do agente, sem tokens; nenhum projeto em `~/.claude/projects` aponta para o desktop. Segue sem uso local.
+- **Varredura profunda nos shells Electron** (kimi-desktop, MiniMax Agent, KimiCU, gooeypi, Codex, Reasonix Studio, Grok Bot, DSH Desktop): procurando em TODOS os arquivos (Local Storage/IndexedDB/leveldb inclusos), nenhum tem chave de uso. A regra de varredura por JSON sozinha dava falso negativo — armazenamento de app Electron e LevelDB.
+
 ## Rodada local 0.154
 
 - `AntigravityCLILoader` sem SQLite: varre `brain/` com `contentsOfDirectory` (nao pula pasta oculta) e le `<conversa>/.system_generated/logs/transcript.jsonl`. O `conversation_summaries.db` fica so como carimbo. Medido no app: Agy = 56 eventos (os passos com token do transcript).

@@ -65,6 +65,7 @@ enum UsageSources {
         case .claude, .codex, .piCLI, .qwen, .grok: ["jsonl"]
         case .gemini: ["json"]
         case .agy: ["db"]
+        case .copilot: ["db"]
         case .zcode: ["jsonl", "sqlite"]
         case .opencodex: ["jsonl"]
         case .hermes: ["db"]
@@ -101,6 +102,10 @@ enum UsageSources {
             // do CLI; os transcripts (fonte real do consumo) ficam em pasta
             // OCULTA e sao lidos direto pelo caminho, sem varredura.
             return relative.count == 1 && file.lastPathComponent == "conversation_summaries.db"
+        case .copilot:
+            // Copilot guarda os totais por sessao no data.db (o resto da pasta
+            // sao configs e backups).
+            return relative.count == 1 && file.lastPathComponent == "data.db"
         case .hermes:
             return file.lastPathComponent == "state.db" && relative.isEmpty
         case .zcode:

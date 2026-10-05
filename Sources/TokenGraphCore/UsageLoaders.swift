@@ -93,9 +93,13 @@ enum UsageLoaders {
                 let loaded = try AntigravityCLILoader.load()
                 events = loaded.events
                 detail = loaded.detail
+            case .copilot:
+                let loaded = try CopilotLoader.load()
+                events = loaded.events
+                detail = loaded.detail
             case .omp, .codewhale, .antigravity, .dsh, .codeamp, .freeamp, .vscode,
                 .cursorAgent, .qcoder, .minicode, .kimi, .ccswitch, .openclaude, .cline, .continueAgent,
-                .factory, .kiro, .openclaw, .roo, .copilot, .aider, .kilocode,
+                .factory, .kiro, .openclaw, .roo, .aider, .kilocode,
                 .minimax, .augment, .codeium, .ccMirror, .windsurf, .amp:
                 let loaded = try extraUsage(tool, customRoots: customRoots)
                 events = loaded.events
