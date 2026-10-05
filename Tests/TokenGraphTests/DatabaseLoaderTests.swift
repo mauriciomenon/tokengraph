@@ -123,6 +123,26 @@ struct DatabaseLoaderTests {
         }
     }
 
+    @Test func bitoRequestCompartilhadoPreservaChamadasSemIDUnico() throws {
+        try fixture { root in
+            let source = root.appendingPathComponent("bito.db")
+            try database(source, sql: """
+                CREATE TABLE llm_request_tracking(request_id TEXT,session_id TEXT,timestamp INTEGER,
+                  input_tokens INTEGER,output_tokens INTEGER,success INTEGER);
+                INSERT INTO llm_request_tracking VALUES
+                  ('r','s',1700000000000,10,1,1),('r','s',1700000000001,20,2,1);
+                """)
+            let events = try BitoWingmanLoader.load(database: source).events
+            #expect(events.count == 2)
+            #expect(events.allSatisfy { $0.sourceEventID == nil && $0.metadata?.requestID == "r" })
+            let archive = root.appendingPathComponent("usage.sqlite3")
+            for _ in 0..<2 {
+                try UsageArchive.save(UsageSnapshot(savedAt: Date(), stamps: [:], events: events), at: archive)
+            }
+            #expect(try UsageArchive.events(at: archive).reduce(0) { $0 + $1.total } == 33)
+        }
+    }
+
     @Test func openCodeMultipleDatabasesDeduplicateAndKeepExplicitTotal() throws {
         try fixture { root in
             for (name, extra) in [

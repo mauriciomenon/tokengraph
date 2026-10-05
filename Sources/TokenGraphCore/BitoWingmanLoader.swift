@@ -37,7 +37,7 @@ enum BitoWingmanLoader {
                         date: date, tool: .bito, model: model,
                         input: try DatabaseUsage.sum([input, cacheCriado, cacheLido]), output: output,
                         cache: try DatabaseUsage.sum([cacheCriado, cacheLido]), total: total,
-                        sourceEventID: row["request_id"] ?? row["id"],
+                        sourceEventID: row["id"],
                         metadata: try UsageMetadataCapture.capture(usage: row.filter { $0.key.contains("tokens") || $0.key.contains("cost") || $0.key.contains("duration") || $0.key.contains("latency") || $0.key == "currency" }, record: row, model: model, source: database))
                 )
             }
