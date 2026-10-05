@@ -122,8 +122,9 @@ extension UsageCache {
                 return false
             }
         }
+        // A v13 corrigiu a contabilizacao; revisoes do leitor nao mudam esse limite.
         let overlaps =
-            original.version < UsageSnapshot.currentVersion
+            original.version < 13
             ? try reference.uncertainOverlaps(original: original, migrated: input.snapshot) : []
         let warning =
             coverage.unverified.isEmpty && overlaps.isEmpty
