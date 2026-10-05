@@ -64,6 +64,7 @@ enum HermesLoader {
             if ended == nil { open += 1 }
             guard let date = ended ?? started else { undated += 1; continue }
             var remaining = try counters(session)
+            var sessionExcess = 0
             let original = try makeEvent(remaining, date: date, model: session["model"] ?? "", row: session, session: session, source: source)
             let firstIndex = events.count
             var currentDetails: [TokenEvent] = []
@@ -84,14 +85,15 @@ enum HermesLoader {
                 }
                 let values = [event.input - event.cache, event.output, cacheRead, cacheWrite]
                 for index in remaining.indices {
-                    if values[index] > remaining[index] { excess += 1 }
+                    if values[index] > remaining[index] { sessionExcess += 1 }
                     remaining[index] = max(0, remaining[index] - values[index])
                 }
             }
+            excess += sessionExcess
             if var event = try makeEvent(remaining, date: date, model: session["model"] ?? "", row: session, session: session, source: source) {
                 if let original, event.total != original.total {
                     event.metadata?.supersededLegacyFingerprints = [try UsageIdentity.fingerprint(original)]
-                    event.metadata?.reconciledResidual = excess == 0 && !measured.isEmpty
+                    event.metadata?.reconciledResidual = sessionExcess == 0 && !measured.isEmpty
                 }
                 events.append(event)
             }
