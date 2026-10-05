@@ -6,7 +6,8 @@ import Foundation
 enum DevinLoader {
     static func load(
         database: URL = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".local/share/devin/cli/sessions.db")
+            .appendingPathComponent(".local/share/devin/cli/sessions.db"),
+        historicalEvents: [TokenEvent] = []
     ) throws -> (events: [TokenEvent], detail: String) {
         guard FileManager.default.fileExists(atPath: database.path) else { return ([], "Banco Devin ausente.") }
         // Banco grande e frequentemente vivo: leitura direta primeiro e, em
@@ -21,7 +22,8 @@ enum DevinLoader {
             else {
                 throw LoaderError.message("Devin: schema do banco nao suportado.")
             }
-            let identityColumn = messageColumns.contains("id") ? "m.id" : "NULL"
+            let identityColumn =
+                ["id", "node_id"].first(where: messageColumns.contains).map { "m.\($0)" } ?? "NULL"
             let rows = try SQLite.query(
                 snapshot,
                 sql: """
@@ -38,7 +40,9 @@ enum DevinLoader {
                     WHERE json_valid(m.chat_message)
                     AND json_extract(m.chat_message, '$.metadata.metrics') IS NOT NULL
                     """)
-            return try events(from: rows, source: database)
+            let loaded = try events(from: rows, source: database)
+            try validateIdentityPromotion(events: loaded.events, historicalEvents: historicalEvents)
+            return loaded
         }
     }
 

@@ -1,6 +1,19 @@
 import Foundation
 
 extension UsageArchiveWriter {
+    static let nativeCandidateSQL = """
+        SELECT \(UsageArchive.eventColumns),event_key FROM usage_events
+        WHERE tool=? AND fingerprint=? AND source_event_id IS NULL
+          AND legacy_import IS NULL AND superseded_by IS NULL
+          AND NOT EXISTS(SELECT 1 FROM usage_events AS identified
+            WHERE identified.event_key=?)
+          AND NOT EXISTS(SELECT 1 FROM json_each(usage_events.metadata_json) AS previous
+            WHERE previous.key IN ('sourcePath','sessionID','threadID','turnID','requestID')
+              AND previous.type!='null' AND json_extract(?,'$.' || previous.key) IS NOT NULL
+              AND previous.value IS NOT json_extract(?,'$.' || previous.key))
+        ORDER BY active_order,event_key LIMIT 1
+        """
+
     static let mergedMetadata = """
         CASE WHEN excluded.metadata_json IS NULL THEN usage_events.metadata_json
         WHEN json_valid(json_extract(usage_events.metadata_json,'$.rawUsageJSON'))

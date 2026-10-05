@@ -27,7 +27,8 @@ struct UsageSnapshot: Codable, Sendable {
     /// invalidaria o cache sozinha — a versao sobe para forcar a releitura.
     /// 12: chamadas Copilot, sessoes DSH comprimidas e respostas Codex modernas.
     /// 14: releitura unica para reconciliar aliases historicos de mensagens Zcode.
-    static let currentVersion = 14
+    /// 15: identidades de mensagens Devin pelo node_id do schema atual.
+    static let currentVersion = 15
     var version: Int = UsageSnapshot.currentVersion
     var savedAt: Date
     var stamps: [String: FileStamp]

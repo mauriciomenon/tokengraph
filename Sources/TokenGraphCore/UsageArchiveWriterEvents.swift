@@ -39,11 +39,19 @@ extension UsageArchiveWriter {
             occurrences[fingerprint] = ordinal + 1
             let anonymousKey = "\(event.tool.rawValue):hash:\(fingerprint):\(ordinal)"
             let key = identifiedKey ?? anonymousKey
+            let promoted: TokenEvent?
             if identifiedKey != nil {
                 identities[key] = fingerprint
-                try promoteIdentity(event, fingerprint: fingerprint, key: key, anonymousKey: anonymousKey)
+                promoted = try promoteIdentity(event, identity: EventIdentity(key: key, fingerprint: fingerprint))
+            } else {
+                promoted = nil
             }
             try insertEvent(event, identity: EventIdentity(key: key, fingerprint: fingerprint), order: order)
+            if let promoted {
+                try UsageArchive.enrichUnknown(
+                    database, statement: enrich, event: promoted,
+                    identity: EventIdentity(key: key, fingerprint: fingerprint), encoder: encoder)
+            }
             try recordEventRelations(event, identity: EventIdentity(key: key, fingerprint: fingerprint))
         }
     }
@@ -56,22 +64,34 @@ extension UsageArchiveWriter {
         }
     }
 
-    func promoteIdentity(_ event: TokenEvent, fingerprint: String, key: String, anonymousKey: String) throws {
+    func promoteIdentity(_ event: TokenEvent, identity: EventIdentity) throws -> TokenEvent? {
         if let coverLegacy, let retireAnonymousLegacy {
             try UsageArchive.coverAnonymousLegacy(
                 database, candidate: coverLegacy, retire: retireAnonymousLegacy,
-                event: event, identity: EventIdentity(key: key, fingerprint: fingerprint))
+                event: event, identity: identity)
         }
-        if latest {
-            UsageArchive.reset(redundant)
-            UsageArchive.bindText(redundant, 1, anonymousKey)
-            UsageArchive.bindText(redundant, 2, key)
-            try UsageArchive.stepDone(database, redundant)
-            UsageArchive.reset(promote)
-            UsageArchive.bindText(promote, 1, key)
-            UsageArchive.bindText(promote, 2, anonymousKey)
-            try UsageArchive.stepDone(database, promote)
+        guard latest, let nativeCandidate else { return nil }
+        UsageArchive.reset(nativeCandidate)
+        defer { UsageArchive.reset(nativeCandidate) }
+        UsageArchive.bindText(nativeCandidate, 1, event.tool.rawValue)
+        UsageArchive.bindText(nativeCandidate, 2, identity.fingerprint)
+        UsageArchive.bindText(nativeCandidate, 3, identity.key)
+        let metadata = try event.metadata.map { try UsageArchive.jsonString($0, encoder: encoder) }
+        UsageArchive.bindText(nativeCandidate, 4, metadata)
+        UsageArchive.bindText(nativeCandidate, 5, metadata)
+        let result = sqlite3_step(nativeCandidate)
+        if result == SQLITE_DONE { return nil }
+        guard result == SQLITE_ROW else { throw UsageArchive.databaseError(database) }
+        guard let anonymousKey = UsageArchive.text(nativeCandidate, 12) else {
+            throw UsageArchive.Failure.invalidEvent
         }
+        let previous = try UsageArchive.readEvent(nativeCandidate, decoder: decoder)
+        UsageArchive.reset(nativeCandidate)
+        UsageArchive.reset(promote)
+        UsageArchive.bindText(promote, 1, identity.key)
+        UsageArchive.bindText(promote, 2, anonymousKey)
+        try UsageArchive.stepDone(database, promote)
+        return previous
     }
 
     func insertEvent(_ event: TokenEvent, identity: EventIdentity, order: Int) throws {

@@ -149,7 +149,7 @@ enum UsageLoaders {
                 events: try GrokLoader.load(),
                 detail: "Totais por prompt concluido, incluindo subagentes; atribuidos ao encerramento do prompt.")
         case .devin:
-            let loaded = try DevinLoader.load()
+            let loaded = try DevinLoader.load(historicalEvents: historical)
             return CollectedLoad(events: loaded.events, detail: loaded.detail)
         default:
             preconditionFailure("Fonte de sessao sem carregador.")

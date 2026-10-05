@@ -9,12 +9,13 @@ final class UsageArchiveWriter {
     let latest: Bool
     let generation: String
     let encoder = JSONEncoder()
+    let decoder = JSONDecoder()
     var resources: [OpaquePointer] = []
     var enrich: OpaquePointer!
     var insert: OpaquePointer!
     var current: OpaquePointer?
+    var nativeCandidate: OpaquePointer?
     var promote: OpaquePointer!
-    var redundant: OpaquePointer!
     var coverLegacy: OpaquePointer?
     var retireAnonymousLegacy: OpaquePointer?
     var supersede: OpaquePointer!
@@ -99,15 +100,12 @@ final class UsageArchiveWriter {
             """)
         insert = try prepareOwned(insertionSQL)
         current = latest ? try prepareOwned("INSERT OR IGNORE INTO current_keys VALUES(?,?)") : nil
+        nativeCandidate = latest ? try prepareOwned(Self.nativeCandidateSQL) : nil
         promote = try prepareOwned(
             """
             UPDATE usage_events SET event_key=?,legacy_import=\(clearLegacy)
               WHERE event_key=? AND source_event_id IS NULL AND legacy_import IS NULL
-            """)
-        redundant = try prepareOwned(
-            """
-            DELETE FROM usage_events WHERE event_key=? AND source_event_id IS NULL AND legacy_import IS NULL
-                AND EXISTS(SELECT 1 FROM usage_events WHERE event_key=?)
+                AND superseded_by IS NULL
             """)
         coverLegacy = legacyImport == nil ? try prepareOwned(UsageArchive.anonymousLegacyCandidateSQL) : nil
         retireAnonymousLegacy =
