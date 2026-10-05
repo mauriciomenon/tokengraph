@@ -65,9 +65,9 @@ enum SQLite {
 
     static func forEachRow(_ path: URL, sql: String, bind: [String] = [], timeout: Duration = .seconds(5),
                            _ body: ([String: String]) throws -> Void) throws {
-        let session = try openSession(path, deadline: .now.advanced(by: timeout))
-        defer { session.close() }
-        try forEachRow(session, sql: sql, bind: bind, body)
+        try withSnapshot(of: path, timeout: timeout) { session in
+            try forEachRow(session, sql: sql, bind: bind, body)
+        }
     }
 
     static func forEachRow(_ session: ReadSession, sql: String, bind: [String] = [],
@@ -193,6 +193,7 @@ enum SQLite {
                                    session: ReadSession) throws -> SQLiteError {
         try session.check()
         if code == SQLITE_BUSY || code == SQLITE_LOCKED { return .busy(session.name) }
+        if code & 0xff == SQLITE_CANTOPEN { return .open(session.name) }
         return .prepare(String(cString: sqlite3_errmsg(database)))
     }
 
@@ -230,6 +231,45 @@ enum SQLite {
         }
         defer { sqlite3_close(source) }
         sqlite3_busy_timeout(source, 50)
+
+        guard sqlite3_exec(source, "BEGIN", nil, nil, nil) == SQLITE_OK else {
+            throw SQLiteError.prepare(String(cString: sqlite3_errmsg(source)))
+        }
+        var readable = sqlite3_exec(source, "SELECT count(*) FROM sqlite_schema", nil, nil, nil)
+        while readable == SQLITE_BUSY || readable == SQLITE_LOCKED {
+            try Task.checkCancellation()
+            guard ContinuousClock.now < deadline else { throw SQLiteError.timeout(path.lastPathComponent) }
+            Thread.sleep(forTimeInterval: 0.005)
+            readable = sqlite3_exec(source, "SELECT count(*) FROM sqlite_schema", nil, nil, nil)
+        }
+        if readable & 0xff == SQLITE_CANTOPEN {
+            let wal = URL(fileURLWithPath: path.path + "-wal")
+            let journal = URL(fileURLWithPath: path.path + "-journal")
+            let manager = FileManager.default
+            guard !manager.fileExists(atPath: wal.path), !manager.fileExists(atPath: journal.path),
+                  let before = UsageCache.stamp(for: path) else { throw SQLiteError.open(path.lastPathComponent) }
+            try manager.copyItem(at: path, to: copy)
+            guard before == UsageCache.stamp(for: path), !manager.fileExists(atPath: wal.path),
+                  !manager.fileExists(atPath: journal.path) else { throw SQLiteError.busy(path.lastPathComponent) }
+            // Banco checkpointado sem auxiliares: abrir apenas a copia em escrita.
+            guard sqlite3_open(copy.path, &destination) == SQLITE_OK, let destination else {
+                sqlite3_close(destination)
+                throw SQLiteError.open(copy.lastPathComponent)
+            }
+            defer { sqlite3_close(destination) }
+            guard sqlite3_exec(destination, "PRAGMA journal_mode=DELETE", nil, nil, nil) == SQLITE_OK else {
+                throw SQLiteError.prepare(String(cString: sqlite3_errmsg(destination)))
+            }
+            try Task.checkCancellation()
+            guard ContinuousClock.now < deadline else { throw SQLiteError.timeout(path.lastPathComponent) }
+            AppLog.loader.notice("Snapshot de banco sem WAL: \(path.lastPathComponent, privacy: .public)")
+            completed = true
+            return copy
+        }
+        guard readable == SQLITE_OK else {
+            if readable == SQLITE_BUSY || readable == SQLITE_LOCKED { throw SQLiteError.busy(path.lastPathComponent) }
+            throw SQLiteError.prepare(String(cString: sqlite3_errmsg(source)))
+        }
 
         guard sqlite3_open(copy.path, &destination) == SQLITE_OK, let destination else {
             sqlite3_close(destination)

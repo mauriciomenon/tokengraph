@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 // Hermes armazena contadores acumulados, sem horarios de consumo por chamada.
 enum HermesLoader {
@@ -34,7 +35,8 @@ enum HermesLoader {
             }
             let fields = [
                 "session_id", "model", "task", "input_tokens", "output_tokens", "cache_read_tokens",
-                "cache_write_tokens", "reasoning_tokens", "cost", "currency"
+                "cache_write_tokens", "reasoning_tokens", "cost", "currency", "billing_provider",
+                "billing_base_url", "billing_mode", "estimated_cost_usd", "actual_cost_usd", "cost_status", "cost_source"
             ]
             let select = fields.map { modelColumns.contains($0) ? $0 : "NULL AS \($0)" }.joined(separator: ",")
             for row in try SQLite.query(snapshot, sql: "SELECT \(select) FROM session_model_usage") {
@@ -117,7 +119,7 @@ enum HermesLoader {
         let input = try DatabaseUsage.sum([values[0], cache])
         let total = try DatabaseUsage.sum([input, values[1]])
         guard total > 0 else { return nil }
-        var metadata = try UsageMetadataCapture.capture(usage: row.filter { $0.key.contains("tokens") || $0.key == "cost" || $0.key == "currency" }, record: row,
+        var metadata = try UsageMetadataCapture.capture(usage: row.filter { $0.key.contains("tokens") || $0.key.contains("cost") || $0.key == "currency" }, record: row,
             model: model, origin: row["session_id"] == nil ? "selected" : "reported", source: source, precision: "session")
         metadata.sessionID = session["id"]
         metadata.cacheReadTokens = values[2]
@@ -125,7 +127,10 @@ enum HermesLoader {
         if let start = DatabaseUsage.date(session["started_at"]), let end = DatabaseUsage.date(session["ended_at"]), end >= start {
             metadata.durationMilliseconds = end.timeIntervalSince(start) * 1000
         }
-        let identity = row["session_id"] == nil ? "residual" : "\(model):\(row["task"] ?? "")"
+        let billing = ["billing_provider", "billing_base_url", "billing_mode"].map { row[$0] ?? "" }
+        let route = billing.allSatisfy(\.isEmpty) ? "" : ":" + SHA256.hash(data: try JSONEncoder().encode(billing))
+            .map { String(format: "%02x", $0) }.joined()
+        let identity = row["session_id"] == nil ? "residual" : "\(model)\(route):\(row["task"] ?? "")"
         return TokenEvent(date: date, tool: .hermes, model: model, input: input,
                           output: values[1], cache: cache, total: total,
                           sourceEventID: "\(session["id"] ?? ""):\(identity)", metadata: metadata)

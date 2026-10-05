@@ -36,6 +36,26 @@ struct SQLiteSessionTests {
         }
     }
 
+    @Test func bancoCheckpointadoSemAuxiliaresNaoModificaFonte() throws {
+        try fixture { path, writer in
+            #expect(sqlite3_exec(writer, "PRAGMA wal_checkpoint(TRUNCATE)", nil, nil, nil) == SQLITE_OK)
+            let directory = path.deletingLastPathComponent().appendingPathComponent("readonly")
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let source = directory.appendingPathComponent("closed.db")
+            try FileManager.default.copyItem(at: path, to: source)
+            let before = try Data(contentsOf: source)
+            try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path)
+            defer {
+                do { try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path) }
+                catch { Issue.record(error) }
+            }
+            #expect(try SQLite.query(source, sql: "SELECT n FROM t").first?["n"] == "1")
+            #expect(try Data(contentsOf: source) == before)
+            #expect(!FileManager.default.fileExists(atPath: source.path + "-wal"))
+            #expect(!FileManager.default.fileExists(atPath: source.path + "-shm"))
+        }
+    }
+
     @Test func erroDeNegocioNaoRepeteCallbackNemCopiaBanco() throws {
         try fixture { path, _ in
             var calls = 0

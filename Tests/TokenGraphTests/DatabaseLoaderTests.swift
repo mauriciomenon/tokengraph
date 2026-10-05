@@ -78,6 +78,31 @@ struct DatabaseLoaderTests {
         }
     }
 
+    @Test func hermesRotasDeCobrancaDistintasPersistemSemConflito() throws {
+        try fixture { root in
+            let source = root.appendingPathComponent("state.db")
+            try database(source, sql: """
+                CREATE TABLE sessions(id TEXT, started_at REAL, input_tokens INTEGER, output_tokens INTEGER);
+                INSERT INTO sessions VALUES('s',1700000000,30,3);
+                CREATE TABLE session_model_usage(session_id TEXT,model TEXT,task TEXT,
+                  billing_provider TEXT,billing_base_url TEXT,billing_mode TEXT,
+                  input_tokens INTEGER,output_tokens INTEGER);
+                INSERT INTO session_model_usage VALUES
+                  ('s','modelo','','a','https://a.example','api',10,1),
+                  ('s','modelo','','b','https://b.example','api',20,2);
+                """)
+            let first = try HermesLoader.load(database: source).events
+            #expect(first.count == 2)
+            #expect(Set(first.compactMap(\.sourceEventID)).count == 2)
+            #expect(first.reduce(0) { $0 + $1.total } == 33)
+            let archive = root.appendingPathComponent("usage.sqlite3")
+            try UsageArchive.save(UsageSnapshot(savedAt: Date(), stamps: [:], events: first), at: archive)
+            let repeated = try HermesLoader.load(database: source, historicalEvents: first).events
+            try UsageArchive.save(UsageSnapshot(savedAt: Date(), stamps: [:], events: repeated), at: archive)
+            #expect(try UsageArchive.events(at: archive).reduce(0) { $0 + $1.total } == 33)
+        }
+    }
+
     @Test func openCodeMultipleDatabasesDeduplicateAndKeepExplicitTotal() throws {
         try fixture { root in
             for (name, extra) in [
