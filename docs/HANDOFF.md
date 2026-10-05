@@ -2,6 +2,14 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Rodada local 0.161
+
+- Schema SQLite v2 com importacao de todas as origens/carimbos e BLOBs integrais dos caches antigos. Funcionamento normal grava SQLite; cinco arquivos pessoais (incluindo snapshot historico completo) foram preservados byte a byte, com primario e backup integros. Migracao legada acrescentou apenas seis registros/245.946 tokens. A abertura leu fontes atuais e acrescentou 3.025 registros nativos; estado conferido 312.548/TOTAL 117.857.582.344. A quinta origem nao alterou esse consumo.
+- Identidades e produtores distintos preservados; legado coberto e incerto permanece arquivado fora da soma. Existem 1.522 representacoes incertas e um aviso persistente; nao inventar consumo adicional. Abertura estrita e retry protegem historico nao carregado.
+- Recuperacao retomavel com hashes MAIN/WAL, estagio validado e locks; preferencias copiadas atomicamente, com protecao de parciais/previous invalido e evidencia por conteudo. Saldo Hermes conciliado por sessao.
+- Tres passagens externas, nove respostas reais de Claude/Gemini/Grok, CodeRabbit e confrontacao independente. 687 testes e 15 SIGKILL passaram. SwiftLint global permanece falhando (574 alertas/41 erros); parsing Semgrep parcial. Metadados e respostas finais sanitizadas em `docs/EVIDENCIAS_MODELOS_0.161.json`.
+- Build macOS arm64 0.161.0/b201 instalado em `/Applications/TokenGraph.app`, origem `0361b96`, assinatura e hashes iguais. About/AX confirmou versao e Fechar; captura e clique final dependem de desbloqueio manual do Mac. Preferencias mantiveram hash. Evidencias/limites em `docs/VALIDACAO_0.161.md`. Somente commits locais sem assinatura; sem push.
+
 ## Rodada local 0.160
 
 - Persistencia agora usa historico SQLite proprio em `usage.sqlite3`, separado do indice das fontes atuais. WAL/FULL, schema v1, snapshot v13, transacao por lote e backup em `.tokengraph/usage-backup.sqlite3`. Fonte removida nao apaga consumo importado; agregados substituidos ficam arquivados sem dupla soma.

@@ -1,0 +1,178 @@
+{
+  "data_utc": "2026-10-05T17:10:37.371342+00:00",
+  "crescimento_por_fontes_atuais": {
+    "apos_primeira_migracao": {
+      "rows": 309523,
+      "total": 117510115870
+    },
+    "apos_abertura_fontes_atuais": {
+      "rows": 312548,
+      "total": 117857582344
+    },
+    "novos_registros_por_ferramenta": [
+      [
+        "bito",
+        2,
+        25233,
+        0,
+        2
+      ],
+      [
+        "codex",
+        858,
+        97370777,
+        0,
+        858
+      ],
+      [
+        "devin",
+        2121,
+        242456350,
+        0,
+        2121
+      ],
+      [
+        "minimax",
+        4,
+        347584,
+        0,
+        4
+      ],
+      [
+        "zcode",
+        40,
+        7266530,
+        0,
+        40
+      ]
+    ],
+    "alteracoes_de_total_em_registros_anteriores": [
+      0,
+      0
+    ],
+    "quinta_origem": "Snapshot completo preservado; importacao manteve exatamente o estado anterior do banco, conforme log before/after."
+  },
+  "primary": {
+    "schema": 2,
+    "integrity": "ok",
+    "rows": 312548,
+    "total": 117857582344,
+    "states": [
+      [
+        "covered",
+        329369,
+        74841574965
+      ],
+      [
+        "uncertain",
+        1522,
+        471747254
+      ],
+      [
+        "visible",
+        312548,
+        117857582344
+      ]
+    ],
+    "blobs": [
+      {
+        "arquivo": "usage-cache.plist",
+        "origem": "portable",
+        "bytes": 4976525,
+        "sha256": "0165b94606f46c3d03b652d2669fe4f14b74d1dde4d473086a1a703af61a232f",
+        "identico": true
+      },
+      {
+        "arquivo": "usage-cache.plist",
+        "origem": "support",
+        "bytes": 4976525,
+        "sha256": "0165b94606f46c3d03b652d2669fe4f14b74d1dde4d473086a1a703af61a232f",
+        "identico": true
+      },
+      {
+        "arquivo": "usage-cache.json",
+        "origem": "portable",
+        "bytes": 61526237,
+        "sha256": "a880149ab55bfcf4767a32a65834a7196c6bf846105fee01cbc8b6788871e31b",
+        "identico": true
+      },
+      {
+        "arquivo": "usage-cache.json",
+        "origem": "support",
+        "bytes": 61526237,
+        "sha256": "a880149ab55bfcf4767a32a65834a7196c6bf846105fee01cbc8b6788871e31b",
+        "identico": true
+      },
+      {
+        "arquivo": "tokengraph-cache-preservado-305327-20261005.plist",
+        "origem": "snapshot historico preservado",
+        "bytes": 22048471,
+        "sha256": "5b4bb842d0cf239170b9a64954ec7b3394db0e38ae49b39beeb5debcf43876a8",
+        "identico": true
+      }
+    ],
+    "imports": 5
+  },
+  "backup": {
+    "schema": 2,
+    "integrity": "ok",
+    "rows": 312548,
+    "total": 117857582344,
+    "states": [
+      [
+        "covered",
+        329369,
+        74841574965
+      ],
+      [
+        "uncertain",
+        1522,
+        471747254
+      ],
+      [
+        "visible",
+        312548,
+        117857582344
+      ]
+    ],
+    "blobs": [
+      {
+        "arquivo": "usage-cache.plist",
+        "origem": "portable",
+        "bytes": 4976525,
+        "sha256": "0165b94606f46c3d03b652d2669fe4f14b74d1dde4d473086a1a703af61a232f",
+        "identico": true
+      },
+      {
+        "arquivo": "usage-cache.plist",
+        "origem": "support",
+        "bytes": 4976525,
+        "sha256": "0165b94606f46c3d03b652d2669fe4f14b74d1dde4d473086a1a703af61a232f",
+        "identico": true
+      },
+      {
+        "arquivo": "usage-cache.json",
+        "origem": "portable",
+        "bytes": 61526237,
+        "sha256": "a880149ab55bfcf4767a32a65834a7196c6bf846105fee01cbc8b6788871e31b",
+        "identico": true
+      },
+      {
+        "arquivo": "usage-cache.json",
+        "origem": "support",
+        "bytes": 61526237,
+        "sha256": "a880149ab55bfcf4767a32a65834a7196c6bf846105fee01cbc8b6788871e31b",
+        "identico": true
+      },
+      {
+        "arquivo": "tokengraph-cache-preservado-305327-20261005.plist",
+        "origem": "snapshot historico preservado",
+        "bytes": 22048471,
+        "sha256": "5b4bb842d0cf239170b9a64954ec7b3394db0e38ae49b39beeb5debcf43876a8",
+        "identico": true
+      }
+    ],
+    "imports": 5
+  },
+  "preferences_unchanged": true
+}

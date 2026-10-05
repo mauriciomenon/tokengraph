@@ -1,5 +1,14 @@
 # Pendencias de recuperacao
 
+## Importacao e persistencia 0.161
+
+- Revisao em tres passagens externas e correcoes confirmadas entregues; primario/backup pessoais schema 2, cinco caches integrais incorporados, seis registros adicionais comprovados. Ver `docs/VALIDACAO_0.161.md` e `docs/EVIDENCIAS_MODELOS_0.161.json`.
+- 1.522 representacoes antigas sem prova de consumo adicional permanecem arquivadas com aviso e fora dos totais. Nove sessoes Codex nao equivalentes e aliases Zcode com datas distintas exigem fonte/identidade nova; nao fabricar delta nem apagar evidencias.
+- SwiftLint global atual: 574 alertas, 41 erros, exit 2; inclui novos avisos. Corrigir em slice focado, preservando os testes de migracao/concorrencia. Semgrep tem 20 erros/limites de parsing, apesar de zero findings nos trechos analisados.
+- Custo inicial da migracao real: 85,41 s/RSS 1.426.604.032 bytes no harness debug; recarga sem reimportacao 0,40 s. GUI amostrada em 410.592 KiB/CPU 0,0%; perfil comparativo controlado e prova de ausencia de vazamentos continuam pendentes.
+- Captura de tela e clique final no About bloqueados pelo Mac travado/desbloqueio automatico pausado. AX confirmou 0.161 e botao Fechar; aguardar desbloqueio manual antes de declarar validacao visual completa.
+- Backup imediatamente atualizado apos migracao; rotina 24 h permanece. 15 SIGKILL e retomada isolada passaram; falta de energia/hardware e toda combinacao multiprocesso nao certificados. Nenhum novo coletor de ferramentas/alias de schema foi incluido nesta rodada.
+
 ## Importacao e persistencia 0.160
 
 - Correcoes da auditoria entregues: historico SQLite, metadata opcional, preferencias estritas, somas verificadas, fila/cancelamento, snapshots consistentes, fallback readonly, custom roots/skills, stamps e reconciliacao parcial. Ver `docs/VALIDACAO_0.160.md`; auditoria original preservada como diagnostico anterior.
