@@ -23,7 +23,7 @@ extension DevinLoader {
         var aliases: [Int: Set<String>] = [:]
         var fingerprints: [Int: Set<String>] = [:]
         for (index, event) in events.enumerated() {
-            if isCanonicalMessage(event), let scope = ResponseScope(event) {
+            if UsageIdentity.hasMessageIdentity(event), let scope = ResponseScope(event) {
                 scopes[scope, default: []].insert(index)
             }
         }
@@ -32,9 +32,10 @@ extension DevinLoader {
             guard let scope = ResponseScope(old), let candidates = scopes[scope], candidates.count == 1,
                   knownMessages[scope]?.count == 1,
                   let index = candidates.first,
-                  !isCanonicalMessage(old) || old.sourceEventID == events[index].sourceEventID,
+                  !UsageIdentity.hasMessageIdentity(old) || old.sourceEventID == events[index].sourceEventID,
                   sameUsage(old, events[index]), compatibleContext(old, events[index]) else { continue }
-            guard var metadata = try preservingMetadata(old.metadata, current: events[index].metadata) else {
+            guard var metadata = try UsageMetadataCapture.preservingMetadata(
+                old.metadata, current: events[index].metadata) else {
                 throw LoaderError.message("Devin: metadados da reconciliacao ausentes.")
             }
             aliases[index, default: []].formUnion(metadata.supersededSourceEventIDs ?? [])
@@ -62,7 +63,7 @@ extension DevinLoader {
     private static func canonicalScopes(_ events: [TokenEvent]) -> [ResponseScope: Set<String>] {
         var scopes: [ResponseScope: Set<String>] = [:]
         for event in events where event.tool == .devin {
-            if isCanonicalMessage(event), let scope = ResponseScope(event), let id = event.sourceEventID {
+            if UsageIdentity.hasMessageIdentity(event), let scope = ResponseScope(event), let id = event.sourceEventID {
                 scopes[scope, default: []].insert(id)
             }
         }
@@ -98,7 +99,7 @@ extension DevinLoader {
         let preferIncoming = previousStorage && !incomingStorage
         var chosen = preferIncoming ? incoming : previous
         if previousStorage && incomingStorage { chosen.date = min(previous.date, incoming.date) }
-        chosen.metadata = try preservingMetadata(
+        chosen.metadata = try UsageMetadataCapture.preservingMetadata(
             preferIncoming ? previous.metadata : incoming.metadata, current: chosen.metadata)
         return chosen
     }
@@ -116,34 +117,4 @@ extension DevinLoader {
         }
     }
 
-    static func isCanonicalMessage(_ event: TokenEvent) -> Bool {
-        guard let session = event.metadata?.sessionID, !session.isEmpty, let identity = event.sourceEventID else {
-            return false
-        }
-        let prefix = session + ":message:"
-        return identity.hasPrefix(prefix) && identity.count > prefix.count
-    }
-
-    private static func preservingMetadata(_ old: UsageMetadata?, current: UsageMetadata?) throws -> UsageMetadata? {
-        guard let old, let current else { return current ?? old }
-        let encoder = JSONEncoder()
-        var merged = try JSONSerialization.jsonObject(with: encoder.encode(old)) as? [String: Any] ?? [:]
-        let newer = try JSONSerialization.jsonObject(with: encoder.encode(current)) as? [String: Any] ?? [:]
-        merged.merge(newer) { _, new in new }
-        if let olderRaw = old.rawUsageJSON.flatMap({ JSONValue.parse(Data($0.utf8)) }).flatMap(JSONValue.object),
-           let newerRaw = current.rawUsageJSON.flatMap({ JSONValue.parse(Data($0.utf8)) }).flatMap(JSONValue.object) {
-            let raw = mergingRaw(olderRaw, newerRaw)
-            merged["rawUsageJSON"] = String(data: try JSONSerialization.data(withJSONObject: raw), encoding: .utf8)
-        }
-        return try JSONDecoder().decode(UsageMetadata.self, from: JSONSerialization.data(withJSONObject: merged))
-    }
-
-    private static func mergingRaw(_ old: [String: Any], _ current: [String: Any]) -> [String: Any] {
-        old.merging(current) { previous, newer in
-            if let left = previous as? [String: Any], let right = newer as? [String: Any] {
-                return mergingRaw(left, right)
-            }
-            return newer
-        }
-    }
 }

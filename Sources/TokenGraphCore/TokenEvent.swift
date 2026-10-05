@@ -19,6 +19,7 @@ public struct UsageMetadata: Sendable, Hashable, Codable {
     public var rawUsageJSON: String?
     public var supersededSourceEventIDs: [String]?
     public var supersededLegacyFingerprints: [String]?
+    public var supersededLegacySourcePaths: [String]?
     public var reconciledResidual: Bool?
 
     public init() {}

@@ -40,6 +40,7 @@ final class UsageArchiveWriter {
         let tool: String
         let path: String?
         let fingerprint: String
+        var exactSourcePath = false
     }
 
     init(

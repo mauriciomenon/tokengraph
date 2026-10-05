@@ -3,7 +3,7 @@ import Testing
 @testable import TokenGraphCore
 
 struct MinuteAggregationTests {
-    @Test(arguments: [ToolID.devin, .codex, .cursor])
+    @Test(arguments: [ToolID.devin, .codex, .cursor, .minimax])
     @MainActor func navegacaoPorMinutoMantemFerramentasEModelosCoerentes(tool: ToolID) throws {
         let start = try #require(JSONValue.date("2026-10-05T12:30:00Z"))
         let store = UsageStore(settings: AppSettings(), installedTools: [])

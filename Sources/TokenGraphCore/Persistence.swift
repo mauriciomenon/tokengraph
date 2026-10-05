@@ -29,7 +29,8 @@ struct UsageSnapshot: Codable, Sendable {
     /// 14: releitura unica para reconciliar aliases historicos de mensagens Zcode.
     /// 15: identidades de mensagens Devin pelo node_id do schema atual.
     /// 16: respostas Devin por message_id e horario proprio, sem copias de nodes; precisao herdada explicita.
-    static let currentVersion = 16
+    /// 17: mensagens MiniMax com identidade de sessao e reconciliacao das copias de snapshots.
+    static let currentVersion = 17
     var version: Int = UsageSnapshot.currentVersion
     var savedAt: Date
     var stamps: [String: FileStamp]

@@ -16,11 +16,12 @@ enum ExtraJSONLLoader {
     }
 
     static func checkedEventsFromValue(
-        _ value: Any, tool: ToolID, fallback: Date? = nil, onUndated: (() -> Void)? = nil
+        _ value: Any, tool: ToolID, fallback: Date? = nil, context: SessionContext? = nil,
+        onUndated: (() -> Void)? = nil
     ) throws -> [TokenEvent] {
         var events: [TokenEvent] = []
         try collectValue(
-            value, tool: tool, context: SessionContext(date: fallback), onUndated: onUndated, into: &events)
+            value, tool: tool, context: context ?? SessionContext(date: fallback), onUndated: onUndated, into: &events)
         return events
     }
 

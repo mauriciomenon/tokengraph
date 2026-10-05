@@ -4,7 +4,7 @@ import Testing
 @testable import TokenGraphCore
 
 extension RefreshTests {
-    @Test(arguments: [13, 14, 15])
+    @Test(arguments: [13, 14, 15, 16])
     func snapshotAnteriorRelidoUmaVezPreservaCursorSemConsultaRemota(version: Int) {
         var old = snapshot()
         old.version = version

@@ -101,10 +101,16 @@ enum UsageLoaders {
             events = loaded.events
             detail = loaded.detail
             customJaCobertas = true
+        case .minimax:
+            let loaded = try MiniMaxLoader.load(
+                roots: UsageSources.stampRoots(for: tool, custom: customRoots), historicalEvents: historicalEvents)
+            events = loaded.events
+            detail = loaded.detail
+            customJaCobertas = true
         case .omp, .codewhale, .antigravity, .codeamp, .freeamp, .vscode,
             .cursorAgent, .qcoder, .minicode, .kimi, .ccswitch, .openclaude, .cline, .continueAgent,
             .factory, .kiro, .openclaw, .roo, .aider, .kilocode,
-            .minimax, .augment, .codeium, .ccMirror, .windsurf, .amp:
+            .augment, .codeium, .ccMirror, .windsurf, .amp:
             let loaded = try extraUsage(tool, customRoots: customRoots)
             events = loaded.events
             detail = loaded.detail

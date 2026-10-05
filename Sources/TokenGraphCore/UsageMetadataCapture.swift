@@ -1,6 +1,29 @@
 import Foundation
 
 enum UsageMetadataCapture {
+    static func preservingMetadata(_ old: UsageMetadata?, current: UsageMetadata?) throws -> UsageMetadata? {
+        guard let old, let current else { return current ?? old }
+        let encoder = JSONEncoder()
+        var merged = try JSONSerialization.jsonObject(with: encoder.encode(old)) as? [String: Any] ?? [:]
+        let newer = try JSONSerialization.jsonObject(with: encoder.encode(current)) as? [String: Any] ?? [:]
+        merged.merge(newer) { _, new in new }
+        if let olderRaw = old.rawUsageJSON.flatMap({ JSONValue.parse(Data($0.utf8)) }).flatMap(JSONValue.object),
+           let newerRaw = current.rawUsageJSON.flatMap({ JSONValue.parse(Data($0.utf8)) }).flatMap(JSONValue.object) {
+            let raw = mergingRaw(olderRaw, newerRaw)
+            merged["rawUsageJSON"] = String(data: try JSONSerialization.data(withJSONObject: raw), encoding: .utf8)
+        }
+        return try JSONDecoder().decode(UsageMetadata.self, from: JSONSerialization.data(withJSONObject: merged))
+    }
+
+    private static func mergingRaw(_ old: [String: Any], _ current: [String: Any]) -> [String: Any] {
+        old.merging(current) { previous, newer in
+            if let left = previous as? [String: Any], let right = newer as? [String: Any] {
+                return mergingRaw(left, right)
+            }
+            return newer
+        }
+    }
+
     // IDs comprovados permitem unir o espelho historico aos detalhes atuais.
     static func reconciliationEvents(current: [TokenEvent], historical: [TokenEvent]) -> [TokenEvent] {
         let currentIDs = Set(current.compactMap(\.sourceEventID))

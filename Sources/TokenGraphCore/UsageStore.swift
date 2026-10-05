@@ -133,7 +133,8 @@ public final class UsageStore {
             refreshIO.reconciliationHistory = {
                 guard FileManager.default.fileExists(atPath: AppPaths.archiveFile.path) else { return [] }
                 return try UsageArchive.events(
-                    at: AppPaths.archiveFile, tools: [.dsh, .copilot, .opencode, .qwen, .hermes, .zcode, .devin]
+                    at: AppPaths.archiveFile,
+                    tools: [.dsh, .copilot, .opencode, .qwen, .hermes, .zcode, .devin, .minimax]
                 )
             }
             refreshIO.loadHistorical = { tool, previous, stamps, force, roots, historical in

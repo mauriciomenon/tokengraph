@@ -67,8 +67,8 @@ extension UsageArchiveWriter {
     }
 
     func promoteIdentity(_ event: TokenEvent, identity: EventIdentity) throws -> TokenEvent? {
-        // Mensagens Devin possuem prova propria; fingerprints nao provam que um node anonimo era outra chamada.
-        if event.tool == .devin, DevinLoader.isCanonicalMessage(event) { return nil }
+        // Mensagens com identidade canonica aposentam copias somente pela prova declarada da fonte.
+        if event.tool == .devin || event.tool == .minimax, UsageIdentity.hasMessageIdentity(event) { return nil }
         if let coverLegacy, let retireAnonymousLegacy {
             try UsageArchive.coverAnonymousLegacy(
                 database, candidate: coverLegacy, retire: retireAnonymousLegacy,
@@ -142,8 +142,18 @@ extension UsageArchiveWriter {
             try UsageArchive.stepDone(database, current)
         }
         if latest {
+            let canonical = UsageIdentity.hasMessageIdentity(event)
             for oldFingerprint in event.metadata?.supersededLegacyFingerprints ?? []
-            where oldFingerprint != fingerprint || (event.tool == .devin && DevinLoader.isCanonicalMessage(event)) {
+            where oldFingerprint != fingerprint || ((event.tool == .devin || event.tool == .minimax) && canonical) {
+                if event.tool == .minimax, canonical {
+                    guard oldFingerprint == fingerprint, event.metadata?.sourcePath?.isEmpty == false else { continue }
+                    for path in Set(event.metadata?.supersededLegacySourcePaths ?? []) where !path.isEmpty {
+                        legacyReplacements.append(LegacyReplacement(
+                            key: key, tool: event.tool.rawValue, path: path, fingerprint: oldFingerprint,
+                            exactSourcePath: true))
+                    }
+                    continue
+                }
                 legacyReplacements.append(
                     LegacyReplacement(
                         key: key, tool: event.tool.rawValue, path: event.metadata?.sourcePath,

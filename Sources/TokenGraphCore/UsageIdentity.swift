@@ -5,6 +5,14 @@ import Foundation
 enum UsageIdentity {
     private static let hexDigits = Array("0123456789abcdef".utf8)
 
+    static func hasMessageIdentity(_ event: TokenEvent) -> Bool {
+        guard let session = event.metadata?.sessionID, !session.isEmpty, let identity = event.sourceEventID else {
+            return false
+        }
+        let prefix = session + ":message:"
+        return identity.hasPrefix(prefix) && identity.count > prefix.count
+    }
+
     static func rolloutID(_ path: String?) -> String? {
         guard let path else { return nil }
         let file = URL(fileURLWithPath: path)
