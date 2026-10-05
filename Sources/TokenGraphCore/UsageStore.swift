@@ -42,16 +42,20 @@ public final class UsageStore {
     var pendingRemoteRefresh = false
     /// Carga de skills em voo: chamadas concorrentes esperam a MESMA carga, em
     /// vez de abrir os bancos de novo (tres paineis de skill abrem juntos).
-    var skillLoadTask: Task<[SkillEvent], Never>?
+    var skillLoadTask: Task<[SkillEvent]?, Never>?
     /// Geracao das cargas de skill: a carga que chegou depois instala a propria
     /// Task e a anterior nao pode zero-a-la ao terminar (ver `ensureSkillEvents`).
     var skillLoadGeneration = 0
+    var skillLoadForced = false
     /// Carga injetada (testes): o padrao le o banco do zcode e o cache de
     /// disco do usuario, que teste nenhum deve tocar.
-    var skillEventsLoader: (@Sendable () async -> [SkillEvent])?
+    var skillEventsLoader: (@Sendable () async throws -> [SkillEvent])?
     public var loadedFromCache = false
     public var lastDiskRead: Date?
     public var lastError: String?
+    @ObservationIgnored var settingsReadError: String?
+    @ObservationIgnored var settingsWriteError: String?
+    @ObservationIgnored var lastPersistedSettings: AppSettings?
     public var lastScanDuration: TimeInterval?
     public var lastScanUsedCache = false
     public var cacheByteCount: Int64 = 0
@@ -79,11 +83,8 @@ public final class UsageStore {
                 updateCustomRoots()
                 pendingDetectionRefresh = true
             }
-            // Toda mudanca de preferencia vai para o disco (com debounce, porque
-            // sliders e digitacao disparam varias mudancas seguidas). Antes o
-            // didSet nao gravava: o que a janela de Settings mudava se perdia ao
-            // fechar o app.
-            saveSettingsDebounced()
+            // Cada mudanca e persistida para nao depender de uma pausa antes de encerrar.
+            saveSettings()
         }
     }
     public var redrawToken = UUID()
@@ -97,11 +98,18 @@ public final class UsageStore {
     var redoStack: [UISnapshot] = []
     @ObservationIgnored var refreshIO = UsageRefreshIO()
     @ObservationIgnored var diskSnapshot: UsageSnapshot?
+    @ObservationIgnored var unpersistedSnapshot: UsageSnapshot?
+    @ObservationIgnored var snapshotDisplayEvents: [TokenEvent]?
+    @ObservationIgnored var snapshotDisplayStatuses: [ToolStatus]?
+    @ObservationIgnored var snapshotReadError: String?
+    @ObservationIgnored var refreshTask: Task<RefreshOutcome, Never>?
+    @ObservationIgnored var bootstrapTask: Task<Void, Never>?
+    @ObservationIgnored var refreshCancellationRequested = false
+    @ObservationIgnored var cancelSnapshotLoad: (@Sendable () -> Void)?
     @ObservationIgnored var didLoadSnapshot = false
     private let persistSettings: Bool
     @ObservationIgnored var settingsDestination: URL?
     @ObservationIgnored var panelLayoutDirty = false
-    @ObservationIgnored var layoutPersistTask: Task<Void, Never>?
     /// Cache lido com status repetido: exige releitura completa uma vez.
     @ObservationIgnored var cacheWasCorrupt = false
     /// Fontes customizadas mudaram: a proxima deteccao roda mesmo em recarga leve.
@@ -146,9 +154,32 @@ public final class UsageStore {
 
     public init(settings: AppSettings? = nil, installedTools: Set<ToolID>? = nil) {
         persistSettings = settings == nil
-        self.settings = settings ?? SettingsStore.load()
+        if let settings {
+            self.settings = settings
+        } else {
+            do { self.settings = try SettingsStore.loadChecked(from: AppPaths.settingsFile) }
+            catch {
+                self.settings = AppSettings()
+                settingsReadError = "Falha ao ler preferencias: \(error.localizedDescription)"
+                lastError = settingsReadError
+            }
+            refreshIO.history = { _ in try UsageArchive.events(at: AppPaths.archiveFile) }
+            refreshIO.reconciliationHistory = {
+                guard FileManager.default.fileExists(atPath: AppPaths.archiveFile.path) else { return [] }
+                return try UsageArchive.events(
+                    at: AppPaths.archiveFile, tools: [.dsh, .copilot, .opencode, .qwen, .hermes, .zcode]
+                )
+            }
+            refreshIO.loadHistorical = { tool, previous, stamps, force, roots, historical in
+                UsageLoaders.load(
+                    tool, previous: previous, stamps: stamps, force: force,
+                    customRoots: roots, historicalEvents: historical
+                )
+            }
+        }
+        lastPersistedSettings = self.settings
         restorePersistedLayout()
-        migrateNoPinkColors()
+        if settingsReadError == nil { migrateNoPinkColors() }
         diskTools = installedTools ?? []
         programTools = installedTools ?? []
         restorePersistedPeriod()
@@ -169,23 +200,14 @@ public final class UsageStore {
     /// do usuario (settings ou cache) e permitida nesse modo.
     public var persistsUserData: Bool { persistSettings }
 
-    /// Agenda a gravacao do layout. Edicoes de texto chegam a cada tecla e nao
-    /// podem escrever o settings.json por caractere; a gravacao real acontece
-    /// apos uma pausa curta ou no flush (saida de cena, encerramento).
+    /// Persiste o layout da edicao atual antes de retornar ao chamador.
     func persistPanelLayout() {
         panelLayoutDirty = true
-        layoutPersistTask?.cancel()
-        layoutPersistTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(400))
-            guard !Task.isCancelled else { return }
-            self?.flushPanelLayout()
-        }
+        flushPanelLayout()
     }
 
     /// Grava agora o layout pendente, somente quando houve mudanca real.
     public func flushPanelLayout() {
-        layoutPersistTask?.cancel()
-        layoutPersistTask = nil
         guard panelLayoutDirty else { return }
         panelLayoutDirty = false
         // Guarda de titulo tambem aqui: qualquer mutacao de layout conserta
@@ -198,7 +220,6 @@ public final class UsageStore {
         )
         guard settings.panelLayout != layout else { return }
         settings.panelLayout = layout
-        saveSettings()
     }
 
     /// Raizes extras por ferramenta, definidas pelo usuario na janela de ferramentas.
@@ -220,33 +241,25 @@ public final class UsageStore {
         }
     }
 
-    /// Grava as preferencias com debounce curto; o flush fecha o que ficou
-    /// pendente quando o app sai de cena.
-    @ObservationIgnored private var settingsSaveTask: Task<Void, Never>?
-
-    func saveSettingsDebounced() {
-        guard persistSettings else { return }
-        settingsSaveTask?.cancel()
-        settingsSaveTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(400))
-            guard !Task.isCancelled else { return }
-            self?.saveSettings()
-        }
-    }
-
-    /// Grava agora as preferencias pendentes.
     public func flushSettings() {
-        settingsSaveTask?.cancel()
-        settingsSaveTask = nil
         saveSettings()
     }
 
     public func saveSettings() {
         guard persistSettings else { return }
+        guard settingsReadError == nil else {
+            lastError = settingsReadError
+            return
+        }
+        guard settings != lastPersistedSettings else { return }
         do {
-            try SettingsStore.save(settings, to: settingsDestination)
+            try SettingsStore.save(settings, to: settingsDestination, expectedOriginal: lastPersistedSettings)
+            lastPersistedSettings = settings
+            if lastError == settingsWriteError { lastError = settingsReadError }
+            settingsWriteError = nil
         } catch {
-            lastError = "Falha ao gravar preferencias: \(error.localizedDescription)"
+            settingsWriteError = "Falha ao gravar preferencias: \(error.localizedDescription)"
+            lastError = settingsWriteError
         }
     }
 
@@ -342,7 +355,7 @@ extension UsageStore {
         if normalizePanelTitles(&restored.closedPanels) { normalized = true }
         if normalized {
             self.settings.panelLayout = restored
-            if persistSettings { try? SettingsStore.save(self.settings) }
+            if persistSettings { saveSettings() }
         }
         panels = restored.panels
         closedPanels = restored.closedPanels
@@ -358,35 +371,56 @@ extension UsageStore {
     @discardableResult
     public func ensureSkillEvents(force: Bool = false) async -> [SkillEvent] {
         if !force, let skillEvents { return skillEvents }
-        // Coalescencia: quem chega durante uma carga espera a mesma Task. Sem
-        // isto, abrir tres paineis de skill disparava tres leituras completas dos
-        // bancos (com copia de snapshot) e tres gravacoes concorrentes do cache.
         if let emAndamento = skillLoadTask {
+            let forced = skillLoadForced
+            let generation = skillLoadGeneration
             let atual = await emAndamento.value
-            // Nao-forcado: a carga em voo serve. Forcado (fim de recarga): espera
-            // ela terminar e refaz, senao a recarga mostraria o estado anterior.
-            if !force { return atual }
+            if !force || forced { return atual ?? skillEvents ?? [] }
+            if skillLoadGeneration != generation, let following = skillLoadTask {
+                return await following.value ?? skillEvents ?? []
+            }
         }
+        guard !Task.isCancelled else { return skillEvents ?? [] }
         let loader = skillEventsLoader
-        let task = Task { () -> [SkillEvent] in
-            if let loader { return await loader() }
-            return await Task.detached(priority: .utility) {
-                (try? SkillUsageLoader.load()) ?? []
-            }.value
+        let task = Task { () -> [SkillEvent]? in
+            do {
+                let loaded: [SkillEvent]
+                if let loader { loaded = try await loader() }
+                else {
+                    let worker = Task.detached(priority: .utility) { try SkillUsageLoader.load() }
+                    loaded = try await withTaskCancellationHandler {
+                        try await worker.value
+                    } onCancel: {
+                        worker.cancel()
+                    }
+                }
+                return Task.isCancelled ? nil : loaded
+            } catch is CancellationError {
+                return nil
+            } catch {
+                let message = "Falha ao ler skills: \(error.localizedDescription)"
+                lastError = [lastError, message].compactMap { $0 }.joined(separator: "\n")
+                AppLog.refresh.error("\(message, privacy: .public)")
+                return nil
+            }
         }
-        // Geracao: uma carga forcada que chegou depois NAO pode ser apagada pela
-        // que terminou antes (a segunda instalava a propria Task e a primeira
-        // zerava o registro, deixando duas leituras concorrentes do mesmo banco).
         let geracao = skillLoadGeneration + 1
         skillLoadGeneration = geracao
         skillLoadTask = task
-        let loaded = await task.value
+        skillLoadForced = force
+        let loaded = await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
         if skillLoadGeneration == geracao {
             skillLoadTask = nil
-            skillEvents = loaded
-            skillStatsCache.removeAll()
+            if !Task.isCancelled, let loaded {
+                skillEvents = loaded
+                skillStatsCache.removeAll()
+            }
         }
-        return loaded
+        return loaded ?? skillEvents ?? []
     }
 
     /// Migracao unica da 0.78: nenhuma colecao salva mantem rosa/magenta. O
@@ -403,7 +437,7 @@ extension UsageStore {
                     format: "%06X", Palette.dePinked(value))
             }
         }
-        if persistSettings { try? SettingsStore.save(self.settings) }
+        if persistSettings { saveSettings() }
     }
 
     /// Normaliza os titulos de uma lista de paineis: migracao de titulos

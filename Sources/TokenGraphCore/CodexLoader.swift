@@ -66,7 +66,7 @@ enum CodexLoader {
                     events.append(event)
                     continue
                 }
-                modernFiles.insert(file.path)
+                if id.hasPrefix("codex-response:") { modernFiles.insert(file.path) }
                 let usage = CodexUsage(event: event)
                 if let existing = responses[id] {
                     guard existing == usage else {
@@ -83,12 +83,16 @@ enum CodexLoader {
     }
 
     static func events(in file: URL) throws -> [TokenEvent] {
-        var session = CodexSession()
+        var session = CodexSession(sourcePath: file.path)
         try FileWalker.forEachJSONL(in: file, skipping: isNonUsageRecord) { line in
             guard let object = JSONValue.object(try JSONSerialization.jsonObject(with: Data(line.utf8))) else { return }
             try session.append(object)
         }
-        return session.finish()
+        return session.finish().map { event in
+            var event = event
+            event.metadata?.sourcePath = file.path
+            return event
+        }
     }
 
     static func isNonUsageRecord(_ prefix: Data) -> Bool {
@@ -139,18 +143,34 @@ private struct CodexSession {
     var previous: CodexUsage?
     var currentModel = ""
     var responses: [String: CodexUsage] = [:]
-    var pending: [(usage: CodexUsage, cumulative: CodexUsage?)] = []
+    var pending: [(id: String, usage: CodexUsage, cumulative: CodexUsage?)] = []
     var lastLegacy: (index: Int, cumulative: CodexUsage)?
     var observedCumulative: CodexUsage?
+    var sessionID: String?
+    var selectedModel: String?
+    let sourcePath: String
+    var legacyOccurrences: [Double: Int] = [:]
 
     mutating func append(_ object: [String: Any]) throws {
         let type = JSONValue.string(object["type"])
         let payload = JSONValue.object(object["payload"]) ?? [:]
-        if let model = CodexLoader.extractModel(from: payload) { currentModel = model }
+        if type == "session_meta" { sessionID = JSONValue.string(payload["id"]) }
+        if let model = CodexLoader.extractModel(from: payload) {
+            currentModel = model
+            if type == "turn_context" { selectedModel = model }
+        }
         if type == "token_usage_record" {
             try appendResponse(payload, date: JSONValue.date(object["timestamp"]))
-        } else if type == "event_msg", JSONValue.string(payload["type"]) == "token_count",
-                  let date = JSONValue.date(object["timestamp"]) {
+        } else if type == "event_msg", JSONValue.string(payload["type"]) == "token_count" {
+            guard let date = JSONValue.date(object["timestamp"]) else {
+                let info = JSONValue.object(payload["info"]) ?? [:]
+                let last = try CodexUsage.parse(JSONValue.object(info["last_token_usage"]))
+                let cumulative = try CodexUsage.parse(JSONValue.object(info["total_token_usage"]))
+                if (last?.total ?? 0) > 0 || (cumulative?.total ?? 0) > 0 {
+                    throw LoaderError.message("Codex: consumo legado sem data valida.")
+                }
+                return
+            }
             try appendLegacy(payload, date: date)
         }
     }
@@ -183,22 +203,32 @@ private struct CodexSession {
         if let cumulative {
             observe(cumulative)
         }
+        var responseMetadata = try metadata(rawUsage, payload: payload, reported: CodexLoader.extractModel(from: payload))
         if let cumulative, let legacy = lastLegacy, legacy.cumulative == cumulative,
            CodexUsage(event: events[legacy.index]).contains(usage) {
+            responseMetadata.supersededLegacyFingerprints = [try UsageIdentity.fingerprint(events[legacy.index])]
             let remaining = CodexUsage(event: events[legacy.index]).subtracting(usage)
             events[legacy.index].input = remaining.input
             events[legacy.index].output = remaining.output
             events[legacy.index].cache = remaining.cached
             events[legacy.index].total = remaining.total
+            if remaining.total == 0, let legacyID = events[legacy.index].sourceEventID {
+                responseMetadata.supersededSourceEventIDs = [legacyID]
+            }
         } else {
-            pending.append((usage, cumulative))
+            pending.append((id, usage, cumulative))
         }
         events.append(TokenEvent(date: date, tool: .codex, model: currentModel,
                          input: usage.input, output: usage.output,
-                         cache: usage.cached, total: usage.total, sourceEventID: "codex-response:\(id)"))
+                         cache: usage.cached, total: usage.total, sourceEventID: "codex-response:\(id)",
+                         metadata: responseMetadata))
     }
 
     mutating func appendLegacy(_ payload: [String: Any], date: Date) throws {
+        let stamp = date.timeIntervalSince1970
+        let occurrence = legacyOccurrences[stamp, default: 0]
+        legacyOccurrences[stamp] = occurrence + 1
+        let identity = "codex-legacy:\(sessionID ?? sourcePath):\(stamp):\(occurrence)"
         let info = JSONValue.object(payload["info"]) ?? [:]
         let last = try CodexUsage.parse(JSONValue.object(info["last_token_usage"]), preserveZero: true)
         let totalUsage = try CodexUsage.parse(JSONValue.object(info["total_token_usage"]))
@@ -220,21 +250,35 @@ private struct CodexSession {
             }
         }
         guard var delta, delta.total > 0 else { return }
+        let originalFingerprint = try UsageIdentity.fingerprint(TokenEvent(date: date, tool: .codex, model: currentModel,
+            input: delta.input, output: delta.output, cache: delta.cached, total: delta.total))
         let baseline = totalUsage?.subtracting(delta)
-        pending.removeAll { response in
+        var unaccounted: [(id: String, usage: CodexUsage, cumulative: CodexUsage?)] = []
+        var coveredResponses = Set<String>()
+        for response in pending {
             let covered: Bool
             if let cumulative = response.cumulative, let totalUsage, let baseline {
                 covered = totalUsage.contains(cumulative)
-                && cumulative.contains(response.usage)
-                && cumulative.subtracting(response.usage).contains(baseline)
-            } else {
-                covered = response.usage == last
-            }
-            guard covered, delta.contains(response.usage) else { return false }
-            delta = delta.subtracting(response.usage)
-            return true
+                    && cumulative.contains(response.usage)
+                    && cumulative.subtracting(response.usage).contains(baseline)
+            } else { covered = response.usage == last }
+            if covered, delta.contains(response.usage) {
+                delta = delta.subtracting(response.usage)
+                coveredResponses.insert("codex-response:\(response.id)")
+            } else { unaccounted.append(response) }
         }
-        guard delta.total > 0 else { return }
+        pending = unaccounted
+        if let index = events.firstIndex(where: { $0.sourceEventID.map(coveredResponses.contains) == true }) {
+            let fingerprints = events[index].metadata?.supersededLegacyFingerprints ?? []
+            events[index].metadata?.supersededLegacyFingerprints = fingerprints + [originalFingerprint]
+        }
+        guard delta.total > 0 else {
+            if let index = events.firstIndex(where: { $0.sourceEventID.map(coveredResponses.contains) == true }) {
+                let earlier = events[index].metadata?.supersededSourceEventIDs ?? []
+                events[index].metadata?.supersededSourceEventIDs = earlier + [identity]
+            }
+            return
+        }
         if let totalUsage { lastLegacy = (events.count, totalUsage) }
         events.append(
             TokenEvent(
@@ -244,9 +288,18 @@ private struct CodexSession {
                 input: delta.input,
                 output: delta.output,
                 cache: delta.cached,
-                total: delta.total
+                total: delta.total, sourceEventID: identity,
+                metadata: try metadata(JSONValue.object(info["last_token_usage"]) ?? JSONValue.object(info["total_token_usage"]) ?? [:], payload: payload, reported: CodexLoader.extractModel(from: payload))
             )
         )
+    }
+
+    private func metadata(_ usage: [String: Any], payload: [String: Any], reported: String?) throws -> UsageMetadata {
+        var metadata = try UsageMetadataCapture.capture(usage: usage, record: payload,
+            model: reported ?? selectedModel ?? currentModel, origin: reported == nil ? "selected" : "reported")
+        metadata.sessionID = metadata.sessionID ?? sessionID
+        metadata.requestedModel = metadata.requestedModel ?? selectedModel
+        return metadata
     }
 
     mutating func finish() -> [TokenEvent] {

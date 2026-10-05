@@ -56,7 +56,7 @@ struct SkillsCodexTests {
             INSERT INTO threads (id, model) VALUES ('t1','gpt-5.6-sol'), ('t2',''), ('t3',NULL);
             """
         #expect(sqlite3_exec(conexao, setup, nil, nil, nil) == SQLITE_OK)
-        let modelos = SkillUsageLoader.threadModels(in: banco)
+        let modelos = try SkillUsageLoader.threadModels(in: banco)
         #expect(modelos["t1"] == "gpt-5.6-sol")
         #expect(modelos["t2"] == nil)
         #expect(modelos["t3"] == nil)
@@ -72,14 +72,14 @@ struct SkillsCodexTests {
         defer { try? FileManager.default.removeItem(at: pasta) }
         let banco = pasta.appendingPathComponent("db.sqlite")
         try Data("banco".utf8).write(to: banco)
-        let semWal = SkillUsageLoader.stamp(for: [banco])
+        let semWal = try SkillUsageLoader.stamp(for: [banco])
         let wal = pasta.appendingPathComponent("db.sqlite-wal")
         try Data("wal-1".utf8).write(to: wal)
-        let comWal = SkillUsageLoader.stamp(for: [banco])
+        let comWal = try SkillUsageLoader.stamp(for: [banco])
         #expect(semWal != comWal)
         // Outra gravacao no wal (tamanho diferente) tambem invalida.
         try Data("wal-maior-2".utf8).write(to: wal)
-        #expect(SkillUsageLoader.stamp(for: [banco]) != comWal)
+        #expect(try SkillUsageLoader.stamp(for: [banco]) != comWal)
     }
 
     /// O caminho citado DENTRO do conteudo lido (ou do proprio comando) nao e

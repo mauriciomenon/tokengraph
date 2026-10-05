@@ -140,10 +140,11 @@ struct SurfaceLoaderTests {
                 } else { try write(objects, to: file) }
                 var events: [TokenEvent] = []
                 var undated = 0
-                try ExtraJSONLLoader.collect(file: file, tool: .omp, into: &events, onUndated: { undated += 1 })
-                #expect(events.map(\.total) == [11])
-                #expect(events.first?.date == JSONValue.date(stamp))
-                #expect(undated == 2)
+                #expect(throws: (any Error).self) {
+                    try ExtraJSONLLoader.collect(file: file, tool: .omp, into: &events, onUndated: { undated += 1 })
+                }
+                #expect(events.isEmpty)
+                #expect(undated == 1)
             }
         }
     }

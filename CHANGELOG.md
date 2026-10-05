@@ -3,6 +3,21 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.160.0] - 2026-10-05
+
+### Adicionado
+
+- Historico SQLite transacional com migracao do cache existente, retencao de fontes removidas e backup portatil. O indice de importacao permanece separado do historico.
+- Metadados de uso preservam raciocinio, cache lido/criado, modelos solicitado e reportado, identidade, origem, duracao, custo e campos futuros quando informados pela fonte.
+
+### Corrigido
+
+- Preferencias ilegiveis ou invalidas nao sao substituidas por defaults. Gravacao imediata, copia anterior e controle de conflito entre instancias protegem as alteracoes.
+- Pedidos durante a abertura sao drenados; atualizar Cursor remoto conserva o cache das outras ferramentas. Cancelamento interrompe consultas e importacao sem aplicar lote incompleto.
+- Fontes SQLite usam uma conexao de leitura consistente, com prazo e cancelamento. Erros de schema nao repetem o callback nem provocam copia desnecessaria.
+- Contadores invalidos geram erros explicitos. OpenCodex preserva IN e OUT inclusivos, sem adicionar cache ou raciocinio novamente.
+- Reconciliacao entre agregados, detalhes e espelhos conserva o historico sem duplicar registros comprovadamente equivalentes.
+
 ## [0.159.0] - 2026-10-05
 
 ### Corrigido

@@ -1,123 +1,215 @@
 import Foundation
 import SQLite3
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#endif
 
 enum SQLite {
-    static func forEachRow(_ path: URL, sql: String, bind: [String] = [], _ body: ([String: String]) throws -> Void)
-        throws {
-        try withDatabase(path) { database in
-            var statement: OpaquePointer?
-            guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK, let statement else {
-                throw SQLiteError.prepare(String(cString: sqlite3_errmsg(database)))
-            }
-            defer { sqlite3_finalize(statement) }
+    private static let temporaryCleanup: Void = cleanupTemporaryBackups()
 
-            for (index, value) in bind.enumerated() {
-                sqlite3_bind_text(
-                    statement, Int32(index + 1), value, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+    static func cleanupTemporaryBackups(in root: URL = FileManager.default.temporaryDirectory) {
+        do {
+            let folders = try FileManager.default.contentsOfDirectory(at: root,
+                includingPropertiesForKeys: [.isDirectoryKey])
+            for folder in folders where folder.lastPathComponent.hasPrefix("tokengraph-sqlite-") {
+                let suffix = folder.lastPathComponent.dropFirst("tokengraph-sqlite-".count)
+                guard let separator = suffix.firstIndex(of: "-"),
+                      let pid = Int32(suffix[..<separator]), pid > 0,
+                      UUID(uuidString: String(suffix[suffix.index(after: separator)...])) != nil,
+                      try folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else { continue }
+                // EPERM significa processo existente; apenas ESRCH autoriza limpeza.
+                guard kill(pid, 0) == -1, errno == ESRCH else { continue }
+                do { try FileManager.default.removeItem(at: folder) } catch {
+                    AppLog.loader.error("falha ao remover backup abandonado: \(error.localizedDescription, privacy: .public)")
+                }
             }
-
-            while true {
-                let step = sqlite3_step(statement)
-                if step == SQLITE_ROW {
-                    var row: [String: String] = [:]
-                    let columns = sqlite3_column_count(statement)
-                    for column in 0..<columns {
-                        let name = String(cString: sqlite3_column_name(statement, column))
-                        if let pointer = sqlite3_column_text(statement, column) {
-                            row[name] = String(cString: pointer)
-                        }
-                    }
-                    try body(row)
-                    continue
-                }
-                if step == SQLITE_DONE {
-                    break
-                }
-                if step == SQLITE_BUSY || step == SQLITE_LOCKED {
-                    throw SQLiteError.busy(path.lastPathComponent)
-                }
-                throw SQLiteError.prepare(String(cString: sqlite3_errmsg(database)))
-            }
+        } catch {
+            AppLog.loader.error("falha ao localizar backups temporarios: \(error.localizedDescription, privacy: .public)")
         }
     }
 
-    static func query(_ path: URL, sql: String, bind: [String] = []) throws -> [[String: String]] {
+    final class ReadSession {
+        fileprivate var database: OpaquePointer?
+        fileprivate let deadline: ContinuousClock.Instant
+        fileprivate let name: String
+        fileprivate(set) var sourceURL: URL
+
+        fileprivate init(database: OpaquePointer, deadline: ContinuousClock.Instant, path: URL) {
+            self.database = database
+            self.deadline = deadline
+            self.name = path.lastPathComponent
+            self.sourceURL = path
+        }
+
+        fileprivate func check() throws {
+            try Task.checkCancellation()
+            guard ContinuousClock.now < deadline else { throw SQLiteError.timeout(name) }
+        }
+
+        fileprivate func close() {
+            guard let database else { return }
+            sqlite3_progress_handler(database, 0, nil, nil)
+            sqlite3_busy_handler(database, nil, nil)
+            if sqlite3_get_autocommit(database) == 0,
+               sqlite3_exec(database, "ROLLBACK", nil, nil, nil) != SQLITE_OK {
+                AppLog.loader.error("Falha ao encerrar snapshot: \(String(cString: sqlite3_errmsg(database)), privacy: .public)")
+            }
+            if sqlite3_close(database) != SQLITE_OK {
+                AppLog.loader.error("Falha ao fechar conexao SQLite: \(self.name, privacy: .public)")
+            }
+            self.database = nil
+        }
+    }
+
+    static func forEachRow(_ path: URL, sql: String, bind: [String] = [], timeout: Duration = .seconds(5),
+                           _ body: ([String: String]) throws -> Void) throws {
+        let session = try openSession(path, deadline: .now.advanced(by: timeout))
+        defer { session.close() }
+        try forEachRow(session, sql: sql, bind: bind, body)
+    }
+
+    static func forEachRow(_ session: ReadSession, sql: String, bind: [String] = [],
+                           _ body: ([String: String]) throws -> Void) throws {
+        try session.check()
+        guard let database = session.database else { throw SQLiteError.open(session.name) }
+        var statement: OpaquePointer?
+        let prepared = sqlite3_prepare_v2(database, sql, -1, &statement, nil)
+        guard prepared == SQLITE_OK, let statement else {
+            throw try queryError(prepared, database: database, session: session)
+        }
+        defer { sqlite3_finalize(statement) }
+        for (index, value) in bind.enumerated() {
+            let bound = sqlite3_bind_text(statement, Int32(index + 1), value, -1,
+                                         unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+            guard bound == SQLITE_OK else {
+                throw try queryError(bound, database: database, session: session)
+            }
+        }
+        while true {
+            try session.check()
+            let step = sqlite3_step(statement)
+            if step == SQLITE_DONE { return }
+            guard step == SQLITE_ROW else {
+                throw try queryError(step, database: database, session: session)
+            }
+            var row: [String: String] = [:]
+            for column in 0..<sqlite3_column_count(statement) {
+                let name = String(cString: sqlite3_column_name(statement, column))
+                if let pointer = sqlite3_column_text(statement, column) {
+                    row[name] = String(cString: pointer)
+                }
+            }
+            try body(row)
+        }
+    }
+
+    static func query(_ path: URL, sql: String, bind: [String] = [], timeout: Duration = .seconds(5))
+        throws -> [[String: String]] {
         var rows: [[String: String]] = []
-        try forEachRow(path, sql: sql, bind: bind) { rows.append($0) }
+        try forEachRow(path, sql: sql, bind: bind, timeout: timeout) { rows.append($0) }
         return rows
     }
 
-    static func withSnapshot<T>(of path: URL, timeout: Duration = .seconds(5), _ body: (URL) throws -> T) throws -> T {
+    static func query(_ session: ReadSession, sql: String, bind: [String] = []) throws -> [[String: String]] {
+        var rows: [[String: String]] = []
+        try forEachRow(session, sql: sql, bind: bind) { rows.append($0) }
+        return rows
+    }
+
+    static func withSnapshot<T>(of path: URL, timeout: Duration = .seconds(5),
+                                _ body: (ReadSession) throws -> T) throws -> T {
+        let deadline = ContinuousClock.now.advanced(by: timeout)
+        let session: ReadSession
+        var snapshot: URL?
         do {
-            return try body(path)
+            session = try openSession(path, deadline: deadline)
         } catch {
             let first = error
-            // Erro de SQL (tabela ausente depois de uma mudanca de esquema)
-            // falha identico na copia: copiar centenas de MB para isso repetia a
-            // copia a cada recarga.
-            if case SQLiteError.prepare = first { throw first }
+            guard let accessError = first as? SQLiteError else { throw first }
+            switch accessError {
+            case .open, .busy: break
+            case .prepare, .timeout: throw first
+            }
             do {
-                let snapshot = try onlineBackup(of: path, timeout: timeout)
-                defer { try? FileManager.default.removeItem(at: snapshot.deletingLastPathComponent()) }
-                return try body(snapshot)
+                let copy = try onlineBackup(of: path, timeout: ContinuousClock.now.duration(to: deadline))
+                snapshot = copy
+                session = try openSession(copy, deadline: deadline)
+                session.sourceURL = path
             } catch {
-                // Falha identica nas duas passadas: erro original preserva o
-                // tipo para quem padroniza; diferente, diagnostico combinado.
-                if error.localizedDescription == first.localizedDescription {
-                    throw first
-                }
+                if let snapshot { removeSnapshot(snapshot) }
                 throw SnapshotFallbackError(primary: first, fallback: error)
             }
         }
+        defer {
+            session.close()
+            if let snapshot { removeSnapshot(snapshot) }
+        }
+        // O callback roda uma vez: validacao ou resultado parcial nao e repetido.
+        let result = try body(session)
+        try session.check()
+        return result
     }
 
-    private static func withDatabase(_ path: URL, _ body: (OpaquePointer) throws -> Void) throws {
-        // Somente-leitura primeiro: abrir um banco de OUTRA ferramenta em
-        // leitura-escrita faz o SQLite recuperar o WAL na abertura e, ao fechar a
-        // ultima conexao, checkpointar o `-wal` dentro do banco e apagar os
-        // auxiliares — ou seja, a leitura alteraria o arquivo do usuario e ainda
-        // invalidaria o proprio carimbo. Leitura-escrita com `PRAGMA query_only`
-        // fica como reserva para o caso que motivou a escada: banco em WAL sem o
-        // `-shm` (banco parado), em pasta onde o arquivo compartilhado nao pode
-        // ser criado pelo open somente-leitura.
-        var ultimoErro: Int32 = SQLITE_ERROR
-        for flags in [
-            SQLITE_OPEN_READONLY | SQLITE_OPEN_FULLMUTEX,
-            SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX,
-        ] {
-            var database: OpaquePointer?
-            let open = sqlite3_open_v2(path.path, &database, flags, nil)
-            guard open == SQLITE_OK, let database else {
-                sqlite3_close(database)
-                ultimoErro = open
-                continue
+    private static func openSession(_ path: URL, deadline: ContinuousClock.Instant) throws -> ReadSession {
+        try Task.checkCancellation()
+        guard ContinuousClock.now < deadline else { throw SQLiteError.timeout(path.lastPathComponent) }
+        var database: OpaquePointer?
+        let result = sqlite3_open_v2(path.path, &database, SQLITE_OPEN_READONLY | SQLITE_OPEN_FULLMUTEX, nil)
+        guard result == SQLITE_OK, let database else {
+            sqlite3_close(database)
+            throw SQLiteError.open(path.lastPathComponent)
+        }
+        let session = ReadSession(database: database, deadline: deadline, path: path)
+        let context = Unmanaged.passUnretained(session).toOpaque()
+        sqlite3_progress_handler(database, 1_000, { pointer in
+            guard let pointer else { return 1 }
+            let session = Unmanaged<ReadSession>.fromOpaque(pointer).takeUnretainedValue()
+            return Task.isCancelled || ContinuousClock.now >= session.deadline ? 1 : 0
+        }, context)
+        sqlite3_busy_handler(database, { pointer, _ in
+            guard let pointer else { return 0 }
+            let session = Unmanaged<ReadSession>.fromOpaque(pointer).takeUnretainedValue()
+            if Task.isCancelled || ContinuousClock.now >= session.deadline { return 0 }
+            Thread.sleep(forTimeInterval: 0.005)
+            return 1
+        }, context)
+        do {
+            for sql in ["PRAGMA query_only=ON", "BEGIN", "SELECT count(*) FROM sqlite_schema"] {
+                let executed = sqlite3_exec(database, sql, nil, nil, nil)
+                guard executed == SQLITE_OK else {
+                    throw try queryError(executed, database: database, session: session)
+                }
             }
-            defer { sqlite3_close(database) }
-            sqlite3_busy_timeout(database, 5_000)
-            if flags & SQLITE_OPEN_READWRITE != 0, !applyQueryOnly(database) {
-                AppLog.loader.error("PRAGMA query_only falhou em \(path.lastPathComponent, privacy: .public)")
-            }
-            try body(database)
-            return
-        }
-        if ultimoErro == SQLITE_BUSY || ultimoErro == SQLITE_LOCKED {
-            throw SQLiteError.busy(path.lastPathComponent)
-        }
-        throw SQLiteError.open(path.lastPathComponent)
-    }
-
-    @discardableResult
-    private static func applyQueryOnly(_ database: OpaquePointer) -> Bool {
-        let pragma = "PRAGMA query_only=ON;"
-        return pragma.withCString { pointer in
-            sqlite3_exec(database, pointer, nil, nil, nil) == SQLITE_OK
+            return session
+        } catch {
+            session.close()
+            throw error
         }
     }
 
-    /// Cópia consistente via API de backup do SQLite (não copia WAL/SHM soltos).
+    private static func queryError(_ code: Int32, database: OpaquePointer,
+                                   session: ReadSession) throws -> SQLiteError {
+        try session.check()
+        if code == SQLITE_BUSY || code == SQLITE_LOCKED { return .busy(session.name) }
+        return .prepare(String(cString: sqlite3_errmsg(database)))
+    }
+
+    private static func removeSnapshot(_ snapshot: URL) {
+        do { try FileManager.default.removeItem(at: snapshot.deletingLastPathComponent()) } catch {
+            AppLog.loader.error("falha ao remover snapshot temporario: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Copia consistente via API de backup do SQLite, sem copiar WAL/SHM soltos.
     static func onlineBackup(of path: URL, timeout: Duration = .seconds(5)) throws -> URL {
+        try Task.checkCancellation()
         let deadline = ContinuousClock.now.advanced(by: timeout)
-        let temp = FileManager.default.temporaryDirectory.appendingPathComponent("tokengraph-\(UUID().uuidString)")
+        guard ContinuousClock.now < deadline else { throw SQLiteError.timeout(path.lastPathComponent) }
+        _ = temporaryCleanup
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "tokengraph-sqlite-\(ProcessInfo.processInfo.processIdentifier)-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
         let copy = temp.appendingPathComponent(path.lastPathComponent)
         var completed = false
@@ -165,7 +257,8 @@ enum SQLite {
         defer { if !backupFinished { sqlite3_backup_finish(backup) } }
 
         while true {
-            guard ContinuousClock.now < deadline else { throw SQLiteError.busy(name) }
+            try Task.checkCancellation()
+            guard ContinuousClock.now < deadline else { throw SQLiteError.timeout(name) }
             let step = sqlite3_backup_step(backup, 256)
             if step == SQLITE_DONE {
                 break
@@ -191,15 +284,18 @@ enum SQLiteError: LocalizedError {
     case open(String)
     case prepare(String)
     case busy(String)
+    case timeout(String)
 
     var errorDescription: String? {
         switch self {
         case .open(let name):
-            return "Não foi possível abrir \(name)"
+            return "Nao foi possivel abrir \(name)"
         case .prepare(let message):
             return message.isEmpty ? "Consulta SQLite falhou" : "Consulta SQLite falhou: \(message)"
         case .busy(let name):
-            return "\(name) está em uso por outro processo; tente atualizar de novo"
+            return "\(name) esta em uso por outro processo; tente atualizar de novo"
+        case .timeout(let name):
+            return "Tempo limite excedido ao ler \(name)"
         }
     }
 }
@@ -213,8 +309,6 @@ struct SnapshotFallbackError: LocalizedError {
     var errorDescription: String? {
         let primaryText = primary.localizedDescription
         let fallbackText = fallback.localizedDescription
-        return primaryText == fallbackText
-            ? primaryText
-            : "\(primaryText); falha tambem no snapshot: \(fallbackText)"
+        return "\(primaryText); falha tambem no snapshot: \(fallbackText)"
     }
 }

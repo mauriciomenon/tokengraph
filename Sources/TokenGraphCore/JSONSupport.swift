@@ -6,18 +6,18 @@ enum JSONValue {
     }
 
     static func int(_ value: Any?) -> Int? {
-        switch value {
-        case let number as Int:
-            return number
-        case let number as Double:
-            return Int(exactly: number.rounded(.towardZero))
-        case let number as NSNumber:
-            return Int(exactly: number.doubleValue.rounded(.towardZero))
-        case let text as String:
-            return Int(text.replacingOccurrences(of: ",", with: ""))
-        default:
-            return nil
+        if let number = value as? NSNumber {
+            guard CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
+            return Int(number.stringValue) ?? Int(exactly: number.doubleValue)
         }
+        guard let text = value as? String else { return nil }
+        let groups = text.split(separator: ",", omittingEmptySubsequences: false)
+        if groups.count > 1 {
+            let first = groups[0].hasPrefix("-") ? groups[0].dropFirst() : groups[0][...]
+            guard (1...3).contains(first.count), first.allSatisfy(\.isNumber),
+                  groups.dropFirst().allSatisfy({ $0.count == 3 && $0.allSatisfy(\.isNumber) }) else { return nil }
+        }
+        return Int(text.replacingOccurrences(of: ",", with: ""))
     }
 
     static func string(_ value: Any?) -> String? {
@@ -155,6 +155,7 @@ enum FileWalker {
         }
         var result: [URL] = []
         while let url = enumerator.nextObject() as? URL {
+            try Task.checkCancellation()
             do {
                 if excludingDirectories.contains(url.lastPathComponent),
                    try readResources(url, [.isDirectoryKey]).isDirectory == true {
@@ -195,6 +196,7 @@ enum FileWalker {
         in file: URL, maxBytes: Int = 16 * 1024 * 1024,
         skipping skipRecord: ((Data) -> Bool)? = nil, _ body: (String) throws -> Void
     ) throws {
+        try Task.checkCancellation()
         guard maxBytes > 0 else { throw JSONLError.invalidLimit }
         let handle = try FileHandle(forReadingFrom: file)
         defer {
@@ -202,6 +204,7 @@ enum FileWalker {
         }
         var reader = JSONLReader(file: file, maxBytes: maxBytes)
         while try autoreleasepool(invoking: {
+            try Task.checkCancellation()
             guard let chunk = try handle.read(upToCount: 256 * 1024), !chunk.isEmpty else {
                 return false
             }
@@ -246,6 +249,7 @@ enum FileWalker {
             leftover.append(contentsOf: bytes[start..<end])
         }
         mutating func emitLine(_ body: (String) throws -> Void) throws {
+            try Task.checkCancellation()
             if !skipping {
                 guard let line = String(data: leftover, encoding: .utf8) else {
                     throw JSONLError.invalidUTF8(file, lineNumber)

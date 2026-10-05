@@ -254,6 +254,48 @@ extension RefreshTests {
         #expect(store.events.filter { $0.tool == .codex }.count == 1)
     }
 
+    @Test @MainActor func falhaDeGravacaoRetentaCacheSemRelerFontesEAtualizaHistorico() async {
+        enum Failure: Error { case save }
+        let old = snapshot()
+        let fresh = [event(.codex)]
+        let saves = OSAllocatedUnfairLock(initialState: 0)
+        let loads = OSAllocatedUnfairLock(initialState: 0)
+        let persistedEvents = OSAllocatedUnfairLock(initialState: old.events)
+        var injected = refreshIO()
+        injected.loadCache = { old }
+        injected.history = { _ in persistedEvents.withLock { $0 } }
+        injected.save = { snapshot in
+            let attempt = saves.withLock { $0 += 1; return $0 }
+            if attempt == 1 { throw Failure.save }
+            persistedEvents.withLock { $0 = snapshot.events }
+        }
+        injected.load = { tool, _, _, _, _ in
+            loads.withLock { $0 += 1 }
+            return UsageLoadResult(
+                events: tool == .codex ? fresh : [],
+                status: ToolStatus(tool: tool, available: true, eventCount: tool == .codex ? 1 : 0),
+                fileRanges: tool == .codex ? ["fresh": 0..<1] : [:]
+            )
+        }
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.refreshIO = injected
+        await store.bootstrap()
+        await store.refreshFromDisk(force: true)
+        #expect(store.lastError != nil)
+        #expect(store.diskSnapshot?.events == old.events)
+        #expect(store.unpersistedSnapshot?.events == fresh)
+        #expect(store.events == old.events)
+        let loadsBeforeRetry = loads.withLock { $0 }
+        await store.refreshFromDisk(force: false)
+        #expect(saves.withLock { $0 } == 2)
+        #expect(loads.withLock { $0 } == loadsBeforeRetry)
+        #expect(store.diskSnapshot?.events == fresh)
+        #expect(store.unpersistedSnapshot == nil)
+        #expect(store.events == fresh)
+        #expect(store.loadedFromCache)
+        #expect(store.lastError == nil)
+    }
+
     @Test func indexValidationRejectsOverlapWrongToolAndMissingCoverage() throws {
         let old = snapshot()
         for ranges in [["a": 1..<3, "b": 2..<3], ["a": 0..<2], ["a": 1..<2], ["a": -1..<1]] {
@@ -413,4 +455,241 @@ extension RefreshTests {
         #expect(attempts.withLock { $0 } == 2)
     }
 
+}
+
+extension RefreshTests {
+    @Test @MainActor func pedidoRemotoDuranteBootstrapRodaSemForcarOutrasFontes() async {
+        let entered = DispatchSemaphore(value: 0)
+        let release = DispatchSemaphore(value: 0)
+        let calls = OSAllocatedUnfairLock(initialState: [(ToolID, Bool)]())
+        let old = snapshot()
+        var io = refreshIO()
+        io.loadCache = {
+            entered.signal()
+            #expect(release.wait(timeout: .now() + 5) == .success)
+            return old
+        }
+        io.load = { tool, _, _, force, _ in
+            calls.withLock { $0.append((tool, force)) }
+            return UsageLoadResult(events: [], status: ToolStatus(tool: tool, available: false, eventCount: 0))
+        }
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.refreshIO = io
+        let opening = Task { await store.bootstrap() }
+        let started = await withCheckedContinuation { continuation in
+            DispatchQueue.global().async {
+                continuation.resume(returning: entered.wait(timeout: .now() + 5) == .success)
+            }
+        }
+        #expect(started)
+        await store.refreshFromDisk(force: false, refreshRemote: true)
+        release.signal()
+        await opening.value
+        #expect(calls.withLock { $0.map(\.0) } == [.cursor])
+        #expect(calls.withLock { $0.allSatisfy { $0.0 == .cursor && $0.1 } })
+        #expect(!store.pendingForcedRefresh && !store.pendingRemoteRefresh)
+    }
+
+    @Test(arguments: [false, true]) @MainActor func cancelarRecargaParaAntesDaProximaFonteEGravacao(explicito: Bool) async {
+        let entered = DispatchSemaphore(value: 0)
+        let release = DispatchSemaphore(value: 0)
+        let calls = OSAllocatedUnfairLock(initialState: 0)
+        let saves = OSAllocatedUnfairLock(initialState: 0)
+        var io = refreshIO()
+        io.save = { _ in saves.withLock { $0 += 1 } }
+        io.load = { tool, _, _, _, _ in
+            calls.withLock { $0 += 1 }
+            entered.signal()
+            #expect(release.wait(timeout: .now() + 5) == .success)
+            return UsageLoadResult(events: [], status: ToolStatus(tool: tool, available: false, eventCount: 0))
+        }
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.events = [event(.claude)]
+        store.refreshIO = io
+        let refresh = Task { await store.refreshFromDisk(force: true) }
+        let started = await withCheckedContinuation { continuation in
+            DispatchQueue.global().async {
+                continuation.resume(returning: entered.wait(timeout: .now() + 5) == .success)
+            }
+        }
+        #expect(started)
+        if explicito { store.cancelRefresh() }
+        else { refresh.cancel() }
+        release.signal()
+        await refresh.value
+        #expect(calls.withLock { $0 } == 1)
+        #expect(saves.withLock { $0 } == 0)
+        #expect(store.events == [event(.claude)])
+        #expect(store.lastError == nil)
+        #expect(!store.isRefreshingDisk)
+    }
+
+    @Test(arguments: [false, true]) @MainActor func taskDaJanelaEControleDeCancelamentoDoStore(cancelar: Bool) async {
+        let entered = DispatchSemaphore(value: 0)
+        let release = DispatchSemaphore(value: 0)
+        let saves = OSAllocatedUnfairLock(initialState: 0)
+        var io = refreshIO()
+        io.loadCache = {
+            entered.signal()
+            #expect(release.wait(timeout: .now() + 5) == .success)
+            return nil
+        }
+        io.save = { _ in saves.withLock { $0 += 1 } }
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.refreshIO = io
+        let window = Task { store.startBackgroundRefresh() }
+        await window.value
+        let started = await withCheckedContinuation { continuation in
+            DispatchQueue.global().async {
+                continuation.resume(returning: entered.wait(timeout: .now() + 5) == .success)
+            }
+        }
+        #expect(started)
+        window.cancel()
+        let importing = store.bootstrapTask
+        #expect(importing != nil)
+        store.startBackgroundRefresh()
+        if cancelar { store.cancelRefresh() }
+        release.signal()
+        await importing?.value
+        #expect(saves.withLock { $0 } == (cancelar ? 0 : 1))
+        #expect(store.bootstrapTask == nil)
+    }
+
+    @Test @MainActor func historicoExibidoNaoAlteraIndiceDasFontesAtuais() async {
+        let old = snapshot()
+        let archived = [event(.agy)] + old.events
+        var io = refreshIO()
+        io.loadCache = { old }
+        io.history = { _ in archived }
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.refreshIO = io
+        await store.bootstrap()
+        #expect(store.events == archived)
+        #expect(store.diskSnapshot?.events == old.events)
+        #expect(store.diskSnapshot?.fileRanges == old.fileRanges)
+    }
+
+    @Test @MainActor func falhaDoHistoricoPreservaEventosERegistraErro() async {
+        enum Failure: Error { case history }
+        var io = refreshIO()
+        io.history = { _ in throw Failure.history }
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.events = [event(.agy)]
+        store.refreshIO = io
+        await store.refreshFromDisk(force: true)
+        #expect(store.events == [event(.agy)])
+        #expect(store.lastError?.contains("historico") == true)
+    }
+
+    @Test func statusComSomaExcessivaNaoEncerraProcesso() {
+        let events = [
+            TokenEvent(date: now, tool: .codex, input: Int.max, output: 0, total: Int.max),
+            event(.codex)
+        ]
+        let status = UsageStore.makeStatuses(from: events).first { $0.tool == .codex }
+        #expect(status?.input == Int.max)
+        #expect(status?.total == Int.max)
+        #expect(status?.warning != nil)
+    }
+}
+
+extension RefreshTests {
+    @Test @MainActor func falhaNasSkillsNaoApagaEventosAnteriores() async {
+        enum Failure: Error { case skills }
+        let old = [SkillEvent(skill: "commit", model: "fixture", date: now, tool: "codex")]
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.skillEventsLoader = { old }
+        #expect(await store.ensureSkillEvents() == old)
+        store.skillEventsLoader = { throw Failure.skills }
+        #expect(await store.ensureSkillEvents(force: true) == old)
+        #expect(store.skillEvents == old)
+        #expect(store.lastError?.contains("skills") == true)
+    }
+
+    @Test @MainActor func cancelamentoNasSkillsNaoApagaEventosAnteriores() async {
+        let old = [SkillEvent(skill: "commit", model: "fixture", date: now, tool: "codex")]
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.skillEventsLoader = { old }
+        _ = await store.ensureSkillEvents()
+        let entered = OSAllocatedUnfairLock(initialState: false)
+        store.skillEventsLoader = {
+            entered.withLock { $0 = true }
+            try await Task.sleep(for: .seconds(60))
+            return []
+        }
+        let refresh = Task { await store.ensureSkillEvents(force: true) }
+        while !entered.withLock({ $0 }) { await Task.yield() }
+        refresh.cancel()
+        #expect(await refresh.value == old)
+        #expect(store.skillEvents == old)
+        #expect(store.lastError == nil)
+    }
+}
+
+extension RefreshTests {
+    @Test func historicoDeReconciliacaoLidoUmaVezEEncaminhadoAosLeitores() {
+        let archived = [event(.dsh)]
+        let reads = OSAllocatedUnfairLock(initialState: 0)
+        let calls = OSAllocatedUnfairLock(initialState: 0)
+        var io = refreshIO()
+        io.reconciliationHistory = { reads.withLock { $0 += 1 }; return archived }
+        io.load = { tool, _, _, _, _ in
+            Issue.record("O passe historico deve usar o leitor de seis argumentos")
+            return UsageLoadResult(events: [], status: ToolStatus(tool: tool, available: false, eventCount: 0))
+        }
+        io.loadHistorical = { tool, _, _, _, _, historical in
+            #expect(historical == archived)
+            calls.withLock { $0 += 1 }
+            return UsageLoadResult(events: [], status: ToolStatus(tool: tool, available: false, eventCount: 0))
+        }
+        _ = UsageRefresh.run(previous: snapshot(), stamps: [:], force: true, refreshRemote: false, now: now, io: io)
+        #expect(reads.withLock { $0 } == 1)
+        #expect(calls.withLock { $0 } == ToolID.allCases.count)
+    }
+
+    @Test @MainActor func falhaDoHistoricoDeReconciliacaoPreservaCacheEPermiteNovaTentativa() async {
+        enum Failure: Error { case history }
+        let saves = OSAllocatedUnfairLock(initialState: 0)
+        let old = snapshot()
+        var io = refreshIO()
+        io.loadCache = { old }
+        io.save = { _ in saves.withLock { $0 += 1 } }
+        io.reconciliationHistory = { throw Failure.history }
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.refreshIO = io
+        await store.bootstrap()
+        await store.refreshFromDisk(force: true)
+        #expect(store.diskSnapshot?.events == old.events)
+        #expect(store.diskSnapshot?.stamps == old.stamps)
+        #expect(store.diskSnapshot?.savedAt == old.savedAt)
+        #expect(store.events == old.events)
+        #expect(saves.withLock { $0 } == 0)
+        #expect(store.lastError?.contains("historico") == true)
+        store.refreshIO.reconciliationHistory = { [] }
+        await store.refreshFromDisk(force: true)
+        #expect(saves.withLock { $0 } == 1)
+        #expect(store.lastError == nil)
+    }
+
+    @Test @MainActor func novoPedidoAposCancelamentoRetomaImportacao() async {
+        let saves = OSAllocatedUnfairLock(initialState: 0)
+        var io = refreshIO()
+        io.save = { _ in saves.withLock { $0 += 1 } }
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.refreshIO = io
+        store.cancelRefresh()
+        await store.refreshFromDisk(force: true)
+        #expect(saves.withLock { $0 } == 1)
+        #expect(!store.refreshCancellationRequested)
+        #expect(!store.isRefreshingDisk)
+    }
+
+    @Test @MainActor func recargaNaoOcultaFalhaDeGravacaoDasPreferencias() async {
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.refreshIO = refreshIO()
+        store.settingsWriteError = "Falha ao gravar preferencias: conflito"
+        await store.refreshFromDisk(force: true)
+        #expect(store.lastError == store.settingsWriteError)
+    }
 }

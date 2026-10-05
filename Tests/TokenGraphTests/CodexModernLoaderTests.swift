@@ -30,6 +30,8 @@ extension CodexLoaderTests {
             #expect(events.first?.cache == 3)
             #expect(events.first?.total == 12)
             #expect(events.first?.model == "modelo-novo")
+            #expect(events.first?.metadata?.cacheWriteTokens == 1)
+            #expect(events.first?.metadata?.reasoningTokens == 1)
         }
     }
 

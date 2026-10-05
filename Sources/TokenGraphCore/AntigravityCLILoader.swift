@@ -20,7 +20,7 @@ enum AntigravityCLILoader {
         let conversas: [String]
         do {
             conversas = try FileManager.default.contentsOfDirectory(atPath: brain.path)
-        } catch {
+        } catch CocoaError.fileReadNoSuchFile {
             return ([], "Pasta de conversas do Antigravity CLI ausente.")
         }
         var events: [TokenEvent] = []
@@ -48,8 +48,13 @@ enum AntigravityCLILoader {
                    let trocado = Self.modeloDaNota(texto) {
                     modelo = trocado
                 }
-                guard let evento = TokenExtractor.event(
+                guard var evento = try TokenExtractor.checkedEvent(
                     tool: .agy, object: objeto, fallbackModel: modelo) else { return }
+                evento.metadata?.requestedModel = modelo.isEmpty ? nil : modelo
+                evento.metadata?.effectiveModel = nil
+                evento.metadata?.modelOrigin = modelo.isEmpty ? nil : "selected"
+                evento.metadata?.sessionID = conversa
+                evento.metadata?.sourcePath = transcript.path
                 events.append(evento)
             }
         }

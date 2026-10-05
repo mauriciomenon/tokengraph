@@ -180,9 +180,11 @@ extension LoaderIntegrityTests {
                 try FileManager.default.setAttributes([.modificationDate: fallback], ofItemAtPath: file.path)
                 var events: [TokenEvent] = []
                 var undated = 0
-                try ExtraJSONLLoader.collect(file: file, tool: .omp, into: &events, onUndated: { undated += 1 })
+                #expect(throws: (any Error).self) {
+                    try ExtraJSONLLoader.collect(file: file, tool: .omp, into: &events, onUndated: { undated += 1 })
+                }
                 #expect(events.isEmpty)
-                #expect(undated == 2)
+                #expect(undated == 1)
             }
         }
     }
@@ -240,8 +242,8 @@ extension LoaderIntegrityTests {
         #expect(JSONValue.int(Int.min) == Int.min)
         #expect(JSONValue.int(NSNumber(value: Int.max)) == Int.max)
         #expect(JSONValue.int(Double(Int.min)) == Int.min)
-        #expect(JSONValue.int(12.9) == 12)
-        #expect(JSONValue.int(-12.9) == -12)
+        #expect(JSONValue.int(12.9) == nil)
+        #expect(JSONValue.int(-12.9) == nil)
         #expect(JSONValue.int("1,234") == 1234)
         #expect(JSONValue.int("9223372036854775808") == nil)
         #expect(JSONValue.int(NSNull()) == nil)

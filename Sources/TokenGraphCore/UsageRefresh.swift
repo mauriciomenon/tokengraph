@@ -11,6 +11,9 @@ struct UsageRefreshIO: Sendable {
     }
     var save: @Sendable (UsageSnapshot) throws -> Void = { try UsageCache.save($0) }
     var size: @Sendable () -> Int64 = { UsageCache.sizeOnDisk() }
+    var history: (@Sendable (UsageSnapshot) throws -> [TokenEvent])?
+    var reconciliationHistory: (@Sendable () throws -> [TokenEvent])?
+    var loadHistorical: (@Sendable (ToolID, UsageSnapshot?, [String: FileStamp], Bool, [URL], [TokenEvent]) -> UsageLoadResult)?
     /// Raizes extras por ferramenta definidas na janela de ferramentas.
     var customRoots: [ToolID: [URL]] = [:]
     var load: @Sendable (ToolID, UsageSnapshot?, [String: FileStamp], Bool, [URL])
@@ -26,12 +29,21 @@ struct RefreshOutcome: Sendable {
     var snapshot: UsageSnapshot
     var fromCache: Bool
     var cacheError: String?
+    var cancelled = false
+    var persisted = true
+    var displayEvents: [TokenEvent]?
+    var displayStatuses: [ToolStatus]?
 }
 
 enum UsageRefresh {
     static func run(previous: UsageSnapshot?, stamps: [String: FileStamp], failedTools: Set<ToolID> = [],
                     force: Bool,
-                    refreshRemote: Bool, now: Date = Date(), io storage: UsageRefreshIO) -> RefreshOutcome {
+                    refreshRemote: Bool, retrySave: Bool = false,
+                    now: Date = Date(), io storage: UsageRefreshIO) -> RefreshOutcome {
+        let cancelled = RefreshOutcome(
+            snapshot: previous ?? UsageSnapshot(savedAt: now, stamps: [:], events: []),
+            fromCache: true, cancelled: true)
+        guard !Task.isCancelled else { return cancelled }
         var cache = previous
         var diagnostics: [String] = []
         if let previous, previous.version != UsageSnapshot.currentVersion {
@@ -50,15 +62,53 @@ enum UsageRefresh {
                cache, stamps: stamps, now: now, requiresFreshCursor: force || refreshRemote) {
             var reused = cache
             if reused.statuses == nil { reused.statuses = UsageStore.makeStatuses(from: reused.events) }
+            if retrySave { return persist(reused, fromCache: true, diagnostics: [], storage: storage) }
             return RefreshOutcome(snapshot: reused, fromCache: true)
+        }
+        let historical: [TokenEvent]
+        do { historical = try storage.reconciliationHistory?() ?? [] }
+        catch is CancellationError { return cancelled }
+        catch {
+            let message = "Falha ao ler historico para reconciliar fontes: \(error.localizedDescription)"
+            AppLog.refresh.error("\(message, privacy: .public)")
+            return RefreshOutcome(snapshot: previous ?? UsageSnapshot(savedAt: now, stamps: [:], events: []),
+                                  fromCache: true, cacheError: message, persisted: false)
         }
         var refresh = RefreshState(
             cache: cache, stamps: stamps, now: now, diagnostics: diagnostics, failedTools: failedTools)
         refresh.events.reserveCapacity(cache?.events.count ?? 0)
         for tool in ToolID.allCases {
-            refresh.load(tool, force: force, refreshRemote: refreshRemote, invalidIndex: invalidIndex, storage: storage)
+            guard !Task.isCancelled else { return cancelled }
+            refresh.load(tool, force: force, refreshRemote: refreshRemote, invalidIndex: invalidIndex, storage: storage, historical: historical)
         }
+        guard !Task.isCancelled else { return cancelled }
         return refresh.finish(storage: storage)
+    }
+
+    fileprivate static func persist(
+        _ snapshot: UsageSnapshot, fromCache: Bool, diagnostics: [String], storage: UsageRefreshIO
+    ) -> RefreshOutcome {
+        guard !Task.isCancelled else {
+            return RefreshOutcome(snapshot: snapshot, fromCache: true, cancelled: true)
+        }
+        var diagnostics = diagnostics
+        var persisted = true
+        do { try storage.save(snapshot) }
+        catch is CancellationError {
+            return RefreshOutcome(snapshot: snapshot, fromCache: true, cancelled: true)
+        } catch let error as UsageCache.BackupFailure {
+            AppLog.cache.error("\(error.localizedDescription, privacy: .public)")
+            diagnostics.append(error.localizedDescription)
+        } catch {
+            persisted = false
+            AppLog.cache.error("falha ao gravar cache: \(error.localizedDescription, privacy: .public)")
+            diagnostics.append("Falha ao gravar cache: \(error.localizedDescription)")
+        }
+        return RefreshOutcome(
+            snapshot: snapshot, fromCache: fromCache,
+            cacheError: diagnostics.isEmpty ? nil : diagnostics.joined(separator: "\n"),
+            persisted: persisted
+        )
     }
 }
 private struct RefreshState {
@@ -108,7 +158,7 @@ private struct RefreshState {
     }
 
     mutating func load(
-        _ tool: ToolID, force: Bool, refreshRemote: Bool, invalidIndex: Bool, storage: UsageRefreshIO
+        _ tool: ToolID, force: Bool, refreshRemote: Bool, invalidIndex: Bool, storage: UsageRefreshIO, historical: [TokenEvent]
     ) {
         let oldStatus = oldStatuses.first { $0.tool == tool }
         // Cursor na recarga de fundo: o cache da ferramenta vence em 300 s e o
@@ -143,7 +193,13 @@ private struct RefreshState {
                 tool, snapshot: $0, stamps: stamps, now: now, customRoots: storage.customRoots[tool] ?? []
             )
         } == true && oldStatus != nil
-        let loaded = reuse ? nil : storage.load(tool, cache, stamps, toolForce, storage.customRoots[tool] ?? [])
+        let loaded: UsageLoadResult?
+        if reuse { loaded = nil }
+        else if let loader = storage.loadHistorical {
+            loaded = loader(tool, cache, stamps, toolForce, storage.customRoots[tool] ?? [], historical)
+        } else {
+            loaded = storage.load(tool, cache, stamps, toolForce, storage.customRoots[tool] ?? [])
+        }
         guard var status = loaded?.status ?? oldStatus else { return }
         let preserve = reuse || status.warning != nil
         let offset = events.count
@@ -216,11 +272,6 @@ private struct RefreshState {
             snapshot.fileRanges = nil
             diagnostics.append("Indice produzido pelo carregador invalido; reutilizacao por arquivo desativada.")
         }
-        do { try storage.save(snapshot) } catch {
-            AppLog.cache.error("falha ao gravar cache: \(error.localizedDescription, privacy: .public)")
-            diagnostics.append("Falha ao gravar cache: \(error.localizedDescription)")
-        }
-        return RefreshOutcome(snapshot: snapshot, fromCache: false,
-                              cacheError: diagnostics.isEmpty ? nil : diagnostics.joined(separator: "\n"))
+        return UsageRefresh.persist(snapshot, fromCache: false, diagnostics: diagnostics, storage: storage)
     }
 }

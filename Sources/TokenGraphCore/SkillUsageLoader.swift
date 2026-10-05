@@ -1,4 +1,9 @@
 import Foundation
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#endif
 
 /// Evento de invocacao de skill: qual skill, por qual modelo, quando e em
 /// qual ferramenta. A ferramenta e a origem real da chamada (zcode, devin,
@@ -41,6 +46,15 @@ public enum SkillUsageLoader {
         }
     }
 
+    struct SourceFile: Codable, Equatable {
+        var path: String
+        var size: Int64
+        var mtime: TimeInterval
+        var creation: TimeInterval
+        var inode: UInt64
+        var changeTime: TimeInterval?
+    }
+
     struct StampEntry: Codable, Equatable {
         var size: Int64
         var mtime: TimeInterval
@@ -49,13 +63,11 @@ public enum SkillUsageLoader {
         /// Opcional para o cache antigo decodificar.
         var walSize: Int64?
         var walMtime: TimeInterval?
+        var files: [SourceFile]?
     }
 
-    private struct SkillCache: Codable {
-        /// Versao da regra de leitura (atual: 6, nome de skill so identificador):
-        /// mudou a validacao, o cache antigo e
-        /// descartado (2 = nomes com glob fora, 3 = Codex pela acao de leitura,
-        /// 4 = modelo do Codex pela tabela threads, 5 = -wal no carimbo).
+    struct SkillCache: Codable {
+        /// 7: carimbo por arquivo e retencao historica; 6: nome identificador.
         var regra: Int?
         /// Stamps por fonte (id da fonte -> tamanho/mtime do banco). Opcional
         /// para o cache antigo (uma fonte so) decodificar sem quebrar.
@@ -66,7 +78,7 @@ public enum SkillUsageLoader {
 
     private static var cacheURL: URL { AppPaths.skillCacheFile }
 
-    private static func loadCache() -> SkillCache {
+    private static func loadCache(from cacheURL: URL) throws -> SkillCache {
         do {
             let data = try Data(contentsOf: cacheURL)
             return try JSONDecoder().decode(SkillCache.self, from: data)
@@ -76,16 +88,17 @@ public enum SkillUsageLoader {
             // Cache ilegivel NAO pode virar "sem cache" em silencio: sem o log,
             // uma contagem antiga parecia atual.
             AppLog.loader.error("cache de skills ilegivel: \(error.localizedDescription, privacy: .public)")
-            return SkillCache(stamp: nil, events: [])
+            throw error
         }
     }
 
-    private static func saveCache(_ cache: SkillCache) {
+    private static func saveCache(_ cache: SkillCache, to cacheURL: URL) throws {
         do {
             let data = try JSONEncoder().encode(cache)
             try data.write(to: cacheURL, options: .atomic)
         } catch {
             AppLog.loader.error("falha ao gravar o cache de skills: \(error.localizedDescription, privacy: .public)")
+            throw error
         }
     }
 
@@ -107,7 +120,7 @@ public enum SkillUsageLoader {
     /// proprio indice da ferramenta (nada de varrer rollout gigante nem de
     /// adivinhar leitura de SKILL.md), com o campo do nome da skill e a data
     /// da chamada.
-    private struct DatabaseSource {
+    struct DatabaseSource {
         var id: String
         var tool: String
         /// Uma ferramenta pode ter mais de um banco (Devin CLI e CLI Next):
@@ -123,7 +136,7 @@ public enum SkillUsageLoader {
         /// Modelo por thread quando ele mora em OUTRO banco da ferramenta
         /// (Codex: o item do historico nao guarda modelo, a tabela threads
         /// guarda). A coluna thread_id do item e a chave.
-        var modelLookup: (() -> [String: String])?
+        var modelLookup: (() throws -> [String: String])?
     }
 
     /// Fontes de invocacao de skill: zcode, Devin (CLI e CLI Next, mesma
@@ -199,7 +212,7 @@ public enum SkillUsageLoader {
                     """,
                 requiresRead: true,
                 stampExtras: codexStateDatabase().map { [$0] } ?? [],
-                modelLookup: { codexThreadModels() }),
+                modelLookup: { try codexThreadModels() }),
             DatabaseSource(
                 id: "hermes", tool: "hermes",
                 databases: [home.appendingPathComponent(".hermes/state.db")],
@@ -291,17 +304,19 @@ public enum SkillUsageLoader {
     /// Modelo por thread do Codex. O item do historico nao guarda modelo; a
     /// tabela `threads` do banco de estado guarda (model selecionado da sessao),
     /// e o `thread_id` e a mesma chave nos dois bancos.
-    static func codexThreadModels() -> [String: String] {
+    static func codexThreadModels() throws -> [String: String] {
         guard let banco = codexStateDatabase() else { return [:] }
-        return threadModels(in: banco)
+        return try threadModels(in: banco)
     }
 
     /// Mapa thread -> modelo de um banco do Codex. Linha sem modelo (ou com
     /// modelo vazio) fica de fora: o evento sai sem rotulo em vez de inventado.
-    static func threadModels(in banco: URL) -> [String: String] {
-        let linhas = (try? SQLite.query(
-            banco, sql: "SELECT id, model FROM threads WHERE model IS NOT NULL AND model <> ''"))
-            ?? []
+    static func threadModels(in banco: URL) throws -> [String: String] {
+        let linhas = try SQLite.withSnapshot(of: banco) { session in
+            let columns = Set(try SQLite.query(session, sql: "PRAGMA table_info(threads)").compactMap { $0["name"] })
+            guard columns.contains("model") else { return [[String: String]]() }
+            return try SQLite.query(session, sql: "SELECT id, model FROM threads WHERE model IS NOT NULL AND model <> ''")
+        }
         var modelos: [String: String] = [:]
         for linha in linhas {
             guard let id = linha["id"], !id.isEmpty,
@@ -344,36 +359,39 @@ public enum SkillUsageLoader {
     /// fonte alterada e relida, e uma fonte ausente ou com erro nao derruba as
     /// outras.
     public static func load() throws -> [SkillEvent] {
-        var cache = loadCache()
-        // 6: nome de skill so vale identificador (alfanumericos e . _ : -):
-        // placeholder `<nome>` de texto de ajuda e caminho citado em transcricao
-        // entravam como skill chamada. O cache antigo e descartado para a
-        // contagem ruim sair da tela sem depender de nova gravacao da fonte.
-        if cache.regra != 6 {
-            cache = SkillCache(regra: 6, stamps: [:], stamp: nil, events: [])
+        try load(cacheURL: cacheURL, sources: sources())
+    }
+
+    static func load(cacheURL: URL, sources: [DatabaseSource]) throws -> [SkillEvent] {
+        var cache = try loadCache(from: cacheURL)
+        // 7: identidade por arquivo e retencao historica. Migracao invalida os
+        // carimbos antigos e conserva invocacoes com identificador valido.
+        var changed = false
+        if cache.regra != 7 {
+            if (cache.regra ?? 0) < 6 { cache.events = [] }
+            cache.regra = 7
+            cache.stamps = [:]
+            cache.stamp = nil
+            cache.events.removeAll { !validSkillName($0.skill) }
+            changed = true
         }
         if cache.stamps == nil { cache.stamps = [:] }
-        var changed = false
-        let sources = sources()
         for source in sources {
+            try Task.checkCancellation()
             let present = source.databases.filter { FileManager.default.fileExists(atPath: $0.path) }
             guard !present.isEmpty else {
-                // Fonte removida do disco: descarta o que veio dela.
-                if cache.stamps?[source.id] != nil {
-                    cache.stamps?[source.id] = nil
-                    cache.events.removeAll { $0.tool == source.tool }
-                    changed = true
-                }
+                // Ausencia de fonte nao remove o historico ja importado.
                 continue
             }
-            let stamp = Self.stamp(for: present + source.stampExtras)
-            if cache.stamps?[source.id] == stamp { continue }
             do {
+                let stamp = try Self.stamp(for: present + source.stampExtras)
+                if cache.stamps?[source.id] == stamp { continue }
                 let events = try read(source, databases: present)
-                cache.events.removeAll { $0.tool == source.tool }
-                cache.events.append(contentsOf: events)
+                cache.events = merged(previous: cache.events, incoming: events, tool: source.tool)
                 cache.stamps?[source.id] = stamp
                 changed = true
+            } catch is CancellationError {
+                throw CancellationError()
             } catch {
                 AppLog.loader.error(
                     "skills: fonte \(source.id, privacy: .public) falhou: \(error.localizedDescription, privacy: .public)")
@@ -382,56 +400,87 @@ public enum SkillUsageLoader {
         for source in jsonlSources() {
             let presente = source.roots.contains { FileManager.default.fileExists(atPath: $0.path) }
             guard presente else { continue }
-            let stamp = Self.stamp(for: source.roots)
-            if cache.stamps?[source.id] == stamp { continue }
-            if let events = try? readJSONL(source) {
-                cache.events.removeAll { $0.tool == source.tool }
-                cache.events.append(contentsOf: events)
+            do {
+                let stamp = try Self.stamp(for: source.roots)
+                if cache.stamps?[source.id] == stamp { continue }
+                let events = try readJSONL(source)
+                cache.events = merged(previous: cache.events, incoming: events, tool: source.tool)
                 cache.stamps?[source.id] = stamp
                 changed = true
-            } else {
-                AppLog.loader.notice("skills: fonte \(source.id, privacy: .public) falhou na leitura")
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                AppLog.loader.error("skills: fonte \(source.id, privacy: .public) falhou: \(error.localizedDescription, privacy: .public)")
             }
         }
-        // Fontes que sumiram do disco nao deixam evento orfao no cache.
+        // Carimbos de fontes desativadas saem; eventos historicos permanecem.
         let ids = Set(sources.map(\.id))
         for id in (cache.stamps ?? [:]).keys where !ids.contains(id) {
             cache.stamps?[id] = nil
             changed = true
         }
-        if changed { saveCache(cache) }
+        try Task.checkCancellation()
+        if changed { try saveCache(cache, to: cacheURL) }
         return cache.events.sorted { $0.date < $1.date }
     }
 
-    /// Stamp combinado das bases da fonte: soma dos tamanhos e maior mtime.
-    static func stamp(for databases: [URL]) -> StampEntry {
-        var size: Int64 = 0
-        var mtime: TimeInterval = 0
-        var walSize: Int64 = 0
-        var walMtime: TimeInterval = 0
-        for database in databases {
-            if (try? database.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
-                // Fonte por pasta: o stamp tem de olhar o conteudo, nao so o
-                // mtime do diretorio (que nao muda quando um arquivo muda).
-                let files = (try? FileWalker.filesChecked(in: database, extensions: ["jsonl"])) ?? []
-                for file in files {
-                    let values = try? file.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
-                    size += Int64(values?.fileSize ?? 0)
-                    mtime = max(mtime, values?.contentModificationDate?.timeIntervalSince1970 ?? 0)
-                }
-                continue
+    /// Identidade de cada arquivo impede colisoes da antiga soma/maximo.
+    static func stamp(for databases: [URL]) throws -> StampEntry {
+        var entries: [SourceFile] = []
+        for database in Set(databases).sorted(by: { $0.path < $1.path }) {
+            let attributes = try FileManager.default.attributesOfItem(atPath: database.path)
+            let files: [URL]
+            if attributes[.type] as? FileAttributeType == .typeDirectory {
+                files = try FileWalker.filesChecked(in: database, extensions: ["jsonl"])
+            } else {
+                files = [database]
             }
-            let values = try? database.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
-            size += Int64(values?.fileSize ?? 0)
-            mtime = max(mtime, values?.contentModificationDate?.timeIntervalSince1970 ?? 0)
-            // Mesma regra do cache de tokens: o banco fica em WAL e a gravacao do
-            // dia costuma ficar no arquivo ao lado.
-            let wal = URL(fileURLWithPath: database.path + "-wal")
-            let walValues = try? wal.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
-            walSize += Int64(walValues?.fileSize ?? 0)
-            walMtime = max(walMtime, walValues?.contentModificationDate?.timeIntervalSince1970 ?? 0)
+            for file in files {
+                entries.append(try sourceFile(file))
+                let wal = URL(fileURLWithPath: file.path + "-wal")
+                do { entries.append(try sourceFile(wal)) } catch CocoaError.fileReadNoSuchFile {
+                    continue
+                }
+            }
         }
-        return StampEntry(size: size, mtime: mtime, walSize: walSize, walMtime: walMtime)
+        return StampEntry(size: 0, mtime: 0, walSize: nil, walMtime: nil,
+                          files: entries.sorted { $0.path < $1.path })
+    }
+
+    private static func sourceFile(_ file: URL) throws -> SourceFile {
+        let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
+        var metadata = stat()
+        guard stat(file.path, &metadata) == 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        #if canImport(Darwin)
+        let changed = Double(metadata.st_ctimespec.tv_sec) + Double(metadata.st_ctimespec.tv_nsec) / 1_000_000_000
+        #else
+        let changed = Double(metadata.st_ctim.tv_sec) + Double(metadata.st_ctim.tv_nsec) / 1_000_000_000
+        #endif
+        return SourceFile(path: file.resolvingSymlinksInPath().path,
+                          size: (attributes[.size] as? NSNumber)?.int64Value ?? 0,
+                          mtime: (attributes[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0,
+                          creation: (attributes[.creationDate] as? Date)?.timeIntervalSince1970 ?? 0,
+                          inode: (attributes[.systemFileNumber] as? NSNumber)?.uint64Value ?? 0,
+                          changeTime: changed)
+    }
+
+    static func merged(previous: [SkillEvent], incoming: [SkillEvent], tool: String) -> [SkillEvent] {
+        var knownModels: [String: String] = [:]
+        for event in previous where event.tool == tool && !event.model.isEmpty {
+            knownModels["\(event.date.timeIntervalSince1970)|\(event.skill)"] = event.model
+        }
+        let changed = Set(incoming.map { "\($0.date.timeIntervalSince1970)|\($0.skill)" })
+        return previous.filter {
+            $0.tool != tool || !changed.contains("\($0.date.timeIntervalSince1970)|\($0.skill)")
+        } + incoming.map { event in
+            var result = event
+            if result.model.isEmpty {
+                result.model = knownModels["\(event.date.timeIntervalSince1970)|\(event.skill)"] ?? ""
+            }
+            return result
+        }
     }
 
     /// Fonte por arquivos JSONL onde a invocacao e a LEITURA do SKILL.md
@@ -510,7 +559,7 @@ public enum SkillUsageLoader {
     }
 
     private static func read(_ source: DatabaseSource, databases: [URL]) throws -> [SkillEvent] {
-        let modelos = source.modelLookup?() ?? [:]
+        let modelos = try source.modelLookup?() ?? [:]
         var rows: [[String: String]] = []
         for database in databases {
             let found = try SQLite.withSnapshot(of: database, timeout: .seconds(60)) { snapshot in
@@ -652,7 +701,12 @@ public enum SkillUsageLoader {
     }
 
     public static func cachedEvents() -> [SkillEvent]? {
-        let cache = loadCache()
-        return cache.events.isEmpty ? nil : cache.events
+        do {
+            let cache = try loadCache(from: cacheURL)
+            return cache.events.isEmpty ? nil : cache.events
+        } catch {
+            AppLog.loader.error("skills em cache indisponiveis: \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
     }
 }

@@ -101,7 +101,7 @@ extension SurfaceLoaderTests {
         }
     }
 
-    @Test func qwenFonteSemDataOuSchemaValidoNaoEscondeChat() throws {
+    @Test func qwenFontePositivaSemDataInterrompeAntesDeSuprimirChat() throws {
         try withRoot { root in
             var undated = qwenUsage("a", id: "sem-data")
             undated.removeValue(forKey: "timestamp")
@@ -109,9 +109,7 @@ extension SurfaceLoaderTests {
             unsupported["schemaVersion"] = 2
             try write([undated, unsupported], to: root.appendingPathComponent("usage/token-usage-2026-09.jsonl"))
             try write([qwenChat("a", id: "chat")], to: root.appendingPathComponent("projects/p/chats/chat.jsonl"))
-            let events = try QwenLoader.load(root: root)
-            #expect(events.count == 1)
-            #expect(events.first?.model == "modelo-chat")
+            #expect(throws: LoaderError.self) { try QwenLoader.load(root: root) }
         }
     }
 
@@ -135,7 +133,7 @@ extension SurfaceLoaderTests {
                     _ = try QwenLoader.load(root: root)
                     Issue.record("Cobertura API parcial aceita sem aviso")
                 } catch {
-                    #expect(error.localizedDescription.contains("cobertura API parcial"))
+                    #expect(error.localizedDescription.contains("sem data valida"))
                 }
             }
         }
@@ -186,7 +184,7 @@ extension SurfaceLoaderTests {
         }
     }
 
-    @Test func qwenRegistroDeSessaoCedeParaAPI() throws {
+    @Test func qwenRegistroDeOutroModeloPermaneceComAPI() throws {
         try withRoot { root in
             let record: [String: Any] = [
                 "version": 1, "sessionId": "ambas", "timestamp": 1_790_385_864_383,
@@ -197,8 +195,9 @@ extension SurfaceLoaderTests {
             try write([qwenUsage("ambas", id: "api-1")],
                       to: root.appendingPathComponent("usage/token-usage-2026-09.jsonl"))
             let events = try QwenLoader.load(root: root)
-            #expect(events.count == 1)
-            #expect(events[0].model == "modelo-api")
+            #expect(events.count == 2)
+            #expect(Set(events.map(\.model)) == ["modelo-api", "glm-5.3"])
+            #expect(events.reduce(0) { $0 + $1.total } == 137)
         }
     }
 

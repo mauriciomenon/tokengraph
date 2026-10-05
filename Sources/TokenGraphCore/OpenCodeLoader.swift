@@ -31,7 +31,7 @@ enum DatabaseUsage {
 
 enum OpenCodeLoader {
     static func load(root: URL = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent(".local/share/opencode")) throws -> [TokenEvent] {
+        .appendingPathComponent(".local/share/opencode"), historicalEvents: [TokenEvent] = []) throws -> [TokenEvent] {
         guard FileManager.default.fileExists(atPath: root.path) else { return [] }
         let databases = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
             .filter { UsageSources.accepts($0, tool: .opencode, in: root) }
@@ -51,7 +51,7 @@ enum OpenCodeLoader {
                         AppLog.loader.notice("OpenCode: falha ao remover snapshot temporario.")
                     }
                 }
-                try collected.readDatabase(snapshot)
+                try collected.readDatabase(snapshot, source: database)
             } catch {
                 // O contrato publico nao informa sucesso parcial; a falha deve ser explicita.
                 throw LoaderError.message(
@@ -61,22 +61,22 @@ enum OpenCodeLoader {
             }
         }
         try collected.readLegacy(root)
-        return try collected.reconcile()
+        return try collected.reconcile(historicalEvents: historicalEvents)
     }
 
     private struct CollectedUsage {
         var events: [TokenEvent] = []
-        var seen = Set<String>()
+        var seen: [String: TokenEvent] = [:]
         var covered = Set<String>()
         var aggregates: [String: [String: String]] = [:]
 
-        mutating func readDatabase(_ snapshot: URL) throws {
+        mutating func readDatabase(_ snapshot: URL, source: URL) throws {
             let columns = try DatabaseUsage.columns(snapshot, table: "message")
             if !columns.isEmpty {
                 guard columns.isSuperset(of: ["id", "session_id", "data"]) else {
                     throw LoaderError.message("Schema de message nao suportado.")
                 }
-                try readMessages(snapshot)
+                try readMessages(snapshot, source: source)
             }
             let sessionColumns = try DatabaseUsage.columns(snapshot, table: "session")
             if sessionColumns.isSuperset(of: ["id", "tokens_input", "tokens_output", "time_updated"]) {
@@ -88,22 +88,29 @@ enum OpenCodeLoader {
                     separator: ",")
                 for row in try SQLite.query(snapshot, sql: "SELECT \(select) FROM session")
                     where aggregates[row["id"] ?? ""] == nil {
-                    aggregates[row["id"] ?? ""] = row
+                    var aggregate = row
+                    aggregate["_source_path"] = source.path
+                    aggregates[row["id"] ?? ""] = aggregate
                 }
             } else if columns.isEmpty {
                 throw LoaderError.message("Schema OpenCode nao suportado.")
             }
         }
 
-        mutating func readMessages(_ snapshot: URL) throws {
+        mutating func readMessages(_ snapshot: URL, source: URL) throws {
             try SQLite.forEachRow(snapshot, sql: "SELECT id,session_id,data FROM message") { row in
                 guard let raw = row["data"], let data = raw.data(using: .utf8),
                       let object = JSONValue.object(JSONValue.parse(data)) else {
                     throw LoaderError.message("Mensagem OpenCode com JSON invalido.")
                 }
-                guard let event = try event(object) else { return }
+                guard var event = try event(object) else { return }
+                event.sourceEventID = row["id"]
+                event.metadata?.sessionID = row["session_id"]
+                event.metadata?.sourcePath = source.path
                 covered.insert(row["session_id"] ?? "")
-                if seen.insert(row["id"] ?? "").inserted { events.append(event) }
+                guard let id = event.sourceEventID, !id.isEmpty else { throw LoaderError.message("OpenCode: mensagem com consumo sem ID.") }
+                if let earlier = seen[id] { _ = try ExtraJSONLLoader.uniqueEvents([earlier, event]) }
+                else { seen[id] = event; events.append(event) }
             }
         }
 
@@ -115,17 +122,21 @@ enum OpenCodeLoader {
                 guard let message = JSONValue.object(object) else {
                     throw LoaderError.message("Mensagem legada OpenCode invalida.")
                 }
-                guard let event = try event(message) else { continue }
+                guard var event = try event(message) else { continue }
+                event.sourceEventID = JSONValue.string(message["id"])
+                event.metadata?.sourcePath = file.path
                 covered.insert(JSONValue.string(message["sessionID"]) ?? "")
-                if seen.insert(JSONValue.string(message["id"]) ?? file.lastPathComponent).inserted {
-                    events.append(event)
-                }
+                let id = event.sourceEventID ?? file.path
+                if let earlier = seen[id] { _ = try ExtraJSONLLoader.uniqueEvents([earlier, event]) }
+                else { seen[id] = event; events.append(event) }
             }
         }
 
-        mutating func reconcile() throws -> [TokenEvent] {
+        mutating func reconcile(historicalEvents: [TokenEvent]) throws -> [TokenEvent] {
             var count = 0
-            for (id, row) in aggregates where !covered.contains(id) {
+            let details = UsageMetadataCapture.reconciliationEvents(current: events, historical: historicalEvents.filter { $0.tool == .opencode && $0.metadata?.timePrecision == "event" })
+            let groups = Dictionary(grouping: details, by: { $0.metadata?.sessionID ?? "" })
+            for (id, row) in aggregates {
                 let cache = try DatabaseUsage.sum([
                     DatabaseUsage.count(row["tokens_cache_read"]), DatabaseUsage.count(row["tokens_cache_write"])
                 ])
@@ -136,10 +147,43 @@ enum OpenCodeLoader {
                 guard let date = DatabaseUsage.date(row["time_updated"]) else {
                     throw LoaderError.message("Agregado OpenCode sem data valida.")
                 }
-                events.append(
-                    TokenEvent(
-                        date: date, tool: .opencode, model: row["model"] ?? "",
-                        input: input, output: output, cache: cache, total: total))
+                let originalFingerprint = try UsageIdentity.fingerprint(TokenEvent(date: date, tool: .opencode,
+                    model: row["model"] ?? "", input: input, output: output, cache: cache, total: total))
+                let measured = (groups[id] ?? []).filter { $0.date <= date }
+                let indices = events.indices.filter { events[$0].metadata?.sessionID == id && events[$0].date <= date }
+                let usedInput = try DatabaseUsage.sum(measured.map(\.input))
+                let usedOutput = try DatabaseUsage.sum(measured.map(\.output))
+                let usedCache = try DatabaseUsage.sum(measured.map(\.cache))
+                let usedTotal = try DatabaseUsage.sum(measured.map(\.total))
+                guard input >= usedInput, output >= usedOutput, cache >= usedCache, total >= usedTotal else {
+                    AppLog.loader.error("OpenCode: agregado menor que mensagens; residual nao reconciliavel.")
+                    continue
+                }
+                guard total > usedTotal else {
+                    if let index = indices.first {
+                        events[index].metadata?.supersededSourceEventIDs = ["session:\(id)"]
+                        let fingerprints = events[index].metadata?.supersededLegacyFingerprints ?? []
+                        events[index].metadata?.supersededLegacyFingerprints = fingerprints + [originalFingerprint]
+                    }
+                    continue
+                }
+                var metadata = try UsageMetadataCapture.capture(usage: row.filter { $0.key.hasPrefix("tokens_") }, record: row, model: row["model"] ?? "", precision: "session")
+                if !measured.isEmpty { metadata.supersededLegacyFingerprints = [originalFingerprint] }
+                metadata.reconciledResidual = !measured.isEmpty
+                metadata.sessionID = id
+                metadata.sourcePath = row["_source_path"]
+                metadata.reasoningTokens = try row["tokens_reasoning"].map { try DatabaseUsage.count($0) }
+                metadata.cacheReadTokens = try row["tokens_cache_read"].map { try DatabaseUsage.count($0) }
+                metadata.cacheWriteTokens = try row["tokens_cache_write"].map { try DatabaseUsage.count($0) }
+                for field in [\UsageMetadata.reasoningTokens, \UsageMetadata.cacheReadTokens, \UsageMetadata.cacheWriteTokens] {
+                    if let value = metadata[keyPath: field] {
+                        let used = try DatabaseUsage.sum(measured.compactMap { $0.metadata?[keyPath: field] })
+                        metadata[keyPath: field] = value >= used ? value - used : nil
+                    }
+                }
+                events.append(TokenEvent(date: date, tool: .opencode, model: row["model"] ?? "",
+                    input: input - usedInput, output: output - usedOutput, cache: cache - usedCache, total: total - usedTotal,
+                    sourceEventID: "session:\(id)", metadata: metadata))
                 count += 1
             }
             if count > 0 {
@@ -166,7 +210,10 @@ enum OpenCodeLoader {
         return TokenEvent(date: date, tool: .opencode,
                           model: JSONValue.string(object["modelID"]) ?? JSONValue.string(object["model"]) ?? "",
                           input: input, output: output, cache: cache, total: total,
-                          provider: JSONValue.string(object["providerID"]) ?? JSONValue.string(object["provider"]))
+                          provider: JSONValue.string(object["providerID"]) ?? JSONValue.string(object["provider"]),
+                          sourceEventID: JSONValue.string(object["id"]),
+                          metadata: try UsageMetadataCapture.capture(usage: tokens, record: object,
+                              model: JSONValue.string(object["modelID"]) ?? JSONValue.string(object["model"]) ?? ""))
     }
 
     // getUsage separa reasoning de output; OUT completo recompoe ambos sem clamp.

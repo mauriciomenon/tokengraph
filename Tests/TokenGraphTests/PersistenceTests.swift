@@ -48,7 +48,7 @@ struct PersistenceTests {
             do {
                 _ = try SQLite.onlineBackup(of: url, timeout: .milliseconds(100))
                 Issue.record("Backup deveria falhar com bloqueio persistente")
-            } catch SQLiteError.busy {
+            } catch SQLiteError.timeout {
                 #expect(start.duration(to: .now) >= .milliseconds(100))
             }
             #expect(start.duration(to: .now) < .seconds(2))

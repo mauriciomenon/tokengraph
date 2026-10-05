@@ -116,15 +116,14 @@ struct CustomSourceTests {
         #expect(store.cumulativeCache.isEmpty)
     }
 
-    @Test @MainActor func layoutNaoEscrevePorTeclaESaiNoFlush() throws {
+    @Test @MainActor func layoutPersisteCadaEdicaoAntesDeRetornar() throws {
         let store = UsageStore(settings: AppSettings(), installedTools: [])
         store.addPanel(kind: .line)
         let id = try #require(store.panels.last?.id)
         store.editPanel(id, keyPath: \.title, value: "Digitado")
         store.editPanel(id, keyPath: \.title, value: "Digitado mais")
-        // O debounce segura a gravacao: nada de escrever settings a cada tecla.
-        #expect(store.settings.panelLayout?.panels.first { $0.id == id }?.title != "Digitado mais")
-        #expect(store.panelLayoutDirty)
+        #expect(store.settings.panelLayout?.panels.first { $0.id == id }?.title == "Digitado mais")
+        #expect(!store.panelLayoutDirty)
         store.flushPanelLayout()
         #expect(!store.panelLayoutDirty)
         #expect(store.settings.panelLayout?.panels.first { $0.id == id }?.title == "Digitado mais")

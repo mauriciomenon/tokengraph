@@ -9,9 +9,15 @@ enum ExtraJSONLLoader {
     static func eventsFromValue(
         _ value: Any, tool: ToolID, fallback: Date? = nil, onUndated: (() -> Void)? = nil
     ) -> [TokenEvent] {
+        do { return try checkedEventsFromValue(value, tool: tool, fallback: fallback, onUndated: onUndated) }
+        catch { AppLog.loader.error("Metadados de consumo invalidos: \(error.localizedDescription, privacy: .public)"); return [] }
+    }
+
+    static func checkedEventsFromValue(
+        _ value: Any, tool: ToolID, fallback: Date? = nil, onUndated: (() -> Void)? = nil
+    ) throws -> [TokenEvent] {
         var events: [TokenEvent] = []
-        collectValue(
-            value, tool: tool, context: SessionContext(date: fallback), onUndated: onUndated, into: &events)
+        try collectValue(value, tool: tool, context: SessionContext(date: fallback), onUndated: onUndated, into: &events)
         return events
     }
 
@@ -66,7 +72,23 @@ enum ExtraJSONLLoader {
                 try collect(file: file, tool: tool, into: &result.events, onUndated: { undated += 1 })
             }
         }
+        result.events = try uniqueEvents(result.events)
         result.undatedEventCount = undated
+        return result
+    }
+
+    static func uniqueEvents(_ events: [TokenEvent]) throws -> [TokenEvent] {
+        var identities: [String: TokenEvent] = [:]
+        var result: [TokenEvent] = []
+        for event in events {
+            guard let id = event.sourceEventID else { result.append(event); continue }
+            if let previous = identities[id] {
+                guard previous.input == event.input, previous.output == event.output, previous.cache == event.cache,
+                      previous.total == event.total, previous.model == event.model, previous.provider == event.provider else {
+                    throw LoaderError.message("Consumo divergente para a mesma identidade de origem.")
+                }
+            } else { identities[id] = event; result.append(event) }
+        }
         return result
     }
 
@@ -91,9 +113,9 @@ enum ExtraJSONLLoader {
         let underlying: any Error
 
         var errorDescription: String? {
-            if let lineError = underlying as? FileWalker.JSONLError {
-                return lineError.localizedDescription
-            }
+            if let lineError = underlying as? FileWalker.JSONLError { return lineError.localizedDescription }
+            if let loaderError = underlying as? LoaderError { return "\(file.path): \(loaderError.localizedDescription)" }
+            if underlying is CancellationError { return "Importacao cancelada em \(file.path)." }
             let error = underlying as NSError
             // Dominio e codigo preservam o diagnostico sem expor conteudo do JSON.
             return "Falha ao carregar \(file.path): \(error.domain), codigo \(error.code)."
@@ -103,11 +125,13 @@ enum ExtraJSONLLoader {
     static func collect(
         file: URL, tool: ToolID, into events: inout [TokenEvent], onUndated: (() -> Void)? = nil
     ) throws {
+        let initialCount = events.count
+        defer { for index in initialCount..<events.count { events[index].metadata?.sourcePath = file.path } }
         do {
             if file.pathExtension.lowercased() == "json" {
                 let data = try Data(contentsOf: file)
                 let parsed = try JSONSerialization.jsonObject(with: data)
-                collectValue(parsed, tool: tool, context: SessionContext(), onUndated: onUndated, into: &events)
+                try collectValue(parsed, tool: tool, context: SessionContext(), onUndated: onUndated, into: &events)
                 return
             }
             // O arquivo e cronologico: a troca de modelo vale para os consumos
@@ -117,10 +141,10 @@ enum ExtraJSONLLoader {
             try FileWalker.forEachJSONL(in: file) { line in
                 let parsed = try JSONSerialization.jsonObject(with: Data(line.utf8))
                 guard let object = JSONValue.object(parsed) else {
-                    collectValue(parsed, tool: tool, context: SessionContext(), onUndated: onUndated, into: &events)
+                    try collectValue(parsed, tool: tool, context: SessionContext(), onUndated: onUndated, into: &events)
                     return
                 }
-                collectValue(
+                try collectValue(
                     object, tool: tool, context: sessions.context(for: object), onUndated: onUndated, into: &events)
             }
         } catch {
@@ -131,7 +155,8 @@ enum ExtraJSONLLoader {
     private static func collectValue(
         _ value: Any, tool: ToolID, context: SessionContext,
         onUndated: (() -> Void)?, into events: inout [TokenEvent]
-    ) {
+    ) throws {
+        try Task.checkCancellation()
         if let object = JSONValue.object(value) {
             let date = TokenExtractor.date(from: object) ?? context.date
             // Contexto atualizado so pelo que o registro declara diretamente: o
@@ -140,32 +165,39 @@ enum ExtraJSONLLoader {
             let model = TokenExtractor.directModel(from: object) ?? context.model
             let provider = TokenExtractor.directProvider(from: object) ?? context.provider
             let fallback = TokenExtractor.directModelFallback(from: object) ?? context.fallback
-            let extracted = TokenExtractor.event(
+            let extracted = try TokenExtractor.checkedEvent(
                 tool: tool, object: object, fallbackDate: date, fallbackModel: context.model,
                 fallbackProvider: context.provider, fallbackModelFallback: context.fallback,
-                fallbackQualified: context.qualified,
+                fallbackQualified: context.qualified, fallbackModelOrigin: context.modelOrigin,
                 includeMessageUsage: false, onUndated: onUndated
             )
-            if let extracted {
+            if var extracted {
+                let session = extracted.metadata?.sessionID ?? SessionContext.sessionKey(of: object) ?? context.sessionID
+                extracted.metadata?.sessionID = session
+                if let id = extracted.sourceEventID, let session = extracted.metadata?.sessionID {
+                    extracted.sourceEventID = "\(session):\(id)"
+                }
                 events.append(extracted)
                 return
             }
             let nested = SessionContext(
                 date: date, model: model, provider: provider, fallback: fallback,
-                qualified: TokenExtractor.directModel(from: object) ?? context.qualified)
+                qualified: TokenExtractor.directModel(from: object) ?? context.qualified,
+                sessionID: SessionContext.sessionKey(of: object) ?? context.sessionID,
+                modelOrigin: TokenExtractor.directModel(from: object) == nil ? context.modelOrigin : "declared")
             for key in ["messages", "items", "entries", "turns", "history", "conversations", "chats"] {
                 if let inner = object[key] {
-                    collectValue(inner, tool: tool, context: nested, onUndated: onUndated, into: &events)
+                    try collectValue(inner, tool: tool, context: nested, onUndated: onUndated, into: &events)
                 }
             }
             if let message = object["message"] {
-                collectValue(message, tool: tool, context: nested, onUndated: onUndated, into: &events)
+                try collectValue(message, tool: tool, context: nested, onUndated: onUndated, into: &events)
             }
             return
         }
         if let array = value as? [Any] {
             for item in array {
-                collectValue(item, tool: tool, context: context, onUndated: onUndated, into: &events)
+                try collectValue(item, tool: tool, context: context, onUndated: onUndated, into: &events)
             }
         }
     }
@@ -183,11 +215,13 @@ struct SessionContext {
     /// Id completo da selecao (rota, dono e build), guardado como evidencia sem
     /// trocar o rotulo do consumo.
     var qualified: String = ""
+    var sessionID: String?
+    var modelOrigin: String = "declared"
 
     /// Herda rota e modelo, mas nunca a data: cada consumo tem a sua, e um
     /// registro sem data nao deve ser datado pela troca de modelo anterior.
     func inherited() -> SessionContext {
-        SessionContext(date: nil, model: model, provider: provider, fallback: fallback, qualified: qualified)
+        SessionContext(date: nil, model: model, provider: provider, fallback: fallback, qualified: qualified, sessionID: sessionID, modelOrigin: modelOrigin)
     }
 
     /// Registros que apenas selecionam o modelo (sem consumo) definem a rota dos
@@ -218,6 +252,7 @@ struct SessionContext {
         let type = (JSONValue.string(object["type"]) ?? "").lowercased()
         guard SessionContext.isSelection(type) else { return }
         let model = TokenExtractor.model(from: object)
+        self.modelOrigin = "selected"
         self.model = model ?? ""
         self.provider = TokenExtractor.provider(from: object) ?? model.flatMap(SessionContext.routePrefix)
         self.qualified = model ?? ""
@@ -249,6 +284,7 @@ struct SessionTracker {
     mutating func context(for object: [String: Any]) -> SessionContext {
         let key = SessionContext.sessionKey(of: object) ?? fileKey
         var state = contexts[key] ?? SessionContext()
+        state.sessionID = SessionContext.sessionKey(of: object) ?? state.sessionID
         state.applySelection(object)
         contexts[key] = state
         return state.inherited()
@@ -282,51 +318,85 @@ enum TokenExtractor {
 
     static func event(
         tool: ToolID, object: [String: Any], fallbackDate: Date? = nil, fallbackModel: String = "",
-        fallbackProvider: String? = nil, fallbackModelFallback: Bool? = nil, fallbackQualified: String = "",
+        fallbackProvider: String? = nil, fallbackModelFallback: Bool? = nil, fallbackQualified: String = "", fallbackModelOrigin: String = "declared",
         includeMessageUsage: Bool = true, onUndated: (() -> Void)? = nil
     ) -> TokenEvent? {
+        do {
+            return try checkedEvent(tool: tool, object: object, fallbackDate: fallbackDate, fallbackModel: fallbackModel,
+                fallbackProvider: fallbackProvider, fallbackModelFallback: fallbackModelFallback,
+                fallbackQualified: fallbackQualified, fallbackModelOrigin: fallbackModelOrigin, includeMessageUsage: includeMessageUsage, onUndated: onUndated)
+        } catch {
+            AppLog.loader.error("Consumo invalido: \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
+    }
+
+    static func checkedEvent(
+        tool: ToolID, object: [String: Any], fallbackDate: Date? = nil, fallbackModel: String = "",
+        fallbackProvider: String? = nil, fallbackModelFallback: Bool? = nil, fallbackQualified: String = "", fallbackModelOrigin: String = "declared",
+        includeMessageUsage: Bool = true, onUndated: (() -> Void)? = nil
+    ) throws -> TokenEvent? {
         let nestedUsage = usageObject(from: object, includeMessageUsage: includeMessageUsage)
         let usage = nestedUsage ?? object
         // Um total administrativo isolado nao identifica consumo de tokens.
-        guard nestedUsage != nil
-            || JSONValue.firstInt(object, keys: rawTokenKeys) != nil
+        let explicitKeys = rawTokenKeys.filter { $0 != "input" && $0 != "output" }
+        let numericIO = [object["input"], object["output"]].contains { value in
+            value is NSNumber || (value as? String).flatMap(Double.init) != nil
+        }
+        guard nestedUsage != nil || numericIO || explicitKeys.contains(where: { object[$0] != nil })
         else { return nil }
-        var input = JSONValue.firstInt(usage, keys: inputKeys) ?? 0
-        var output = JSONValue.firstInt(usage, keys: outputKeys) ?? 0
-        let cacheRead = JSONValue.firstInt(
-            usage, keys: ["cache_read_input_tokens", "cacheRead", "cache_read_tokens"])
-        let cacheWrite = JSONValue.firstInt(
-            usage, keys: ["cache_creation_input_tokens", "cacheWrite", "cache_creation_tokens"])
+        func counter(_ keys: [String], in values: [String: Any]) throws -> Int? {
+            for key in keys where values[key] != nil && !(values[key] is NSNull) {
+                return try DatabaseUsage.count(values[key])
+            }
+            return nil
+        }
+        var input = try counter(inputKeys, in: usage) ?? 0
+        var output = try counter(outputKeys, in: usage) ?? 0
+        let cacheRead = try counter( ["cache_read_input_tokens", "cacheRead", "cache_read_tokens"], in: usage)
+        let cacheWrite = try counter( ["cache_creation_input_tokens", "cacheWrite", "cache_creation_tokens"], in: usage)
         let cache: Int
         if cacheRead != nil || cacheWrite != nil {
             // OMP/Pi, Claude e o CLI do Antigravity (agy) informam cache separado
             // do input sem cache.
             let cached = (cacheRead ?? 0).addingReportingOverflow(cacheWrite ?? 0)
             let combined = input.addingReportingOverflow(cached.partialValue)
-            guard !cached.overflow, !combined.overflow else { return nil }
+            guard !cached.overflow, !combined.overflow else { throw LoaderError.message("Soma de tokens fora do limite.") }
             cache = cached.partialValue
-            input = combined.partialValue
+            let explicit = try counter(totalKeys, in: usage) ?? counter(labelledTotalKeys, in: object)
+            let base = try DatabaseUsage.sum([input, output])
+            let exclusive = try DatabaseUsage.sum([combined.partialValue, output])
+            if explicit == base, cache <= input {
+                // TOTAL prova que IN ja inclui o cache neste registro.
+            } else if [.claude, .piCLI, .agy, .omp].contains(tool)
+                || usage["cache_read_input_tokens"] != nil || usage["cache_creation_input_tokens"] != nil
+                || explicit == exclusive {
+                input = combined.partialValue
+            } else {
+                throw LoaderError.message("Convencao de cache nao declarada nem reconciliavel com TOTAL.")
+            }
         } else {
             // OpenAI/Gemini ja incluem o cache em input/prompt tokens.
             let details = JSONValue.object(usage["input_tokens_details"])
                 ?? JSONValue.object(usage["prompt_tokens_details"]) ?? [:]
-            cache = JSONValue.firstInt(usage, keys: cacheKeys)
-                ?? JSONValue.int(details["cached_tokens"]) ?? 0
+            cache = try counter(cacheKeys, in: usage)
+                ?? counter(["cached_tokens"], in: details) ?? 0
         }
         let total: Int
-        if let explicit = JSONValue.firstInt(usage, keys: totalKeys)
-            ?? JSONValue.firstInt(object, keys: labelledTotalKeys) {
+        if let explicit = try counter(totalKeys, in: usage)
+            ?? counter(labelledTotalKeys, in: object) {
             total = explicit
         } else {
             let sum = input.addingReportingOverflow(output)
-            guard !sum.overflow else { return nil }
+            guard !sum.overflow else { throw LoaderError.message("Soma de tokens fora do limite.") }
             total = sum.partialValue
         }
         output = classifiedOutput(output, input: input, total: total, usage: usage)
+        guard cache <= input else { throw LoaderError.message("Cache maior que IN na fonte de consumo.") }
         guard total > 0 else { return nil }
         guard let date = date(from: object) ?? JSONValue.date(fallbackDate) else {
             onUndated?()
-            return nil
+            throw LoaderError.message("Consumo de tokens sem data valida.")
         }
         let ownModel = model(from: object) ?? ""
         // O rotulo continua sendo o nome do proprio consumo: guardar a rota e o
@@ -340,6 +410,11 @@ enum TokenExtractor {
             fallbackModel.isEmpty || ownModel.isEmpty || sameModel(ownModel, session: fallbackModel)
         let qualified = contextApplies && !fallbackQualified.isEmpty && fallbackQualified != model
             ? fallbackQualified : nil
+        let role = JSONValue.string(object["role"]) ?? JSONValue.string(JSONValue.object(object["message"])?["role"])
+        let responseType = JSONValue.string(object["type"]) ?? ""
+        let reported = role == "assistant" || ["model_complete", "response", "response.completed", "assistant/message"].contains(responseType)
+            || JSONValue.object(object["response"]) != nil
+        let origin = ownModel.isEmpty ? fallbackModelOrigin : (reported ? "reported" : "declared")
         return TokenEvent(
             date: date,
             tool: tool,
@@ -350,7 +425,10 @@ enum TokenExtractor {
             total: total,
             provider: provider(from: object) ?? (contextApplies ? fallbackProvider : nil),
             qualifiedModel: qualified,
-            modelFallback: modelFallback(from: object) ?? (contextApplies ? fallbackModelFallback : nil)
+            modelFallback: modelFallback(from: object) ?? (contextApplies ? fallbackModelFallback : nil),
+            sourceEventID: JSONValue.firstString(object, keys: ["response_id", "requestId", "request_id", "id", "uuid"]),
+            metadata: try UsageMetadataCapture.capture(usage: nestedUsage ?? usage.filter { rawTokenKeys.contains($0.key) || totalKeys.contains($0.key) }, record: object,
+                model: model, origin: origin)
         )
     }
 

@@ -25,7 +25,7 @@ enum QwenLoader {
     // proprio e modelo efetivo. Chats gravam o modelo da conversa e podem omitir
     // chamadas auxiliares. Escolher uma fonte por sessao, sem comparar timestamps.
     static func load(
-        root: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".qwen")
+        root: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".qwen"), historicalEvents: [TokenEvent] = []
     ) throws -> [TokenEvent] {
         var events: [TokenEvent] = []
         var usageSessions = Set<String>()
@@ -52,11 +52,13 @@ enum QwenLoader {
                 guard total > 0 || (input == 0 && output == 0) else {
                     throw LoaderError.message("Qwen: TOTAL zero com IN/OUT positivos.")
                 }
-                let event = TokenExtractor.event(tool: .qwen, object: object)
+                var event = try TokenExtractor.checkedEvent(tool: .qwen, object: object)
                 guard event != nil || (total == 0 && TokenExtractor.date(from: object) != nil) else {
                     incompleteSessions.insert(session)
                     return
                 }
+                event?.sourceEventID = "\(session):\(id)"
+                event?.metadata?.sourcePath = file.path
                 usageSessions.insert(session)
                 if let event, seen.insert(SurfaceRecordID(session: session, record: id)).inserted {
                     events.append(event)
@@ -69,7 +71,7 @@ enum QwenLoader {
                     + "Importacao interrompida antes de suprimir chats, sem mesclar fontes."
             )
         }
-        var recordSessions = try readUsageRecord(root, usageSessions: usageSessions, events: &events)
+        var recordSessions = try readUsageRecord(root, usageSessions: usageSessions, events: &events, historicalEvents: historicalEvents)
         recordSessions.formUnion(usageSessions)
         try readChats(root, usageSessions: recordSessions, seen: &seen, events: &events)
         return events.sorted { $0.date < $1.date }
@@ -81,9 +83,15 @@ enum QwenLoader {
     /// cobertas pelos registros de API ficam de fora (a API e por resposta e
     /// prevalece).
     private static func readUsageRecord(
-        _ root: URL, usageSessions: Set<String>, events: inout [TokenEvent]
+        _ root: URL, usageSessions: Set<String>, events: inout [TokenEvent], historicalEvents: [TokenEvent]
     ) throws -> Set<String> {
         var covered = Set<String>()
+        let details = UsageMetadataCapture.reconciliationEvents(current: events,
+            historical: historicalEvents.filter { $0.tool == .qwen && $0.metadata?.timePrecision == "event" })
+        let detailedGroups = Dictionary(grouping: details) { event in
+            SurfaceRecordID(session: event.metadata?.sessionID ?? "", record: event.model)
+        }
+        var aggregatePositions: [String: Int] = [:]
         let record = root.appendingPathComponent("usage_record.jsonl")
         guard FileManager.default.fileExists(atPath: record.path) else { return covered }
         try SurfaceRecords.read(record) { object in
@@ -93,27 +101,59 @@ enum QwenLoader {
                   let models = JSONValue.object(object["models"]) else {
                 throw LoaderError.message("Qwen: registro de uso da sessao com schema invalido.")
             }
-            guard !usageSessions.contains(session) else { return }
+            if usageSessions.contains(session) {
+                AppLog.loader.notice("Qwen: agregado e API da mesma sessao; reconciliacao por modelo e contadores.")
+            }
             for (model, raw) in models {
                 guard let totals = JSONValue.object(raw) else { continue }
-                let input = JSONValue.int(totals["inputTokens"]) ?? 0
-                let output = JSONValue.int(totals["outputTokens"]) ?? 0
-                let cache = JSONValue.int(totals["cachedTokens"]) ?? 0
-                let total = JSONValue.int(totals["totalTokens"]) ?? 0
+                let input = try DatabaseUsage.count(totals["inputTokens"])
+                let output = try DatabaseUsage.count(totals["outputTokens"])
+                let cache = try DatabaseUsage.count(totals["cachedTokens"])
+                let total = try DatabaseUsage.count(totals["totalTokens"])
                 guard input >= 0, output >= 0, total >= 0, cache >= 0 else {
                     throw LoaderError.message("Qwen: contagem de tokens invalida no registro da sessao.")
                 }
                 guard total > 0 else { continue }
-                guard total == input + output else {
+                guard total == (try DatabaseUsage.sum([input, output])) else {
                     throw LoaderError.message(
                         "Qwen: TOTAL diverge de IN + OUT no registro da sessao."
                     )
                 }
-                events.append(TokenEvent(
-                    date: Date(timeIntervalSince1970: Double(timestamp) / 1000),
-                    tool: .qwen, model: model,
-                    input: input, output: output, cache: cache, total: total
-                ))
+                let date = Date(timeIntervalSince1970: Double(timestamp) / 1000)
+                let aggregateID = "session:\(session):\(model)"
+                let originalFingerprint = try UsageIdentity.fingerprint(TokenEvent(date: date, tool: .qwen,
+                    model: model, input: input, output: output, cache: cache, total: total))
+                let detailed = (detailedGroups[SurfaceRecordID(session: session, record: model)] ?? []).filter { $0.metadata?.timePrecision == "event" && $0.date <= date }
+                let indices = events.indices.filter { events[$0].metadata?.sessionID == session && events[$0].model == model && events[$0].date <= date }
+                let usedInput = try DatabaseUsage.sum(detailed.map(\.input))
+                let usedOutput = try DatabaseUsage.sum(detailed.map(\.output))
+                let usedCache = try DatabaseUsage.sum(detailed.map(\.cache))
+                let usedTotal = try DatabaseUsage.sum(detailed.map(\.total))
+                guard input >= usedInput, output >= usedOutput, cache >= usedCache, total >= usedTotal else {
+                    throw LoaderError.message("Qwen: agregado menor que API; cobertura parcial nao reconciliavel.")
+                }
+                if total == usedTotal {
+                    if let index = indices.first {
+                        events[index].metadata?.supersededSourceEventIDs = [aggregateID]
+                        let fingerprints = events[index].metadata?.supersededLegacyFingerprints ?? []
+                        events[index].metadata?.supersededLegacyFingerprints = fingerprints + [originalFingerprint]
+                    }
+                    covered.insert(session)
+                    continue
+                }
+                var metadata = try UsageMetadataCapture.capture(usage: totals, record: object, model: model, source: record, precision: "session")
+                metadata.sessionID = session
+                metadata.reconciledResidual = !detailed.isEmpty
+                if !detailed.isEmpty { metadata.supersededLegacyFingerprints = [originalFingerprint] }
+                let residual = TokenEvent(date: date, tool: .qwen, model: model,
+                    input: input - usedInput, output: output - usedOutput, cache: cache - usedCache, total: total - usedTotal,
+                    sourceEventID: aggregateID, metadata: metadata)
+                if let index = aggregatePositions[aggregateID] {
+                    if events[index].date <= date { events[index] = residual }
+                } else {
+                    aggregatePositions[aggregateID] = events.count
+                    events.append(residual)
+                }
                 covered.insert(session)
             }
         }
@@ -132,7 +172,9 @@ enum QwenLoader {
                       let session = JSONValue.string(object["sessionId"]), !usageSessions.contains(session),
                       let id = JSONValue.string(object["uuid"]),
                       JSONValue.object(object["usageMetadata"]) != nil,
-                      let event = TokenExtractor.event(tool: .qwen, object: object) else { return }
+                      var event = try TokenExtractor.checkedEvent(tool: .qwen, object: object) else { return }
+                event.sourceEventID = "chat:\(session):\(id)"
+                event.metadata?.sourcePath = file.path
                 if seen.insert(SurfaceRecordID(session: session, record: id)).inserted { events.append(event) }
             }
         }
@@ -158,7 +200,14 @@ enum GrokLoader {
                       let prompt = JSONValue.string(update["prompt_id"]),
                       let usage = JSONValue.object(update["usage"]),
                       let date = TokenExtractor.date(from: object) else { return }
-                let events = try events(usage: usage, date: date)
+                let events = try events(usage: usage, date: date).map { value in
+                    var event = value
+                    event.sourceEventID = "\(session):\(prompt):\(event.model)"
+                    event.metadata?.sessionID = session
+                    event.metadata?.turnID = prompt
+                    event.metadata?.sourcePath = file.path
+                    return event
+                }
                 // Um snapshot final substitui repeticoes do mesmo prompt. Nao
                 // subtrair prompts distintos nem inventar horarios por chamada.
                 let key = SurfaceRecordID(session: session, record: prompt)
@@ -209,8 +258,8 @@ enum GrokLoader {
               let total = JSONValue.int(usage["totalTokens"]), total >= 0 else {
             throw LoaderError.message("Grok: contagem de tokens invalida.")
         }
-        let read = JSONValue.int(usage["cachedReadTokens"]) ?? 0
-        let write = JSONValue.int(usage["cacheCreationTokens"]) ?? 0
+        let read = try DatabaseUsage.count(usage["cachedReadTokens"])
+        let write = try DatabaseUsage.count(usage["cacheCreationTokens"])
         let cache = read.addingReportingOverflow(write)
         let sum = input.addingReportingOverflow(output)
         guard read >= 0, write >= 0, !cache.overflow, !sum.overflow,
@@ -218,6 +267,7 @@ enum GrokLoader {
             throw LoaderError.message("Grok: totais de tokens inconsistentes.")
         }
         return TokenEvent(date: date, tool: .grok, model: model, input: input, output: output,
-                          cache: cache.partialValue, total: total)
+                          cache: cache.partialValue, total: total,
+                          metadata: try UsageMetadataCapture.capture(usage: usage, model: model, precision: "prompt"))
     }
 }

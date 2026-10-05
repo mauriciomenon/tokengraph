@@ -1,15 +1,36 @@
 import Foundation
 
 extension UsageStore {
+    public func startBackgroundRefresh() {
+        guard bootstrapTask == nil, !isRefreshingDisk else { return }
+        bootstrapTask = Task {
+            await bootstrap()
+            bootstrapTask = nil
+        }
+    }
+
+    public func cancelRefresh() {
+        refreshCancellationRequested = true
+        cancelSnapshotLoad?()
+        pendingForcedRefresh = false
+        pendingRemoteRefresh = false
+        bootstrapTask?.cancel()
+        refreshTask?.cancel()
+        skillLoadTask?.cancel()
+    }
+
     public func bootstrap() async {
         guard !isRefreshingDisk else { return }
+        refreshCancellationRequested = false
         isRefreshingDisk = true
-        defer { isRefreshingDisk = false }
+        defer { finishRefresh() }
         async let detection: Void = refreshToolDetection()
         await loadSnapshotIfNeeded()
+        guard !Task.isCancelled, !refreshCancellationRequested else { return }
         if let cache = diskSnapshot {
-            events = cache.events
-            statuses = (cache.statuses ?? []).uniqueByTool()
+            if let display = snapshotDisplayEvents { events = display }
+            else if refreshIO.history == nil || events.isEmpty { events = cache.events }
+            statuses = snapshotDisplayStatuses ?? (cache.statuses ?? []).uniqueByTool()
             loadedFromCache = true
             lastDiskRead = cache.savedAt
             seedPanelsIfNeeded()
@@ -17,20 +38,46 @@ extension UsageStore {
         // Cache corrompido (status repetido) e reparado com releitura completa.
         await performRefresh(force: cacheWasCorrupt, refreshRemote: false)
         await detection
+        guard !Task.isCancelled, !refreshCancellationRequested else { return }
         seedPanelsIfNeeded()
+        await drainRefreshQueue()
     }
 
     private func loadSnapshotIfNeeded() async {
         guard !didLoadSnapshot else { return }
         let refresh = refreshIO
-        diskSnapshot = await Task.detached(priority: .userInitiated) {
-            guard var snapshot = refresh.loadCache() else { return nil as UsageSnapshot? }
+        let task = Task.detached(priority: .userInitiated) {
+            guard var snapshot = refresh.loadCache() else {
+                return (nil as UsageSnapshot?, nil as [TokenEvent]?, nil as String?, nil as [ToolStatus]?)
+            }
             if snapshot.statuses == nil {
                 dispatchPrecondition(condition: .notOnQueue(.main))
                 snapshot.statuses = UsageStore.makeStatuses(from: snapshot.events)
             }
-            return snapshot
-        }.value
+            do {
+                let display = try refresh.history?(snapshot)
+                let statuses = display.map { UsageStore.makeDisplayStatuses(from: $0, source: snapshot.statuses ?? []) }
+                return (snapshot, display, nil as String?, statuses)
+            } catch {
+                return (snapshot, nil as [TokenEvent]?, "Falha ao ler historico: \(error.localizedDescription)", nil as [ToolStatus]?)
+            }
+        }
+        cancelSnapshotLoad = { task.cancel() }
+        defer { cancelSnapshotLoad = nil }
+        let loaded = await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
+        guard !Task.isCancelled, !refreshCancellationRequested else { return }
+        diskSnapshot = loaded.0
+        snapshotDisplayEvents = loaded.1
+        snapshotReadError = loaded.2
+        snapshotDisplayStatuses = loaded.3
+        if let error = loaded.2 {
+            lastError = error
+            AppLog.refresh.error("\(error, privacy: .public)")
+        }
         if var snapshot = diskSnapshot {
             let stored = snapshot.statuses ?? []
             let unique = stored.uniqueByTool()
@@ -46,39 +93,54 @@ extension UsageStore {
 
     public func refreshFromDisk(force: Bool, refreshRemote: Bool = false) async {
         guard !isRefreshingDisk else {
-            // Recarga em andamento: o pedido do usuario nao pode sumir em
-            // silencio (a janela de uma recarga chega a dezenas de segundos).
-            // Guarda o pedido e roda uma vez ao terminar.
-            // Guarda a INTENCAO: um pedido remoto atras de uma recarga de fundo
-            // nao pode terminar sem buscar a fonte remota.
-            if force || refreshRemote {
-                pendingForcedRefresh = true
-                pendingRemoteRefresh = pendingRemoteRefresh || refreshRemote
-            }
+            pendingForcedRefresh = pendingForcedRefresh || force
+            pendingRemoteRefresh = pendingRemoteRefresh || refreshRemote
             return
         }
+        guard !Task.isCancelled else { return }
+        refreshCancellationRequested = false
         isRefreshingDisk = true
-        defer { isRefreshingDisk = false }
-        var remoto = refreshRemote
-        repeat {
-            let forcado = force || pendingForcedRefresh
-            remoto = remoto || pendingRemoteRefresh
+        defer { finishRefresh() }
+        let firstForce = force || pendingForcedRefresh
+        let firstRemote = refreshRemote || pendingRemoteRefresh
+        pendingForcedRefresh = false
+        pendingRemoteRefresh = false
+        await runRefresh(force: firstForce, refreshRemote: firstRemote)
+        await drainRefreshQueue()
+    }
+
+    private func drainRefreshQueue() async {
+        while (pendingForcedRefresh || pendingRemoteRefresh), !Task.isCancelled, !refreshCancellationRequested {
+            let force = pendingForcedRefresh
+            let remote = pendingRemoteRefresh
             pendingForcedRefresh = false
             pendingRemoteRefresh = false
-            await runRefresh(force: forcado, refreshRemote: remoto)
-        } while pendingForcedRefresh && !Task.isCancelled
+            await runRefresh(force: force, refreshRemote: remote)
+        }
+    }
+
+    private func finishRefresh() {
+        isRefreshingDisk = false
+        refreshTask = nil
+        if Task.isCancelled || refreshCancellationRequested {
+            pendingForcedRefresh = false
+            pendingRemoteRefresh = false
+        }
     }
 
     private func runRefresh(force: Bool, refreshRemote: Bool) async {
         if let beforeRun = refreshIO.beforeRun { await beforeRun() }
+        guard !Task.isCancelled, !refreshCancellationRequested else { return }
         // A varredura de programas custa centenas de stats: roda na abertura,
         // em recarga forcada, depois de mudar fontes customizadas e no botao de
         // Settings. Recargas leves reutilizam a ultima deteccao.
         let shouldDetect = force || pendingDetectionRefresh || toolDetections.isEmpty
         async let detection: Void = detectIfNeeded(shouldDetect)
         await loadSnapshotIfNeeded()
+        guard !Task.isCancelled, !refreshCancellationRequested else { return }
         await performRefresh(force: force, refreshRemote: refreshRemote)
         await detection
+        guard !Task.isCancelled, !refreshCancellationRequested else { return }
         // A deteccao roda em paralelo com a recarga e pode terminar depois do
         // seed de paineis; ferramenta descoberta agora entra nos paineis ainda
         // nesta passada.
@@ -117,31 +179,72 @@ extension UsageStore {
     }
 
     private func performRefresh(force: Bool, refreshRemote: Bool) async {
-        lastError = nil
+        let settingsErrors = [settingsReadError, settingsWriteError].compactMap { $0 }
+        lastError = settingsErrors.isEmpty ? nil : settingsErrors.joined(separator: "\n")
         let started = Date()
-        let previous = diskSnapshot
+        let previous = unpersistedSnapshot ?? diskSnapshot
+        let retrySave = unpersistedSnapshot != nil
+        let reuseDisplay = !events.isEmpty && snapshotReadError == nil
         var refresh = refreshIO
         refresh.customRoots = customRootsByTool
-        let outcome = await Task.detached(priority: .userInitiated) {
+        let task = Task.detached(priority: .userInitiated) {
             var result: RefreshOutcome
             do {
                 let scan = try refresh.stamps(refresh.customRoots)
                 result = UsageRefresh.run(previous: previous, stamps: scan.stamps,
                                           failedTools: scan.failedTools,
                                           force: force,
-                                          refreshRemote: refreshRemote, now: started, io: refresh)
+                                          refreshRemote: refreshRemote, retrySave: retrySave,
+                                          now: started, io: refresh)
+            } catch is CancellationError {
+                return RefreshOutcome(
+                    snapshot: previous ?? UsageSnapshot(savedAt: started, stamps: [:], events: []),
+                    fromCache: true, cancelled: true)
             } catch {
                 AppLog.refresh.error("falha ao verificar fontes: \(error.localizedDescription, privacy: .public)")
                 result = RefreshOutcome(snapshot: previous ?? UsageSnapshot(savedAt: started, stamps: [:], events: []),
-                    fromCache: true, cacheError: "Falha ao verificar fontes: \(error.localizedDescription)")
+                    fromCache: true, cacheError: "Falha ao verificar fontes: \(error.localizedDescription)",
+                    persisted: !retrySave)
+            }
+            guard !Task.isCancelled, !result.cancelled else {
+                result.cancelled = true
+                return result
             }
             if result.snapshot.statuses == nil {
                 dispatchPrecondition(condition: .notOnQueue(.main))
                 result.snapshot.statuses = UsageStore.makeStatuses(from: result.snapshot.events)
             }
+            if let history = refresh.history,
+               !result.fromCache || !reuseDisplay || (retrySave && result.persisted) {
+                do {
+                    let display = try history(result.snapshot)
+                    result.displayEvents = display
+                    result.displayStatuses = UsageStore.makeDisplayStatuses(
+                        from: display, source: result.snapshot.statuses ?? [])
+                }
+                catch {
+                    let message = "Falha ao ler historico: \(error.localizedDescription)"
+                    result.cacheError = [result.cacheError, message].compactMap { $0 }.joined(separator: "\n")
+                }
+            }
             return result
-        }.value
-        diskSnapshot = outcome.snapshot
+        }
+        refreshTask = task
+        if Task.isCancelled || refreshCancellationRequested { task.cancel() }
+        let outcome = await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
+        refreshTask = nil
+        guard !Task.isCancelled, !refreshCancellationRequested, !outcome.cancelled else { return }
+        if outcome.persisted {
+            diskSnapshot = outcome.snapshot
+            unpersistedSnapshot = nil
+        } else {
+            unpersistedSnapshot = outcome.snapshot
+        }
+        if outcome.snapshot.hasValidFileRanges { cacheWasCorrupt = false }
         if preset != .custom {
             let now = Date()
             customTo = now
@@ -151,17 +254,24 @@ extension UsageStore {
         // A arvore de paineis so precisa ser derrubada quando os eventos foram
         // recarregados de fato; recarga leve com cache reutilizado ja atualiza
         // a UI pelos observables, e manter o redrawToken preserva foco e scroll.
-        let dataReloaded = !outcome.fromCache || events.isEmpty
+        let dataReloaded = !outcome.fromCache || events.isEmpty || (retrySave && outcome.persisted)
         if dataReloaded {
-            events = outcome.snapshot.events
+            if let display = outcome.displayEvents { events = display }
+            else if refreshIO.history == nil || events.isEmpty { events = outcome.snapshot.events }
         } else {
             clearAggregationCaches()
         }
+        snapshotDisplayEvents = events
+        snapshotReadError = refreshIO.history != nil && dataReloaded && outcome.displayEvents == nil
+            ? outcome.cacheError : nil
         if let error = outcome.cacheError {
             AppLog.refresh.notice("recarga com aviso: \(error, privacy: .public)")
         }
-        lastError = outcome.cacheError
-        statuses = (outcome.snapshot.statuses ?? []).uniqueByTool()
+        let errors = [settingsReadError, settingsWriteError, outcome.cacheError].compactMap { $0 }
+        lastError = errors.isEmpty ? nil : errors.joined(separator: "\n")
+        if let display = outcome.displayStatuses { statuses = display }
+        else if refreshIO.history == nil { statuses = (outcome.snapshot.statuses ?? []).uniqueByTool() }
+        snapshotDisplayStatuses = statuses
         loadedFromCache = outcome.fromCache
         lastDiskRead = outcome.snapshot.savedAt
         seedPanelsIfNeeded()
@@ -182,14 +292,35 @@ extension UsageStore {
         cacheByteCount = refreshIO.size()
     }
 
+    nonisolated static func makeDisplayStatuses(from events: [TokenEvent], source: [ToolStatus]) -> [ToolStatus] {
+        let sources = Dictionary(source.uniqueByTool().map { ($0.tool, $0) }, uniquingKeysWith: { first, _ in first })
+        return makeStatuses(from: events).map { status in
+            var display = status
+            if let current = sources[status.tool] {
+                display.available = display.available || current.available
+                display.warning = [display.warning, current.warning].compactMap { $0 }.joined(separator: "\n")
+                if display.warning?.isEmpty == true { display.warning = nil }
+                display.detail = current.detail
+            }
+            return display
+        }
+    }
+
     nonisolated static func makeStatuses(from events: [TokenEvent]) -> [ToolStatus] {
         var byTool: [ToolID: ToolStatus] = [:]
         for event in events {
             var current = byTool[event.tool] ?? ToolStatus(tool: event.tool, available: true, eventCount: 0)
             current.eventCount += 1
-            current.input += event.input
-            current.output += event.output
-            current.total += event.total
+            let input = current.input.addingReportingOverflow(event.input)
+            let output = current.output.addingReportingOverflow(event.output)
+            let total = current.total.addingReportingOverflow(event.total)
+            current.input = input.overflow ? Int.max : input.partialValue
+            current.output = output.overflow ? Int.max : output.partialValue
+            current.total = total.overflow ? Int.max : total.partialValue
+            if input.overflow || output.overflow || total.overflow {
+                current.warning = "Soma de contadores excede o limite numerico."
+                AppLog.refresh.error("soma de contadores fora do limite: \(event.tool.rawValue, privacy: .public)")
+            }
             byTool[event.tool] = current
         }
         return ToolID.allCases.map { tool in
@@ -200,7 +331,8 @@ extension UsageStore {
                 eventCount: aggregate.eventCount,
                 input: aggregate.input,
                 output: aggregate.output,
-                total: aggregate.total
+                total: aggregate.total,
+                warning: aggregate.warning
             )
         }
     }

@@ -30,7 +30,7 @@ struct OpenCodexLoaderTests {
         }
     }
 
-    @Test func usoPorRequestSomaCacheNoInERaciocinioNoOut() throws {
+    @Test func usoPorRequestPreservaCacheERaciocinioInclusivos() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("tokengraph-ocx-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -51,9 +51,11 @@ struct OpenCodexLoaderTests {
         var duplicado = Registro()
         duplicado.id = "r1"
         duplicado.stamp = 1_787_273_450_000
-        duplicado.total = 999
-        duplicado.input = 500
-        duplicado.output = 499
+        duplicado.total = pesado.total
+        duplicado.input = pesado.input
+        duplicado.output = pesado.output
+        duplicado.cached = pesado.cached
+        duplicado.reasoning = pesado.reasoning
         let lines = [pesado.json, Registro().json, falho.json, duplicado.json]
             .joined(separator: "\n")
         try lines.write(to: file, atomically: true, encoding: .utf8)
@@ -62,12 +64,12 @@ struct OpenCodexLoaderTests {
         #expect(events.count == 2)
         let first = events[0]
         #expect(first.model == "glm-5.3")
-        #expect(first.input == 88_726)
-        #expect(first.output == 538)
+        #expect(first.input == 88_022)
+        #expect(first.output == 282)
         #expect(first.cache == 704)
         #expect(first.date == Date(timeIntervalSince1970: 1_787_273_420.0))
         let second = events[1]
-        #expect(second.input == 70)
+        #expect(second.input == 60)
         #expect(second.output == 30)
     }
 }

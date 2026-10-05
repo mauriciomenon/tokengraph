@@ -2,7 +2,7 @@ import Foundation
 
 // MiMoCode (CLI mimo e Xiaomi MiMo AI) registra o consumo por passo na
 // trajetoria: tabela part, registros "step-finish" com tokens e custo. O
-// modelo efetivo vem da ultima mensagem do usuario da sessao (regra
+// modelo solicitado vem da ultima mensagem do usuario da sessao (regra
 // por-registro), porque as respostas nao carregam o proprio modelo.
 enum MimoLoader {
     static func load(database: URL = FileManager.default.homeDirectoryForCurrentUser
@@ -20,8 +20,12 @@ enum MimoLoader {
             else {
                 throw LoaderError.message("MiMo: schema do banco nao suportado.")
             }
+            let identityColumn = partColumns.contains("id") ? "p.id" : "json_extract(p.data, '$.id')"
             let rows = try SQLite.query(snapshot, sql: """
-                SELECT p.time_created AS created_at,
+                SELECT \(identityColumn) AS source_id, p.session_id AS session_id, p.message_id AS message_id,
+                p.time_created AS created_at,
+                json_extract(p.data, '$.tokens') AS raw_usage,
+                json_extract(p.data, '$.cost') AS cost,
                 json_extract(p.data, '$.tokens.input') AS input_tokens,
                 json_extract(p.data, '$.tokens.output') AS output_tokens,
                 json_extract(p.data, '$.tokens.reasoning') AS reasoning_tokens,
@@ -40,11 +44,11 @@ enum MimoLoader {
                 AND json_extract(p.data, '$.type') = 'step-finish'
                 ORDER BY p.time_created
                 """)
-            return try events(from: rows)
+            return try events(from: rows, source: database)
         }
     }
 
-    private static func events(from rows: [[String: String]]) throws -> (events: [TokenEvent], detail: String) {
+    private static func events(from rows: [[String: String]], source: URL) throws -> (events: [TokenEvent], detail: String) {
         var events: [TokenEvent] = []
         var withoutUse = 0
         var withoutDate = 0
@@ -71,13 +75,17 @@ enum MimoLoader {
             events.append(TokenEvent(
                 date: date, tool: .mimo, model: model,
                 input: fullInput, output: fullOutput, cache: cache, total: total,
-                provider: provider
+                provider: provider,
+                sourceEventID: row["source_id"].map { "\(row["session_id"] ?? ""):\($0)" },
+                metadata: try UsageMetadataCapture.capture(
+                    usage: row["raw_usage"].flatMap { JSONValue.parse(Data($0.utf8)) }.flatMap(JSONValue.object) ?? [:],
+                    record: row, model: model, origin: "selected", source: source)
             ))
         }
         let detail =
             "Uso por passo do agente (step-finish) no banco do MiMoCode, compartilhado pelo CLI mimo "
             + "e pelo Xiaomi MiMo AI. Cache de leitura e de criacao entra no IN; raciocinio soma ao OUT. "
-            + "Modelo efetivo pela ultima mensagem do usuario da sessao. "
+            + "Modelo solicitado pela ultima mensagem do usuario da sessao. "
             + "Passos sem consumo: \(withoutUse); sem data: \(withoutDate); sem modelo: \(withoutModel)."
         return (events.sorted { $0.date < $1.date }, detail)
     }

@@ -34,7 +34,8 @@ enum CursorLoader {
         return URLSession(configuration: configuration)
     }()
 
-    private static func fetchCSV(token: String) throws -> Export {
+    static func fetchCSV(token: String, sessions suppliedSessions: [URLSession]? = nil) throws -> Export {
+        try Task.checkCancellation()
         let url = URL(string: "https://cursor.com/api/dashboard/export-usage-events-csv?strategy=tokens")!
         var attempts: [[String: String]] = []
         if let subject = jwtSubject(token) {
@@ -46,11 +47,12 @@ enum CursorLoader {
         // fallback para redes que exigem proxy para alcancar o dominio.
         // Prazo por tentativa de 10s deixa a passada direta consumir no
         // maximo 30s dos 45s totais, preservando janela para o fallback.
-        let sessions = [directSession, URLSession.shared]
+        let sessions = suppliedSessions ?? [directSession, URLSession.shared]
         let deadline = DispatchTime.now() + .seconds(45)
         var last = "sem resposta"
         outer: for session in sessions {
             for headers in attempts {
+                try Task.checkCancellation()
                 guard DispatchTime.now() < deadline else { break outer }
                 var request = URLRequest(url: url, timeoutInterval: 10)
                 request.setValue("text/csv", forHTTPHeaderField: "Accept")
@@ -64,7 +66,16 @@ enum CursorLoader {
                     semaphore.signal()
                 }
                 task.resume()
-                guard semaphore.wait(timeout: deadline) == .success else {
+                var finished = false
+                while DispatchTime.now() < deadline {
+                    if Task.isCancelled { task.cancel(); throw CancellationError() }
+                    if semaphore.wait(timeout: min(deadline, DispatchTime.now() + .milliseconds(50))) == .success {
+                        finished = true
+                        break
+                    }
+                }
+                try Task.checkCancellation()
+                guard finished else {
                     task.cancel()
                     last = "excedeu o tempo limite"
                     continue
@@ -112,6 +123,7 @@ enum CursorLoader {
         let headers = first.map {
             $0.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\u{feff}", with: "")
         }
+        guard Set(headers).count == headers.count else { throw LoaderError.message("CSV Cursor com cabecalhos repetidos.") }
         guard let dateColumn = headers.firstIndex(of: "Date"),
               let totalColumn = headers.firstIndex(of: "Total Tokens") ?? headers.firstIndex(of: "Tokens"),
               let modelColumn = headers.firstIndex(of: "Model") else {
@@ -153,8 +165,13 @@ enum CursorLoader {
                 throw LoaderError.message("CSV Cursor: IN/OUT excedem TOTAL na linha \(offset + 2)")
             }
             guard total > 0 else { continue }
+            let fields = Dictionary(uniqueKeysWithValues: zip(headers, row))
+            var metadata = try UsageMetadataCapture.capture(usage: fields.filter { $0.key.contains("Tokens") || $0.key.contains("Cache") || $0.key == "Cost" }, record: fields, model: row[modelColumn])
+            metadata.cacheReadTokens = try tokens(cacheColumn)
+            metadata.cost = fields["Cost"]
             events.append(TokenEvent(date: date, tool: .cursor, model: row[modelColumn], input: input,
-                                     output: output, cache: try tokens(cacheColumn), total: total))
+                                     output: output, cache: try tokens(cacheColumn), total: total,
+                                     sourceEventID: fields["Request ID"] ?? fields["ID"], metadata: metadata))
         }
         return Export(events: events, missingTokens: missing)
     }

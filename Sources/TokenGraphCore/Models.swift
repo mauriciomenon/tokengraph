@@ -138,6 +138,30 @@ public enum PeriodPreset: String, CaseIterable, Identifiable, Codable, Sendable 
     }
 }
 
+public struct UsageMetadata: Sendable, Hashable, Codable {
+    public var reasoningTokens: Int?
+    public var cacheReadTokens: Int?
+    public var cacheWriteTokens: Int?
+    public var requestedModel: String?
+    public var effectiveModel: String?
+    public var modelOrigin: String?
+    public var sessionID: String?
+    public var threadID: String?
+    public var turnID: String?
+    public var requestID: String?
+    public var sourcePath: String?
+    public var timePrecision: String?
+    public var durationMilliseconds: Double?
+    public var cost: String?
+    public var currency: String?
+    public var rawUsageJSON: String?
+    public var supersededSourceEventIDs: [String]?
+    public var supersededLegacyFingerprints: [String]?
+    public var reconciledResidual: Bool?
+
+    public init() {}
+}
+
 public struct TokenEvent: Sendable, Hashable, Codable {
     public var date: Date
     public var tool: ToolID
@@ -162,11 +186,40 @@ public struct TokenEvent: Sendable, Hashable, Codable {
     public var modelFallback: Bool?
     /// Identidade da resposta declarada pela fonte, usada para deduplicar copias.
     public var sourceEventID: String?
+    private var metadataStorage: MetadataStorage?
+    public var metadata: UsageMetadata? {
+        get {
+            if case .value(let value)? = metadataStorage { return value }
+            return nil
+        }
+        set { metadataStorage = newValue.map(MetadataStorage.value) }
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case date, tool, model, input, output, cache, total
+        case provider, qualifiedModel, modelFallback, sourceEventID
+        case metadataStorage = "metadata"
+    }
+
+    // Indirecao conserva semantica de valor sem reservar metadata vazia por evento.
+    private indirect enum MetadataStorage: Sendable, Hashable, Codable {
+        case value(UsageMetadata)
+
+        init(from decoder: Decoder) throws {
+            self = .value(try UsageMetadata(from: decoder))
+        }
+
+        func encode(to encoder: Encoder) throws {
+            switch self {
+            case .value(let value): try value.encode(to: encoder)
+            }
+        }
+    }
 
     public init(
         date: Date, tool: ToolID, model: String = "", input: Int, output: Int, cache: Int = 0, total: Int,
         provider: String? = nil, qualifiedModel: String? = nil, modelFallback: Bool? = nil,
-        sourceEventID: String? = nil
+        sourceEventID: String? = nil, metadata: UsageMetadata? = nil
     ) {
         self.date = date
         self.tool = tool
@@ -179,6 +232,7 @@ public struct TokenEvent: Sendable, Hashable, Codable {
         self.qualifiedModel = qualifiedModel
         self.modelFallback = modelFallback
         self.sourceEventID = sourceEventID
+        self.metadataStorage = metadata.map(MetadataStorage.value)
     }
 }
 

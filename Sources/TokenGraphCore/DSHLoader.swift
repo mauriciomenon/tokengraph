@@ -8,7 +8,7 @@ enum DSHLoader {
     }
 
     static func load(
-        roots: [URL] = ToolID.dsh.sessionRoots, calendar: Calendar = .current
+        roots: [URL] = ToolID.dsh.sessionRoots, calendar: Calendar = .current, historicalEvents: [TokenEvent] = []
     ) throws -> (events: [TokenEvent], detail: String) {
         let ordenados = try arquivosDeUso(roots).sorted { $0.path < $1.path }
         var eventos: [Chave: TokenEvent] = [:]
@@ -17,8 +17,9 @@ enum DSHLoader {
             try lerTranscript(arquivo, calendar: calendar, eventos: &eventos, cobertas: &cobertas)
         }
         var diarios: [Chave: TokenEvent] = [:]
+        var avisos: [String] = []
         for arquivo in ordenados where arquivo.lastPathComponent == "usage-stats-cache.json" {
-            try lerCache(arquivo, calendar: calendar, cobertas: cobertas, eventos: &diarios)
+            try lerCache(arquivo, calendar: calendar, transcripts: &eventos, eventos: &diarios, historicalEvents: historicalEvents, avisos: &avisos)
         }
         var saida = Array(eventos.values) + Array(diarios.values)
         var semData = 0
@@ -37,6 +38,7 @@ enum DSHLoader {
             detalhe += " Ledger agregado sem identidade nao somado as sessoes."
         }
         if saida.isEmpty { detalhe = "Uso DSH nao medido na fonte local; nao equivale a consumo zero." }
+        if !avisos.isEmpty { detalhe += " Avisos: " + Set(avisos).sorted().joined(separator: " ") }
         saida.sort { $0.date < $1.date }
         return (saida, detalhe)
     }
@@ -67,7 +69,7 @@ enum DSHLoader {
             let dados = try Data(contentsOf: arquivo)
             guard lidos.insert(SHA256.hash(data: dados)).inserted else { continue }
             let objeto = try JSONSerialization.jsonObject(with: dados)
-            eventos.append(contentsOf: ExtraJSONLLoader.eventsFromValue(objeto, tool: .dsh))
+            eventos.append(contentsOf: try ExtraJSONLLoader.checkedEventsFromValue(objeto, tool: .dsh))
         }
         return eventos
     }
@@ -96,11 +98,12 @@ enum DSHLoader {
                 return
             }
             guard let medicao = try mensagem(objeto, sessao: sessao) else { return }
-            let consumo = medicao.evento
+            var consumo = medicao.evento
             let chave = medicao.chave
-            if let anterior = eventos[chave], anterior != consumo {
+            if let anterior = eventos[chave], (anterior.input, anterior.output, anterior.cache, anterior.total, anterior.model) != (consumo.input, consumo.output, consumo.cache, consumo.total, consumo.model) {
                 throw LoaderError.message("DSH: consumo divergente entre copias da mesma mensagem.")
             }
+            consumo.metadata?.sourcePath = arquivo.path
             eventos[chave] = consumo
             let cobertura = chaveCobertura(chave.sessao, data: consumo.date, modelo: consumo.model, calendar: calendar)
             cobertas.insert(cobertura)
@@ -138,8 +141,11 @@ enum DSHLoader {
         let registro = JSONValue.string(mensagem["id"])
             ?? JSONValue.int(objeto["seq"]).map { "seq:\($0)" }
         guard let registro else { throw LoaderError.message("DSH: consumo sem identidade.") }
-        let consumo = try evento(uso, data: data, modelo: JSONValue.string(origem["model"]) ?? "",
+        var consumo = try evento(uso, data: data, modelo: JSONValue.string(origem["model"]) ?? "",
                                 provedor: JSONValue.string(origem["provider"]))
+        consumo.sourceEventID = "\(sessao):\(registro)"
+        consumo.metadata?.sessionID = sessao
+        consumo.metadata?.requestID = registro
         guard consumo.total > 0 else { return nil }
         return (Chave(sessao: sessao, registro: registro), consumo)
     }
@@ -174,15 +180,23 @@ enum DSHLoader {
             throw LoaderError.message("DSH: total ou raciocinio incompativel com IN e OUT.")
         }
         return TokenEvent(date: data, tool: .dsh, model: modelo, input: total - saida,
-                          output: saida, cache: cache.partialValue, total: total, provider: provedor)
+                          output: saida, cache: cache.partialValue, total: total, provider: provedor,
+                          metadata: try UsageMetadataCapture.capture(usage: uso, model: modelo))
     }
 
     private static func lerCache(
-        _ arquivo: URL, calendar: Calendar, cobertas: Set<Chave>, eventos: inout [Chave: TokenEvent]
+        _ arquivo: URL, calendar: Calendar, transcripts: inout [Chave: TokenEvent], eventos: inout [Chave: TokenEvent],
+        historicalEvents: [TokenEvent], avisos: inout [String]
     ) throws {
         guard let objeto = JSONValue.object(try JSONSerialization.jsonObject(with: Data(contentsOf: arquivo))),
               JSONValue.int(objeto["version"]) == 5, let sessoes = JSONValue.object(objeto["sessions"]) else {
             throw LoaderError.message("DSH: schema de cache diario nao suportado.")
+        }
+        let chavesAtuais = Dictionary(uniqueKeysWithValues: transcripts.compactMap { key, event in event.sourceEventID.map { ($0, key) } })
+        let detalhes = UsageMetadataCapture.reconciliationEvents(current: Array(transcripts.values),
+            historical: historicalEvents.filter { $0.tool == .dsh && $0.metadata?.timePrecision == "event" })
+        let grupos = Dictionary(grouping: detalhes) { evento in
+            chaveCobertura(evento.metadata?.sessionID ?? "", data: evento.date, modelo: evento.model, calendar: calendar)
         }
         for (id, valor) in sessoes {
             guard let sessao = JSONValue.object(valor), let dias = JSONValue.object(sessao["days"]) else { continue }
@@ -193,16 +207,48 @@ enum DSHLoader {
                     throw LoaderError.message("DSH: bucket diario sem data ou modelos.")
                 }
                 for (modelo, valor) in modelos {
-                    guard !cobertas.contains(chaveCobertura(id, data: data, modelo: modelo, calendar: calendar)) else {
-                        continue
-                    }
                     guard let uso = JSONValue.object(valor) else {
                         throw LoaderError.message("DSH: bucket diario sem contadores.")
                     }
-                    let consumo = try evento(uso, data: data, modelo: modelo)
+                    var consumo = try evento(uso, data: data, modelo: modelo)
+                    let originalFingerprint = try UsageIdentity.fingerprint(consumo)
+                    let bucket = chaveCobertura(id, data: data, modelo: modelo, calendar: calendar)
+                    let medidos = grupos[bucket] ?? []
+                    let chaveAtual = medidos.compactMap { $0.sourceEventID.flatMap { chavesAtuais[$0] } }.first
+                    if !medidos.isEmpty {
+                        consumo.metadata?.supersededLegacyFingerprints = [originalFingerprint]
+                        let entrada = try DatabaseUsage.sum(medidos.map(\.input))
+                        let saida = try DatabaseUsage.sum(medidos.map(\.output))
+                        let cache = try DatabaseUsage.sum(medidos.map(\.cache))
+                        let total = try DatabaseUsage.sum(medidos.map(\.total))
+                        guard consumo.input >= entrada, consumo.output >= saida, consumo.cache >= cache, consumo.total >= total else {
+                            let aviso = "DSH: agregado diario menor que mensagens; residual nao reconciliavel."
+                            AppLog.loader.error("\(aviso, privacy: .public)")
+                            avisos.append(aviso)
+                            continue
+                        }
+                        consumo.input -= entrada; consumo.output -= saida; consumo.cache -= cache; consumo.total -= total
+                        for campo in [\UsageMetadata.reasoningTokens, \UsageMetadata.cacheReadTokens, \UsageMetadata.cacheWriteTokens] {
+                            if let valor = consumo.metadata?[keyPath: campo] {
+                                let detalhado = try DatabaseUsage.sum(medidos.compactMap { $0.metadata?[keyPath: campo] })
+                                consumo.metadata?[keyPath: campo] = valor >= detalhado ? valor - detalhado : nil
+                            }
+                        }
+                    }
+                    let agregadoID = "daily:\(id):\(dia):\(modelo)"
+                    if consumo.total == 0, let chave = chaveAtual {
+                        transcripts[chave]?.metadata?.supersededSourceEventIDs = [agregadoID]
+                        let fingerprints = transcripts[chave]?.metadata?.supersededLegacyFingerprints ?? []
+                        transcripts[chave]?.metadata?.supersededLegacyFingerprints = fingerprints + [originalFingerprint]
+                    }
+                    consumo.metadata?.reconciledResidual = !medidos.isEmpty
+                    consumo.sourceEventID = agregadoID
+                    consumo.metadata?.sessionID = id
+                    consumo.metadata?.timePrecision = "day"
+                    consumo.metadata?.sourcePath = arquivo.path
                     guard consumo.total > 0 else { continue }
                     let chave = Chave(sessao: id, registro: "\(dia):\(modelo)")
-                    if let anterior = eventos[chave], anterior != consumo {
+                    if let anterior = eventos[chave], (anterior.input, anterior.output, anterior.cache, anterior.total, anterior.model) != (consumo.input, consumo.output, consumo.cache, consumo.total, consumo.model) {
                         throw LoaderError.message("DSH: caches diarios divergentes para a mesma sessao.")
                     }
                     eventos[chave] = consumo

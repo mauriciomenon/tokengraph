@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 
 enum AppPaths {
     /// Migracao roda UMA vez por processo. `support`/`portable` sao avaliados de
@@ -26,18 +27,22 @@ enum AppPaths {
     static var support: URL {
         _ = migrateSupportOnce
         let neu = supportDirectory
-        try? FileManager.default.createDirectory(at: neu, withIntermediateDirectories: true)
+        do { try FileManager.default.createDirectory(at: neu, withIntermediateDirectories: true) }
+        catch { AppLog.cache.error("Falha ao preparar diretorio de suporte: \(error.localizedDescription, privacy: .public)") }
         return neu
     }
 
     static var portable: URL {
         _ = migratePortableOnce
         let neu = portableDirectory
-        try? FileManager.default.createDirectory(at: neu, withIntermediateDirectories: true)
+        do { try FileManager.default.createDirectory(at: neu, withIntermediateDirectories: true) }
+        catch { AppLog.cache.error("Falha ao preparar diretorio portatil: \(error.localizedDescription, privacy: .public)") }
         return neu
     }
 
     static var settingsFile: URL { support.appendingPathComponent("settings.json") }
+    static var archiveFile: URL { support.appendingPathComponent("usage.sqlite3") }
+    static var archiveBackup: URL { portable.appendingPathComponent("usage-backup.sqlite3") }
     /// Banco de estado do Cursor (GUI): fonte unica para deteccao, carimbo e
     /// leitura. O caminho estava repetido em tres arquivos.
     static var cursorStateDatabase: URL {
@@ -79,32 +84,77 @@ enum AppPaths {
 }
 
 public enum SettingsStore {
+    enum WriteConflict: LocalizedError {
+        case changed
+        var errorDescription: String? { "Preferencias alteradas por outra instancia; arquivo preservado. Reabra o aplicativo para carregar a versao atual." }
+    }
     public static func load() -> AppSettings {
         load(from: AppPaths.settingsFile)
     }
 
     /// Caminho testavel: mesma decodificacao e mesma copia de seguranca.
     static func load(from url: URL) -> AppSettings {
-        guard let data = try? Data(contentsOf: url) else { return AppSettings() }
         do {
-            return try JSONDecoder().decode(AppSettings.self, from: data)
+            return try loadChecked(from: url)
         } catch {
-            // Arquivo invalido NAO pode virar reset silencioso: guarda uma copia
-            // com carimbo antes de o app regravar por cima com os padroes.
-            let carimbo = Int(Date().timeIntervalSince1970)
-            let copia = url.deletingLastPathComponent()
-                .appendingPathComponent("settings.corrupt-\(carimbo).json")
-            try? FileManager.default.copyItem(at: url, to: copia)
-            AppLog.cache.error(
-                "settings.json invalido (\(error.localizedDescription, privacy: .public)); copia em \(copia.lastPathComponent, privacy: .public)")
+            AppLog.cache.error("Preferencias nao carregadas; arquivo protegido: \(error.localizedDescription, privacy: .public)")
             return AppSettings()
         }
     }
 
-    public static func save(_ settings: AppSettings, to destination: URL? = nil) throws {
-        let data = try JSONEncoder().encode(settings)
-        try data.write(to: destination ?? AppPaths.settingsFile, options: .atomic)
+    static func loadChecked(from url: URL) throws -> AppSettings {
+        do { _ = try Data(contentsOf: url) }
+        catch CocoaError.fileReadNoSuchFile { return AppSettings() }
+        return try withLock(url) {
+            let data = try Data(contentsOf: url)
+            do { return try JSONDecoder().decode(AppSettings.self, from: data) }
+            catch {
+                let backup = url.deletingLastPathComponent().appendingPathComponent(
+                    "settings.corrupt-\(Int(Date().timeIntervalSince1970))-\(UUID().uuidString).json")
+                try data.write(to: backup, options: .withoutOverwriting)
+                AppLog.cache.error("Preferencias invalidas preservadas em \(backup.lastPathComponent, privacy: .public)")
+                let previous = url.deletingLastPathComponent().appendingPathComponent(url.lastPathComponent + ".previous")
+                if FileManager.default.fileExists(atPath: previous.path) {
+                    let preserved = try Data(contentsOf: previous)
+                    let settings = try JSONDecoder().decode(AppSettings.self, from: preserved)
+                    try preserved.write(to: url, options: .atomic)
+                    AppLog.cache.error("Preferencias recuperadas da copia anterior; original invalido preservado em \(backup.lastPathComponent, privacy: .public)")
+                    return settings
+                }
+                throw error
+            }
+        }
     }
+
+    public static func save(_ settings: AppSettings, to destination: URL? = nil,
+                            expectedOriginal: AppSettings? = nil) throws {
+        let url = destination ?? AppPaths.settingsFile
+        try withLock(url) {
+            let original: Data?
+            do { original = try Data(contentsOf: url) }
+            catch CocoaError.fileReadNoSuchFile { original = nil }
+            if let original {
+                if let expectedOriginal,
+                   try JSONDecoder().decode(AppSettings.self, from: original) != expectedOriginal {
+                    throw WriteConflict.changed
+                }
+                let backup = url.deletingLastPathComponent().appendingPathComponent(url.lastPathComponent + ".previous")
+                try original.write(to: backup, options: .atomic)
+            }
+            let data = try JSONEncoder().encode(settings)
+            try data.write(to: url, options: .atomic)
+        }
+    }
+
+    private static func withLock<T>(_ url: URL, _ body: () throws -> T) throws -> T {
+        let descriptor = open(url.path + ".lock", O_CREAT | O_WRONLY, mode_t(0o600))
+        guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        defer { close(descriptor) }
+        guard flock(descriptor, LOCK_EX | LOCK_NB) == 0 else { throw WriteConflict.changed }
+        defer { flock(descriptor, LOCK_UN) }
+        return try body()
+    }
+
 }
 
 struct FileStamp: Codable, Equatable, Sendable {
@@ -113,6 +163,10 @@ struct FileStamp: Codable, Equatable, Sendable {
     var mtime: TimeInterval
     var walSize: Int64?
     var walMtime: TimeInterval?
+    var changeTime: TimeInterval?
+    var fileIdentity: UInt64?
+    var walChangeTime: TimeInterval?
+    var walFileIdentity: UInt64?
 }
 
 struct UsageSnapshot: Codable, Sendable {
@@ -129,7 +183,7 @@ struct UsageSnapshot: Codable, Sendable {
     /// carimbo da varredura so olha os ARQUIVOS aceitos, a mudanca de loader nao
     /// invalidaria o cache sozinha — a versao sobe para forcar a releitura.
     /// 12: chamadas Copilot, sessoes DSH comprimidas e respostas Codex modernas.
-    static let currentVersion = 12
+    static let currentVersion = 13
     var version: Int = UsageSnapshot.currentVersion
     var savedAt: Date
     var stamps: [String: FileStamp]
@@ -157,7 +211,18 @@ struct UsageSnapshot: Codable, Sendable {
 }
 
 enum UsageCache {
+    struct BackupFailure: LocalizedError {
+        var detail: String
+        var errorDescription: String? { "Historico gravado, mas backup pendente: \(detail)" }
+    }
     static func load(sources: [URL]? = nil) -> UsageSnapshot? {
+        if sources == nil {
+            do {
+                if let snapshot = try UsageArchive.load(at: AppPaths.archiveFile) { return snapshot }
+            } catch {
+                AppLog.cache.error("Historico SQLite nao carregado: \(error.localizedDescription, privacy: .public)")
+            }
+        }
         var eleito: UsageSnapshot?
         for url in sources ?? AppPaths.cacheSources {
             do {
@@ -179,7 +244,41 @@ enum UsageCache {
                 AppLog.cache.error("falha ao ler cache em \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
             }
         }
+        if sources == nil, let original = eleito {
+            let migrated = prepareLegacyMigration(original)
+            eleito = migrated
+            do { try UsageArchive.save(migrated, at: AppPaths.archiveFile) }
+            catch { AppLog.cache.error("Migracao SQLite pendente; cache original preservado: \(error.localizedDescription, privacy: .public)") }
+        }
         return eleito
+    }
+
+    static func prepareLegacyMigration(_ original: UsageSnapshot) -> UsageSnapshot {
+        guard original.version < 13 else { return original }
+        var snapshot = original
+        if snapshot.hasValidFileRanges, let ranges = snapshot.fileRanges {
+            for (path, range) in ranges {
+                for index in range {
+                    if snapshot.events[index].metadata == nil { snapshot.events[index].metadata = UsageMetadata() }
+                    snapshot.events[index].metadata?.sourcePath = path
+                }
+            }
+        }
+        for index in snapshot.events.indices where snapshot.events[index].tool == .opencodex {
+            let event = snapshot.events[index]
+            let sum = event.input.addingReportingOverflow(event.output)
+            guard !sum.overflow, sum.partialValue > event.total,
+                  event.input >= event.cache else { continue }
+            // O escritor OpenCodex ja inclui cache no input e reasoning no output.
+            // O leitor v12 adicionava esses contadores novamente; TOTAL e preservado.
+            let input = event.input - event.cache
+            guard input <= event.total else { continue }
+            let output = event.total - input
+            guard output <= event.output else { continue }
+            snapshot.events[index].input = input
+            snapshot.events[index].output = output
+        }
+        return snapshot
     }
 
     /// `requiresFreshCursor` falso (recarga de fundo, que nao busca o export do
@@ -214,6 +313,22 @@ enum UsageCache {
     }
 
     static func save(_ snapshot: UsageSnapshot, destinations: [URL]? = nil) throws {
+        if destinations == nil {
+            try UsageArchive.save(snapshot, at: AppPaths.archiveFile)
+            do {
+                let backup = AppPaths.archiveBackup
+                let attributes: [FileAttributeKey: Any]
+                do { attributes = try FileManager.default.attributesOfItem(atPath: backup.path) }
+                catch CocoaError.fileReadNoSuchFile { attributes = [:] }
+                let saved = attributes[.modificationDate] as? Date
+                if saved == nil || Date().timeIntervalSince(saved!) >= 86_400 {
+                    try UsageArchive.backup(from: AppPaths.archiveFile, to: backup)
+                }
+            } catch {
+                throw BackupFailure(detail: error.localizedDescription)
+            }
+            return
+        }
         let encoder = PropertyListEncoder()
         encoder.outputFormat = .binary
         let data = try encoder.encode(snapshot)
@@ -229,14 +344,15 @@ enum UsageCache {
         if let failure { throw failure }
     }
 
-    static func sizeOnDisk(paths: [URL] = [AppPaths.cacheFile, AppPaths.portableCache]) -> Int64 {
+    static func sizeOnDisk(paths: [URL]? = nil) -> Int64 {
         // Uma copia so: o cache vive em dois arquivos identicos (suporte e
         // portatil) e os `usage-cache.json` legados nunca mais sao escritos.
         // Somar tudo inflava o indicador para cerca do dobro.
-        paths
+        let selected = paths ?? [AppPaths.archiveFile, URL(fileURLWithPath: AppPaths.archiveFile.path + "-wal")]
+        let sizes = selected
             .compactMap { (try? $0.resourceValues(forKeys: [.fileSizeKey]))?.fileSize }
             .map(Int64.init)
-            .max() ?? 0
+        return paths == nil ? sizes.reduce(0, +) : sizes.max() ?? 0
     }
 
     static func stamp(for url: URL) -> FileStamp? {
@@ -246,15 +362,23 @@ enum UsageCache {
     static func checkedStamp(for url: URL) throws -> FileStamp {
         let url = URL(fileURLWithPath: url.path)
         let values = try url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+        var info = stat()
+        guard lstat(url.path, &info) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         let wal = URL(fileURLWithPath: url.path + "-wal")
         let walValues = ["db", "sqlite", "vscdb"].contains(url.pathExtension.lowercased())
             ? try? wal.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]) : nil
+        var walInfo = stat()
+        let hasWAL = walValues != nil && lstat(wal.path, &walInfo) == 0
         return FileStamp(
             path: url.path,
             size: Int64(values.fileSize ?? 0),
             mtime: values.contentModificationDate?.timeIntervalSince1970 ?? 0,
             walSize: walValues?.fileSize.map(Int64.init),
-            walMtime: walValues?.contentModificationDate?.timeIntervalSince1970
+            walMtime: walValues?.contentModificationDate?.timeIntervalSince1970,
+            changeTime: Double(info.st_ctimespec.tv_sec) + Double(info.st_ctimespec.tv_nsec) / 1_000_000_000,
+            fileIdentity: UInt64(info.st_ino),
+            walChangeTime: hasWAL ? Double(walInfo.st_ctimespec.tv_sec) + Double(walInfo.st_ctimespec.tv_nsec) / 1_000_000_000 : nil,
+            walFileIdentity: hasWAL ? UInt64(walInfo.st_ino) : nil
         )
     }
 

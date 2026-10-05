@@ -19,8 +19,11 @@ enum DevinLoader {
             else {
                 throw LoaderError.message("Devin: schema do banco nao suportado.")
             }
+            let identityColumn = messageColumns.contains("id") ? "m.id" : "NULL"
             let rows = try SQLite.query(snapshot, sql: """
-                SELECT m.created_at AS created_at,
+                SELECT \(identityColumn) AS source_id, m.session_id AS session_id, m.created_at AS created_at,
+                json_extract(m.chat_message, '$.metadata.metrics') AS raw_usage,
+                json_extract(m.chat_message, '$.metadata.request_id') AS request_id,
                 json_extract(m.chat_message, '$.metadata.metrics.input_tokens') AS input_tokens,
                 json_extract(m.chat_message, '$.metadata.metrics.output_tokens') AS output_tokens,
                 json_extract(m.chat_message, '$.metadata.metrics.cache_read_tokens') AS cache_read_tokens,
@@ -31,7 +34,7 @@ enum DevinLoader {
                 WHERE json_valid(m.chat_message)
                 AND json_extract(m.chat_message, '$.metadata.metrics') IS NOT NULL
                 """)
-            return try events(from: rows)
+            return try events(from: rows, source: database)
         }
     }
 
@@ -49,7 +52,7 @@ enum DevinLoader {
         return generation
     }
 
-    private static func events(from rows: [[String: String]]) throws -> (events: [TokenEvent], detail: String) {
+    private static func events(from rows: [[String: String]], source: URL) throws -> (events: [TokenEvent], detail: String) {
         var events: [TokenEvent] = []
         var withoutUse = 0
         var withoutDate = 0
@@ -66,10 +69,16 @@ enum DevinLoader {
             guard let date = DatabaseUsage.date(row["created_at"]) else { withoutDate += 1; continue }
             let generation = row["generation_model"]
             if let generation, auxiliaryGenerators.contains(generation) { auxiliary += 1 }
+            let usage = row["raw_usage"].flatMap { JSONValue.parse(Data($0.utf8)) }.flatMap(JSONValue.object) ?? [:]
+            let model = effectiveModel(generation: generation, session: row["session_model"])
+            var metadata = try UsageMetadataCapture.capture(usage: usage, record: row, model: model,
+                origin: generation == nil || auxiliaryGenerators.contains(generation ?? "") ? "selected" : "reported", source: source)
+            metadata.requestedModel = row["session_model"]
             events.append(TokenEvent(
                 date: date, tool: .devin,
                 model: effectiveModel(generation: generation, session: row["session_model"]),
-                input: fullInput, output: output, cache: cache, total: total
+                input: fullInput, output: output, cache: cache, total: total,
+                sourceEventID: row["request_id"] ?? row["source_id"].map { "\(row["session_id"] ?? ""):\($0)" }, metadata: metadata
             ))
         }
         let detail =

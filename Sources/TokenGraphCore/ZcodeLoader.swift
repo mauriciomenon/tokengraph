@@ -4,7 +4,7 @@ enum ZcodeLoader {
     static func load(
         database: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
             ".zcode/cli/db/db.sqlite"),
-        agents: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".zcode/cli/agents")
+        agents: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".zcode/cli/agents"), historicalEvents: [TokenEvent] = []
     ) throws -> (events: [TokenEvent], detail: String?) {
         var messageIDs = Set<String>()
         let records = try readDatabase(database, messageIDs: &messageIDs)
@@ -18,13 +18,16 @@ enum ZcodeLoader {
                 guard let object = JSONValue.object(JSONValue.parse(Data(line.utf8))) else {
                     throw LoaderError.message("Zcode: transcript com JSON invalido.")
                 }
-                guard let event = try process(line: object, currentModel: &currentModel) else { return }
+                guard var event = try process(line: object, currentModel: &currentModel) else { return }
                 let payload = JSONValue.object(object["payload"]) ?? [:]
                 let message = JSONValue.string(payload["assistantMessageId"])
                     ?? JSONValue.string(payload["assistant_message_id"])
                     ?? JSONValue.string(object["assistantMessageId"])
                     ?? JSONValue.string(object["assistant_message_id"])
                 let session = JSONValue.string(object["sessionId"]) ?? "arquivo:" + file.path
+                event.metadata?.sessionID = JSONValue.string(object["sessionId"])
+                event.metadata?.sourcePath = file.path
+                event.sourceEventID = message ?? JSONValue.string(object["id"]).map { "\(session):\($0)" }
                 if let id = JSONValue.string(object["id"]) {
                     guard transcriptIDs.insert("\(session)/\(id)").inserted else { return }
                 }
@@ -36,7 +39,7 @@ enum ZcodeLoader {
                 }
             }
         }
-        return try reconcile(records, transcripts: transcripts, exactIDs: exactIDs, exactEvents: exactEvents)
+        return try reconcile(records, transcripts: transcripts, exactIDs: exactIDs, exactEvents: exactEvents, historicalEvents: historicalEvents)
     }
 
     private struct Record {
@@ -69,7 +72,11 @@ enum ZcodeLoader {
             }
         }
 
-        return records
+        return records.map { record in
+            var event = record.event
+            event.metadata?.sourcePath = database.path
+            return Record(session: record.session, message: record.message, event: event)
+        }
     }
 
     private static func readLedger(
@@ -105,7 +112,9 @@ enum ZcodeLoader {
                     session: session, message: JSONValue.string(row["assistant_message_id"]),
                     event: TokenEvent(
                         date: date, tool: .zcode, model: row["model_id"] ?? "",
-                                     input: input, output: output, cache: cache, total: total)))
+                                     input: input, output: output, cache: cache, total: total,
+                                     sourceEventID: "request:\(id)",
+                                     metadata: try UsageMetadataCapture.capture(usage: row.filter { $0.key.contains("tokens") }, record: row, model: row["model_id"] ?? "", source: snapshot))))
             if let message = JSONValue.string(row["assistant_message_id"]) { messageIDs.insert(message) }
         }
     }
@@ -143,14 +152,16 @@ enum ZcodeLoader {
                     session: session, message: id,
                     event: TokenEvent(
                         date: date, tool: .zcode, model: JSONValue.string(object["modelID"]) ?? "",
-                                     input: input, output: output, cache: cache, total: total)))
+                                     input: input, output: output, cache: cache, total: total,
+                                     sourceEventID: id,
+                                     metadata: try UsageMetadataCapture.capture(usage: usage, record: object.merging(["session_id": session]) { lhs, _ in lhs }, model: JSONValue.string(object["modelID"]) ?? "", source: snapshot))))
             messageIDs.insert(id)
         }
     }
 
     private static func reconcile(
         _ records: [Record], transcripts: [String: [TokenEvent]],
-        exactIDs: Set<String>, exactEvents: [TokenEvent]
+        exactIDs: Set<String>, exactEvents: [TokenEvent], historicalEvents: [TokenEvent]
     ) throws -> (events: [TokenEvent], detail: String?) {
         var exactEvents = exactEvents
         // Correspondencias explicitas preservam todas as subchamadas do ledger.
@@ -161,6 +172,26 @@ enum ZcodeLoader {
             } else {
                 databaseEvents[record.session, default: []].append(record.event)
             }
+        }
+        var transcripts = transcripts
+        let currentIDs = Set(records.compactMap { $0.event.sourceEventID } + transcripts.values.flatMap { $0.compactMap(\.sourceEventID) } + exactEvents.compactMap(\.sourceEventID))
+        for event in historicalEvents where event.tool == .zcode {
+            guard let id = event.sourceEventID, !currentIDs.contains(id),
+                  let session = event.metadata?.sessionID, let path = event.metadata?.sourcePath else { continue }
+            if let raw = event.metadata?.rawUsageJSON,
+               let usage = JSONValue.object(JSONValue.parse(Data(raw.utf8))),
+               let provenance = JSONValue.object(usage["recordMetadata"]),
+               let message = JSONValue.firstString(provenance, keys: ["assistant_message_id", "assistantMessageId"]),
+               exactIDs.contains(message), let index = exactEvents.firstIndex(where: { $0.sourceEventID == message }) {
+                let earlier = exactEvents[index].metadata?.supersededSourceEventIDs ?? []
+                exactEvents[index].metadata?.supersededSourceEventIDs = earlier + [id]
+                let fingerprints = exactEvents[index].metadata?.supersededLegacyFingerprints ?? []
+                exactEvents[index].metadata?.supersededLegacyFingerprints = fingerprints + [try UsageIdentity.fingerprint(event)]
+                continue
+            }
+            let ext = URL(fileURLWithPath: path).pathExtension
+            if ext == "jsonl" { transcripts[session, default: []].append(event) }
+            else if ["sqlite", "db"].contains(ext) { databaseEvents[session, default: []].append(event) }
         }
         var compared = 0
         var differences = 0
@@ -180,7 +211,15 @@ enum ZcodeLoader {
                 }
             }
             // Sem identidade comum, escolher a maior fonte evita somar sobreposicoes.
-            exactEvents.append(contentsOf: transcriptTotal > storedTotal ? transcript : stored)
+            var winners = transcriptTotal > storedTotal ? transcript : stored
+            let losers = transcriptTotal > storedTotal ? stored : transcript
+            if !winners.isEmpty, !losers.isEmpty {
+                let earlier = winners[0].metadata?.supersededSourceEventIDs ?? []
+                winners[0].metadata?.supersededSourceEventIDs = earlier + losers.compactMap(\.sourceEventID)
+                let fingerprints = winners[0].metadata?.supersededLegacyFingerprints ?? []
+                winners[0].metadata?.supersededLegacyFingerprints = fingerprints + (try losers.map { try UsageIdentity.fingerprint($0) })
+            }
+            exactEvents.append(contentsOf: winners)
         }
         let detail: String? = compared == 0 ? nil
             : "Zcode: \(compared) sessoes reconciliadas por TOTAL; \(differences) divergencias; "
@@ -215,6 +254,7 @@ enum ZcodeLoader {
             throw LoaderError.message("Zcode: transcript com consumo sem data valida.")
         }
         return TokenEvent(
-            date: date, tool: .zcode, model: currentModel, input: input, output: output, cache: cache, total: total)
+            date: date, tool: .zcode, model: currentModel, input: input, output: output, cache: cache, total: total,
+            metadata: try UsageMetadataCapture.capture(usage: usage, record: payload, model: currentModel))
     }
 }

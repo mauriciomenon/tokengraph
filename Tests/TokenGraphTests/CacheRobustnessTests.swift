@@ -92,7 +92,7 @@ struct CacheRobustnessTests {
             Issue.record("withSnapshot deveria falhar")
         } catch {
             let message = error.localizedDescription
-            #expect(message.contains("fonte corrompida"))
+            #expect(message.contains("abrir"))
             #expect(message.contains("snapshot"))
         }
     }
