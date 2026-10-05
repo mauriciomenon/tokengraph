@@ -5,6 +5,15 @@ import Foundation
 enum UsageIdentity {
     private static let hexDigits = Array("0123456789abcdef".utf8)
 
+    static func rolloutID(_ path: String?) -> String? {
+        guard let path else { return nil }
+        let file = URL(fileURLWithPath: path)
+        let name = file.deletingPathExtension().lastPathComponent
+        guard file.pathExtension.lowercased() == "jsonl", name.hasPrefix("rollout-"),
+              let id = UUID(uuidString: String(name.suffix(36))) else { return nil }
+        return id.uuidString.lowercased()
+    }
+
     static func fingerprint(_ event: TokenEvent, normalizedModel: String? = nil) throws -> String {
         guard event.date.timeIntervalSinceReferenceDate.isFinite else {
             throw LoaderError.message("Data invalida na identidade do consumo.")

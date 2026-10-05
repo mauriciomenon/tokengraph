@@ -1,5 +1,6 @@
 import Foundation
 import Darwin
+import CryptoKit
 
 enum AppPaths {
     /// Migracao roda UMA vez por processo. `support`/`portable` sao avaliados de
@@ -57,28 +58,72 @@ enum AppPaths {
     static var cacheFile: URL { support.appendingPathComponent("usage-cache.plist") }
     static var portableCache: URL { portable.appendingPathComponent("usage-cache.plist") }
     static var cacheSources: [URL] {
-        [
-            cacheFile, portableCache,
-            support.appendingPathComponent("usage-cache.json"),
-            portable.appendingPathComponent("usage-cache.json")
-        ]
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        return [support, portable,
+                home.appendingPathComponent("Library/Application Support/TokenGrafos"),
+                home.appendingPathComponent(".tokengrafos")].flatMap { folder in
+            ["usage-cache.plist", "usage-cache.json"].map { folder.appendingPathComponent($0) }
+        }
     }
 
-    private static func migrate(from old: URL, to neu: URL) {
+    static func migrate(from old: URL, to neu: URL) {
         let fileManager = FileManager.default
         guard fileManager.fileExists(atPath: old.path) else { return }
-        if !fileManager.fileExists(atPath: neu.path) {
-            do { try fileManager.moveItem(at: old, to: neu) }
-            catch { AppLog.cache.error("falha ao migrar \(old.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)") }
-            return
-        }
+        do { try fileManager.createDirectory(at: neu, withIntermediateDirectories: true) }
+        catch { AppLog.cache.error("falha ao preparar migracao: \(error.localizedDescription, privacy: .public)"); return }
         for name in ["settings.json", "usage-cache.plist", "usage-cache.json"] {
             let destination = neu.appendingPathComponent(name)
             let source = old.appendingPathComponent(name)
-            if !fileManager.fileExists(atPath: destination.path), fileManager.fileExists(atPath: source.path) {
-                do { try fileManager.copyItem(at: source, to: destination) }
-                catch { AppLog.cache.error("falha ao migrar \(name, privacy: .public): \(error.localizedDescription, privacy: .public)") }
-            }
+            guard fileManager.fileExists(atPath: source.path) else { continue }
+            do {
+                try SettingsStore.withLock(destination) {
+                    var recovery = false
+                    var data = try Data(contentsOf: source)
+                    if fileManager.fileExists(atPath: destination.path) {
+                        guard name == "settings.json" else { return }
+                        let current = try Data(contentsOf: destination)
+                        do { _ = try JSONDecoder().decode(AppSettings.self, from: current); return }
+                        catch is DecodingError {
+                            let previous = destination.appendingPathExtension("previous")
+                            if fileManager.fileExists(atPath: previous.path) {
+                                let candidate = try Data(contentsOf: previous)
+                                do {
+                                    _ = try JSONDecoder().decode(AppSettings.self, from: candidate)
+                                    data = candidate
+                                } catch is DecodingError {
+                                    AppLog.cache.error("Copia anterior de preferencias invalida e preservada; verificando arquivo legado.")
+                                }
+                            }
+                            _ = try JSONDecoder().decode(AppSettings.self, from: data)
+                            let preserved = neu.appendingPathComponent("settings.corrupt-\(UUID().uuidString).json")
+                            try current.write(to: preserved, options: .withoutOverwriting)
+                            recovery = true
+                            AppLog.cache.error("Preferencias incompletas preservadas em \(preserved.lastPathComponent, privacy: .public); recuperando copia valida.")
+                        }
+                    }
+                    if name == "settings.json" { _ = try JSONDecoder().decode(AppSettings.self, from: data) }
+                    let temporary = neu.appendingPathComponent(".migration-\(UUID().uuidString)")
+                    defer {
+                        if fileManager.fileExists(atPath: temporary.path) {
+                            do { try fileManager.removeItem(at: temporary) }
+                            catch { AppLog.cache.error("Falha ao remover copia temporaria: \(error.localizedDescription, privacy: .public)") }
+                        }
+                    }
+                    try data.write(to: temporary, options: .withoutOverwriting)
+                    let handle = try FileHandle(forWritingTo: temporary)
+                    do { try handle.synchronize(); try handle.close() }
+                    catch { try handle.close(); throw error }
+                    if recovery {
+                        guard rename(temporary.path, destination.path) == 0 else {
+                            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+                        }
+                    } else { try fileManager.moveItem(at: temporary, to: destination) }
+                    let directory = open(neu.path, O_RDONLY)
+                    guard directory >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+                    defer { close(directory) }
+                    guard fsync(directory) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+                }
+            } catch { AppLog.cache.error("falha ao migrar \(name, privacy: .public): \(error.localizedDescription, privacy: .public)") }
         }
     }
 }
@@ -109,9 +154,13 @@ public enum SettingsStore {
             let data = try Data(contentsOf: url)
             do { return try JSONDecoder().decode(AppSettings.self, from: data) }
             catch {
+                let modified = try url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+                let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
                 let backup = url.deletingLastPathComponent().appendingPathComponent(
-                    "settings.corrupt-\(Int(Date().timeIntervalSince1970))-\(UUID().uuidString).json")
-                try data.write(to: backup, options: .withoutOverwriting)
+                    "settings.corrupt-\(Int((modified ?? Date()).timeIntervalSince1970))-\(digest).json")
+                if !FileManager.default.fileExists(atPath: backup.path) {
+                    try data.write(to: backup, options: .withoutOverwriting)
+                }
                 AppLog.cache.error("Preferencias invalidas preservadas em \(backup.lastPathComponent, privacy: .public)")
                 let previous = url.deletingLastPathComponent().appendingPathComponent(url.lastPathComponent + ".previous")
                 if FileManager.default.fileExists(atPath: previous.path) {
@@ -146,7 +195,7 @@ public enum SettingsStore {
         }
     }
 
-    private static func withLock<T>(_ url: URL, _ body: () throws -> T) throws -> T {
+    static func withLock<T>(_ url: URL, _ body: () throws -> T) throws -> T {
         let descriptor = open(url.path + ".lock", O_CREAT | O_WRONLY, mode_t(0o600))
         guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         defer { close(descriptor) }
@@ -217,10 +266,9 @@ enum UsageCache {
     }
     static func load(sources: [URL]? = nil) -> UsageSnapshot? {
         if sources == nil {
-            do {
-                if let snapshot = try UsageArchive.load(at: AppPaths.archiveFile) { return snapshot }
-            } catch {
+            do { return try loadChecked() } catch {
                 AppLog.cache.error("Historico SQLite nao carregado: \(error.localizedDescription, privacy: .public)")
+                return nil
             }
         }
         var eleito: UsageSnapshot?
@@ -244,13 +292,339 @@ enum UsageCache {
                 AppLog.cache.error("falha ao ler cache em \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
             }
         }
-        if sources == nil, let original = eleito {
-            let migrated = prepareLegacyMigration(original)
-            eleito = migrated
-            do { try UsageArchive.save(migrated, at: AppPaths.archiveFile) }
-            catch { AppLog.cache.error("Migracao SQLite pendente; cache original preservado: \(error.localizedDescription, privacy: .public)") }
-        }
         return eleito
+    }
+
+    static func loadChecked(archiveURL: URL = AppPaths.archiveFile, backupURL: URL = AppPaths.archiveBackup,
+                            sources: [URL] = AppPaths.cacheSources) throws -> UsageSnapshot? {
+        _ = try UsageArchive.resumeRecovery(at: archiveURL)
+        var snapshot: UsageSnapshot?
+        do {
+            snapshot = try UsageArchive.load(at: archiveURL)
+            if snapshot == nil, FileManager.default.fileExists(atPath: backupURL.path) {
+                try UsageArchive.recover(from: backupURL, to: archiveURL)
+                snapshot = try UsageArchive.load(at: archiveURL)
+            }
+        } catch {
+            guard UsageArchive.isCorruption(error) else { throw error }
+            try UsageArchive.recover(from: backupURL, to: archiveURL)
+            snapshot = try UsageArchive.load(at: archiveURL)
+        }
+        let changed = try importLegacyCaches(at: archiveURL, sources: sources)
+        if changed {
+            do {
+                try UsageArchive.backup(from: archiveURL, to: backupURL)
+                try UsageArchive.clearLegacyFailure(path: backupURL.path, at: archiveURL)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                let warning = "Falha no backup apos migracao: \(error.localizedDescription)"
+                AppLog.cache.error("\(warning, privacy: .public)")
+                try UsageArchive.recordLegacyFailure(path: backupURL.path, detail: warning, at: archiveURL)
+            }
+        }
+        return changed ? try UsageArchive.load(at: archiveURL) : snapshot
+    }
+
+    private static func importLegacyCaches(at archiveURL: URL, sources: [URL]) throws -> Bool {
+        var changed = false
+        var imported = try UsageArchive.legacyImports(at: archiveURL)
+        struct Header: Decodable { var version: Int; var savedAt: Date }
+        var pending: [(url: URL, stamp: FileStamp, header: Header)] = []
+        for source in Set(sources).sorted(by: { $0.path < $1.path }) {
+            try Task.checkCancellation()
+            var sourceStamp: FileStamp?
+            var sourceData: Data?
+            do {
+                let stamp = try checkedStamp(for: source)
+                if imported[source.path] == stamp { continue }
+                let data = try Data(contentsOf: source, options: .mappedIfSafe)
+                sourceStamp = stamp
+                sourceData = data
+                let header = try data.starts(with: Data("bplist00".utf8))
+                    ? PropertyListDecoder().decode(Header.self, from: data)
+                    : JSONDecoder().decode(Header.self, from: data)
+                guard (4...UsageSnapshot.currentVersion).contains(header.version) else {
+                    throw UsageArchive.Failure.schema(Int32(clamping: header.version))
+                }
+                pending.append((source, stamp, header))
+            } catch CocoaError.fileReadNoSuchFile {
+                continue
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                try recordLegacyReadFailure(error, source: source, archive: archiveURL,
+                                            stamp: sourceStamp, content: sourceData)
+            }
+        }
+        // Formatos com modelo corrigido entram antes dos anteriores a v8.
+        pending.sort {
+            $0.header.version == $1.header.version
+                ? $0.header.savedAt > $1.header.savedAt : $0.header.version > $1.header.version
+        }
+        var canonical: [String: TokenEvent]?
+        var referenceTotals: [String: [Int]]?
+        var otherReference: [LegacyUsageVector: Set<String>]?
+        var unknownReference: [LegacyUsageVector: Set<String>]?
+        var identifiedReference: [String: [String]]?
+        for (source, stamp, _) in pending {
+            try Task.checkCancellation()
+            let original: UsageSnapshot
+            let originalData: Data
+            do {
+                originalData = try Data(contentsOf: source, options: .mappedIfSafe)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                try recordLegacyReadFailure(error, source: source, archive: archiveURL)
+                continue
+            }
+            do {
+                original = try originalData.starts(with: Data("bplist00".utf8))
+                    ? PropertyListDecoder().decode(UsageSnapshot.self, from: originalData)
+                    : JSONDecoder().decode(UsageSnapshot.self, from: originalData)
+                guard (4...UsageSnapshot.currentVersion).contains(original.version) else {
+                    throw UsageArchive.Failure.schema(Int32(clamping: original.version))
+                }
+                guard try checkedStamp(for: source) == stamp else {
+                    throw LoaderError.message("Cache legado mudou durante a leitura: \(source.lastPathComponent)")
+                }
+                guard original.events.allSatisfy({ event in
+                    event.input >= 0 && event.output >= 0 && event.cache >= 0 && event.total >= 0
+                        && event.date.timeIntervalSince1970.isFinite
+                        && event.date >= Date.distantPast && event.date <= Date.distantFuture
+                }) else { throw UsageArchive.Failure.invalidEvent }
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                try recordLegacyReadFailure(error, source: source, archive: archiveURL,
+                                            stamp: stamp, content: originalData)
+                continue
+            }
+            var migrated = prepareLegacyMigration(original)
+            var covered: Set<String> = []
+            var unverified: Set<String> = []
+            var overlaps: Set<String> = []
+            if migrated.events.contains(where: { $0.sourceEventID == nil }) {
+                if identifiedReference == nil {
+                    let reference = FileManager.default.fileExists(atPath: archiveURL.path)
+                        ? try UsageArchive.events(at: archiveURL, excludingLegacy: true) : []
+                    var identities: [String: [String]] = [:]
+                    for event in reference {
+                        try Task.checkCancellation()
+                        guard let id = event.sourceEventID else { continue }
+                        let fingerprint = try UsageIdentity.fingerprint(event)
+                        identities["fingerprint|" + fingerprint, default: []].append(id)
+                        if let scope = legacyProducerScope(event) {
+                            identities["source|" + scope + "|" + fingerprint, default: []].append(id)
+                        }
+                    }
+                    identifiedReference = identities
+                }
+                var occurrences: [String: Int] = [:]
+                var matchedIDs = Set(migrated.events.compactMap { event in
+                    event.sourceEventID.map { event.tool.rawValue + "|" + $0 }
+                })
+                for index in migrated.events.indices where migrated.events[index].sourceEventID == nil {
+                    try Task.checkCancellation()
+                    let event = migrated.events[index]
+                    let fingerprint = try UsageIdentity.fingerprint(event)
+                    let identity = legacyProducerScope(event).map { "source|" + $0 + "|" + fingerprint }
+                        ?? "fingerprint|" + fingerprint
+                    guard let ids = identifiedReference?[identity] else { continue }
+                    var ordinal = occurrences[identity, default: 0]
+                    while ordinal < ids.count && matchedIDs.contains(event.tool.rawValue + "|" + ids[ordinal]) {
+                        ordinal += 1
+                    }
+                    occurrences[identity] = ordinal + 1
+                    guard ordinal < ids.count else { continue }
+                    migrated.events[index].sourceEventID = ids[ordinal]
+                    matchedIDs.insert(event.tool.rawValue + "|" + ids[ordinal])
+                }
+            }
+            if original.version < 8 {
+                let oldRolloutTotals: [String: [Int]]
+                do { oldRolloutTotals = try rolloutTotals(migrated.events) }
+                catch UsageArchive.Failure.invalidEvent {
+                    try recordLegacyReadFailure(UsageArchive.Failure.invalidEvent, source: source,
+                                                archive: archiveURL, stamp: stamp, content: originalData)
+                    continue
+                }
+                if canonical == nil {
+                    let reference = FileManager.default.fileExists(atPath: archiveURL.path)
+                        ? try UsageArchive.events(at: archiveURL, tools: [.codex], excludingLegacy: true) : []
+                    canonical = try legacyCanonicalEvents(in: reference)
+                    referenceTotals = try rolloutTotals(reference)
+                }
+                for (scope, oldTotals) in oldRolloutTotals {
+                    guard let currentTotals = referenceTotals?[scope] else { continue }
+                    if oldTotals == currentTotals { covered.insert(scope) }
+                    else { unverified.insert(scope) }
+                }
+                var matched: Set<String> = []
+                for index in migrated.events.indices where migrated.events[index].tool == .codex {
+                    try Task.checkCancellation()
+                    let event = migrated.events[index]
+                    if let scope = UsageIdentity.rolloutID(event.metadata?.sourcePath),
+                       covered.contains(scope) || unverified.contains(scope) { continue }
+                    guard let identity = try scopedLegacyIdentity(event),
+                          let current = canonical?[identity], matched.insert(identity).inserted,
+                          event.sourceEventID == nil || event.sourceEventID == current.sourceEventID else { continue }
+                    migrated.events[index].model = current.model
+                    migrated.events[index].sourceEventID = current.sourceEventID
+                    migrated.events[index].provider = current.provider ?? event.provider
+                    migrated.events[index].qualifiedModel = current.qualifiedModel ?? event.qualifiedModel
+                    migrated.events[index].modelFallback = current.modelFallback ?? event.modelFallback
+                    migrated.events[index].metadata?.sourcePath = current.metadata?.sourcePath
+                }
+            }
+            if original.version < UsageSnapshot.currentVersion {
+                if otherReference == nil {
+                    let tools = Set(ToolID.allCases).subtracting([.codex])
+                    let reference = FileManager.default.fileExists(atPath: archiveURL.path)
+                        ? try UsageArchive.events(at: archiveURL, tools: tools, excludingLegacy: true) : []
+                    var vectors: [LegacyUsageVector: Set<String>] = [:]
+                    var unknown: [LegacyUsageVector: Set<String>] = [:]
+                    for event in reference {
+                        try Task.checkCancellation()
+                        let fingerprint = try UsageIdentity.fingerprint(event)
+                        let global = LegacyUsageVector(event, includeScope: false)
+                        vectors[global, default: []].insert(fingerprint)
+                        if legacyProducerScope(event) != nil {
+                            vectors[LegacyUsageVector(event), default: []].insert(fingerprint)
+                        } else { unknown[global, default: []].insert(fingerprint) }
+                    }
+                    otherReference = vectors
+                    unknownReference = unknown
+                }
+                for event in migrated.events where event.tool != .codex && event.sourceEventID == nil {
+                    let candidates = otherReference?[LegacyUsageVector(event)]
+                        ?? unknownReference?[LegacyUsageVector(event, includeScope: false)]
+                    guard let candidates else { continue }
+                    let fingerprint = try UsageIdentity.fingerprint(event)
+                    if !candidates.contains(fingerprint) { overlaps.insert(fingerprint) }
+                }
+                // Um SQLite gravado fora do migrador pode conter a soma antiga
+                // OpenCodex. Preservar a correcao em quarentena evita somar a
+                // mesma chamada novamente sem reescrever o registro atual.
+                for index in migrated.events.indices where migrated.events[index].tool == .opencodex
+                    && migrated.events[index].sourceEventID == nil {
+                    let event = migrated.events[index]
+                    let originalEvent = original.events[index]
+                    guard event.input != originalEvent.input || event.output != originalEvent.output else { continue }
+                    var before = event
+                    before.input = originalEvent.input
+                    before.output = originalEvent.output
+                    let previous = otherReference?[LegacyUsageVector(before)]
+                        ?? unknownReference?[LegacyUsageVector(before, includeScope: false)]
+                    guard previous?.contains(try UsageIdentity.fingerprint(before)) == true else { continue }
+                    let fingerprint = try UsageIdentity.fingerprint(event)
+                    let current = otherReference?[LegacyUsageVector(event)]
+                        ?? unknownReference?[LegacyUsageVector(event, includeScope: false)]
+                    if current?.contains(fingerprint) != true { overlaps.insert(fingerprint) }
+                }
+            }
+            let warning = unverified.isEmpty && overlaps.isEmpty ? nil
+                : "Representacao legada sem identidade ou cobertura demonstrada: registros preservados fora dos totais; consumo adicional nao confirmado."
+            do {
+                try UsageArchive.save(migrated, at: archiveURL,
+                                      legacyImport: (source.path, stamp), retiredLegacyScopes: covered,
+                                      unverifiedLegacyScopes: unverified, legacyWarning: warning,
+                                      unverifiedLegacyFingerprints: overlaps, legacyContent: originalData)
+            } catch let error as UsageArchive.Failure {
+                switch error {
+                case .invalidEvent, .duplicateIdentity:
+                    try recordLegacyReadFailure(error, source: source, archive: archiveURL,
+                                                stamp: stamp, content: originalData)
+                    continue
+                default: throw error
+                }
+            } catch let error as EncodingError {
+                try recordLegacyReadFailure(error, source: source, archive: archiveURL,
+                                            stamp: stamp, content: originalData)
+                continue
+            }
+            if let warning { AppLog.cache.warning("\(warning, privacy: .public)") }
+            imported[source.path] = stamp
+            changed = true
+            identifiedReference = nil
+            canonical = nil
+            referenceTotals = nil
+            otherReference = nil
+            unknownReference = nil
+        }
+        return changed
+    }
+
+    private struct LegacyUsageVector: Hashable {
+        let tool: ToolID
+        let model: String
+        let input: Int
+        let output: Int
+        let cache: Int
+        let total: Int
+        let scope: String?
+
+        init(_ event: TokenEvent, includeScope: Bool = true) {
+            tool = event.tool
+            model = Aggregation.normalizedModel(event.model)
+            input = event.input
+            output = event.output
+            cache = event.cache
+            total = event.total
+            scope = includeScope ? UsageCache.legacyProducerScope(event) : nil
+        }
+    }
+
+    private static func recordLegacyReadFailure(_ error: Error, source: URL, archive: URL,
+                                                stamp: FileStamp? = nil, content: Data? = nil) throws {
+        let warning = "Cache legado nao importado (\(source.lastPathComponent)): \(error.localizedDescription)"
+        AppLog.cache.error("\(warning, privacy: .public)")
+        try UsageArchive.recordLegacyFailure(path: source.path, detail: warning, at: archive,
+                                            stamp: stamp, content: content)
+    }
+
+    private static func legacyProducerScope(_ event: TokenEvent) -> String? {
+        guard let path = event.metadata?.sourcePath else { return nil }
+        return UsageIdentity.rolloutID(path) ?? path
+    }
+
+    private static func rolloutTotals(_ events: [TokenEvent]) throws -> [String: [Int]] {
+        var totals: [String: [Int]] = [:]
+        for event in events where event.tool == .codex {
+            try Task.checkCancellation()
+            guard let scope = UsageIdentity.rolloutID(event.metadata?.sourcePath) else { continue }
+            var value = totals[scope] ?? [0, 0, 0, 0]
+            for (index, count) in [event.input, event.output, event.cache, event.total].enumerated() {
+                let next = value[index].addingReportingOverflow(count)
+                guard count >= 0, !next.overflow else { throw UsageArchive.Failure.invalidEvent }
+                value[index] = next.partialValue
+            }
+            totals[scope] = value
+        }
+        return totals
+    }
+
+    private static func scopedLegacyIdentity(_ event: TokenEvent) throws -> String? {
+        guard let path = event.metadata?.sourcePath else { return nil }
+        let file = URL(fileURLWithPath: path)
+        let name = file.deletingPathExtension().lastPathComponent
+        let hasRolloutID = file.pathExtension.lowercased() == "jsonl" && name.hasPrefix("rollout-")
+            && UUID(uuidString: String(name.suffix(36))) != nil
+        let scope = hasRolloutID ? name : path
+        return scope + "|" + (try UsageIdentity.fingerprint(event, normalizedModel: ""))
+    }
+
+    private static func legacyCanonicalEvents(in events: [TokenEvent]) throws -> [String: TokenEvent] {
+        var unique: [String: TokenEvent] = [:]
+        var ambiguous: Set<String> = []
+        for event in events {
+            try Task.checkCancellation()
+            guard let key = try scopedLegacyIdentity(event), !ambiguous.contains(key) else { continue }
+            if unique[key] != nil { unique[key] = nil; ambiguous.insert(key) }
+            else { unique[key] = event }
+        }
+        return unique
     }
 
     static func prepareLegacyMigration(_ original: UsageSnapshot) -> UsageSnapshot {
@@ -270,7 +644,7 @@ enum UsageCache {
             guard !sum.overflow, sum.partialValue > event.total,
                   event.input >= event.cache else { continue }
             // O escritor OpenCodex ja inclui cache no input e reasoning no output.
-            // O leitor v12 adicionava esses contadores novamente; TOTAL e preservado.
+            // Os leitores anteriores a v13 somavam novamente; TOTAL e preservado.
             let input = event.input - event.cache
             guard input <= event.total else { continue }
             let output = event.total - input
@@ -314,6 +688,12 @@ enum UsageCache {
 
     static func save(_ snapshot: UsageSnapshot, destinations: [URL]? = nil) throws {
         if destinations == nil {
+            _ = try UsageArchive.resumeRecovery(at: AppPaths.archiveFile)
+            if !FileManager.default.fileExists(atPath: AppPaths.archiveFile.path),
+               FileManager.default.fileExists(atPath: AppPaths.archiveBackup.path) {
+                try UsageArchive.recover(from: AppPaths.archiveBackup, to: AppPaths.archiveFile)
+            }
+            let migrated = try importLegacyCaches(at: AppPaths.archiveFile, sources: AppPaths.cacheSources)
             try UsageArchive.save(snapshot, at: AppPaths.archiveFile)
             do {
                 let backup = AppPaths.archiveBackup
@@ -321,8 +701,10 @@ enum UsageCache {
                 do { attributes = try FileManager.default.attributesOfItem(atPath: backup.path) }
                 catch CocoaError.fileReadNoSuchFile { attributes = [:] }
                 let saved = attributes[.modificationDate] as? Date
-                if saved == nil || Date().timeIntervalSince(saved!) >= 86_400 {
+                let failed = try UsageArchive.hasLegacyFailure(path: backup.path, at: AppPaths.archiveFile)
+                if migrated || failed || saved == nil || Date().timeIntervalSince(saved!) >= 86_400 {
                     try UsageArchive.backup(from: AppPaths.archiveFile, to: backup)
+                    try UsageArchive.clearLegacyFailure(path: backup.path, at: AppPaths.archiveFile)
                 }
             } catch {
                 throw BackupFailure(detail: error.localizedDescription)
