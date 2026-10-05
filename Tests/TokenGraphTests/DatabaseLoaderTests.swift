@@ -103,6 +103,26 @@ struct DatabaseLoaderTests {
         }
     }
 
+    @Test func devinRequestCompartilhadoNaoUneMensagensDistintas() throws {
+        try fixture { root in
+            let source = root.appendingPathComponent("sessions.db")
+            try database(source, sql: """
+                CREATE TABLE sessions(id TEXT, model TEXT);
+                INSERT INTO sessions VALUES('s','modelo');
+                CREATE TABLE message_nodes(id TEXT, session_id TEXT, created_at REAL, chat_message TEXT);
+                INSERT INTO message_nodes VALUES
+                  ('a','s',1700000000,'{"metadata":{"request_id":"r","metrics":{"input_tokens":10}}}'),
+                  ('b','s',1700000001,'{"metadata":{"request_id":"r","metrics":{"input_tokens":20}}}');
+                """)
+            let events = try DevinLoader.load(database: source).events
+            #expect(Set(events.compactMap(\.sourceEventID)).count == 2)
+            #expect(events.allSatisfy { $0.metadata?.requestID == "r" })
+            let archive = root.appendingPathComponent("usage.sqlite3")
+            try UsageArchive.save(UsageSnapshot(savedAt: Date(), stamps: [:], events: events), at: archive)
+            #expect(try UsageArchive.events(at: archive).reduce(0) { $0 + $1.total } == 30)
+        }
+    }
+
     @Test func openCodeMultipleDatabasesDeduplicateAndKeepExplicitTotal() throws {
         try fixture { root in
             for (name, extra) in [

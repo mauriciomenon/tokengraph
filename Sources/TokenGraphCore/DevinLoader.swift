@@ -78,7 +78,7 @@ enum DevinLoader {
                 date: date, tool: .devin,
                 model: effectiveModel(generation: generation, session: row["session_model"]),
                 input: fullInput, output: output, cache: cache, total: total,
-                sourceEventID: row["request_id"] ?? row["source_id"].map { "\(row["session_id"] ?? ""):\($0)" }, metadata: metadata
+                sourceEventID: row["source_id"].map { "\(row["session_id"] ?? ""):\($0)" }, metadata: metadata
             ))
         }
         let detail =

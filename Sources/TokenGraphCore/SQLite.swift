@@ -260,6 +260,11 @@ enum SQLite {
             guard sqlite3_exec(destination, "PRAGMA journal_mode=DELETE", nil, nil, nil) == SQLITE_OK else {
                 throw SQLiteError.prepare(String(cString: sqlite3_errmsg(destination)))
             }
+            let check = try query(copy, sql: "PRAGMA quick_check",
+                                  timeout: ContinuousClock.now.duration(to: deadline))
+            guard check.count == 1, check.first?["quick_check"] == "ok" else {
+                throw SQLiteError.prepare("Snapshot sem WAL falhou na validacao de integridade")
+            }
             try Task.checkCancellation()
             guard ContinuousClock.now < deadline else { throw SQLiteError.timeout(path.lastPathComponent) }
             AppLog.loader.notice("Snapshot de banco sem WAL: \(path.lastPathComponent, privacy: .public)")
