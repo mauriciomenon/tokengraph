@@ -2,7 +2,17 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
-## Rodada local 0.161
+## Rodada local 0.162 - estado atual
+
+- App 0.162.0/build 202 macOS arm64 instalado em `/Applications/TokenGraph.app`, codigo `f6a0eef`, assinatura deep/strict e SHA-256 iguais ao pacote. GUI e About capturados; X/Fechar acionado e fechamento confirmado. Commits somente locais, sem push.
+- SQLite canonico schema 2/snapshot 15. Primario e backup pessoais integros/sincronizados na conferencia: 320.493 visiveis/TOTAL 118.755.519.071. Cinco caches antigos completos em BLOB, 155.053.995 bytes e hashes preservados. 38.129 promocoes Devin contabilizadas; zero registros anteriores sem correspondente. 1.522 representacoes incertas permanecem arquivadas fora da soma, com aviso.
+- Cutoff legado fixo em v13; Devin usa session/node_id. Reservas anonimas anteriores aos IDs, proveniencia compativel, metadata preservada e recuperacao delimitada de ciclos Zcode. Repetir IDs conhecidos nao consome outra chamada anonima. Novos indices reduzem 5.000 promocoes de 15,9 s a 234 ms; grupos intercalados tambem passaram.
+- Suite completa: 713 testes/55 suites PASS; SwiftLint global zero alertas, API publica preservada. 15 ensaios do writer passaram: 11 SIGKILL efetivos e quatro processos terminados antes do sinal. Semgrep final nove arquivos/58 regras/zero findings; parsing global parcial permanece documentado.
+- Tres passagens anteriores tiveram nove respostas reais Claude/Gemini/Grok. Fechamento atual teve cinco respostas validas, incluindo Gemini PASS do pacote final; ultimas tentativas Claude/Grok falharam por quota/conexao, sem contar como aprovacao. CodeRabbit e revisao independente utilizados; limites preservados.
+- Preferencias primarias/previous semanticamente identicas ao baseline apos restauracao de acao AX temporaria, com backup timestamp. Importacao pertence ao Store: fechar janela conserva o processo; Quit termina, sem daemon. Ausencia visual da janela apos fechamento nao certificada pela automacao CUA.
+- Relatorio completo e evidencias: `docs/VALIDACAO_0.162.md`, `docs/EVIDENCIAS_MIGRACAO_0.162.json`, `docs/EVIDENCIAS_MODELOS_0.162.json`. Pendencias limitadas a dados sem prova, ambientes e verificacoes nao certificados em `RECOVERY_BACKLOG.md`. As rodadas abaixo sao historicas.
+
+## Rodada local 0.161 - historico
 
 - Schema SQLite v2 com importacao de todas as origens/carimbos e BLOBs integrais dos caches antigos. Funcionamento normal grava SQLite; cinco arquivos pessoais (incluindo snapshot historico completo) foram preservados byte a byte, com primario e backup integros. Migracao legada acrescentou apenas seis registros/245.946 tokens. A abertura leu fontes atuais e acrescentou 3.025 registros nativos; estado conferido 312.548/TOTAL 117.857.582.344. A quinta origem nao alterou esse consumo.
 - Identidades e produtores distintos preservados; legado coberto e incerto permanece arquivado fora da soma. Existem 1.522 representacoes incertas e um aviso persistente; nao inventar consumo adicional. Abertura estrita e retry protegem historico nao carregado.

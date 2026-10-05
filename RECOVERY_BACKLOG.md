@@ -1,12 +1,23 @@
 # Pendencias de recuperacao
 
-## Importacao e persistencia 0.161
+## Importacao e persistencia 0.162 - estado atual
+
+- Correcoes confirmadas, app instalado e evidencias entregues em `docs/VALIDACAO_0.162.md`. SQLite schema 2/snapshot 15, cinco BLOBs integrais, 38.129 promocoes contabilizadas e zero registros anteriores sem correspondente. Nao ha patch confirmado pendente desta rodada.
+- SwiftLint global 574 alertas/41 erros resolvido: zero alertas no codigo final, regras intactas. About/X capturado e clique validado. API preservada; 713 testes/55 suites PASS.
+- 1.522 representacoes incertas preservadas fora dos totais exigem fonte/identidade nova comprovada. Campos ausentes e dados ja descartados sem fonte restante nao podem ser inventados. BLOBs completos permitem investigacao posterior dos caches preservados.
+- Quorum externo final parcial: Gemini PASS do pacote final; Claude quota 429 e Grok stream/rede. Tres passagens anteriores com nove respostas reais permanecem documentadas. Nao contar tentativas falhas/abortadas como aprovacao.
+- Semgrep global conserva 20 limites de parsing; nove arquivos centrais finais tiveram zero findings com parsing aproximadamente 100%. Perfil prolongado de memoria, Intel/outros sistemas e falta de energia/hardware nao certificados.
+- Backup periodico 24 h mantido, sincronizado pela rotina nativa na conferencia. 15 ensaios isolados passaram, sendo 11 SIGKILL efetivos e quatro concluidos antes do sinal. Nenhum kill no banco pessoal. Ausencia visual de janela fechada nao certificada porque observacao CUA pode reabri-la; processo persistiu e Quit normal encerrou.
+- Migracao final em clone: 113,55 s/RSS 1.691.795.456 bytes no harness debug, repeticao 0,390 s. GUI em repouso por 30 s: CPU 0,0 a 0,1%, RSS maximo 508.880 KiB. Nao afirmar ausencia de vazamentos ou ganho global de memoria a partir dessas amostras.
+- Proxima atividade: usar nova evidencia de produtor para conciliacao das representacoes incertas; ampliar durabilidade/plataformas quando houver ambiente. Aviso de depreciacao native SwiftPM permanece, sem impedir o pacote final.
+
+## Importacao e persistencia 0.161 - historico
 
 - Revisao em tres passagens externas e correcoes confirmadas entregues; primario/backup pessoais schema 2, cinco caches integrais incorporados, seis registros adicionais comprovados. Ver `docs/VALIDACAO_0.161.md` e `docs/EVIDENCIAS_MODELOS_0.161.json`.
 - 1.522 representacoes antigas sem prova de consumo adicional permanecem arquivadas com aviso e fora dos totais. Nove sessoes Codex nao equivalentes e aliases Zcode com datas distintas exigem fonte/identidade nova; nao fabricar delta nem apagar evidencias.
-- SwiftLint global atual: 574 alertas, 41 erros, exit 2; inclui novos avisos. Corrigir em slice focado, preservando os testes de migracao/concorrencia. Semgrep tem 20 erros/limites de parsing, apesar de zero findings nos trechos analisados.
+- SwiftLint historico desta rodada: 574 alertas, 41 erros, exit 2; resolvido na 0.162, preservando testes e regras. Semgrep global tem 20 erros/limites de parsing, apesar de zero findings nos trechos analisados.
 - Custo inicial da migracao real: 85,41 s/RSS 1.426.604.032 bytes no harness debug; recarga sem reimportacao 0,40 s. GUI amostrada em 410.592 KiB/CPU 0,0%; perfil comparativo controlado e prova de ausencia de vazamentos continuam pendentes.
-- Captura de tela e clique final no About bloqueados pelo Mac travado/desbloqueio automatico pausado. AX confirmou 0.161 e botao Fechar; aguardar desbloqueio manual antes de declarar validacao visual completa.
+- Captura de tela e clique final no About ficaram bloqueados nesta rodada. Limitacao resolvida na 0.162: tela nativa capturada, X/Fechar acionado e fechamento confirmado.
 - Backup imediatamente atualizado apos migracao; rotina 24 h permanece. 15 SIGKILL e retomada isolada passaram; falta de energia/hardware e toda combinacao multiprocesso nao certificados. Nenhum novo coletor de ferramentas/alias de schema foi incluido nesta rodada.
 
 ## Importacao e persistencia 0.160
