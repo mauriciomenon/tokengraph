@@ -80,6 +80,7 @@ enum ClaudeResponseCopies {
         for record in records {
             let index = record.blockIndex!
             if let previous = blocks[index] {
+                try validateBlocks(previous, record)
                 try UsageIdentity.validateCopies(previous.event, record.event)
                 guard previous.usage == record.usage, previous.thinkingDuration == record.thinkingDuration,
                       previous.envelopeUUID == nil || record.envelopeUUID == nil
@@ -139,7 +140,11 @@ enum ClaudeResponseCopies {
         var context = JSONValue.object(raw["recordMetadata"]) ?? [:]
         context["claudeBlocks"] = evidence
         raw["recordMetadata"] = context
-        metadata.rawUsageJSON = try json(raw)
+        let annotatedRaw = try json(raw)
+        guard annotatedRaw.utf8.count <= UsageMetadataCapture.rawUsageLimit else {
+            throw LoaderError.message("Claude: evidencia dos blocos excede o limite de 64 KiB.")
+        }
+        metadata.rawUsageJSON = annotatedRaw
         metadata.timePrecision = "segment"
         event.metadata = metadata
         return event

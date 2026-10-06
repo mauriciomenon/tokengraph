@@ -1,6 +1,7 @@
 import Foundation
 
 enum UsageMetadataCapture {
+    static let rawUsageLimit = 64 * 1024
     private static let timestampKeys: Set<String> = [
         "timestamp", "created_at", "createdAt", "updated_at", "started_at", "completed_at",
         "response_created_at", "started_generation_at", "time", "ended_at", "first_seen", "last_seen",
@@ -211,7 +212,7 @@ enum UsageMetadataCapture {
             throw LoaderError.message("Objeto de uso contem tipo nao representavel em JSON.")
         }
         let raw = try JSONSerialization.data(withJSONObject: capturedValue, options: [.sortedKeys])
-        guard raw.count <= 64 * 1024 else {
+        guard raw.count <= rawUsageLimit else {
             throw LoaderError.message("Metadados de consumo excedem o limite de 64 KiB.")
         }
         return String(data: raw, encoding: .utf8)!

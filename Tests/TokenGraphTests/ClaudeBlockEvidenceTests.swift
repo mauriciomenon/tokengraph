@@ -133,6 +133,35 @@ struct ClaudeBlockEvidenceTests {
         }
     }
 
+    @Test(arguments: ["sessionId", "requestId", "missingRequest", "missingSession"])
+    func mesmoIndiceExigeContextoDaMesmaResposta(_ change: String) throws {
+        let first = block(index: 0)
+        var other = first
+        if change == "missingRequest" {
+            other.removeValue(forKey: "requestId")
+        } else if change == "missingSession" {
+            other.removeValue(forKey: "sessionId")
+        } else {
+            other[change] = "outro"
+        }
+        #expect(throws: LoaderError.self) { _ = try load([first, other]) }
+    }
+
+    @Test func mesmoIndiceEmOutraFonteNaoEEnriquecimento() throws {
+        #expect(throws: LoaderError.self) {
+            _ = try load([block(index: 0)], otherFile: [block(index: 0)])
+        }
+    }
+
+    @Test func evidenciaAgregadaDosBlocosRespeitaLimiteDeCaptura() throws {
+        let records = (0..<800).map { index in
+            var record = block(index: index)
+            record["uuid"] = "\(index)-" + String(repeating: "a", count: 120)
+            return record
+        }
+        #expect(throws: LoaderError.self) { _ = try load(records) }
+    }
+
     private func block(index: Int, timestamp: String = "2026-09-01T12:00:00Z",
                        duration: Int? = nil) -> [String: Any] {
         var object: [String: Any] = [
