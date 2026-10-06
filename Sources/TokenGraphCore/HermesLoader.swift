@@ -115,7 +115,7 @@ enum HermesLoader {
             remaining, date: date, row: session, session: session, source: source) {
             if let original, event.total != original.total {
                 event.metadata?.supersededLegacyFingerprints = [try UsageIdentity.fingerprint(original)]
-                event.metadata?.reconciledResidual = sessionExcess == 0 && !measured.isEmpty
+                event.metadata?.reconciledResidual = !measured.isEmpty
             }
             events.append(event)
         } else if events.count > firstIndex, remaining.allSatisfy({ $0 == 0 }) {
