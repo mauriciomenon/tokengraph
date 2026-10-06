@@ -63,8 +63,9 @@ extension PanelCard {
                 ),
                 help:
                     """
-                    Quantidade de modelos desenhados no painel, de 0 a \(VisibleCountControl.maxVisible). \
-                    E o mesmo numero da lista de modelos da sidebar.
+                    Limite da lista de modelos, de 0 a \(VisibleCountControl.maxVisible). \
+                    Modelos fixados podem aparecer alem desse limite. \
+                    E o mesmo ajuste da lista de modelos da sidebar.
                     """
             )
         case .modelLines, .stackedModels:
@@ -78,9 +79,10 @@ extension PanelCard {
                     }
                 ),
                 help: """
-                    Quantidade de modelos desenhados no painel, de 5 a \
+                    Limite da lista de modelos, de 5 a \
                     \(VisibleCountControl.maxVisible). E o mesmo ajuste de Modelos visiveis, \
-                    em Settings. Modelos abaixo de 1% do total do periodo nao aparecem.
+                    em Settings. Modelos fixados podem aparecer alem desse limite. \
+                    Modelos abaixo de 1% do total do periodo nao aparecem.
                     """,
                 minimum: 5
             )
@@ -94,8 +96,9 @@ extension PanelCard {
                 ),
                 help:
                     """
-                    Quantidade de ferramentas desenhadas no painel, de 0 a \(VisibleCountControl.maxVisible). \
-                    E o mesmo numero da lista de ferramentas da sidebar.
+                    Limite da lista de ferramentas, de 0 a \(VisibleCountControl.maxVisible). \
+                    Ferramentas fixadas podem aparecer alem desse limite. \
+                    E o mesmo ajuste da lista de ferramentas da sidebar.
                     """
             )
         case .skillUsage, .skillByTool, .skillByModel:
