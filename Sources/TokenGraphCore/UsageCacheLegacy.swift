@@ -47,7 +47,10 @@ extension UsageCache {
             do {
                 let stamp = try checkedStamp(for: source)
                 if imported[source.path] == stamp { continue }
-                let data = try Data(contentsOf: source, options: .mappedIfSafe)
+                let data = try Data(contentsOf: source)
+                guard try checkedStamp(for: source) == stamp else {
+                    throw LoaderError.message("Cache legado mudou durante a leitura: \(source.lastPathComponent)")
+                }
                 sourceStamp = stamp
                 sourceData = data
                 let header =
@@ -83,7 +86,10 @@ extension UsageCache {
         let original: UsageSnapshot
         let originalData: Data
         do {
-            originalData = try content ?? Data(contentsOf: source, options: .mappedIfSafe)
+            originalData = try content ?? Data(contentsOf: source)
+            if content == nil, try checkedStamp(for: source) != stamp {
+                throw LoaderError.message("Cache legado mudou durante a leitura: \(source.lastPathComponent)")
+            }
         } catch is CancellationError {
             throw CancellationError()
         } catch {
@@ -97,9 +103,6 @@ extension UsageCache {
                 : JSONDecoder().decode(UsageSnapshot.self, from: originalData)
             guard (4...UsageSnapshot.currentVersion).contains(original.version) else {
                 throw UsageArchive.Failure.schema(Int32(clamping: original.version))
-            }
-            if content == nil, try checkedStamp(for: source) != stamp {
-                throw LoaderError.message("Cache legado mudou durante a leitura: \(source.lastPathComponent)")
             }
             guard
                 original.events.allSatisfy({ event in

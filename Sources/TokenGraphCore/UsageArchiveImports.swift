@@ -37,6 +37,9 @@ extension UsageArchive {
             bindText(statement, 1, source.path)
             bindText(statement, 2, try jsonString(stamp, encoder: encoder))
             guard sqlite3_step(statement) == SQLITE_ROW else { throw databaseError(database) }
+            if sqlite3_column_type(statement, 0) == SQLITE_BLOB && sqlite3_column_bytes(statement, 0) == 0 {
+                return Data()
+            }
             return try data(statement, column: 0)
         }
     }
