@@ -93,7 +93,8 @@ struct DSHMetadataTests {
         }
     }
 
-    @Test func descritorAntigoReleSomenteDSHEDepoisReutiliza() throws {
+    @Test(arguments: [nil, 1] as [Int?])
+    func descritorAntigoReleSomenteDSHEDepoisReutiliza(readerVersion: Int?) throws {
         let now = Date(timeIntervalSince1970: 1_791_216_000)
         var old = UsageSnapshot(savedAt: now, stamps: [:], events: [])
         old.cursorSavedAt = now
@@ -101,6 +102,7 @@ struct DSHMetadataTests {
         old.statuses = ToolID.allCases.map { ToolStatus(tool: $0, available: true, eventCount: 0) }
         var object = try #require(JSONValue.object(JSONValue.parse(JSONEncoder().encode(old))))
         object.removeValue(forKey: "dshReaderVersion")
+        if let readerVersion { object["dshReaderVersion"] = readerVersion }
         old = try JSONDecoder().decode(UsageSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
         #expect(!UsageCache.canReuse(old, stamps: [:], now: now))
         #expect(!UsageCache.canReuseTool(.dsh, snapshot: old, stamps: [:], now: now))
@@ -175,6 +177,30 @@ struct DSHMetadataTests {
             for campo in ["maxTokens", "reasoningEffort", "contextWindow"] {
                 #expect(context[campo] is NSNull)
             }
+        }
+    }
+
+    @Test func reimportacaoDiariaRemoveAliasEfetivoSemMudarConsumoOuIdentidade() throws {
+        try fixture.fixture { root in
+            let usage = ["inputTokens": 10, "outputTokens": 2, "totalTokens": 12]
+            var event = try DSHLoader.evento(usage, data: JSONValue.date(fixture.timestamp)!,
+                                            modelo: "deepseek-official/deepseek-flash")
+            event.sourceEventID = "daily:sessao-a:2026-10-03:deepseek-official/deepseek-flash"
+            event.metadata?.sessionID = "sessao-a"
+            event.metadata?.timePrecision = "day"
+            var old = event
+            old.metadata?.requestedModel = nil
+            old.metadata?.effectiveModel = event.model
+            old.metadata?.modelOrigin = "reported"
+            let archive = root.appendingPathComponent("archive.sqlite3")
+            try UsageArchive.save(UsageSnapshot(savedAt: .distantPast, stamps: [:], events: [old]), at: archive)
+            try UsageArchive.save(UsageSnapshot(savedAt: .now, stamps: [:], events: [event]), at: archive)
+            let restored = try #require(try UsageArchive.events(at: archive).first)
+            #expect(restored.sourceEventID == event.sourceEventID && restored.date == event.date)
+            #expect(restored.total == 12 && restored.input == 10 && restored.output == 2)
+            #expect(restored.model == event.model && restored.metadata?.timePrecision == "day")
+            #expect(restored.metadata?.requestedModel == event.model && restored.metadata?.effectiveModel == nil)
+            #expect(restored.metadata?.modelOrigin == "selected")
         }
     }
 }

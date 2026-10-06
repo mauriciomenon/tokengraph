@@ -2,7 +2,7 @@ import Foundation
 import CryptoKit
 
 enum DSHLoader {
-    static let readerVersion = 1
+    static let readerVersion = 2
     struct Chave: Hashable {
         let sessao: String
         let registro: String
@@ -172,7 +172,7 @@ enum DSHLoader {
 
     static func evento(
         _ uso: [String: Any], data: Date, modelo: String, provedor: String? = nil,
-        record: [String: Any] = [:], origin: String = "reported"
+        record: [String: Any] = [:], origin: String = "selected"
     ) throws -> TokenEvent {
         var contadores: [String: Int] = [:]
         let campos = [

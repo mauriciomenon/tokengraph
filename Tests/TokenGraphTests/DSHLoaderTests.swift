@@ -80,6 +80,9 @@ struct DSHLoaderTests {
             let eventos = try DSHLoader.load(roots: [raiz], calendar: calendario).events
             #expect(eventos.count == 2)
             #expect(eventos.reduce(0) { $0 + $1.total } == 205)
+            let diario = try #require(eventos.first { $0.metadata?.timePrecision == "day" })
+            #expect(diario.metadata?.requestedModel == "deepseek-official/deepseek-flash")
+            #expect(diario.metadata?.effectiveModel == nil && diario.metadata?.modelOrigin == "selected")
         }
     }
 
