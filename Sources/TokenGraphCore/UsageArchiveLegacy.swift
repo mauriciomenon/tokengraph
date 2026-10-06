@@ -53,11 +53,10 @@ extension UsageArchive {
         defer { sqlite3_finalize(statement) }
         bindText(statement, 1, path)
         bindText(statement, 2, stamp)
-        _ = content.withUnsafeBytes {
-            sqlite3_bind_blob(
-                statement, 3, $0.baseAddress, Int32($0.count),
-                unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+        let result = content.isEmpty ? sqlite3_bind_zeroblob(statement, 3, 0) : content.withUnsafeBytes {
+            sqlite3_bind_blob(statement, 3, $0.baseAddress, Int32($0.count), transient)
         }
+        guard result == SQLITE_OK else { throw databaseError(database) }
         try stepDone(database, statement)
     }
 

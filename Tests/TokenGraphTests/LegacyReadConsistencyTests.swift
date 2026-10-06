@@ -78,4 +78,45 @@ struct LegacyReadConsistencyTests {
             }
         }
     }
+
+    @Test func arquivoVazioPreservaBlobEReparoNaoBloqueiaFonteValida() throws {
+        let fixture = LegacyCacheFailureTests()
+        try fixture.fixture { root, archive, backup in
+            try UsageArchive.save(fixture.snapshot("atual", date: 30), at: archive)
+            let empty = root.appendingPathComponent("a-vazio.json")
+            let valid = root.appendingPathComponent("z-valido.json")
+            try Data().write(to: empty)
+            try JSONEncoder().encode(fixture.snapshot("historico-valido", date: 10)).write(to: valid)
+            let stamp = try UsageCache.checkedStamp(for: empty)
+            _ = try UsageCache.loadChecked(archiveURL: archive, backupURL: backup, sources: [empty, valid])
+            #expect(try UsageArchive.legacyImports(at: archive)[empty.path] == nil)
+            #expect(try UsageArchive.hasLegacyFailure(path: empty.path, at: archive))
+            #expect(try UsageArchive.legacyContent(at: archive, source: empty, stamp: stamp) == Data())
+            #expect(
+                try SQLite.query(
+                    archive,
+                    sql: """
+                        SELECT typeof(content) AS type,length(content) AS bytes FROM usage_legacy_snapshots
+                        WHERE path='\(empty.path)'
+                        """).first == ["type": "blob", "bytes": "0"])
+            try FileManager.default.removeItem(at: empty)
+            for _ in 0..<2 {
+                _ = try UsageCache.loadChecked(archiveURL: archive, backupURL: backup, sources: [valid])
+                #expect(
+                    Set(try UsageArchive.events(at: archive).compactMap(\.sourceEventID))
+                        == ["atual", "historico-valido"])
+                #expect(try UsageArchive.legacyAnonymousScopeRepairs(at: archive).isEmpty)
+                let failed = try SQLite.query(
+                    archive,
+                    sql: """
+                        SELECT anonymous_scope_version AS version,anonymous_scope_error AS error
+                        FROM usage_legacy_snapshots WHERE path='\(empty.path)'
+                        """)
+                #expect(failed.count == 1)
+                #expect(failed.first?["version"] == "-1")
+                #expect(failed.first?["error"]?.contains("[stamp:") == true)
+                #expect(try UsageArchive.legacyContent(at: archive, source: empty, stamp: stamp) == Data())
+            }
+        }
+    }
 }
