@@ -10,11 +10,11 @@ private func legendScroll<Content: View>(
 ) -> some View {
     if scrolls {
         ScrollView(.horizontal, showsIndicators: false) {
-            content()
+            HStack(spacing: 14, content: content)
                 .padding(.leading, ChartLegendMetrics.axisInset)
         }
     } else {
-        content()
+        WrapLayout(spacing: 14) { content() }
             .padding(.leading, ChartLegendMetrics.axisInset)
     }
 }
@@ -97,8 +97,12 @@ struct VerticalModelBarChart: View {
                     }
                 }
                 .chartXAxis {
-                    AxisMarks { _ in
-                        AxisValueLabel(anchor: .top)
+                    AxisMarks { value in
+                        let name = value.as(String.self)
+                        AxisValueLabel(
+                            anchor: name == rows.first?.name ? .topLeading
+                                : name == rows.last?.name ? .topTrailing : .top,
+                            collisionResolution: .greedy(minimumSpacing: 6))
                     }
                 }
                 .chartPlotStyle { plot in
@@ -110,16 +114,14 @@ struct VerticalModelBarChart: View {
                 // O controle fica FORA da rolagem e no fim da linha, a direita
                 // do ultimo item, para nao sair da tela quando a legenda rola.
                 legendScroll(scrolls: !isExport) {
-                    HStack(spacing: 14) {
-                        ForEach(rows, id: \.name) { row in
-                            HStack(spacing: 5) {
-                                Circle()
-                                    .fill(Color(hex: hexByModel[row.name] ?? Palette.fallbackModelHex))
-                                    .frame(width: 9, height: 9)
-                                Text(row.name)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
+                    ForEach(rows, id: \.name) { row in
+                        HStack(spacing: 5) {
+                            Circle()
+                                .fill(Color(hex: hexByModel[row.name] ?? Palette.fallbackModelHex))
+                                .frame(width: 9, height: 9)
+                            Text(row.name)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -281,8 +283,12 @@ struct VerticalToolBarChart: View {
                     }
                 }
                 .chartXAxis {
-                    AxisMarks { _ in
-                        AxisValueLabel(anchor: .top)
+                    AxisMarks { value in
+                        let name = value.as(String.self)
+                        AxisValueLabel(
+                            anchor: name == rows.first?.tool.title ? .topLeading
+                                : name == rows.last?.tool.title ? .topTrailing : .top,
+                            collisionResolution: .greedy(minimumSpacing: 6))
                     }
                 }
                 .chartPlotStyle { plot in
@@ -293,16 +299,14 @@ struct VerticalToolBarChart: View {
                 // recuo das demais legendas) e usa a mesma cor das barras. O
                 // controle fica fora da rolagem, no fim da linha.
                 legendScroll(scrolls: !isExport) {
-                    HStack(spacing: 14) {
-                        ForEach(rows) { row in
-                            HStack(spacing: 5) {
-                                Circle()
-                                    .fill(colorByTool[row.tool.rawValue] ?? .accentColor)
-                                    .frame(width: 9, height: 9)
-                                Text(row.tool.title)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
+                    ForEach(rows) { row in
+                        HStack(spacing: 5) {
+                            Circle()
+                                .fill(colorByTool[row.tool.rawValue] ?? .accentColor)
+                                .frame(width: 9, height: 9)
+                            Text(row.tool.title)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
                     }
                 }
