@@ -4,6 +4,8 @@
 
 ## Atividades atuais
 
+Atualizacao0.175/0.176: S11/F16 entregues no escopo testado,758929c/18cf1f3/build223. Parametros DSH e proveniencia diaria preservados,40/28/6testes focados com sobreposicao;manifesto65.904=SQL/BLOBsintactos. P26 backfill diario sem fonte pendente, zero linhas pessoais afetadas;P25nao reproduzido. Cursor/OMPcanceladosantesenvio. Etapa encerrada por pedido do usuario;handoff docs/HANDOFF_CLAUDE_0.176.md.
+
 Atualizacao 0.174: P23 entregue no dc35bef/build221. Eixos verticais sem sobreposicao, legenda PNG completa, Core e SQLite intactos. Seis testes focados e quatro renders/GUI/SQL aprovados; CodeRabbit parcial. Relatorio VALIDACAO_0.174.md/EVIDENCIAS_0.174.json.
 
 Atualizacao0.173: R25/F15/S9 entregues no escopo comprovado, fonte5821f9b/build220. Versoes DeepSeek separadas, evidencia no SQLite e originais preservados;184testes focados/GUI=SQL.59aliases incertos e sobreposicao vertical pendentes. Duas chamadas externas timeout, zero pareceres novos. Relatorios VALIDACAO_0.173.md/EVIDENCIAS_0.173.json.
@@ -21,6 +23,7 @@ Atualizacao 0.172: F14 entregue no 941c426/build 219. Aviso de precisao temporal
 | S8 | Qualidade temporal visivel sem afetar importacao | entregue no escopo testado; historico sem prova continua parcial |
 | S9 | Versoes DeepSeek e preservacao SQLite sem fontes | entregue no escopo comprovado;59incertos conservados, externos timeout |
 | S10 | Eixos verticais e legenda PNG | entregue nas larguras observadas; dados conservados |
+| S11 | DSH: parametros tecnicos, proveniencia transcript/diario, releitura isolada | entregue no escopo testado; limite sem fonte em P26 |
 
 ## Pedidos humanos
 

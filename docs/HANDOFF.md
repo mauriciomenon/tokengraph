@@ -1,3 +1,11 @@
+## Encerramento 0.175/0.176 e transferencia
+
+- App0.176.0/build223/fonte18cf1f3 instalado; commits locais758929c e18cf1f3, sem push. Parametros DSH, modelo solicitado/diario e leitor2 entregues. 40testes/5suites,28/2suites e6temporais focados PASS; sobreposicao nao somada.
+- SQLite1DSH/TOTAL72.157/17colunas eBLOBs5+5 preservados; manifesto65.904=SQL,failedTools vazio,quick_checkOK; preferencias iguais semanticamente. About/X e aviso temporal113 presentes naGUI;113nao recontadoSQL nestaetapa.
+- CodeRabbit1minor corrigida, null-zero corrigido na leitura manual; hashes finais posteriores nao atestados pelo servico. Cursor/OMP nao executados por pedido de encerramento, nenhum pacote enviado.
+- P26: diarioDSH sem fonte nao recebe backfill offline de metadata; zero linhas desse tipo no arquivo pessoal. P25 nao reproduzido na recarga/carga inicial, causa nao isolada.175Devin/59aliases e pendencias anteriores preservados.
+- Relatorio VALIDACAO_0.175_0.176.md, evidencia EVIDENCIAS_0.175_0.176.json. Proxima atividade transferida ao usuario/Claude: docs/HANDOFF_CLAUDE_0.176.md. Escopo encerrado a pedido, sem novas revisoes/scanners/suite completa.
+
 # TokenGraph — handoff e ordens do produto
 
 ## Continuacao 0.174 - rotulos verticais

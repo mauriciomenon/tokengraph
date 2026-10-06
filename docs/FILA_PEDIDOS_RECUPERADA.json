@@ -2537,7 +2537,7 @@
           "end_line": 107
         }
       ],
-      "current_proof": "Aberto segundo documento; diagnostico/repro atual nao executado nesta recuperacao."
+      "current_proof": "0.175/0.176 corrigem parametros e proveniencia transcript/diario. Schemas assistant/attempt/futuros e cobertura ampla continuam parciais."
     },
     {
       "id": "P07",
@@ -2791,8 +2791,15 @@
       "id": "P25",
       "priority": "P2",
       "description": "About aberto durante carga apareceu no AX, captura seguinte mostrou janela principal; diferenciar automacao e comportamento do app",
-      "status": "ocorrencia_observada_causa_nao_isolada",
-      "evidence": "/tmp/tg-174-about-during-import-private.png; apos carga About/X funcionou;docs/VALIDACAO_0.174.md"
+      "status": "nao_reproduzido_duas_condicoes_causa_nao_isolada",
+      "evidence": "About221 recarga normal e222 carga inicial permaneceram ate fim/X;223Aboutversao/Xnormal;sem patch especulativo"
+    },
+    {
+      "id": "P26",
+      "priority": "P2",
+      "description": "DSH diario historico sem fonte nao recebe migracao offline de origem de modelo",
+      "status": "limite_codigo_sem_linha_pessoal_afetada",
+      "evidence": "Reimportacao corrige; bump sozinho nao atualiza historico ausente. SQLite pessoal contem zero diariosDSH; fixture sem fonte e eventual migracao ficam para continuacao."
     }
   ],
   "ambiguities": [
@@ -3830,8 +3837,8 @@
     "missing": [],
     "all_covered": true
   },
-  "updated_at": "2026-10-06T19:21:27.823002+00:00",
-  "round": "0.174",
+  "updated_at": "2026-10-06T19:51:55.812010+00:00",
+  "round": "0.176",
   "activity_queue": [
     {
       "id": "S1",
@@ -3892,6 +3899,12 @@
       "description": "Sobreposicao dos eixos verticais e legenda PNG completa",
       "status": "entregue_escopo_testado",
       "evidence": "dc35bef/build221,6testes,quatro renders560/1100,14valores iguais,GUI/SQL e Undo; Core intacto"
+    },
+    {
+      "id": "S11",
+      "description": "DSH: preservar parametros da requisicao e corrigir proveniencia do modelo no SQLite",
+      "status": "entregue_escopo_testado",
+      "evidence": "758929c/build222 e 18cf1f3/build223;40/5suites+28/2suites;fonte e SQLite1dsh72157,17colunas/BLOBs5+5 intactos,manifest65904=SQL,failedTools[],quick_checkOK"
     }
   ],
   "current_findings": [
@@ -4015,6 +4028,14 @@
       "status": "corrigido_codigo_build_GUI_SQL_com_incertezas_explicitadas",
       "commit": "5821f9bbd6d12577482bc6991a04f4f682bb45ed",
       "evidence": "docs/VALIDACAO_0.173.md/EVIDENCIAS_0.173.json;original preservado,59registros sem prova"
+    },
+    {
+      "id": "F16",
+      "priority": "P1",
+      "description": "DSH descartava header/context e rotulava modelo solicitado como efetivo",
+      "status": "corrigido_codigo_build_SQL_com_limites",
+      "commit": "758929c",
+      "evidence": "docs/VALIDACAO_0.175_0.176.md; origem daily/transcriptselected;DSHreader2;metadata tecnica e parametros SQL confirmados; diarios sem fonte nao receberam backfill offline"
     }
   ],
   "ongoing_diagnostics": [
@@ -4086,6 +4107,11 @@
       "final_hash_attested": false,
       "previous_timeouts_unchanged": true,
       "evidence": "docs/EVIDENCIAS_0.174.json"
+    },
+    "dsh_0_175_0_176": {
+      "status": "PARTIAL",
+      "CodeRabbit": "completed,1minorfixada;delta final revisado manualmente",
+      "Cursor_OMP": "NOT_EXECUTED_USER_STOP_ZERO_EGRESS_ZERO_NEW_OPINIONS"
     }
   },
   "native_followup": {
@@ -4222,6 +4248,13 @@
       "failedTools": [],
       "quickCheck": "ok",
       "P23": "entregue_escopo_testado"
+    },
+    "dsh_0_175_0_176": {
+      "status": "EXECUTED",
+      "report": "docs/VALIDACAO_0.175_0.176.md",
+      "handoff": "docs/HANDOFF_CLAUDE_0.176.md",
+      "version": "0.176.0",
+      "build": 223
     }
   }
 }
