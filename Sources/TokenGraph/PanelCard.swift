@@ -126,6 +126,7 @@ struct PanelCard: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .center)
+                TemporalQualityCaption(store: store, panel: panel, range: panelRange)
             }
         }
         .padding(16)
@@ -232,6 +233,7 @@ struct PanelCard: View {
             Text(periodoCaption)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+            TemporalQualityCaption(store: store, panel: panel, range: panelRange)
             exportChart.frame(
                 height: [.heatmap, .skillUsage, .skillByTool, .skillByModel].contains(panel.kind)
                     ? nil : 360)
@@ -246,6 +248,24 @@ struct PanelCard: View {
     @ViewBuilder
     private var chart: some View {
         PanelChartBody(store: store, panel: panel, range: panelRange, intervaloEfetivo: intervaloEfetivo)
+    }
+}
+
+struct TemporalQualityCaption: View {
+    let store: UsageStore
+    let panel: ChartPanel
+    let range: ClosedRange<Date>
+
+    var body: some View {
+        if !panel.kind.isSkills,
+           let warning = store.temporalWarning(
+               range: range, tools: store.plottedTools(in: panel, range: range),
+               modelsOnly: panel.kind.usesModels) {
+            Text("Selecao do painel, antes do limite Visivel. " + warning)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 

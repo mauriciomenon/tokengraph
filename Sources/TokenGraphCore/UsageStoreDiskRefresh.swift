@@ -64,6 +64,10 @@ extension UsageStore {
     nonisolated static func includeDisplayHistory(
         in result: inout RefreshOutcome, using refresh: UsageRefreshIO, request: DiskRefreshRequest
     ) {
+        if refresh.history == nil {
+            result.displayStatuses = UsageStore.makeDisplayStatuses(
+                from: result.snapshot.events, source: result.snapshot.statuses ?? [])
+        }
         if let history = refresh.history,
             !result.fromCache || !request.reuseDisplay || (request.retrySave && result.persisted) {
             do {

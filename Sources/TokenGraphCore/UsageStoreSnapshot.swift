@@ -63,13 +63,14 @@ extension UsageStore {
         }
         do {
             let display = try refresh.history?(snapshot)
-            let statuses = display.map {
-                UsageStore.makeDisplayStatuses(from: $0, source: snapshot.statuses ?? [])
-            }
+            let statuses = UsageStore.makeDisplayStatuses(
+                from: display ?? snapshot.events, source: snapshot.statuses ?? [])
             return SnapshotRead(snapshot: snapshot, events: display, statuses: statuses, completed: true)
         } catch {
             return SnapshotRead(
-                snapshot: snapshot, error: "Falha ao ler historico: \(error.localizedDescription)",
+                snapshot: snapshot,
+                error: "Falha ao ler historico: \(error.localizedDescription)",
+                statuses: UsageStore.makeDisplayStatuses(from: snapshot.events, source: snapshot.statuses ?? []),
                 completed: true)
         }
     }

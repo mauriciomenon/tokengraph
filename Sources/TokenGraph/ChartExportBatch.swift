@@ -26,6 +26,7 @@ struct ChartExportItemView: View {
             Text(Self.periodCaption(range))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+            TemporalQualityCaption(store: store, panel: panel, range: range)
             ChartExportSwitch(
                 store: store, panel: panel, range: range,
                 intervaloDoLote: Self.intervaloDoLote(kind: kind, range: range))

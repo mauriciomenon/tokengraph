@@ -172,7 +172,7 @@ extension UsageStore {
         -> [ToolStatus] {
         let sources = Dictionary(
             source.uniqueByTool().map { ($0.tool, $0) }, uniquingKeysWith: { first, _ in first })
-        return makeStatuses(from: events).map { status in
+        return makeStatuses(from: events, includeTemporalWarnings: true).map { status in
             var display = status
             if let current = sources[status.tool] {
                 display.available = display.available || current.available
@@ -184,9 +184,13 @@ extension UsageStore {
         }
     }
 
-    nonisolated static func makeStatuses(from events: [TokenEvent]) -> [ToolStatus] {
+    nonisolated static func makeStatuses(
+        from events: [TokenEvent], includeTemporalWarnings: Bool = false
+    ) -> [ToolStatus] {
         var byTool: [ToolID: ToolStatus] = [:]
+        var uncertainDates: [ToolID: Int] = [:]
         for event in events {
+            if includeTemporalWarnings, !event.hasIndividualTimestamp { uncertainDates[event.tool, default: 0] += 1 }
             var current = byTool[event.tool] ?? ToolStatus(tool: event.tool, available: true, eventCount: 0)
             current.eventCount += 1
             let input = current.input.addingReportingOverflow(event.input)
@@ -204,6 +208,8 @@ extension UsageStore {
         }
         return ToolID.allCases.map { tool in
             let aggregate = byTool[tool] ?? ToolStatus(tool: tool, available: false, eventCount: 0)
+            let warning = [aggregate.warning, TokenEvent.temporalWarning(count: uncertainDates[tool] ?? 0)]
+                .compactMap { $0 }.joined(separator: "\n")
             return ToolStatus(
                 tool: tool,
                 available: aggregate.eventCount > 0 || tool.isPresentOnDisk,
@@ -211,7 +217,7 @@ extension UsageStore {
                 input: aggregate.input,
                 output: aggregate.output,
                 total: aggregate.total,
-                warning: aggregate.warning
+                warning: warning.isEmpty ? nil : warning
             )
         }
     }

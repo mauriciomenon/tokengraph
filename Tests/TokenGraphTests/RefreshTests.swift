@@ -39,7 +39,9 @@ struct RefreshTests {
         store.customTo = now.addingTimeInterval(60)
         store.settings.enabledTools = ["codex"]
         let afterPeriod = store.activeEvents
-        filtered.withUnsafeBufferPointer { before in
+        #expect(filtered == afterPeriod)
+        // A escolha explicita invalida o cache; leituras seguintes reutilizam a nova copia.
+        store.activeEvents.withUnsafeBufferPointer { before in
             afterPeriod.withUnsafeBufferPointer { after in
                 #expect(before.baseAddress == after.baseAddress)
             }
