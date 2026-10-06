@@ -31,15 +31,19 @@ enum UsageMetadataCapture {
             return old.requestedModel
         }
         var sessionFallback = false
-        for raw in [old.rawUsageJSON, old.sourceUsageJSON].compactMap({ $0 }) {
+        var originalRequested: String?
+        for raw in [old.sourceUsageJSON, old.rawUsageJSON].compactMap({ $0 }) {
             guard let object = JSONValue.parse(Data(raw.utf8)).flatMap(JSONValue.object) else {
                 return requested
             }
             let context = JSONValue.object(object["recordMetadata"]) ?? [:]
-            for record in [object, context]
-            where JSONValue.firstString(record, keys: ["requestedModel", "requested_model", "model_requested"])
-                == requested { return requested }
+            if originalRequested == nil {
+                originalRequested = [object, context].compactMap {
+                    JSONValue.firstString($0, keys: ["requestedModel", "requested_model", "model_requested"])
+                }.first
+            }
             sessionFallback = sessionFallback || JSONValue.string(context["session_model"]) == requested
+            if sessionFallback, let originalRequested { return originalRequested }
         }
         // Sem prova de rotulo da sessao, conservar o campo historico.
         return sessionFallback ? nil : requested

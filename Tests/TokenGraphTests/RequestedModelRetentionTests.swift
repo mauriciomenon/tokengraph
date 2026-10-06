@@ -33,6 +33,72 @@ struct RequestedModelRetentionTests {
         return values
     }()
 
+    static let recoverableMetadata: [UsageMetadata] = {
+        var values: [UsageMetadata] = []
+        for key in ["requestedModel", "requested_model", "model_requested"] {
+            for origin in ["raw", "source", "conflict"] {
+                var old = UsageMetadata()
+                old.requestedModel = "sessao"
+                let proof = "{\"recordMetadata\":{\"\(key)\":\"pedido\",\"session_model\":\"sessao\"}}"
+                if origin == "raw" { old.rawUsageJSON = proof } else { old.sourceUsageJSON = proof }
+                if origin == "conflict" {
+                    old.rawUsageJSON = proof.replacingOccurrences(of: "pedido", with: "pedido-enriquecido")
+                }
+                values.append(old)
+            }
+        }
+        return values
+    }()
+
+    @Test(arguments: recoverableMetadata)
+    func mergeEmMemoriaRecuperaPedidoOriginalDiferenteDaSessao(previous: UsageMetadata) throws {
+        var current = UsageMetadata()
+        current.sessionModel = "sessao"
+        current.rawUsageJSON = "{\"input_tokens\":10}"
+        let merged = try #require(try UsageMetadataCapture.preservingMetadata(previous, current: current))
+        #expect(merged.requestedModel == "pedido")
+        #expect(merged.sessionModel == "sessao")
+        #expect(merged.sourceUsageJSON == previous.sourceUsageJSON)
+        if let raw = previous.rawUsageJSON {
+            let original = try #require(JSONValue.object(JSONValue.parse(Data(raw.utf8)))?["recordMetadata"])
+            let stored = try #require(merged.rawUsageJSON.flatMap { JSONValue.parse(Data($0.utf8)) }
+                .flatMap(JSONValue.object)?["recordMetadata"])
+            #expect((stored as? NSDictionary) == (original as? NSDictionary))
+        }
+    }
+
+    @Test(arguments: recoverableMetadata)
+    func mesmoIDNoSQLiteRecuperaPedidoOriginalDiferenteDaSessao(previous: UsageMetadata) throws {
+        try DevinLoaderTests().fixture { root in
+            let archive = root.appendingPathComponent("recovered-request.sqlite3")
+            var event = TokenEvent(date: Date(timeIntervalSince1970: 1_700_000_000), tool: .devin,
+                                   model: "efetivo", input: 10, output: 2, total: 12,
+                                   sourceEventID: "s:message:m", metadata: previous)
+            try UsageArchive.save(UsageSnapshot(savedAt: Date(timeIntervalSince1970: 1), stamps: [:],
+                                               events: [event]), at: archive)
+            var current = UsageMetadata()
+            current.sessionModel = "sessao"
+            current.rawUsageJSON = "{\"input_tokens\":10}"
+            event.metadata = current
+            for step in 2...3 {
+                try UsageArchive.save(UsageSnapshot(savedAt: Date(timeIntervalSince1970: Double(step)), stamps: [:],
+                                                   events: [event]), at: archive)
+                let persisted = try #require(try UsageArchive.events(at: archive).first)
+                #expect(persisted.metadata?.requestedModel == "pedido")
+                #expect(persisted.metadata?.sessionModel == "sessao")
+                #expect(persisted.metadata?.sourceUsageJSON == previous.sourceUsageJSON)
+                #expect(persisted.total == 12)
+                if let raw = previous.rawUsageJSON {
+                    let original = try #require(JSONValue.object(JSONValue.parse(Data(raw.utf8)))?["recordMetadata"])
+                    let stored = try #require(persisted.metadata?.rawUsageJSON
+                        .flatMap { JSONValue.parse(Data($0.utf8)) }.flatMap(JSONValue.object)?["recordMetadata"])
+                    #expect((stored as? NSDictionary) == (original as? NSDictionary))
+                }
+                #expect(try SQLite.query(archive, sql: "SELECT event_key FROM usage_events").count == 1)
+            }
+        }
+    }
+
     @Test(arguments: validMetadata)
     func mergeEmMemoriaPreservaModeloSolicitadoComOrigemPropria(previous: UsageMetadata) throws {
         var current = UsageMetadata()
