@@ -49,7 +49,7 @@ enum ClaudeLoader {
 }
 
 enum PiLoader {
-    static let readerVersion = 1
+    static let readerVersion = 2
 
     static func load(
         root: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".pi/agent/sessions")
@@ -97,7 +97,8 @@ enum PiLoader {
                         sourceEventID: JSONValue.string(object["id"]) ?? JSONValue.string(message["id"]),
                         metadata: try UsageMetadataCapture.capture(
                             usage: usage, record: record,
-                            model: JSONValue.string(message["model"]) ?? "", source: file, dateField: "timestamp")
+                            model: JSONValue.string(message["model"]) ?? "", origin: "selected",
+                            source: file, dateField: "timestamp")
                     )
                 )
             }

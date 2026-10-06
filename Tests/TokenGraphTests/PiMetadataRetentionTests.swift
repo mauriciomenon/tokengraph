@@ -62,7 +62,67 @@ struct PiMetadataRetentionTests {
                 }
                 let snapshot = try #require(try UsageArchive.load(at: archive))
                 let descriptor = try #require(JSONValue.object(JSONValue.parse(JSONEncoder().encode(snapshot))))
-                #expect(JSONValue.int(descriptor["piReaderVersion"]) == 1)
+                #expect(JSONValue.int(descriptor["piReaderVersion"]) == 2)
+            }
+        }
+    }
+
+    @Test(arguments: [nil, "modelo-retornado"] as [String?])
+    func distingueModeloSelecionadoERetornadoAoReimportar(responseModel: String?) throws {
+        try fixture.fixture { root in
+            var source = message("modelo")
+            var response = try #require(source["message"] as? [String: Any])
+            if let responseModel { response["responseModel"] = responseModel }
+            source["message"] = response
+            try fixture.write([source], to: root.appendingPathComponent("modelo.jsonl"))
+            let event = try #require(PiLoader.load(root: root).first)
+            #expect(event.model == "modelo-pi")
+            #expect(event.metadata?.requestedModel == "modelo-pi")
+            #expect(event.metadata?.effectiveModel == responseModel)
+            #expect(event.metadata?.modelOrigin == (responseModel == nil ? "selected" : "reported"))
+            let raw = try #require(event.metadata?.sourceUsageJSON)
+            let context = try #require(JSONValue.object(JSONValue.parse(Data(raw.utf8)))?["recordMetadata"]
+                as? [String: Any])
+            #expect(context["responseModel"] as? String == responseModel)
+            var old = event
+            old.metadata?.requestedModel = nil
+            old.metadata?.effectiveModel = "modelo-pi"
+            old.metadata?.modelOrigin = "reported"
+            let archive = root.appendingPathComponent("archive.sqlite3")
+            try UsageArchive.save(UsageSnapshot(savedAt: .distantPast, stamps: [:], events: [old]), at: archive)
+            for _ in 1...2 {
+                try UsageArchive.save(UsageSnapshot(savedAt: .now, stamps: [:], events: [event]), at: archive)
+                let rows = try UsageArchive.events(at: archive)
+                #expect(rows.count == 1)
+                let saved = try #require(rows.first)
+                #expect(saved.model == event.model && saved.date == event.date && saved.total == event.total)
+                #expect(saved.sourceEventID == event.sourceEventID)
+                #expect(saved.metadata?.requestedModel == "modelo-pi")
+                #expect(saved.metadata?.effectiveModel == responseModel)
+                #expect(saved.metadata?.modelOrigin == (responseModel == nil ? "selected" : "reported"))
+            }
+        }
+    }
+
+    @Test func preservaModeloRetornadoAnteriorComProvaNaFonte() throws {
+        try fixture.fixture { root in
+            try fixture.write([message("historico")], to: root.appendingPathComponent("pi.jsonl"))
+            let current = try #require(PiLoader.load(root: root).first)
+            var old = current
+            old.metadata?.effectiveModel = "modelo-pi"
+            old.metadata?.modelOrigin = "reported"
+            old.metadata?.rawUsageJSON = "{\"recordMetadata\":{\"servedModel\":\"modelo-pi\"}}"
+            let raw = old.metadata?.rawUsageJSON
+            old.metadata?.sourceUsageJSON = raw
+            let archive = root.appendingPathComponent("archive.sqlite3")
+            try UsageArchive.save(UsageSnapshot(savedAt: .distantPast, stamps: [:], events: [old]), at: archive)
+            for _ in 1...2 {
+                try UsageArchive.save(UsageSnapshot(savedAt: .now, stamps: [:], events: [current]), at: archive)
+                let saved = try #require(UsageArchive.events(at: archive).first)
+                #expect(saved.metadata?.effectiveModel == "modelo-pi")
+                #expect(saved.metadata?.modelOrigin == "reported")
+                #expect(saved.metadata?.requestedModel == "modelo-pi")
+                #expect(saved.metadata?.rawUsageJSON?.contains("servedModel") == true)
             }
         }
     }
@@ -78,7 +138,7 @@ struct PiMetadataRetentionTests {
         return try JSONDecoder().decode(UsageSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
     }
 
-    @Test(arguments: [nil, 0] as [Int?])
+    @Test(arguments: [nil, 0, 1] as [Int?])
     func descritorAntigoReleSomentePiMesmoComCarimbosIguais(readerVersion: Int?) throws {
         let now = Date(timeIntervalSince1970: 1_791_216_000)
         let old = try oldDescriptor(now: now, readerVersion: readerVersion)
@@ -110,7 +170,7 @@ struct PiMetadataRetentionTests {
             #expect(UsageCache.canReuse(refreshed.snapshot, stamps: [:], now: now))
             let data = try JSONEncoder().encode(refreshed.snapshot)
             let descriptor = try #require(JSONValue.object(JSONValue.parse(data)))
-            #expect(JSONValue.int(descriptor["piReaderVersion"]) == 1)
+            #expect(JSONValue.int(descriptor["piReaderVersion"]) == 2)
         }
     }
 

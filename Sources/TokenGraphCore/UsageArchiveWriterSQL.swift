@@ -48,7 +48,17 @@ extension UsageArchiveWriter {
         """
 
     static let mergedMetadata = """
-        CASE WHEN json_extract(usage_events.metadata_json,'$.requestedModel') IS NOT NULL
+        CASE WHEN excluded.tool='pi' AND json_extract(excluded.metadata_json,'$.modelOrigin')='selected'
+          AND json_extract(excluded.metadata_json,'$.effectiveModel') IS NULL
+        THEN CASE WHEN json_valid(json_extract(usage_events.metadata_json,'$.rawUsageJSON'))
+          AND EXISTS(SELECT 1 FROM json_each(json_extract(usage_events.metadata_json,'$.rawUsageJSON'),
+            '$.recordMetadata') AS previous
+            WHERE previous.key IN ('responseModel','servedModel','effectiveModel','effective_model',
+              'model_effective','resolvedModel') AND previous.type='text'
+              AND previous.value=json_extract(usage_events.metadata_json,'$.effectiveModel'))
+          THEN json_set((\(mergedUsageMetadata)),'$.modelOrigin','reported')
+          ELSE json_remove((\(mergedUsageMetadata)),'$.effectiveModel') END
+        WHEN json_extract(usage_events.metadata_json,'$.requestedModel') IS NOT NULL
           AND json_extract(excluded.metadata_json,'$.sessionModel') IS NOT NULL
           AND json_extract(excluded.metadata_json,'$.requestedModel') IS NULL
         THEN json_patch((\(mergedUsageMetadata)),json_object('requestedModel',

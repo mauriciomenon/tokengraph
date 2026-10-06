@@ -148,7 +148,8 @@ enum UsageMetadataCapture {
         result.requestedModel = JSONValue.firstString(
             record, keys: ["requestedModel", "requested_model", "model_requested"])
         result.effectiveModel = JSONValue.firstString(
-            record, keys: ["servedModel", "effectiveModel", "effective_model", "model_effective", "resolvedModel"])
+            record, keys: ["responseModel", "servedModel", "effectiveModel", "effective_model",
+                           "model_effective", "resolvedModel"])
         if origin == "reported", !model.isEmpty, result.effectiveModel == nil { result.effectiveModel = model }
         if origin == "selected", !model.isEmpty, result.requestedModel == nil { result.requestedModel = model }
         result.modelOrigin = result.effectiveModel != nil ? "reported" : (model.isEmpty ? nil : origin)
@@ -221,7 +222,8 @@ enum UsageMetadataCapture {
         var captured = usage
         let contextKeys: Set<String> = [
             "requestedEffort", "effectiveEffort", "reasoningEffort", "effort", "requestedModel", "requested_model",
-            "model_requested", "resolvedModel", "servedModel", "wireModel", "durationMs", "firstOutputMs", "status",
+            "model_requested", "resolvedModel", "servedModel", "effectiveModel", "effective_model",
+            "model_effective", "wireModel", "durationMs", "firstOutputMs", "status",
             "usageStatus", "request_multiplier", "requestedServiceTier", "responseServiceTier", "assistant_message_id",
             "assistantMessageId", "message_id", "source_id", "created_at", "response_created_at",
             "started_generation_at", "reasoning_effort", "last_token_usage", "total_token_usage",
@@ -234,7 +236,7 @@ enum UsageMetadataCapture {
             "session_pricing_version",
             "tierOutcome", "configuredServiceTier", "reasoningWireField", "reasoningWireValue", "spends",
             "cacheProvenance", "transportPhase", "terminalSource", "apiBlockIndex", "stop_reason", "uuid",
-            "responseId", "sessionId", "sessionID", "session_id", "parentId"
+            "responseId", "responseModel", "sessionId", "sessionID", "session_id", "parentId"
         ]
         let context = record.filter { contextKeys.contains($0.key) }
         if !context.isEmpty { captured["recordMetadata"] = context }
