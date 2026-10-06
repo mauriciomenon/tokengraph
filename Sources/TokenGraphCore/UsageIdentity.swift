@@ -5,6 +5,42 @@ import Foundation
 enum UsageIdentity {
     private static let hexDigits = Array("0123456789abcdef".utf8)
 
+    static func reassignAnonymous<Cursor>(
+        _ root: Int, assignments: inout [Int: String], owners: inout [String: Int],
+        nextCandidate: (Int, Cursor?) throws -> (key: String, cursor: Cursor)?
+    ) throws -> String? {
+        var queue = [root]
+        var visited = Set<String>()
+        var predecessors: [Int: (index: Int, key: String)] = [:]
+        var offset = 0
+        while offset < queue.count {
+            try Task.checkCancellation()
+            var index = queue[offset]
+            offset += 1
+            var cursor: Cursor?
+            while let candidate = try nextCandidate(index, cursor) {
+                try Task.checkCancellation()
+                cursor = candidate.cursor
+                guard visited.insert(candidate.key).inserted else { continue }
+                if let owner = owners[candidate.key] {
+                    guard owner != root, predecessors[owner] == nil else { continue }
+                    predecessors[owner] = (index, candidate.key)
+                    queue.append(owner)
+                } else {
+                    assignments[index] = candidate.key
+                    owners[candidate.key] = index
+                    while let predecessor = predecessors[index] {
+                        index = predecessor.index
+                        assignments[index] = predecessor.key
+                        owners[predecessor.key] = index
+                    }
+                    return candidate.key
+                }
+            }
+        }
+        return nil
+    }
+
     static func validateCopies(_ previous: TokenEvent, _ current: TokenEvent) throws {
         let preciseDates = previous.metadata?.timePrecision == "event" && current.metadata?.timePrecision == "event"
         let scopes = [

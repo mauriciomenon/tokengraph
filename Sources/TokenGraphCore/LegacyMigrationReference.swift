@@ -11,26 +11,24 @@ struct LegacyMigrationReference {
         guard migrated.events.contains(where: { $0.sourceEventID == nil }) else { return }
         let scopeFields: [KeyPath<UsageMetadata, String?>] = [\.sessionID, \.threadID, \.turnID, \.requestID]
         if identifiedReference == nil {
-            let reference =
-                FileManager.default.fileExists(atPath: archiveURL.path)
-                ? try UsageArchive.events(at: archiveURL, excludingLegacy: true) : []
-            var identities: [String: [(id: String, scope: [String?])]] = [:]
-            for event in reference {
-                try Task.checkCancellation()
-                guard let id = event.sourceEventID else { continue }
-                let fingerprint = try UsageIdentity.fingerprint(event)
-                let identity = (id: id, scope: scopeFields.map { event.metadata?[keyPath: $0] })
-                identities["fingerprint|" + fingerprint, default: []].append(identity)
-                if let scope = UsageCache.legacyProducerScope(event) {
-                    identities["source|" + scope + "|" + fingerprint, default: []].append(identity)
-                }
-            }
-            identifiedReference = identities
+            identifiedReference = try loadIdentifiedReference(scopeFields: scopeFields)
         }
-        var matchedIDs = Set(
-            migrated.events.compactMap { event in
-                event.sourceEventID.map { event.tool.rawValue + "|" + $0 }
-            })
+        let assignments = try matchAnonymousReferences(migrated, scopeFields: scopeFields)
+        for (index, key) in assignments {
+            migrated.events[index].sourceEventID = String(key.dropFirst(migrated.events[index].tool.rawValue.count + 1))
+        }
+    }
+
+    private func matchAnonymousReferences(
+        _ migrated: UsageSnapshot, scopeFields: [KeyPath<UsageMetadata, String?>]
+    ) throws -> [Int: String] {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(60))
+        let blockedIDs = Set(migrated.events.compactMap { event in
+            event.sourceEventID.map { event.tool.rawValue + "|" + $0 }
+        })
+        var owners: [String: Int] = [:]
+        var assignments: [Int: String] = [:]
+        var candidates: [Int: [(id: String, scope: [String?])]] = [:]
         for index in migrated.events.indices where migrated.events[index].sourceEventID == nil {
             try Task.checkCancellation()
             let event = migrated.events[index]
@@ -39,15 +37,60 @@ struct LegacyMigrationReference {
                 UsageCache.legacyProducerScope(event).map { "source|" + $0 + "|" + fingerprint }
                 ?? "fingerprint|" + fingerprint
             let scope = scopeFields.map { event.metadata?[keyPath: $0] }
-            guard let matched = identifiedReference?[identity]?.first(where: { candidate in
-                !matchedIDs.contains(event.tool.rawValue + "|" + candidate.id)
+            let references = identifiedReference?[identity] ?? []
+            candidates[index] = references
+            if let matched = references.first(where: { candidate in
+                !blockedIDs.contains(event.tool.rawValue + "|" + candidate.id)
+                    && owners[event.tool.rawValue + "|" + candidate.id] == nil
                     && zip(scope, candidate.scope).allSatisfy {
                         $0.0 == nil || $0.1 == nil || $0.0 == $0.1
                     }
-            }) else { continue }
-            migrated.events[index].sourceEventID = matched.id
-            matchedIDs.insert(event.tool.rawValue + "|" + matched.id)
+            }) {
+                let key = event.tool.rawValue + "|" + matched.id
+                assignments[index] = key
+                owners[key] = index
+            } else {
+                let next: (Int, Int?) throws -> (key: String, cursor: Int)? = { owner, after in
+                    let original = migrated.events[owner]
+                    let originalScope = scopeFields.map { original.metadata?[keyPath: $0] }
+                    let bucket = candidates[owner] ?? []
+                    for position in ((after ?? -1) + 1)..<bucket.count {
+                        try Task.checkCancellation()
+                        guard ContinuousClock.now < deadline else {
+                            throw UsageArchive.Failure.sqlite("Tempo limite ao conciliar identidades legadas")
+                        }
+                        let candidate = bucket[position]
+                        let key = original.tool.rawValue + "|" + candidate.id
+                        if !blockedIDs.contains(key), zip(originalScope, candidate.scope).allSatisfy({
+                            $0.0 == nil || $0.1 == nil || $0.0 == $0.1
+                        }) { return (key, position) }
+                    }
+                    return nil
+                }
+                _ = try UsageIdentity.reassignAnonymous(
+                    index, assignments: &assignments, owners: &owners, nextCandidate: next)
+            }
         }
+        return assignments
+    }
+
+    private func loadIdentifiedReference(
+        scopeFields: [KeyPath<UsageMetadata, String?>]
+    ) throws -> [String: [(id: String, scope: [String?])]] {
+        let reference = FileManager.default.fileExists(atPath: archiveURL.path)
+            ? try UsageArchive.events(at: archiveURL, excludingLegacy: true) : []
+        var identities: [String: [(id: String, scope: [String?])]] = [:]
+        for event in reference {
+            try Task.checkCancellation()
+            guard let id = event.sourceEventID else { continue }
+            let fingerprint = try UsageIdentity.fingerprint(event)
+            let identity = (id: id, scope: scopeFields.map { event.metadata?[keyPath: $0] })
+            identities["fingerprint|" + fingerprint, default: []].append(identity)
+            if let scope = UsageCache.legacyProducerScope(event) {
+                identities["source|" + scope + "|" + fingerprint, default: []].append(identity)
+            }
+        }
+        return identities
     }
     mutating func reconcileRollouts(in migrated: inout UsageSnapshot) throws -> RolloutCoverage {
         var covered: Set<String> = []

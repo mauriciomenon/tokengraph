@@ -106,7 +106,9 @@ final class UsageArchiveWriter {
             """)
         insert = try prepareOwned(insertionSQL)
         let planAnonymous = latest || legacyImport != nil
-        current = planAnonymous ? try prepareOwned("INSERT OR IGNORE INTO current_keys VALUES(?,?)") : nil
+        current = planAnonymous ? try prepareOwned("INSERT INTO current_keys VALUES(?,?) ON CONFLICT DO UPDATE "
+                + "SET reconciled_residual=excluded.reconciled_residual WHERE "
+                + "current_keys.reconciled_residual IS NOT excluded.reconciled_residual") : nil
         nativeCandidate = planAnonymous ? try prepareOwned(Self.nativeCandidateSQL) : nil
         retiredSourceOverlap = legacyImport != nil ? try prepareOwned(Self.retiredSourceOverlapSQL) : nil
         promote = try prepareOwned(

@@ -35,7 +35,7 @@ extension UsageArchiveWriter {
             AND json_valid(json_extract(?9,'$.sourceUsageJSON'))
             AND json_type(json_extract(?9,'$.sourceUsageJSON'),'$.Date')='text'))
           AND (?3 OR legacy_import IS NULL)
-          AND NOT EXISTS(SELECT 1 FROM current_keys WHERE current_keys.event_key=usage_events.event_key)
+          AND (?11 OR NOT EXISTS(SELECT 1 FROM current_keys WHERE current_keys.event_key=usage_events.event_key))
           AND NOT EXISTS(SELECT 1 FROM usage_events AS identified
             WHERE identified.event_key=?4)
           AND (active_order,event_key)>(?5,?6)
