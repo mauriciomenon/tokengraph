@@ -4,12 +4,7 @@ import SQLite3
 
 extension UsageArchive {
     static func jsonString<Value: Encodable>(_ value: Value, encoder: JSONEncoder) throws -> String {
-        var data = try encoder.encode(value)
-        if let metadata = value as? UsageMetadata, metadata.sessionModel != nil, metadata.requestedModel == nil {
-            var object = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
-            object["requestedModel"] = NSNull()
-            data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
-        }
+        let data = try encoder.encode(value)
         guard let string = String(bytes: data, encoding: .utf8) else {
             throw Failure.invalidEvent
         }

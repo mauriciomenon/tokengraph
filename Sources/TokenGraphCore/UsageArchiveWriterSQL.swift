@@ -48,6 +48,15 @@ extension UsageArchiveWriter {
         """
 
     static let mergedMetadata = """
+        CASE WHEN json_extract(usage_events.metadata_json,'$.requestedModel') IS NOT NULL
+          AND json_extract(excluded.metadata_json,'$.sessionModel') IS NOT NULL
+          AND json_extract(excluded.metadata_json,'$.requestedModel') IS NULL
+        THEN json_patch((\(mergedUsageMetadata)),json_object('requestedModel',
+          tg_requested_model(usage_events.metadata_json,excluded.metadata_json)))
+        ELSE (\(mergedUsageMetadata)) END
+        """
+
+    private static let mergedUsageMetadata = """
         CASE WHEN excluded.metadata_json IS NULL THEN usage_events.metadata_json
         WHEN usage_events.metadata_json IS excluded.metadata_json THEN usage_events.metadata_json
         WHEN json_extract(usage_events.metadata_json,'$.rawUsageJSON')

@@ -13,9 +13,7 @@ enum UsageMetadataCapture {
         var merged = try JSONSerialization.jsonObject(with: encoder.encode(old)) as? [String: Any] ?? [:]
         let newer = try JSONSerialization.jsonObject(with: encoder.encode(current)) as? [String: Any] ?? [:]
         merged.merge(newer) { _, new in new }
-        if current.sessionModel != nil, current.requestedModel == nil {
-            merged.removeValue(forKey: "requestedModel")
-        }
+        merged["requestedModel"] = preservedRequestedModel(old, current: current)
         if old.rawUsageJSON != current.rawUsageJSON,
            let olderRaw = old.rawUsageJSON.flatMap({ JSONValue.parse(Data($0.utf8)) }).flatMap(JSONValue.object),
            let newerRaw = current.rawUsageJSON.flatMap({ JSONValue.parse(Data($0.utf8)) }).flatMap(JSONValue.object) {
@@ -24,6 +22,27 @@ enum UsageMetadataCapture {
                 data: try JSONSerialization.data(withJSONObject: raw, options: [.sortedKeys]), encoding: .utf8)
         }
         return try JSONDecoder().decode(UsageMetadata.self, from: JSONSerialization.data(withJSONObject: merged))
+    }
+
+    static func preservedRequestedModel(_ old: UsageMetadata, current: UsageMetadata) -> String? {
+        if let requested = current.requestedModel { return requested }
+        guard let requested = old.requestedModel, old.sessionModel == nil,
+              current.sessionModel == requested, old.modelOrigin != "selected" else {
+            return old.requestedModel
+        }
+        var sessionFallback = false
+        for raw in [old.rawUsageJSON, old.sourceUsageJSON].compactMap({ $0 }) {
+            guard let object = JSONValue.parse(Data(raw.utf8)).flatMap(JSONValue.object) else {
+                return requested
+            }
+            let context = JSONValue.object(object["recordMetadata"]) ?? [:]
+            for record in [object, context]
+            where JSONValue.firstString(record, keys: ["requestedModel", "requested_model", "model_requested"])
+                == requested { return requested }
+            sessionFallback = sessionFallback || JSONValue.string(context["session_model"]) == requested
+        }
+        // Sem prova de rotulo da sessao, conservar o campo historico.
+        return sessionFallback ? nil : requested
     }
 
     static func mergingRaw(_ old: [String: Any], _ current: [String: Any]) -> [String: Any] {

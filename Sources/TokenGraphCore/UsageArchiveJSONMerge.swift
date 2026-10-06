@@ -31,5 +31,35 @@ extension UsageArchive {
                 }
             }, nil, nil, nil)
         guard status == SQLITE_OK else { throw databaseError(database) }
+        try registerRequestedModel(database)
+    }
+
+    private static func registerRequestedModel(_ database: OpaquePointer) throws {
+        let requestedStatus = sqlite3_create_function_v2(
+            database, "tg_requested_model", 2, SQLITE_UTF8 | SQLITE_DETERMINISTIC, nil,
+            { context, count, arguments in
+                guard let context else { return }
+                do {
+                    guard count == 2, let arguments,
+                          let oldValue = arguments[0], let currentValue = arguments[1],
+                          let oldBytes = sqlite3_value_text(oldValue),
+                          let currentBytes = sqlite3_value_text(currentValue) else {
+                        throw UsageArchive.Failure.invalidEvent
+                    }
+                    let decoder = JSONDecoder()
+                    let old = try decoder.decode(UsageMetadata.self,
+                        from: Data(bytes: oldBytes, count: Int(sqlite3_value_bytes(oldValue))))
+                    let current = try decoder.decode(UsageMetadata.self,
+                        from: Data(bytes: currentBytes, count: Int(sqlite3_value_bytes(currentValue))))
+                    if let requested = UsageMetadataCapture.preservedRequestedModel(old, current: current) {
+                        sqlite3_result_text(context, requested, Int32(requested.utf8.count), UsageArchive.transient)
+                    } else {
+                        sqlite3_result_null(context)
+                    }
+                } catch {
+                    sqlite3_result_error(context, "Falha ao preservar modelo solicitado do historico.", -1)
+                }
+            }, nil, nil, nil)
+        guard requestedStatus == SQLITE_OK else { throw databaseError(database) }
     }
 }
