@@ -26,6 +26,7 @@ extension UsageStore {
         else { return }
         customTo = now
         customFrom = anchor
+        if didSeedPanels { seedPanelsIfNeeded(includeExisting: true) }
     }
 
     public func applyPreset(_ preset: PeriodPreset) {
@@ -35,8 +36,12 @@ extension UsageStore {
             let now = Date()
             customTo = now
             customFrom = Aggregation.range(preset: preset, from: now, to: now, now: now).lowerBound
+        } else {
+            if let savedFrom = settings.customPeriodFrom { customFrom = savedFrom }
+            if let savedTo = settings.customPeriodTo { customTo = savedTo }
         }
         clearAggregationCaches()
+        if didSeedPanels { seedPanelsIfNeeded(includeExisting: true) }
         persistPeriod()
     }
 
@@ -46,6 +51,7 @@ extension UsageStore {
         guard date != customFrom else { return }
         captureBeforeEdit()
         customFrom = date
+        if didSeedPanels { seedPanelsIfNeeded(includeExisting: true) }
         persistPeriod()
     }
 
@@ -53,6 +59,7 @@ extension UsageStore {
         guard date != customTo else { return }
         captureBeforeEdit()
         customTo = date
+        if didSeedPanels { seedPanelsIfNeeded(includeExisting: true) }
         persistPeriod()
     }
 

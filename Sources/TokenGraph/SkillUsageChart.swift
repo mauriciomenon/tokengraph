@@ -45,7 +45,7 @@ struct SkillUsageChart: View {
     }
 
     private func chart(for events: [SkillEvent]) -> some View {
-        let stats = store.skillStats(range: range, kind: panel.kind)
+        let stats = store.skillStats(range: range, kind: panel.kind, tools: store.sharedTools)
         return Group {
             if stats.isEmpty {
                 Text("Nenhuma invocação de skill no período.")

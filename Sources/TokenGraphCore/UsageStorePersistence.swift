@@ -8,6 +8,7 @@ extension UsageStore {
     /// Eventos das ferramentas ligadas na barra lateral. Toda agregação usa isto.
     /// Totais do período global, sem filtro de ferramenta ligada. Inventário da sidebar.
     public var periodInventoryByTool: [ToolID: TokenTotals] {
+        access(keyPath: \.events)
         let current = range
         if let periodToolsCache, periodToolsCache.range == current {
             return periodToolsCache.totals
@@ -18,6 +19,7 @@ extension UsageStore {
     }
 
     public var activeEvents: [TokenEvent] {
+        access(keyPath: \.events)
         if settings.disabledTools.isEmpty { return events }
         if let enabledEventsCache { return enabledEventsCache }
         let disabled = Set(settings.disabledTools)
@@ -107,19 +109,22 @@ extension UsageStore {
         saveSettings()
     }
 
-    func seedPanelsIfNeeded() {
+    func seedPanelsIfNeeded(includeExisting: Bool = false) {
         if !didSeedPanels && !userChangedPanels {
             panels = ChartPanel.defaultLayout(available: availableTools, settings: settings)
             didSeedPanels = true
             knownAvailableTools = availableTools
             return
         }
-        let newcomers = availableTools.subtracting(knownAvailableTools)
-        knownAvailableTools = availableTools
+        let available = availableTools
+        let newcomers = includeExisting ? available : available.subtracting(knownAvailableTools)
+        knownAvailableTools = available
         guard !newcomers.isEmpty else { return }
+        guard panels.contains(where: { !$0.tools.isSuperset(of: newcomers) }) else { return }
         for index in panels.indices {
             panels[index].tools.formUnion(newcomers)
         }
+        persistPanelLayout()
     }
 
     func pushUndo() {

@@ -8,7 +8,6 @@ extension UsageStore {
         bucketsCache.removeAll()
         modelsCache.removeAll()
         visibleToolsCache.removeAll()
-        visibleToolsCache.removeAll()
         modelTotalCache.removeAll()
         modelBucketsCache.removeAll()
         heatmapCache.removeAll()
@@ -26,11 +25,22 @@ extension UsageStore {
     /// tem recorte); o corte por periodo acontece aqui, senao o painel mostrava
     /// o historico inteiro e ainda imprimia o periodo no rodape.
     public func skillStats(
-        range: ClosedRange<Date>, kind: ChartKind
+        range: ClosedRange<Date>, kind: ChartKind, tools: Set<ToolID>? = nil
     ) -> [SkillUsageLoader.SkillStat] {
-        let key = aggKey("skills", range, [], kind.rawValue)
+        access(keyPath: \.skillEvents)
+        let selected = tools ?? Set(ToolID.allCases)
+        let key = aggKey("skills", range, selected, "\(kind.rawValue)|\(tools == nil)")
         if let cached = skillStatsCache[key] { return cached }
-        let events = (skillEvents ?? []).filter { range.contains($0.date) }
+        let disabledTools = Set(settings.disabledTools)
+        let disabledModels = Set(settings.disabledModels.map(Aggregation.normalizedModel))
+        let selectedNames = Set(selected.map(\.rawValue))
+        let events = (skillEvents ?? []).filter {
+            let tool = $0.tool == "mimocode" ? "mimo" : $0.tool
+            return range.contains($0.date)
+                && (tools == nil || selectedNames.contains(tool))
+                && !disabledTools.contains(tool)
+                && (disabledModels.isEmpty || !disabledModels.contains(Aggregation.normalizedModel($0.model)))
+        }
         let value: [SkillUsageLoader.SkillStat]
         switch kind {
         case .skillByTool: value = SkillUsageLoader.statsByTool(events)
@@ -44,6 +54,9 @@ extension UsageStore {
     private func aggKey(
         _ kind: String, _ range: ClosedRange<Date>, _ tools: Set<ToolID>, _ extra: String = ""
     ) -> String {
+        // Cache quente tambem precisa registrar as dependencias da view.
+        access(keyPath: \.events)
+        access(keyPath: \.settings)
         let toolKey = tools.map(\.rawValue).sorted().joined(separator: ",")
         return "\(kind)|\(range.lowerBound.timeIntervalSince1970)|"
             + "\(range.upperBound.timeIntervalSince1970)|\(toolKey)|\(extra)"
@@ -61,6 +74,8 @@ extension UsageStore {
     /// evita normalizar evento a evento; a tabela e invalidada junto das
     /// agregacoes (muda com eventos e com disabledModels).
     var disabledRawModelSet: Set<String> {
+        access(keyPath: \.events)
+        access(keyPath: \.settings)
         if let cached = disabledRawModelsCache { return cached }
         let disabled = Set(settings.disabledModels.map(Aggregation.normalizedModel))
         var raw: Set<String> = []
@@ -236,6 +251,7 @@ extension UsageStore {
     /// (todos os eventos, sem filtro), para o mesmo modelo ter a mesma cor em
     /// qualquer grafico e na sidebar, independente de periodo ou filtros.
     public func canonicalModelHexes() -> [String: UInt32] {
+        access(keyPath: \.events)
         if let cached = modelHexesCache { return cached }
         let hexes = Palette.distinctHexes(for: Aggregation.canonicalModelOrder(events: events))
         modelHexesCache = hexes
