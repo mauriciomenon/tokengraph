@@ -4,7 +4,7 @@ import Foundation
 // As GUIs Devin.app e Devin - Next.app compartilham o mesmo motor e o mesmo
 // banco; os state.vscdb delas guardam apenas estado de extensoes.
 enum DevinLoader {
-    static let readerVersion = 1
+    static let readerVersion = 2
 
     static func load(
         database: URL = FileManager.default.homeDirectoryForCurrentUser
@@ -75,7 +75,7 @@ enum DevinLoader {
     }
 
     /// O papel auxiliar nao comprova o modelo da sessao.
-    private static let auxiliaryGenerators: Set<String> = ["compactor", "summarizer"]
+    static let auxiliaryGenerators: Set<String> = ["compactor", "summarizer"]
 
     /// O modelo concreto vem da resposta. Sessao so e fallback sem generation_model.
     private static func effectiveModel(

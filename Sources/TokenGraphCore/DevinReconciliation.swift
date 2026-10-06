@@ -105,8 +105,22 @@ extension DevinLoader {
     }
 
     private static func sameUsage(_ lhs: TokenEvent, _ rhs: TokenEvent) -> Bool {
-        lhs.input == rhs.input && lhs.output == rhs.output && lhs.cache == rhs.cache && lhs.total == rhs.total
-            && Aggregation.normalizedModel(lhs.model) == Aggregation.normalizedModel(rhs.model)
+        guard lhs.input == rhs.input, lhs.output == rhs.output,
+              lhs.cache == rhs.cache, lhs.total == rhs.total else { return false }
+        if Aggregation.normalizedModel(lhs.model) == Aggregation.normalizedModel(rhs.model) { return true }
+        guard lhs.metadata?.modelOrigin == "session",
+              ["response_dimensions", "auxiliary"].contains(rhs.metadata?.modelOrigin ?? "") else { return false }
+        let records = [lhs, rhs].map { event in
+            let raw = event.metadata?.sourceUsageJSON ?? event.metadata?.rawUsageJSON
+            let object = raw.flatMap { JSONValue.parse(Data($0.utf8)) }.flatMap(JSONValue.object)
+            return JSONValue.object(object?["recordMetadata"]) ?? [:]
+        }
+        guard let generation = JSONValue.string(records[0]["generation_model"]),
+              auxiliaryGenerators.contains(generation),
+              generation == JSONValue.string(records[1]["generation_model"]),
+              let session = lhs.metadata?.sessionModel ?? JSONValue.string(records[0]["session_model"])
+        else { return false }
+        return Aggregation.normalizedModel(lhs.model) == Aggregation.normalizedModel(session)
     }
 
     private static func compatibleContext(_ lhs: TokenEvent, _ rhs: TokenEvent) -> Bool {

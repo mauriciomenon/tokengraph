@@ -20,6 +20,9 @@ extension DevinLoader {
     static func validateIdentityPromotion(events: [TokenEvent], historicalEvents: [TokenEvent]) throws {
         guard !historicalEvents.isEmpty else { return }
         let identified = Set(historicalEvents.lazy.filter { $0.tool == .devin }.compactMap(\.sourceEventID))
+        let reconciled = Set(events.filter { $0.tool == .devin }.flatMap {
+            $0.metadata?.supersededLegacyFingerprints ?? []
+        })
         var pending: [IdentityPromotionGroup: [String: Int]] = [:]
         for event in events where event.tool == .devin {
             try Task.checkCancellation()
@@ -33,6 +36,7 @@ extension DevinLoader {
             try Task.checkCancellation()
             guard let group = IdentityPromotionGroup(event), pending[group] != nil else { continue }
             let fingerprint = try UsageIdentity.fingerprint(event)
+            if reconciled.contains(fingerprint) { continue }
             if let count = pending[group]?[fingerprint], count > 0 {
                 if count == 1 {
                     pending[group]?.removeValue(forKey: fingerprint)

@@ -4,6 +4,43 @@ import Testing
 @testable import TokenGraphCore
 
 extension DevinLoaderTests {
+    @Test(arguments: [nil, "s-sintetica:node-antigo"] as [String?])
+    func modeloAuxiliarCorrigidoReconciliaSomenteLegadoComProva(sourceID: String?) throws {
+        try fixture { root in
+            let source = try evidenceDatabase(root, generation: "compactor", label: "Compactor (Luna)")
+            let current = try #require(try DevinLoader.load(database: source).events.first)
+            var old = current
+            old.sourceEventID = sourceID
+            old.model = "swe-2"
+            old.metadata?.modelOrigin = "session"
+            let originalUsage = "{\"recordMetadata\":{\"generation_model\":\"compactor\"}}"
+            old.metadata?.rawUsageJSON = originalUsage
+            old.metadata?.sourceUsageJSON = originalUsage
+            let archive = root.appendingPathComponent("auxiliar-legado.sqlite3")
+            try UsageArchive.save(UsageSnapshot(savedAt: Date.distantPast, stamps: [:], events: [old]), at: archive)
+            for _ in 0..<3 {
+                let historical = try UsageArchive.events(at: archive)
+                let incoming = try DevinLoader.load(database: source, historicalEvents: historical).events
+                let event = try #require(incoming.first)
+                if let sourceID {
+                    #expect(event.metadata?.supersededSourceEventIDs?.contains(sourceID) == true)
+                } else {
+                    #expect(event.metadata?.supersededLegacyFingerprints?.contains(
+                        try UsageIdentity.fingerprint(old)) == true)
+                }
+                try UsageArchive.save(UsageSnapshot(savedAt: Date(), stamps: [:], events: incoming), at: archive)
+                let active = try UsageArchive.events(at: archive)
+                #expect(active.count == 1 && active.first?.model == "Compactor (Luna)")
+                #expect(active.first?.total == current.total)
+            }
+            old.metadata?.sourceUsageJSON = nil
+            old.metadata?.rawUsageJSON = nil
+            let unproven = try DevinLoader.reconcileMessages([current], historicalEvents: [old])
+            #expect(unproven.first?.metadata?.supersededLegacyFingerprints == nil)
+            #expect(unproven.first?.metadata?.supersededSourceEventIDs == nil)
+        }
+    }
+
     @Test(arguments: [("compactor", "Compactor (Luna)"),
                       ("summarizer", "GPT-5.6 Luna Medium Thinking"),
                       ("summarizer", "Summarizer")])
