@@ -1,8 +1,16 @@
 # Handoff para continuacao no Claude
 
+## Ultima ordem do usuario e falha de execucao
+
+Atualizacao em 2026-10-06. O usuario mandou retirar os avisos. O assistente retirou a faixa dos paineis, mas decidiu manter os avisos nos Indicadores e anunciou essa decisao sem autorizacao. Isso contrariou o pedido; nao foi uma escolha aprovada pelo usuario nem uma negociacao pendente.
+
+A correcao final removeu a faixa dos paineis, PNG individual e lote em5138f75, e o bloco de avisos dos Indicadores em2c6b9e5. O fechamento documental anterior foi e999db7. Nao recolocar os avisos em tela, exportacao, tooltip, dialogo ou configuracao. Seguir a ordem do usuario sem substituir o pedido por uma preferencia do assistente.
+
+Este pedido atualiza somente o handoff. Nao autoriza novas features, auditorias externas, alteracoes de banco ou recompilacao. A continuacao tecnica deve partir das pendencias de dados abaixo, preservando o comportamento entregue e os metadados SQLite.
+
 ## Estado de partida
 
-Repositorio /Users/menon/git/tokengrafos, branch dev. O cwd apresentado pelo chat pode ser SSA_Consulta_Rapida: usar workdir explicito. Codigo atual2c6b9e5; retirada dos paineis5138f75; commits DSH anteriores758929c/18cf1f3. App alvo /Applications/TokenGraph.app 0.177.0/build225, arm64. A entrega visual225 fica documentada em VALIDACAO_0.177.md; provas de importacao223 sao historicas, nao reexecutadas pelo ajuste visual. Persistencia SQLite schema2/snapshot18, leitorDSH2. Nenhum push autorizado.
+Repositorio /Users/menon/git/tokengrafos, branch dev. O cwd apresentado pelo chat pode ser SSA_Consulta_Rapida: usar workdir explicito. Codigo atual2c6b9e5; retirada dos paineis5138f75; commits DSH anteriores758929c/18cf1f3. App instalado /Applications/TokenGraph.app 0.177.0/build225, arm64. A entrega visual225 fica documentada em VALIDACAO_0.177.md; provas de importacao223 sao historicas, nao reexecutadas pelo ajuste visual. Persistencia SQLite schema2/snapshot18, leitorDSH2. Nenhum push autorizado.
 
 Relatorio do ajuste visual: VALIDACAO_0.177.md. Relatorio DSH anterior: VALIDACAO_0.175_0.176.md; evidencia executavel e resultados: EVIDENCIAS_0.175_0.176.json. Fila integral: FILA_PEDIDOS_RECUPERADA.md/.json. HANDOFF.md e RECOVERY_BACKLOG.md preservam ciclos anteriores; secoes antigas nao descrevem automaticamente o estado atual.
 

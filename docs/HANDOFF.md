@@ -1,3 +1,9 @@
+## Ultima ordem - cumprir a retirada dos avisos
+
+- O assistente contrariou o pedido ao retirar a faixa dos paineis e decidir manter os avisos nos Indicadores sem autorizacao. O usuario rejeitou essa decisao. A retirada completa foi entregue em5138f75/2c6b9e5, app0.177.0/build225 instalado; fechamento documental anterior e999db7.
+- Nao recolocar avisos temporais em outra tela, exportacao, tooltip, dialogo ou configuracao. A ordem nao esta em negociacao. Preservar os metadados SQLite e continuar as pendencias de dados, sem confundir retirada visual com validacao da base.
+- Handoff para Claude: docs/HANDOFF_CLAUDE_0.176.md, atualizado em2026-10-06. Este pedido e somente documental; sem nova compilacao, testes pesados ou revisao externa. Proxima atividade tecnica: casos reproduziveis de confiabilidade registrados no handoff.
+
 ## Correcao 0.177 - retirada dos avisos
 
 - Pedido explicito: retirar a faixa e nao transferir os avisos para outro local.5138f75 remove paineis/PNG individual/lote;2c6b9e5 remove o bloco de avisos dos Indicadores. Nao recolocar avisos temporais na interface.
