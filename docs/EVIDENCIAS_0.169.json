@@ -1,0 +1,2273 @@
+{
+  "schema_version": 1,
+  "date": "2026-10-06",
+  "branch": "dev",
+  "head_at_start": "99fc75a07806f9bf56c180f227b43a5b1b4baa85",
+  "status": "DELIVERED_measured_paths;PARTIAL_global_memory_and_uncertain_history",
+  "allocation": {
+    "baseline": {
+      "peak_bytes": 958186816,
+      "last_footprint_bytes": 949503296,
+      "metrics": [
+        {
+          "phase": "start",
+          "pid": 7746,
+          "rss_bytes": 7700480,
+          "footprint_bytes": 2163144,
+          "lifetime_peak_bytes": 2179528,
+          "cpu_seconds": 0.010584042
+        },
+        {
+          "phase": "loaded-1",
+          "pid": 7746,
+          "rss_bytes": 551043072,
+          "footprint_bytes": 543392680,
+          "lifetime_peak_bytes": 552174504,
+          "cpu_seconds": 2.27879725
+        },
+        {
+          "phase": "settled-1",
+          "pid": 7746,
+          "rss_bytes": 541720576,
+          "footprint_bytes": 412713872,
+          "lifetime_peak_bytes": 552174504,
+          "cpu_seconds": 2.297125208
+        },
+        {
+          "phase": "loaded-2",
+          "pid": 7746,
+          "rss_bytes": 825245696,
+          "footprint_bytes": 696370304,
+          "lifetime_peak_bytes": 705152128,
+          "cpu_seconds": 4.387812333
+        },
+        {
+          "phase": "settled-2",
+          "pid": 7746,
+          "rss_bytes": 815775744,
+          "footprint_bytes": 667599952,
+          "lifetime_peak_bytes": 705152128,
+          "cpu_seconds": 4.407376458
+        },
+        {
+          "phase": "loaded-3",
+          "pid": 7746,
+          "rss_bytes": 1097416704,
+          "footprint_bytes": 949404992,
+          "lifetime_peak_bytes": 958186816,
+          "cpu_seconds": 6.483950708
+        },
+        {
+          "phase": "settled-3",
+          "pid": 7746,
+          "rss_bytes": 1097515008,
+          "footprint_bytes": 949503296,
+          "lifetime_peak_bytes": 958186816,
+          "cpu_seconds": 6.497800042
+        },
+        {
+          "phase": "hold-start",
+          "pid": 7746,
+          "rss_bytes": 1097515008,
+          "footprint_bytes": 949503296,
+          "lifetime_peak_bytes": 958186816,
+          "cpu_seconds": 6.497842
+        },
+        {
+          "phase": "hold-end",
+          "pid": 7746,
+          "rss_bytes": 1097515008,
+          "footprint_bytes": 949503296,
+          "lifetime_peak_bytes": 958186816,
+          "cpu_seconds": 6.497970667
+        }
+      ],
+      "iterations": [
+        {
+          "iteration": 1,
+          "mode": "discard",
+          "events": 58968,
+          "total": 11749031628,
+          "metadata_count": 58968,
+          "load_seconds": 3.626302749995375
+        },
+        {
+          "iteration": 2,
+          "mode": "discard",
+          "events": 58968,
+          "total": 11749031628,
+          "metadata_count": 58968,
+          "load_seconds": 2.0931830833142158
+        },
+        {
+          "iteration": 3,
+          "mode": "discard",
+          "events": 58968,
+          "total": 11749031628,
+          "metadata_count": 58968,
+          "load_seconds": 2.1146378749981523
+        }
+      ],
+      "history": [],
+      "validation_seconds": []
+    },
+    "pool": {
+      "peak_bytes": 552076200,
+      "last_footprint_bytes": 271516584,
+      "metrics": [
+        {
+          "phase": "start",
+          "pid": 8163,
+          "rss_bytes": 7700480,
+          "footprint_bytes": 2163144,
+          "lifetime_peak_bytes": 2179528,
+          "cpu_seconds": 0.003970167
+        },
+        {
+          "phase": "loaded-1",
+          "pid": 8163,
+          "rss_bytes": 541638656,
+          "footprint_bytes": 278872976,
+          "lifetime_peak_bytes": 552076200,
+          "cpu_seconds": 2.373095292
+        },
+        {
+          "phase": "settled-1",
+          "pid": 8163,
+          "rss_bytes": 541753344,
+          "footprint_bytes": 278971280,
+          "lifetime_peak_bytes": 552076200,
+          "cpu_seconds": 2.387654667
+        },
+        {
+          "phase": "loaded-2",
+          "pid": 8163,
+          "rss_bytes": 542408704,
+          "footprint_bytes": 261669776,
+          "lifetime_peak_bytes": 552076200,
+          "cpu_seconds": 4.664672583
+        },
+        {
+          "phase": "settled-2",
+          "pid": 8163,
+          "rss_bytes": 542408704,
+          "footprint_bytes": 261669776,
+          "lifetime_peak_bytes": 552076200,
+          "cpu_seconds": 4.679123833
+        },
+        {
+          "phase": "loaded-3",
+          "pid": 8163,
+          "rss_bytes": 552009728,
+          "footprint_bytes": 271287208,
+          "lifetime_peak_bytes": 552076200,
+          "cpu_seconds": 6.806732583
+        },
+        {
+          "phase": "settled-3",
+          "pid": 8163,
+          "rss_bytes": 552239104,
+          "footprint_bytes": 271516584,
+          "lifetime_peak_bytes": 552076200,
+          "cpu_seconds": 6.82024325
+        },
+        {
+          "phase": "hold-start",
+          "pid": 8163,
+          "rss_bytes": 552239104,
+          "footprint_bytes": 271516584,
+          "lifetime_peak_bytes": 552076200,
+          "cpu_seconds": 6.820285542
+        },
+        {
+          "phase": "hold-end",
+          "pid": 8163,
+          "rss_bytes": 552239104,
+          "footprint_bytes": 271516584,
+          "lifetime_peak_bytes": 552076200,
+          "cpu_seconds": 6.820438958
+        }
+      ],
+      "iterations": [
+        {
+          "iteration": 1,
+          "mode": "pool",
+          "events": 58968,
+          "total": 11749031628,
+          "metadata_count": 58968,
+          "load_seconds": 2.777392125019105
+        },
+        {
+          "iteration": 2,
+          "mode": "pool",
+          "events": 58968,
+          "total": 11749031628,
+          "metadata_count": 58968,
+          "load_seconds": 2.2834119166655
+        },
+        {
+          "iteration": 3,
+          "mode": "pool",
+          "events": 58968,
+          "total": 11749031628,
+          "metadata_count": 58968,
+          "load_seconds": 2.137303958355915
+        }
+      ],
+      "history": [],
+      "validation_seconds": []
+    },
+    "before-both": {
+      "peak_bytes": 1301956432,
+      "last_footprint_bytes": 1206798112,
+      "metrics": [
+        {
+          "phase": "start",
+          "pid": 9587,
+          "rss_bytes": 7733248,
+          "footprint_bytes": 2179528,
+          "lifetime_peak_bytes": 2179528,
+          "cpu_seconds": 0.009931167
+        },
+        {
+          "phase": "loaded-1",
+          "pid": 9587,
+          "rss_bytes": 1280655360,
+          "footprint_bytes": 1273398736,
+          "lifetime_peak_bytes": 1282180560,
+          "cpu_seconds": 5.69216325
+        },
+        {
+          "phase": "settled-1",
+          "pid": 9587,
+          "rss_bytes": 1226194944,
+          "footprint_bytes": 695207328,
+          "lifetime_peak_bytes": 1282180560,
+          "cpu_seconds": 5.777586667
+        },
+        {
+          "phase": "loaded-2",
+          "pid": 9587,
+          "rss_bytes": 1823899648,
+          "footprint_bytes": 1293174608,
+          "lifetime_peak_bytes": 1301956432,
+          "cpu_seconds": 11.193688792
+        },
+        {
+          "phase": "settled-2",
+          "pid": 9587,
+          "rss_bytes": 1769373696,
+          "footprint_bytes": 1206798112,
+          "lifetime_peak_bytes": 1301956432,
+          "cpu_seconds": 11.268293042
+        },
+        {
+          "phase": "hold-start",
+          "pid": 9587,
+          "rss_bytes": 1769373696,
+          "footprint_bytes": 1206798112,
+          "lifetime_peak_bytes": 1301956432,
+          "cpu_seconds": 11.268348667
+        },
+        {
+          "phase": "hold-end",
+          "pid": 9587,
+          "rss_bytes": 1769373696,
+          "footprint_bytes": 1206798112,
+          "lifetime_peak_bytes": 1301956432,
+          "cpu_seconds": 11.268398667
+        }
+      ],
+      "iterations": [
+        {
+          "iteration": 1,
+          "mode": "discard",
+          "events": 58968,
+          "total": 11749031628,
+          "metadata_count": 58968,
+          "load_seconds": 9.04163258333574
+        },
+        {
+          "iteration": 2,
+          "mode": "discard",
+          "events": 58968,
+          "total": 11749031628,
+          "metadata_count": 58968,
+          "load_seconds": 6.048844625009224
+        }
+      ],
+      "history": [
+        {
+          "history_events": 293722,
+          "history_total": 115654382953
+        },
+        {
+          "history_events": 293722,
+          "history_total": 115654382953
+        }
+      ],
+      "validation_seconds": []
+    },
+    "rowpool-both": {
+      "peak_bytes": 739066936,
+      "last_footprint_bytes": 191186024,
+      "metrics": [
+        {
+          "phase": "start",
+          "pid": 10304,
+          "rss_bytes": 7749632,
+          "footprint_bytes": 2195912,
+          "lifetime_peak_bytes": 2212296,
+          "cpu_seconds": 0.0094355
+        },
+        {
+          "phase": "loaded-1",
+          "pid": 10304,
+          "rss_bytes": 737820672,
+          "footprint_bytes": 730285112,
+          "lifetime_peak_bytes": 739066936,
+          "cpu_seconds": 5.6123385
+        },
+        {
+          "phase": "settled-1",
+          "pid": 10304,
+          "rss_bytes": 683360256,
+          "footprint_bytes": 152093704,
+          "lifetime_peak_bytes": 739066936,
+          "cpu_seconds": 5.690140833
+        },
+        {
+          "phase": "loaded-2",
+          "pid": 10304,
+          "rss_bytes": 740032512,
+          "footprint_bytes": 208749672,
+          "lifetime_peak_bytes": 739066936,
+          "cpu_seconds": 10.837668625
+        },
+        {
+          "phase": "settled-2",
+          "pid": 10304,
+          "rss_bytes": 685490176,
+          "footprint_bytes": 134267936,
+          "lifetime_peak_bytes": 739066936,
+          "cpu_seconds": 10.899797833
+        },
+        {
+          "phase": "loaded-3",
+          "pid": 10304,
+          "rss_bytes": 742227968,
+          "footprint_bytes": 191104104,
+          "lifetime_peak_bytes": 739066936,
+          "cpu_seconds": 16.211916125
+        },
+        {
+          "phase": "settled-3",
+          "pid": 10304,
+          "rss_bytes": 742309888,
+          "footprint_bytes": 191186024,
+          "lifetime_peak_bytes": 739066936,
+          "cpu_seconds": 16.254062292
+        },
+        {
+          "phase": "hold-start",
+          "pid": 10304,
+          "rss_bytes": 742309888,
+          "footprint_bytes": 191186024,
+          "lifetime_peak_bytes": 739066936,
+          "cpu_seconds": 16.254105417
+        },
+        {
+          "phase": "hold-end",
+          "pid": 10304,
+          "rss_bytes": 742309888,
+          "footprint_bytes": 191186024,
+          "lifetime_peak_bytes": 739066936,
+          "cpu_seconds": 16.254220208
+        }
+      ],
+      "iterations": [
+        {
+          "iteration": 1,
+          "mode": "discard",
+          "events": 58968,
+          "total": 11749031628,
+          "metadata_count": 58968,
+          "load_seconds": 8.936510541680036
+        },
+        {
+          "iteration": 2,
+          "mode": "discard",
+          "events": 58968,
+          "total": 11749031628,
+          "metadata_count": 58968,
+          "load_seconds": 5.142860374995507
+        },
+        {
+          "iteration": 3,
+          "mode": "discard",
+          "events": 58968,
+          "total": 11749031628,
+          "metadata_count": 58968,
+          "load_seconds": 5.312573916686233
+        }
+      ],
+      "history": [
+        {
+          "history_events": 293722,
+          "history_total": 115654382953
+        },
+        {
+          "history_events": 293722,
+          "history_total": 115654382953
+        },
+        {
+          "history_events": 293722,
+          "history_total": 115654382953
+        }
+      ],
+      "validation_seconds": []
+    },
+    "central-both": {
+      "peak_bytes": 739001400,
+      "last_footprint_bytes": 189301840,
+      "metrics": [
+        {
+          "phase": "start",
+          "pid": 12195,
+          "rss_bytes": 7749632,
+          "footprint_bytes": 2212296,
+          "lifetime_peak_bytes": 2228680,
+          "cpu_seconds": 0.010016083
+        },
+        {
+          "phase": "loaded-1",
+          "pid": 12195,
+          "rss_bytes": 737738752,
+          "footprint_bytes": 730219576,
+          "lifetime_peak_bytes": 739001400,
+          "cpu_seconds": 5.568421417
+        },
+        {
+          "phase": "settled-1",
+          "pid": 12195,
+          "rss_bytes": 683261952,
+          "footprint_bytes": 152028168,
+          "lifetime_peak_bytes": 739001400,
+          "cpu_seconds": 5.6327715
+        },
+        {
+          "phase": "loaded-2",
+          "pid": 12195,
+          "rss_bytes": 739934208,
+          "footprint_bytes": 208667728,
+          "lifetime_peak_bytes": 739001400,
+          "cpu_seconds": 10.702405042
+        },
+        {
+          "phase": "settled-2",
+          "pid": 12195,
+          "rss_bytes": 685391872,
+          "footprint_bytes": 134218760,
+          "lifetime_peak_bytes": 739001400,
+          "cpu_seconds": 10.762757083
+        },
+        {
+          "phase": "loaded-3",
+          "pid": 12195,
+          "rss_bytes": 740343808,
+          "footprint_bytes": 189219920,
+          "lifetime_peak_bytes": 739001400,
+          "cpu_seconds": 15.846880042
+        },
+        {
+          "phase": "settled-3",
+          "pid": 12195,
+          "rss_bytes": 740425728,
+          "footprint_bytes": 189301840,
+          "lifetime_peak_bytes": 739001400,
+          "cpu_seconds": 15.887477917
+        },
+        {
+          "phase": "hold-start",
+          "pid": 12195,
+          "rss_bytes": 740425728,
+          "footprint_bytes": 189301840,
+          "lifetime_peak_bytes": 739001400,
+          "cpu_seconds": 15.887517083
+        },
+        {
+          "phase": "hold-end",
+          "pid": 12195,
+          "rss_bytes": 740425728,
+          "footprint_bytes": 189301840,
+          "lifetime_peak_bytes": 739001400,
+          "cpu_seconds": 15.88763925
+        }
+      ],
+      "iterations": [
+        {
+          "iteration": 1,
+          "mode": "discard",
+          "events": 58968,
+          "total": 11749031628,
+          "metadata_count": 58968,
+          "load_seconds": 9.001752541662427
+        },
+        {
+          "iteration": 2,
+          "mode": "discard",
+          "events": 58968,
+          "total": 11749031628,
+          "metadata_count": 58968,
+          "load_seconds": 5.071884333330672
+        },
+        {
+          "iteration": 3,
+          "mode": "discard",
+          "events": 58968,
+          "total": 11749031628,
+          "metadata_count": 58968,
+          "load_seconds": 5.218799750000471
+        }
+      ],
+      "history": [
+        {
+          "history_events": 293722,
+          "history_total": 115654382953
+        },
+        {
+          "history_events": 293722,
+          "history_total": 115654382953
+        },
+        {
+          "history_events": 293722,
+          "history_total": 115654382953
+        }
+      ],
+      "validation_seconds": []
+    },
+    "before-clean": {
+      "peak_bytes": 1827997928,
+      "last_footprint_bytes": 1819298024,
+      "metrics": [
+        {
+          "phase": "start",
+          "pid": 13909,
+          "rss_bytes": 7749632,
+          "footprint_bytes": 2212296,
+          "lifetime_peak_bytes": 2228680,
+          "cpu_seconds": 0.009174333
+        },
+        {
+          "phase": "loaded-1",
+          "pid": 13909,
+          "rss_bytes": 1280770048,
+          "footprint_bytes": 1273480632,
+          "lifetime_peak_bytes": 1282262456,
+          "cpu_seconds": 5.436274
+        },
+        {
+          "phase": "settled-1",
+          "pid": 13909,
+          "rss_bytes": 1226293248,
+          "footprint_bytes": 695289224,
+          "lifetime_peak_bytes": 1282262456,
+          "cpu_seconds": 5.499890083
+        },
+        {
+          "phase": "loaded-2",
+          "pid": 13909,
+          "rss_bytes": 1825701888,
+          "footprint_bytes": 1294944104,
+          "lifetime_peak_bytes": 1303725928,
+          "cpu_seconds": 10.468917917
+        },
+        {
+          "phase": "settled-2",
+          "pid": 13909,
+          "rss_bytes": 1771159552,
+          "footprint_bytes": 1220658976,
+          "lifetime_peak_bytes": 1303725928,
+          "cpu_seconds": 10.5326805
+        },
+        {
+          "phase": "loaded-3",
+          "pid": 13909,
+          "rss_bytes": 2369421312,
+          "footprint_bytes": 1819216104,
+          "lifetime_peak_bytes": 1827997928,
+          "cpu_seconds": 15.508142125
+        },
+        {
+          "phase": "settled-3",
+          "pid": 13909,
+          "rss_bytes": 2369503232,
+          "footprint_bytes": 1819298024,
+          "lifetime_peak_bytes": 1827997928,
+          "cpu_seconds": 15.553724375
+        },
+        {
+          "phase": "hold-start",
+          "pid": 13909,
+          "rss_bytes": 2369503232,
+          "footprint_bytes": 1819298024,
+          "lifetime_peak_bytes": 1827997928,
+          "cpu_seconds": 15.553790167
+        },
+        {
+          "phase": "hold-end",
+          "pid": 13909,
+          "rss_bytes": 2369503232,
+          "footprint_bytes": 1819298024,
+          "lifetime_peak_bytes": 1827997928,
+          "cpu_seconds": 15.553977958
+        }
+      ],
+      "iterations": [
+        {
+          "iteration": 1,
+          "mode": "discard",
+          "events": 58968,
+          "total": 11749031628,
+          "metadata_count": 58968,
+          "load_seconds": 8.82099662499968
+        },
+        {
+          "iteration": 2,
+          "mode": "discard",
+          "events": 58968,
+          "total": 11749031628,
+          "metadata_count": 58968,
+          "load_seconds": 5.280232999997679
+        },
+        {
+          "iteration": 3,
+          "mode": "discard",
+          "events": 58968,
+          "total": 11749031628,
+          "metadata_count": 58968,
+          "load_seconds": 5.222051749995444
+        }
+      ],
+      "history": [
+        {
+          "history_events": 293722,
+          "history_total": 115654382953
+        },
+        {
+          "history_events": 293722,
+          "history_total": 115654382953
+        },
+        {
+          "history_events": 293722,
+          "history_total": 115654382953
+        }
+      ],
+      "validation_seconds": []
+    },
+    "validation-before": {
+      "peak_bytes": 823280936,
+      "last_footprint_bytes": 823280936,
+      "metrics": [
+        {
+          "phase": "validation-start",
+          "pid": 14424,
+          "rss_bytes": 541638656,
+          "footprint_bytes": 278872976,
+          "lifetime_peak_bytes": 552076200,
+          "cpu_seconds": 2.32408225
+        },
+        {
+          "phase": "validated-1",
+          "pid": 14424,
+          "rss_bytes": 541687808,
+          "footprint_bytes": 278938536,
+          "lifetime_peak_bytes": 552076200,
+          "cpu_seconds": 3.437028833
+        },
+        {
+          "phase": "validated-2",
+          "pid": 14424,
+          "rss_bytes": 813629440,
+          "footprint_bytes": 551027840,
+          "lifetime_peak_bytes": 552076200,
+          "cpu_seconds": 4.527276583
+        },
+        {
+          "phase": "validated-3",
+          "pid": 14424,
+          "rss_bytes": 1085767680,
+          "footprint_bytes": 823280936,
+          "lifetime_peak_bytes": 823280936,
+          "cpu_seconds": 5.647252375
+        }
+      ],
+      "iterations": [],
+      "history": [],
+      "validation_seconds": [
+        1.113858208351303,
+        1.0910571249842178,
+        1.1220699583354872
+      ]
+    },
+    "validation-after": {
+      "peak_bytes": 279904952,
+      "last_footprint_bytes": 271172280,
+      "metrics": [
+        {
+          "phase": "validation-start",
+          "pid": 14598,
+          "rss_bytes": 278904832,
+          "footprint_bytes": 271123128,
+          "lifetime_peak_bytes": 279904952,
+          "cpu_seconds": 2.10437225
+        },
+        {
+          "phase": "validated-1",
+          "pid": 14598,
+          "rss_bytes": 278921216,
+          "footprint_bytes": 271139512,
+          "lifetime_peak_bytes": 279904952,
+          "cpu_seconds": 3.244113125
+        },
+        {
+          "phase": "validated-2",
+          "pid": 14598,
+          "rss_bytes": 278921216,
+          "footprint_bytes": 271139512,
+          "lifetime_peak_bytes": 279904952,
+          "cpu_seconds": 4.385057542
+        },
+        {
+          "phase": "validated-3",
+          "pid": 14598,
+          "rss_bytes": 278953984,
+          "footprint_bytes": 271172280,
+          "lifetime_peak_bytes": 279904952,
+          "cpu_seconds": 5.523263458
+        }
+      ],
+      "iterations": [],
+      "history": [],
+      "validation_seconds": [
+        1.1407651249901392,
+        1.1418990833335556,
+        1.1392267500050366
+      ]
+    },
+    "controlled_comparison": {
+      "same_counts_totals": true,
+      "peak_reduction_percent": 59.573181748157864,
+      "last_footprint_reduction_percent": 89.59478669779503,
+      "new_snapshot_metadata_exactly_same_source": true,
+      "cpu_latency_limits": "No universal speedup claim. Some exploratory measurements overlapped compilation/profiling; final baseline clean and central trials are separate; 3 trials only."
+    }
+  },
+  "equivalence": {
+    "status": "PASS",
+    "all_codable_event_fields_equal": true,
+    "snapshot_events": 58968,
+    "history_events": 293722,
+    "before": {
+      "history_sha256": "9f43e4970d8e43ed174d9d0c0479b85f6f07f49977d5af8bf02c13d34dc77e1d",
+      "snapshot_sha256": "7da76378444b1a644ac6ab158ea1e9aa591f8179a34e4214a8bc641e16430c9b"
+    },
+    "after": {
+      "history_sha256": "9f43e4970d8e43ed174d9d0c0479b85f6f07f49977d5af8bf02c13d34dc77e1d",
+      "snapshot_sha256": "7da76378444b1a644ac6ab158ea1e9aa591f8179a34e4214a8bc641e16430c9b"
+    },
+    "limits": "SHA covers decoded Codable fields including raw JSON strings, not every auxiliary SQL column. Readonly probe; no manual data mutation."
+  },
+  "tests_validation": {
+    "tests": 247,
+    "suites": 26,
+    "seconds": 3.06,
+    "exit_code": 0,
+    "swiftlint_violations": 0,
+    "full_suite": false,
+    "heavy_scanners": false,
+    "new_unit_tests": false,
+    "new_executed_regression_harness": true,
+    "source_sha256": "02b768f926183e5f7edb21896c743b786363325264e6b520297f5d5f6899cdc1"
+  },
+  "allocation_stacks": {
+    "blocks": 165,
+    "peak_malloc_display": "493,1 MB",
+    "peak_not_footprint": true,
+    "validation_stack_bytes": 266465007,
+    "json_serialization_stack_bytes": 262633940,
+    "top_groups": [
+      {
+        "bytes": 87547312,
+        "calls": 54447,
+        "validation_frame": false,
+        "json_serialization": false
+      },
+      {
+        "bytes": 56756016,
+        "calls": 49019,
+        "validation_frame": false,
+        "json_serialization": false
+      },
+      {
+        "bytes": 52530176,
+        "calls": 237204,
+        "validation_frame": true,
+        "json_serialization": true
+      },
+      {
+        "bytes": 38005584,
+        "calls": 957307,
+        "validation_frame": true,
+        "json_serialization": true
+      },
+      {
+        "bytes": 28701536,
+        "calls": 576096,
+        "validation_frame": true,
+        "json_serialization": true
+      },
+      {
+        "bytes": 28532144,
+        "calls": 742939,
+        "validation_frame": true,
+        "json_serialization": true
+      },
+      {
+        "bytes": 25707648,
+        "calls": 147057,
+        "validation_frame": true,
+        "json_serialization": true
+      },
+      {
+        "bytes": 22230936,
+        "calls": 58968,
+        "validation_frame": false,
+        "json_serialization": false
+      },
+      {
+        "bytes": 19686528,
+        "calls": 170890,
+        "validation_frame": true,
+        "json_serialization": true
+      },
+      {
+        "bytes": 15297600,
+        "calls": 9786,
+        "validation_frame": false,
+        "json_serialization": false
+      }
+    ]
+  },
+  "gui_build212": {
+    "samples": 649,
+    "window_seconds": 650.530561291991,
+    "native_lifetime_peak_bytes": 3648393032,
+    "native_lifetime_peak_at_first_sample": 3621391888,
+    "sample_window_footprint_peak_bytes": 3601649480,
+    "phase_stats": {
+      "baseline": {
+        "samples": 107,
+        "span_seconds": 106.41693079200923,
+        "cpu_percent_window": 1.2269585052074987,
+        "footprint_first_last": [
+          933645960,
+          944459448
+        ],
+        "footprint_min_max": [
+          933645960,
+          1093848736
+        ],
+        "rss_first_last": [
+          3830005760,
+          3788439552
+        ],
+        "last30_footprint_median": 944033440.0
+      },
+      "refresh1": {
+        "samples": 153,
+        "span_seconds": 152.62477058300283,
+        "cpu_percent_window": 17.88081814139408,
+        "footprint_first_last": [
+          955207352,
+          1996197632
+        ],
+        "footprint_min_max": [
+          955207352,
+          3601649480
+        ],
+        "rss_first_last": [
+          3798286336,
+          3712335872
+        ],
+        "last30_footprint_median": 1690947328.0
+      },
+      "settle1": {
+        "samples": 148,
+        "span_seconds": 147.53134179097833,
+        "cpu_percent_window": 0.0737812716122479,
+        "footprint_first_last": [
+          1996197632,
+          2049134288
+        ],
+        "footprint_min_max": [
+          1996197632,
+          2049396480
+        ],
+        "rss_first_last": [
+          3712335872,
+          3456614400
+        ],
+        "last30_footprint_median": 2049134288.0
+      },
+      "refresh2": {
+        "samples": 76,
+        "span_seconds": 75.31578208401334,
+        "cpu_percent_window": 35.665106920578594,
+        "footprint_first_last": [
+          2055638736,
+          1931202328
+        ],
+        "footprint_min_max": [
+          1715801880,
+          2170687256
+        ],
+        "rss_first_last": [
+          3465576448,
+          3901276160
+        ],
+        "last30_footprint_median": 1931169560.0
+      },
+      "settle2": {
+        "samples": 165,
+        "span_seconds": 164.62930295799742,
+        "cpu_percent_window": 0.007720299346247906,
+        "footprint_first_last": [
+          1684311832,
+          1264635600
+        ],
+        "footprint_min_max": [
+          1264635600,
+          1684311832
+        ],
+        "rss_first_last": [
+          3846684672,
+          3802185728
+        ],
+        "last30_footprint_median": 1264635600.0
+      }
+    },
+    "preferences": [
+      {
+        "semantic_equal": true,
+        "byte_equal": true,
+        "before_sha256": "435f6bee2de3cce08fe86890427646dbf2d2f1cca1b35bb2838e3f6d24440bf2",
+        "after_sha256": "435f6bee2de3cce08fe86890427646dbf2d2f1cca1b35bb2838e3f6d24440bf2"
+      }
+    ],
+    "app_stderr_bytes": 0,
+    "sample_log_sha256": "d3592dac8c3a10fa609753f491894d1b53e8f49c24e7c31a0a4fad5470da0769",
+    "events": [
+      {
+        "event": "refresh1_phase_started",
+        "wall_time": 1791262631.665726
+      },
+      {
+        "event": "refresh1_ready_observed",
+        "wall_time": 1791262785.8411012
+      },
+      {
+        "event": "refresh2_phase_started",
+        "wall_time": 1791262933.88742
+      },
+      {
+        "event": "refresh2_ready_observed",
+        "wall_time": 1791263010.508987
+      }
+    ],
+    "limitations": [
+      "live sources; no controlled before/after GUI speed comparison",
+      "phase readiness was observed sparsely; spans are not refresh latency",
+      "lifetime peak includes startup before sampler",
+      "no hours-long leak or energy certification"
+    ]
+  },
+  "external_passages": [
+    {
+      "passage": 1,
+      "manifest_sha256": "aaefd71b81262c605dd85db318ad151c0bf335d4d36c07af60980bf4b64c31b2",
+      "manifest": {
+        "schemaVersion": 1,
+        "passage": 1,
+        "purpose": "Independent proposal review of one-line row autoreleasepool boundary, not efficacy or global app certification.",
+        "packet": {
+          "path": "/tmp/tg-allocation-audit-pass1.txt",
+          "bytes": 17387,
+          "sha256": "7eb264cb4049b8c0ff325293f652757954fd97fd3a72a2ec7b9e752fa6be56e0",
+          "egressValidation": {
+            "files": 1,
+            "findings": 0,
+            "exitCode": 0
+          },
+          "classification": "Authorized source plus sanitized aggregate diagnostics, no private records/auth.",
+          "contextLimit": "JSONSupport parse complete; unrelated FileWalker excerpt ends truncated."
+        },
+        "reviews": [
+          {
+            "cli": "Pi",
+            "directory": "/var/folders/hm/b_kdv5s947l3t3hncb4cf6v40000gn/T/tg-pool-pass1-pi-9f5ue2cp",
+            "requestedModel": "opencode-go/glm-5.3",
+            "actualProvider": "opencode-go",
+            "actualModel": "glm-5.3",
+            "thinking": "high",
+            "exitCode": 0,
+            "stopReason": "stop",
+            "error": null,
+            "seconds": 31.09,
+            "toolEvents": 0,
+            "modelChangeEvents": 0,
+            "fallbackEvents": 0,
+            "hashes": {
+              "review.jsonl": "91d4548edfca265c6658b150ee4aa3a8b3b41d26d16a836c67159411c1fdf935",
+              "review.stderr": "c2e1b68f4570c0f5f1e47d10b7b159a08aab5fbcdd85d337bd6a5f2133284611",
+              "verdict.txt": "8f81fab1441478a710e63217db848c1114772bc2bb17389de33e2cf1dea4ba4c"
+            },
+            "contractVotes": {
+              "fieldsPayloadLifetime": "PASS",
+              "SQLOrderValidation": "PASS",
+              "errorsCancellationDeadline": "PASS",
+              "temporaryDrainReturnedEventRetention": "PASS"
+            },
+            "words": 343,
+            "wordLimit": 350,
+            "wordLimitMet": true,
+            "asciiOnlyMet": true,
+            "timeoutSeconds": 600,
+            "stdinPacket": true,
+            "sessionPersistence": false,
+            "toolsEnabled": false,
+            "runtimeCatalogNoMatchWarnings": 67,
+            "isolationFlags": [
+              "--no-extensions",
+              "--no-skills",
+              "--no-prompt-templates",
+              "--no-themes",
+              "--no-context-files",
+              "--no-approve",
+              "--no-tools",
+              "--no-session"
+            ],
+            "environment": {
+              "PI_OFFLINE": "1",
+              "PI_TELEMETRY": "0"
+            }
+          },
+          {
+            "cli": "OMP",
+            "directory": "/var/folders/hm/b_kdv5s947l3t3hncb4cf6v40000gn/T/tg-pool-pass1-omp-1nw4o21k",
+            "requestedModel": "opencode-go/kimi-k3",
+            "actualProvider": "opencode-go",
+            "actualModel": "kimi-k3",
+            "thinking": "high",
+            "exitCode": 0,
+            "stopReason": "stop",
+            "error": null,
+            "seconds": 49.85,
+            "toolEvents": 0,
+            "modelChangeEvents": 0,
+            "fallbackEvents": 0,
+            "hashes": {
+              "review.jsonl": "53f2923dcc6e77e1a0d0b375ebfa0db31e715757fb86315beccef21f87acb4cd",
+              "review.stderr": "9f03d8ec282fa4d127c7c51e08b65f08a565e8ad48185c203dcbc5e9de38ce1e",
+              "verdict.txt": "9220fc433838ffe4b8d529bb411218925f34ce4328a07a322bbbcf526382c7e3"
+            },
+            "contractVotes": {
+              "fieldsPayloadLifetime": "PASS",
+              "SQLOrderValidation": "PASS",
+              "errorsCancellationDeadline": "PASS",
+              "temporaryDrainReturnedEventRetention": "PASS"
+            },
+            "words": 341,
+            "wordLimit": 350,
+            "wordLimitMet": true,
+            "asciiOnlyMet": true,
+            "timeoutSeconds": 600,
+            "stdinPacket": true,
+            "sessionPersistence": false,
+            "toolsEnabled": false,
+            "runtimeCatalogNoMatchWarnings": 0,
+            "isolationFlags": [
+              "--no-tools",
+              "--no-session",
+              "--no-skills",
+              "--no-rules",
+              "--no-extensions",
+              "--no-lsp",
+              "--no-pty",
+              "--no-prewalk",
+              "--no-title",
+              "--hide-thinking"
+            ],
+            "temporaryOverlay": {
+              "path": "/var/folders/hm/b_kdv5s947l3t3hncb4cf6v40000gn/T/tg-pool-pass1-omp-1nw4o21k/isolation.yml",
+              "retryEnabled": false,
+              "modelFallback": false,
+              "usageAwareFallback": false,
+              "waitForUsageReset": false,
+              "planDefaultOnStartup": false
+            }
+          }
+        ],
+        "triage": {
+          "reproduciblePatchDefects": 0,
+          "memoryEfficacy": "INCONCLUSIVO until row-pool experiment and paired controls.",
+          "unsupportedClaims": [
+            {
+              "reviewer": "GLM",
+              "claim": "Non-Apple autoreleasepool is no-op",
+              "status": "Not verified; outside Darwin scope; no cross-platform assurance adopted."
+            }
+          ],
+          "hypotheses": [
+            {
+              "reviewer": "Kimi",
+              "claim": "Decoder may retain internal objects outside pool",
+              "status": "No evidence of accumulation; do not turn into production finding."
+            }
+          ],
+          "packetCannotVerify": "text(), TokenEvent definitions absent; returned Swift values inferred from visible readEvent and types, runtime field-retention tests needed in subsequent passage.",
+          "formatAdherenceIsNotGeneralPASS": true,
+          "noLeakCertification": false
+        },
+        "pendingProcesses": 0,
+        "timeouts": 0,
+        "operations": {
+          "repoEdits": false,
+          "personalDBAccess": false,
+          "authCopied": false,
+          "globalConfigEdits": false,
+          "gitMutations": false
+        },
+        "next": "Wait for independently supplied reproduction/patch/tests packet2; do not send earlier verdicts."
+      }
+    },
+    {
+      "passage": 2,
+      "manifest_sha256": "6fb634f609049f80dc80acc4b5c7e844f98c77fa5782bc7c0961eb3bd672f8a7",
+      "manifest": {
+        "schemaVersion": 1,
+        "passage": 2,
+        "purpose": "Independent applied shared-validator sequential-pool review and local paired evidence, no universal performance/no-leak certification.",
+        "packet": {
+          "path": "/tmp/tg-allocation-audit-pass2.txt",
+          "bytes": 23327,
+          "sha256": "e8e0ad4062726787644dd224a71f7cecdd36e0f0b980025471862a4791ae544a",
+          "egressValidation": {
+            "files": 1,
+            "findings": 0,
+            "exitCode": 0
+          },
+          "classification": "Authorized source plus sanitized aggregate diagnostics; local equality assertion, no personal golden hashes, source records, DB or authentication."
+        },
+        "reviews": [
+          {
+            "cli": "Pi",
+            "directory": "/var/folders/hm/b_kdv5s947l3t3hncb4cf6v40000gn/T/tg-pool-pass2-pi-ovfgc4zl",
+            "requestedModel": "opencode-go/glm-5.3",
+            "actualProvider": "opencode-go",
+            "actualModel": "glm-5.3",
+            "thinking": "high",
+            "exitCode": 0,
+            "stopReason": "stop",
+            "error": null,
+            "seconds": 36.21,
+            "toolEvents": 0,
+            "modelChangeEvents": 0,
+            "fallbackEvents": 0,
+            "hashes": {
+              "review.jsonl": "b684e419cc5d3d76294d05ff19d5667ba7f32f7e1d3ea16c2378a127234c7bca",
+              "review.stderr": "64efe092db68680c43b62b2001eb9060bd657bea77af8bd984c1fc1bc8cc1194",
+              "verdict.txt": "384653aa61147ee9365b2ee4e64582633ef2a5b57b74490fc246990dccf64237"
+            },
+            "contractVotes": {
+              "C1": "PASS",
+              "C2": "PASS",
+              "C3": "PASS",
+              "C4": "INCONCLUSIVE"
+            },
+            "words": 323,
+            "wordLimit": 350,
+            "wordLimitMet": true,
+            "asciiOnlyMet": true,
+            "timeoutSeconds": 600,
+            "stdinPacket": true,
+            "sessionPersistence": false,
+            "toolsEnabled": false,
+            "runtimeCatalogNoMatchWarnings": 67,
+            "isolationFlags": [
+              "--no-extensions",
+              "--no-skills",
+              "--no-prompt-templates",
+              "--no-themes",
+              "--no-context-files",
+              "--no-approve",
+              "--no-tools",
+              "--no-session"
+            ],
+            "environment": {
+              "PI_OFFLINE": "1",
+              "PI_TELEMETRY": "0"
+            }
+          },
+          {
+            "cli": "OMP",
+            "directory": "/var/folders/hm/b_kdv5s947l3t3hncb4cf6v40000gn/T/tg-pool-pass2-omp-w101lyv9",
+            "requestedModel": "opencode-go/kimi-k3",
+            "actualProvider": "opencode-go",
+            "actualModel": "kimi-k3",
+            "thinking": "high",
+            "exitCode": 0,
+            "stopReason": "stop",
+            "error": null,
+            "seconds": 65.16,
+            "toolEvents": 0,
+            "modelChangeEvents": 0,
+            "fallbackEvents": 0,
+            "hashes": {
+              "review.jsonl": "64fe048d273b08ba0b1b80abea952d6d1298720c7410667b1b5ff9a64e7297af",
+              "review.stderr": "ba444a8fe1886ab2fe5b261884a9e4fa2f2b3b0e9c8680fa501f9de3e40b5d2c",
+              "verdict.txt": "e7ab45678208aed789060a5e040f9e1a3c287c241fcf626c553fabc1a0589a56"
+            },
+            "contractVotes": {
+              "C1": "PASS",
+              "C2": "PASS",
+              "C3": "PASS",
+              "C4": "PASS limited"
+            },
+            "words": 288,
+            "wordLimit": 350,
+            "wordLimitMet": true,
+            "asciiOnlyMet": false,
+            "timeoutSeconds": 600,
+            "stdinPacket": true,
+            "sessionPersistence": false,
+            "toolsEnabled": false,
+            "runtimeCatalogNoMatchWarnings": 0,
+            "isolationFlags": [
+              "--no-tools",
+              "--no-session",
+              "--no-skills",
+              "--no-rules",
+              "--no-extensions",
+              "--no-lsp",
+              "--no-pty",
+              "--no-prewalk",
+              "--no-title",
+              "--hide-thinking"
+            ],
+            "temporaryOverlay": {
+              "path": "/var/folders/hm/b_kdv5s947l3t3hncb4cf6v40000gn/T/tg-pool-pass2-omp-w101lyv9/isolation.yml",
+              "retryEnabled": false,
+              "modelFallback": false,
+              "usageAwareFallback": false,
+              "waitForUsageReset": false,
+              "planDefaultOnStartup": false
+            }
+          }
+        ],
+        "triage": {
+          "reproduciblePatchDefects": 0,
+          "functionalAgreement": "C1-C3 PASS both. Pools sequential, shared validation and direct timestamp call covered, errors propagate, no result lifetime crosses pool.",
+          "metricsDissent": "GLM C4 INCONCLUSIVE for n3/variance absent/global cause unproven; Kimi C4 PASS only for cautious scoped reporting, not external reproduction or global efficacy.",
+          "rejectedClaims": [
+            {
+              "reviewer": "GLM",
+              "claim": "evidence array outside pool",
+              "reason": "It is created inside evidence autoreleasepool in the supplied source."
+            },
+            {
+              "reviewer": "GLM",
+              "claim": "Direct Devin caller not supplied",
+              "reason": "DevinIdentityValidation source with direct validateTimestamp invocation was supplied."
+            },
+            {
+              "reviewer": "Kimi",
+              "claim": "2.4% overhead is within noise",
+              "reason": "No variance provided; cannot establish statistical insignificance from three trials."
+            }
+          ],
+          "existingBehaviorNotRegression": [
+            {
+              "reviewer": "Kimi",
+              "claim": "Timestamp JSON parsed twice; suggest one shared parse/pool",
+              "reason": "Existing semantic path includes evidence object validation then direct timestamp validation. Double parsing predates patch; helper/nesting refactor unnecessary and outside one-file memory boundary fix."
+            }
+          ],
+          "formatAdherenceIsNotGeneralPASS": true,
+          "noLeakCertification": false,
+          "localTestsExecutor": "root",
+          "localFocusedTests": 247,
+          "localSuites": 26,
+          "localLintIssues": 0,
+          "localCodableEquality": "All encoded fields/raw metadata equal in locally inspected paired datasets; only assertion supplied externally, not personal hashes or payloads."
+        },
+        "pendingProcesses": 0,
+        "timeouts": 0,
+        "operations": {
+          "repoEdits": false,
+          "personalDBAccess": false,
+          "authCopied": false,
+          "globalConfigEdits": false,
+          "gitMutations": false
+        },
+        "next": "Wait for packet3 GUI/package final; no additional provider calls before authorized final packet."
+      }
+    },
+    {
+      "passage": 3,
+      "manifest_sha256": "95b01b4dcee46a351558749efa5d973f91abfb61b57ee2af2ea41942a1e95131",
+      "manifest": {
+        "schemaVersion": 1,
+        "passage": 3,
+        "purpose": "Independent final shared-validator, SQLite UDF and metadata return pools review, source1d92250/build213 underway, no GUI213/global certification.",
+        "packet": {
+          "path": "/tmp/tg-allocation-audit-pass3.txt",
+          "bytes": 32682,
+          "sha256": "3fd53caa5021e3161bb0858a1104f074e2f4c9348ee9531a55bc895c041cad38",
+          "egressValidation": {
+            "files": 1,
+            "findings": 0,
+            "exitCode": 0
+          },
+          "classification": "Authorized source and purely synthetic harness plus aggregate diagnostics, no personal DB/records/paths/auth/GUI."
+        },
+        "reviews": [
+          {
+            "cli": "Pi",
+            "directory": "/tmp/tg-pool-pass3-pi-ev2s7x0m",
+            "requestedModel": "opencode-go/glm-5.3",
+            "actualProvider": "opencode-go",
+            "actualModel": "glm-5.3",
+            "thinking": "high",
+            "exitCode": 0,
+            "stopReason": "stop",
+            "error": null,
+            "seconds": 96.6,
+            "toolEvents": 0,
+            "modelChangeEvents": 0,
+            "fallbackEvents": 0,
+            "hashes": {
+              "review.jsonl": "1d0a13674d9c0dfa3ae474ed9fc51f97573d0daefa57ab8161c1dd38f369da16",
+              "review.stderr": "066d3ae790af3cee6b08c9526256b9cb4d8989b3e2b080a6d887860d162d9fb9",
+              "verdict.txt": "2e5819c25c54ff0c41f8c6d806ad4683dbc7b949b3b4c87347df675570b08d10"
+            },
+            "contractVotes": {
+              "C1": "PASS",
+              "C2": "PASS",
+              "C3": "PASS measured synthetic paths only",
+              "C4": "PASS stated scope limits only"
+            },
+            "words": 284,
+            "wordLimit": 350,
+            "wordLimitMet": true,
+            "asciiOnlyMet": true,
+            "timeoutSeconds": 600,
+            "stdinPacket": true,
+            "sessionPersistence": false,
+            "toolsEnabled": false,
+            "runtimeCatalogNoMatchWarnings": 67,
+            "isolationFlags": [
+              "--no-extensions",
+              "--no-skills",
+              "--no-prompt-templates",
+              "--no-themes",
+              "--no-context-files",
+              "--no-approve",
+              "--no-tools",
+              "--no-session"
+            ],
+            "environment": {
+              "PI_OFFLINE": "1",
+              "PI_TELEMETRY": "0"
+            },
+            "PortugueseResponseMet": false
+          },
+          {
+            "cli": "OMP",
+            "directory": "/tmp/tg-pool-pass3-omp-nqxbnay6",
+            "requestedModel": "opencode-go/kimi-k3",
+            "actualProvider": "opencode-go",
+            "actualModel": "kimi-k3",
+            "thinking": "high",
+            "exitCode": 0,
+            "stopReason": "stop",
+            "error": null,
+            "seconds": 55.77,
+            "toolEvents": 0,
+            "modelChangeEvents": 0,
+            "fallbackEvents": 0,
+            "hashes": {
+              "review.jsonl": "7cbb96733135352a2d2f3ccca3b0c500bd6bd64f77187afed8513d6377f34ff8",
+              "review.stderr": "12669fa6511fee4a968cb2c6b083c8aa8ca41344eb46cbf3c895a9831a5d8c60",
+              "verdict.txt": "0e5796635b622d4432f654abc24e1424afc06926589ae91a7972076c86425cff"
+            },
+            "contractVotes": {
+              "C1": "PASS",
+              "C2": "PASS",
+              "C3": "PASS measured synthetic paths only",
+              "C4": "PASS stated scope limits only"
+            },
+            "words": 352,
+            "wordLimit": 350,
+            "wordLimitMet": false,
+            "asciiOnlyMet": false,
+            "timeoutSeconds": 600,
+            "stdinPacket": true,
+            "sessionPersistence": false,
+            "toolsEnabled": false,
+            "runtimeCatalogNoMatchWarnings": 0,
+            "isolationFlags": [
+              "--no-tools",
+              "--no-session",
+              "--no-skills",
+              "--no-rules",
+              "--no-extensions",
+              "--no-lsp",
+              "--no-pty",
+              "--no-prewalk",
+              "--no-title",
+              "--hide-thinking"
+            ],
+            "temporaryOverlay": {
+              "path": "/tmp/tg-pool-pass3-omp-nqxbnay6/isolation.yml",
+              "retryEnabled": false,
+              "modelFallback": false,
+              "usageAwareFallback": false,
+              "waitForUsageReset": false,
+              "planDefaultOnStartup": false
+            },
+            "PortugueseResponseMet": true
+          }
+        ],
+        "triage": {
+          "reproducibleCodeDefects": 0,
+          "agreement": "Unchanged semantic checks/errors, ARC-owned returned values survive pool drainage; SQLite copies transient text before callback pool drain. Memory reductions local to measured paths; no app/global performance or no-leak certification.",
+          "rejectedAssertions": [
+            {
+              "reviewer": "GLM",
+              "claim": "sqlite3_result_error uses SQLITE_TRANSIENT",
+              "reason": "result_error has no destructor/transient parameter; it independently copies message. Lifetime conclusion unchanged."
+            },
+            {
+              "reviewer": "GLM/Kimi",
+              "claim": "Small CPU differences are noise-level",
+              "reason": "No variance/confidence interval provided; statistical insignificance cannot be inferred. Raw+9.8percent stated local cost only."
+            }
+          ],
+          "remainingEvidenceLimits": [
+            {
+              "reviewer": "GLM",
+              "issue": "Aggregate synthetic table lacks scenario/mode/baseline-patch condition stamps",
+              "status": "Resolved locally by coordinator reading commands/rows of synthetic native report. Four scenarios x three condition variants =12 processes; no new egress or rerun."
+            },
+            {
+              "reviewer": "GLM",
+              "issue": "capture scenario maps to preservingMetadata; actualCapture maps to capture",
+              "status": "Confirmed in local report rows: capture=>preservingMetadata; actualCapture=>capture. All19 contracts identical across12processes."
+            }
+          ],
+          "hypotheticalFutureRisk": [
+            {
+              "reviewer": "Kimi",
+              "claim": "Future direct preservedRequestedModel caller without parent pool may accumulate temporary JSON",
+              "status": "No current regression demonstrated; no helper/scope expansion justified."
+            }
+          ],
+          "formatAdherenceIsNotGeneralPASS": true,
+          "noLeakCertification": false,
+          "GUIBuild212EvidenceIsNotGUIBuild213Certification": true,
+          "testCountsMustNotBeSummed": true,
+          "testCountsReportedByRoot": {
+            "validation": {
+              "tests": 247,
+              "suites": 26
+            },
+            "additionalMetadata": {
+              "tests": 103,
+              "suites": 11
+            },
+            "overlap": true
+          },
+          "sourceCommitReportedByRoot": "1d92250",
+          "nativeEvidenceReportedByRoot": {
+            "processes": 12,
+            "contracts": 19,
+            "scenarioCount": 4,
+            "cyclesPerProcess": 3,
+            "callsPerCycle": 4000,
+            "readerEffectPertainsToEarlierValidationPatchOnly": true
+          },
+          "nativeConditionAttribution": {
+            "evidencePath": "/tmp/tg-merge-final-report.json",
+            "evidenceSHA256": "4bfe32f1769c11f8e1884087e78106715d6343b3159d84a3d924c916d7edbc41",
+            "verification": "Coordinator read report commands/rows/counters/contracts, no execution rerun.",
+            "scenarios": {
+              "raw": "tg_raw_usage_merge",
+              "requested": "tg_requested_model",
+              "capture": "preservingMetadata",
+              "actualCapture": "capture"
+            },
+            "conditions": [
+              "baseline_unpooled (before mode, no external pool)",
+              "baseline_external_pool (pool mode, control only)",
+              "actual_patched_no_external_pool (before mode, production inner pools only)"
+            ],
+            "processCount": 12,
+            "allExitZero": true,
+            "contractCount": 19,
+            "contractsAllEqual": true,
+            "callsPerProcess": 12000,
+            "callsPerCycle": 4000,
+            "cyclesPerProcess": 3,
+            "compileExitCodes": [
+              0,
+              0
+            ],
+            "preservingMetadataNonFiniteErrorPreserved": true,
+            "binaryNamesReportedByRoot": [
+              "baseline-v2",
+              "patched-v2"
+            ],
+            "coverageLimit": "Typed synthetic metadata fixtures and UDF bytes/errors only, not all SQLite columns or unknown personal records."
+          },
+          "finalBuild213Installation": {
+            "status": "Root reports installed/codesign+hash checked; separate startup/About smoke ongoing.",
+            "reviewerGUIExecution": false,
+            "sourceChangedAfterPacket": false
+          }
+        },
+        "pendingProcesses": 0,
+        "timeouts": 0,
+        "operations": {
+          "repoEdits": false,
+          "personalDBAccess": false,
+          "authCopied": false,
+          "globalConfigEdits": false,
+          "gitMutations": false
+        },
+        "next": "Root consolidates local condition attribution and final package/smoke; no further external calls requested."
+      }
+    }
+  ],
+  "reproducibility": {
+    "tg-release-allocation-profile.swift": {
+      "source": "import Foundation\nimport CryptoKit\n@_silgen_name(\"tg_metrics\") func tg_metrics(_ phase: UnsafePointer<CChar>)\nfunc metric(_ phase: String) { phase.withCString { tg_metrics($0) } }\n@main struct Profile {\n    static func main() throws {\n        let url = URL(fileURLWithPath: CommandLine.arguments[1])\n        let mode = CommandLine.arguments[2]\n        let iterations = Int(CommandLine.arguments[3])!\n        let hold = Double(CommandLine.arguments[4])!\n        let both = CommandLine.arguments.count > 5 && CommandLine.arguments[5] == \"both\"\n        var display: [TokenEvent]?\n        var retained: UsageSnapshot?\n        func iteration(_ index: Int) throws {\n            let start = ProcessInfo.processInfo.systemUptime\n            let next = try mode == \"pool\" ? autoreleasepool { try UsageArchive.load(at: url) } : UsageArchive.load(at: url)\n            guard let next else { throw NSError(domain: \"TGProfileSnapshotMissing\", code: 1) }\n            retained = next\n            if both { display = try UsageArchive.events(at: url) }\n            let total = next.events.reduce(Int64(0)) { $0 + Int64($1.total) }\n            let metadataCount = next.events.reduce(0) { $0 + ($1.metadata == nil ? 0 : 1) }\n            let output = \"{\\\"iteration\\\":\\(index),\\\"mode\\\":\\\"\\(mode)\\\",\\\"events\\\":\\(next.events.count),\\\"total\\\":\\(total),\\\"metadata_count\\\":\\(metadataCount),\\\"load_seconds\\\":\\(ProcessInfo.processInfo.systemUptime - start)}\\n\"\n            FileHandle.standardOutput.write(Data(output.utf8))\n            if let display { FileHandle.standardOutput.write(Data(\"{\\\"history_events\\\":\\(display.count),\\\"history_total\\\":\\(display.reduce(Int64(0)) { $0 + Int64($1.total) })}\\n\".utf8)) }\n            withExtendedLifetime((next, display)) { metric(\"loaded-\\(index)\") }\n        }\n        func digest(_ events: [TokenEvent]) throws -> String {\n            let encoder = JSONEncoder()\n            encoder.outputFormatting = [.sortedKeys]\n            var hash = SHA256()\n            for event in events {\n                let data = try autoreleasepool { try encoder.encode(event) }\n                hash.update(data: data)\n            }\n            return hash.finalize().map { String(format: \"%02x\", $0) }.joined()\n        }\n        if mode == \"digest\" {\n            let snapshot = try autoreleasepool { try UsageArchive.load(at: url) }\n            let events = try autoreleasepool { try UsageArchive.events(at: url) }\n            guard let snapshot else { throw NSError(domain: \"TGProfileSnapshotMissing\", code: 1) }\n            let result = [\"snapshot_sha256\": try digest(snapshot.events), \"history_sha256\": try digest(events)]\n            FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]))\n            FileHandle.standardOutput.write(Data(\"\\n\".utf8))\n            return\n        }\n        if mode == \"validate\" {\n            let snapshot = try autoreleasepool { try UsageArchive.load(at: url) }\n            guard let snapshot else { throw NSError(domain: \"TGProfileSnapshotMissing\", code: 1) }\n            metric(\"validation-start\")\n            for index in 1...iterations {\n                let start = ProcessInfo.processInfo.systemUptime\n                for event in snapshot.events { try UsageEventValidation.validate(event) }\n                withExtendedLifetime(snapshot) { metric(\"validated-\\(index)\") }\n                FileHandle.standardOutput.write(Data(\"{\\\"validation_seconds\\\":\\(ProcessInfo.processInfo.systemUptime - start)}\\n\".utf8))\n            }\n            return\n        }\n        metric(\"start\")\n        for index in 1...iterations {\n            try iteration(index)\n            if mode != \"retain\" { retained = nil; display = nil }\n            withExtendedLifetime(retained) { metric(\"settled-\\(index)\") }\n            Thread.sleep(forTimeInterval: 1)\n        }\n        metric(\"hold-start\")\n        Thread.sleep(forTimeInterval: hold)\n        withExtendedLifetime(retained) { metric(\"hold-end\") }\n    }\n}\n",
+      "original_sha256": "9882f33a8a7593df48cd600cc533384a6b3e3d3a1d4238ebb7af5b26999b1370"
+    },
+    "tg-release-allocation-metrics.c": {
+      "source": "#include <libproc.h>\n#include <sys/resource.h>\n#include <mach/mach_time.h>\n#include <unistd.h>\n#include <stdio.h>\n#include <stdlib.h>\nvoid tg_metrics(const char *phase) {\n    struct rusage_info_v4 r = {0};\n    mach_timebase_info_data_t base;\n    if (proc_pid_rusage(getpid(), RUSAGE_INFO_V4, (rusage_info_t *)&r) != 0 || mach_timebase_info(&base) != 0) {\n        perror(\"tg_metrics\"); exit(2);\n    }\n    double cpu = (double)(r.ri_user_time + r.ri_system_time) * base.numer / base.denom / 1e9;\n    printf(\"{\\\"phase\\\":\\\"%s\\\",\\\"pid\\\":%d,\\\"rss_bytes\\\":%llu,\\\"footprint_bytes\\\":%llu,\\\"lifetime_peak_bytes\\\":%llu,\\\"cpu_seconds\\\":%.9f}\\n\", phase, getpid(), r.ri_resident_size, r.ri_phys_footprint, r.ri_lifetime_max_phys_footprint, cpu);\n    fflush(stdout);\n}\n",
+      "original_sha256": "f2749845772e6fefe610a11f6304dd45d91d85e6cc5792da608023e814c41beb"
+    },
+    "tg-allocation-build.py": {
+      "source": "from pathlib import Path\nimport subprocess, sys\nroot=Path('${REPO}')\ncore=sorted((root/'Sources/TokenGraphCore').glob('*.swift'))\nif sys.argv[1]=='before': core=[p for p in core if p.name!='UsageEventValidation.swift']+[Path('/tmp/tg-allocation-original-UsageEventValidation.swift')]\nif sys.argv[1]=='central': core=[p for p in core if p.name!='UsageEventValidation.swift']+[Path('/tmp/tg-allocation-central-UsageEventValidation.swift')]\nobjs=sorted((root/'.build/package-arm64/arm64-apple-macosx/release/libzstd.build').rglob('*.o'))\nargs=['xcrun','swiftc','-O','-g','-whole-module-optimization','-swift-version','6','-parse-as-library','-module-name','TokenGraphCore','-target','arm64-apple-macosx14.0','-Xcc','-fmodule-map-file='+str(root/'.build/package-arm64/checkouts/zstd/lib/module.modulemap')]+[str(p) for p in core]+['/tmp/tg-release-allocation-profile.swift','/tmp/tg-release-allocation-metrics.o']+[str(p) for p in objs]+['-lsqlite3','-o','/tmp/tg-allocation-'+sys.argv[1]+'-final']\nraise SystemExit(subprocess.run(args,cwd='/tmp').returncode)\n",
+      "original_sha256": "d8776da7cb2615fbe87aaaace90dc04a357e765b4f542e225869c61e52ebec92"
+    },
+    "tg-169-gui-sampler.py": {
+      "source": "import ctypes\nimport json\nimport subprocess\nimport time\nfrom pathlib import Path\n\n\nclass Usage(ctypes.Structure):\n    _fields_ = [(\"uuid\", ctypes.c_ubyte * 16)] + [\n        (name, ctypes.c_uint64)\n        for name in (\n            \"user_time\", \"system_time\", \"idle_wakeups\", \"interrupt_wakeups\",\n            \"pageins\", \"wired_size\", \"resident_size\", \"phys_footprint\",\n            \"start\", \"exit\", \"child_user\", \"child_system\", \"child_idle\",\n            \"child_interrupt\", \"child_pageins\", \"child_elapsed\", \"disk_read\",\n            \"disk_written\",\n            \"qos_default\", \"qos_maintenance\", \"qos_background\", \"qos_utility\",\n            \"qos_legacy\", \"qos_user_initiated\", \"qos_user_interactive\",\n            \"billed_system\", \"serviced_system\", \"logical_writes\", \"lifetime_peak\",\n            \"instructions\", \"cycles\", \"billed_energy\", \"serviced_energy\", \"interval_peak\", \"runnable\",\n        )\n    ]\n\n\nclass Timebase(ctypes.Structure):\n    _fields_ = [(\"numer\", ctypes.c_uint32), (\"denom\", ctypes.c_uint32)]\n\n\npid = 17061\nphase_path = Path(\"/tmp/tg-169-gui-phase.txt\")\nlog_path = Path(\"/tmp/tg-169-gui-samples.jsonl\")\nassert ctypes.sizeof(Usage) == 296\nlib = ctypes.CDLL(\"/usr/lib/libproc.dylib\", use_errno=True)\nlib.proc_pid_rusage.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_void_p]\nlib.proc_pid_rusage.restype = ctypes.c_int\nmach = ctypes.CDLL(\"/usr/lib/libSystem.B.dylib\")\nmach.mach_timebase_info.argtypes = [ctypes.POINTER(Timebase)]\nmach.mach_timebase_info.restype = ctypes.c_int\nbase = Timebase()\nif mach.mach_timebase_info(ctypes.byref(base)) != 0 or not base.denom:\n    raise RuntimeError(\"mach_timebase_info falhou\")\nscale = base.numer / base.denom / 1e9\nstarted = time.monotonic()\nprevious = None\nlast_report = started - 30\nusage = Usage()\nwith log_path.open(\"w\", buffering=1) as output:\n    while time.monotonic() - started < 900:\n        phase = phase_path.read_text().strip()\n        if phase == \"stop\":\n            print(json.dumps({\"status\": \"completed\", \"seconds\": time.monotonic() - started}), flush=True)\n            break\n        before = time.monotonic()\n        if lib.proc_pid_rusage(pid, 4, ctypes.byref(usage)) != 0:\n            raise OSError(ctypes.get_errno(), \"proc_pid_rusage falhou\")\n        now = time.monotonic()\n        cpu_seconds = (usage.user_time + usage.system_time) * scale\n        row = {\n            \"pid\": pid, \"phase\": phase, \"wall_time\": time.time(),\n            \"monotonic\": now, \"elapsed\": now - started,\n            \"resident_bytes\": usage.resident_size,\n            \"footprint_bytes\": usage.phys_footprint, \"lifetime_peak_bytes\": usage.lifetime_peak,\n            \"cpu_seconds\": cpu_seconds,\n            \"cpu_interval_percent\": None if previous is None else\n                (cpu_seconds - previous[1]) / (now - previous[0]) * 100,\n            \"disk_read_bytes\": usage.disk_read, \"disk_written_bytes\": usage.disk_written,\n            \"wakeups\": usage.idle_wakeups, \"probe_seconds\": now - before,\n            \"timebase_numer\": base.numer, \"timebase_denom\": base.denom,\n        }\n        if previous is None:\n            row[\"ps_calibration\"] = subprocess.check_output(\n                [\"ps\", \"-p\", str(pid), \"-o\", \"rss=,cputime=\"], text=True).strip()\n        output.write(json.dumps(row) + \"\\n\")\n        previous = (now, cpu_seconds)\n        if now - last_report >= 30:\n            print(json.dumps({k: row[k] for k in (\n                \"phase\", \"elapsed\", \"resident_bytes\", \"footprint_bytes\",\n                \"cpu_interval_percent\", \"probe_seconds\",\n            )}), flush=True)\n            last_report = now\n        time.sleep(max(0, 1 - (time.monotonic() - before)))\n    else:\n        raise TimeoutError(\"Janela maxima de 900s atingida; perfil nao concluido\")\n",
+      "original_sha256": "e459df79dbe28fdd5483fffd02e58b383be0cdb9bf55c15fe52f66597da1d4db"
+    },
+    "tg-merge-profile.swift": {
+      "source": "import Foundation\nimport SQLite3\nimport CryptoKit\n@_silgen_name(\"tg_metrics\") func tg_metrics(_ phase: UnsafePointer<CChar>)\nfunc metric(_ phase: String) { phase.withCString { tg_metrics($0) } }\nenum DiagnosticFailure: Error { case failure(String) }\n\n@main struct MergeProfile {\n    static func main() throws {\n        let scenario = CommandLine.arguments[1]\n        let mode = CommandLine.arguments[2]\n        let count = Int(CommandLine.arguments[3])!\n        let pool = mode == \"pool\"\n        let oldRaw = \"{\\\"recordMetadata\\\":{\\\"session_model\\\":\\\"mock\\\",\\\"requested_model\\\":\\\"asked-model\\\",\\\"created_at\\\":100},\\\"cache\\\":{\\\"read\\\":200,\\\"legacyOnly\\\":17},\\\"input_tokens\\\":300,\\\"oldOnly\\\":true,\\\"details\\\":[\" + Array(repeating: \"{\\\"key\\\":\\\"synthetic-detail\\\",\\\"count\\\":11}\", count: 16).joined(separator: \",\") + \"]}\"\n        let currentRaw = \"{\\\"recordMetadata\\\":{\\\"session_model\\\":\\\"mock\\\",\\\"created_at\\\":200},\\\"cache\\\":{\\\"read\\\":400,\\\"newOnly\\\":31},\\\"input_tokens\\\":500,\\\"currentOnly\\\":true,\\\"details\\\":[\" + Array(repeating: \"{\\\"key\\\":\\\"synthetic-new-detail\\\",\\\"count\\\":22}\", count: 16).joined(separator: \",\") + \"]}\"\n        var old = UsageMetadata()\n        old.requestedModel = \"mock\"\n        old.modelOrigin = \"reported\"\n        old.rawUsageJSON = oldRaw\n        old.sourceUsageJSON = oldRaw\n        old.cost = \"0.1\"\n        var current = UsageMetadata()\n        current.sessionModel = \"mock\"\n        current.rawUsageJSON = currentRaw\n        current.sourceUsageJSON = currentRaw\n        current.cacheReadTokens = 400\n        let encoder = JSONEncoder()\n        encoder.outputFormatting = [.sortedKeys]\n        let oldEncoded = try autoreleasepool { String(decoding: try encoder.encode(old), as: UTF8.self) }\n        let currentEncoded = try autoreleasepool { String(decoding: try encoder.encode(current), as: UTF8.self) }\n        let captureUsage: [String: Any] = [\"input_tokens\":500,\"cache\":[\"read\":400],\"output_tokens_details\":[\"reasoning_tokens\":17],\"details\":Array(repeating:[\"key\":\"synthetic-detail\",\"count\":11], count:16)]\n        let captureRecord: [String: Any] = [\"requested_model\":\"mock\",\"servedModel\":\"actual\",\"created_at\":200,\"started_at\":100,\"completed_at\":200,\"duration_ms\":37,\"cost\":\"0.2\",\"session_id\":\"mock-session\",\"request_id\":\"mock-request\"]\n        let expectedCapture = try autoreleasepool { try UsageMetadataCapture.capture(usage:captureUsage,record:captureRecord,model:\"actual\") }\n        let expectedMetadata = try autoreleasepool { try UsageMetadataCapture.preservingMetadata(old, current: current) }\n        let expectedRaw = try autoreleasepool {\n            let a = try JSONSerialization.jsonObject(with: Data(oldRaw.utf8)) as! [String: Any]\n            let b = try JSONSerialization.jsonObject(with: Data(currentRaw.utf8)) as! [String: Any]\n            return String(decoding: try JSONSerialization.data(withJSONObject: UsageMetadataCapture.mergingRaw(a,b), options: [.sortedKeys]), as: UTF8.self)\n        }\n        var database: OpaquePointer?\n        guard sqlite3_open(\":memory:\", &database) == SQLITE_OK, let database else { throw DiagnosticFailure.failure(\"open\") }\n        defer { sqlite3_close(database) }\n        try UsageArchive.registerRawUsageMerge(database)\n        let sql = scenario == \"raw\" ? \"SELECT tg_raw_usage_merge(?1,?2)\" : \"SELECT tg_requested_model(?1,?2)\"\n        var statement: OpaquePointer?\n        guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK, let statement else { throw DiagnosticFailure.failure(\"prepare\") }\n        defer { sqlite3_finalize(statement) }\n        UsageArchive.bindText(statement, 1, scenario == \"raw\" ? oldRaw : oldEncoded)\n        UsageArchive.bindText(statement, 2, scenario == \"raw\" ? currentRaw : currentEncoded)\n        let expected = scenario == \"raw\" ? expectedRaw : \"asked-model\"\n        metric(\"\\(scenario)-\\(mode)-start\")\n        var last: UsageMetadata?\n        for cycle in 1...3 {\n            let start = ProcessInfo.processInfo.systemUptime\n            for _ in 0..<count {\n                if scenario == \"actualCapture\" {\n                    let result = try pool ? autoreleasepool { try UsageMetadataCapture.capture(usage:captureUsage,record:captureRecord,model:\"actual\") } : UsageMetadataCapture.capture(usage:captureUsage,record:captureRecord,model:\"actual\")\n                    guard result == expectedCapture else { throw DiagnosticFailure.failure(\"capture result\") }\n                    last = result\n                } else if scenario == \"capture\" {\n                    let result = try pool ? autoreleasepool { try UsageMetadataCapture.preservingMetadata(old, current: current) } : UsageMetadataCapture.preservingMetadata(old, current: current)\n                    guard result == expectedMetadata else { throw DiagnosticFailure.failure(\"metadata result\") }\n                    last = result\n                } else {\n                    let step = pool ? autoreleasepool { sqlite3_step(statement) } : sqlite3_step(statement)\n                    guard step == SQLITE_ROW, let text = sqlite3_column_text(statement, 0), String(cString: text) == expected else { throw DiagnosticFailure.failure(\"SQL result\") }\n                    guard sqlite3_reset(statement) == SQLITE_OK else { throw DiagnosticFailure.failure(\"reset\") }\n                }\n            }\n            withExtendedLifetime(last) { metric(\"\\(scenario)-\\(mode)-loaded-\\(cycle)\") }\n            print(\"{\\\"scenario\\\":\\\"\\(scenario)\\\",\\\"mode\\\":\\\"\\(mode)\\\",\\\"cycle\\\":\\(cycle),\\\"calls\\\":\\(count),\\\"seconds\\\":\\(ProcessInfo.processInfo.systemUptime-start),\\\"results_equal\\\":true}\")\n            last = nil\n            metric(\"\\(scenario)-\\(mode)-released-\\(cycle)\")\n        }\n        var failures: [[String: Any]] = []\n        for (invalidSQL, expectedError) in [(\"SELECT tg_raw_usage_merge('[]','{}')\", \"Falha ao fundir metadados de uso JSON.\"), (\"SELECT tg_requested_model('{}','not-json')\", \"Falha ao preservar modelo solicitado do historico.\")] {\n            var bad: OpaquePointer?\n            guard sqlite3_prepare_v2(database,invalidSQL,-1,&bad,nil)==SQLITE_OK, let bad else { throw DiagnosticFailure.failure(\"bad prepare\") }\n            let result = pool ? autoreleasepool { sqlite3_step(bad) } : sqlite3_step(bad)\n            let message = String(cString: sqlite3_errmsg(database))\n            sqlite3_finalize(bad)\n            guard result == SQLITE_ERROR, message == expectedError else { throw DiagnosticFailure.failure(\"error contract\") }\n            failures.append([\"code\":result,\"message\":message])\n        }\n        var contracts: [[String:Any]] = []\n        let sqlCases: [(String,String?,String?)] = [\n            (\"raw\",oldRaw,currentRaw), (\"raw\", \"{\\\"unicode\\\":\\\"\\u{1F9EA} cafe\\u{301}\\\",\\\"null\\\":null}\", \"{\\\"new\\\":true}\"),\n            (\"raw\",nil,nil), (\"raw\",nil,\"{}\"), (\"raw\",\"{}\",nil), (\"raw\",\"[]\",\"{}\"),\n            (\"raw\",\"{}\",\"not-json\"), (\"requested\",oldEncoded,currentEncoded),\n            (\"requested\",nil,nil), (\"requested\",nil,\"{}\"), (\"requested\",\"{}\",nil),\n            (\"requested\",\"{}\",\"not-json\"), (\"requested\",\"{}\",\"{}\")]\n        for (kind,a,b) in sqlCases {\n            var probe: OpaquePointer?\n            let query = kind == \"raw\" ? \"SELECT tg_raw_usage_merge(?1,?2)\" : \"SELECT tg_requested_model(?1,?2)\"\n            guard sqlite3_prepare_v2(database,query,-1,&probe,nil)==SQLITE_OK,let probe else { throw DiagnosticFailure.failure(\"contract prepare\") }\n            UsageArchive.bindText(probe,1,a);UsageArchive.bindText(probe,2,b)\n            let code = sqlite3_step(probe)\n            var output: [String:Any] = [\"kind\":kind,\"code\":code]\n            if code == SQLITE_ROW {\n                output[\"type\"] = sqlite3_column_type(probe,0)\n                if let text = sqlite3_column_text(probe,0) {\n                    let bytes = Data(bytes:text,count:Int(sqlite3_column_bytes(probe,0)))\n                    output[\"bytes\"] = bytes.count\n                    output[\"sha256\"] = SHA256.hash(data:bytes).map{String(format:\"%02x\",$0)}.joined()\n                }\n            } else { output[\"error\"] = String(cString:sqlite3_errmsg(database)) }\n            contracts.append(output);sqlite3_finalize(probe)\n        }\n        for (kind,value) in [(\"preservingMetadata\",expectedMetadata),(\"capture\",Optional(expectedCapture))] {\n            let bytes = try encoder.encode(value)\n            contracts.append([\"kind\":kind,\"bytes\":bytes.count,\"sha256\":SHA256.hash(data:bytes).map{String(format:\"%02x\",$0)}.joined()])\n        }\n        for (kind,operation) in [(\"captureInvalidCount\", { try UsageMetadataCapture.capture(usage:[\"reasoning_tokens\":-1]) }), (\"captureInvalidDuration\", { try UsageMetadataCapture.capture(usage:[:],record:[\"duration_ms\":-1]) }), (\"captureLimit\", { try UsageMetadataCapture.capture(usage:[\"technical\":String(repeating:\"a\",count:70000)]) })] {\n            do { _ = try operation();throw DiagnosticFailure.failure(\"expected error\") }\n            catch let error as LoaderError { contracts.append([\"kind\":kind,\"error\":String(describing:error)]) }\n        }\n        var nonFinite = current;nonFinite.durationMilliseconds = .nan\n        do { _ = try UsageMetadataCapture.preservingMetadata(old,current:nonFinite);throw DiagnosticFailure.failure(\"expected encoding error\") }\n        catch is EncodingError { contracts.append([\"kind\":\"preservingMetadataNonFinite\",\"error\":\"EncodingError\"]) }\n        let resultData = try JSONSerialization.data(withJSONObject: [\"scenario\":scenario,\"mode\":mode,\"sql_errors_preserved\":failures,\"fixture_raw_bytes\":[oldRaw.utf8.count,currentRaw.utf8.count],\"metadata_all_fields_equal\":true,\"contracts\":contracts], options:[.sortedKeys])\n        print(String(decoding:resultData,as:UTF8.self))\n    }\n}\n",
+      "original_sha256": "78c4bbb216ae9c8e8328d2f480e6434c2dd0a48e73e7e20a5a20c3472fcb32e6"
+    },
+    "tg-merge-build.py": {
+      "source": "from pathlib import Path\nimport subprocess,json,hashlib,time\nroot=Path('${REPO}');core=sorted((root/'Sources/TokenGraphCore').glob('*.swift'))\nobjects=sorted((root/'.build/package-arm64/arm64-apple-macosx/release/libzstd.build').rglob('*.o'))\nsourcehashes={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in core}\nargs=['xcrun','swiftc','-O','-g','-whole-module-optimization','-swift-version','6','-parse-as-library','-module-name','TokenGraphCore','-target','arm64-apple-macosx14.0','-Xcc','-fmodule-map-file='+str(root/'.build/package-arm64/checkouts/zstd/lib/module.modulemap')]+[str(p) for p in core]+['/tmp/tg-merge-profile.swift','/tmp/tg-release-allocation-metrics.o']+[str(p) for p in objects]+['-lsqlite3','-o','/tmp/tg-merge-profile']\nstarted=time.monotonic();result=subprocess.run(args,cwd='/tmp')\nmanifest={'command':args,'exit_code':result.returncode,'duration_seconds':time.monotonic()-started,'core_source_count':len(core),'zstd_object_count':len(objects),'core_source_sha256':sourcehashes,'source_unchanged_during_compile':all(sourcehashes[str(p)]==hashlib.sha256(p.read_bytes()).hexdigest() for p in core),'head':'f860c59a62b480c8f74a587791f111962283e268'}\nPath('/tmp/tg-merge-build.json').write_text(json.dumps(manifest,indent=2));print(json.dumps({k:v for k,v in manifest.items() if k not in ['command','core_source_sha256']}));raise SystemExit(result.returncode)\n",
+      "original_sha256": "cc83da039b226fce17de653e7f56f7728f97a93f5fe8721972398e5e45b5126b"
+    },
+    "tg-169-213-gui-sampler.py": {
+      "source": "import ctypes\nimport json\nimport subprocess\nimport time\nfrom pathlib import Path\n\n\nclass Usage(ctypes.Structure):\n    _fields_ = [(\"uuid\", ctypes.c_ubyte * 16)] + [\n        (name, ctypes.c_uint64)\n        for name in (\n            \"user_time\", \"system_time\", \"idle_wakeups\", \"interrupt_wakeups\",\n            \"pageins\", \"wired_size\", \"resident_size\", \"phys_footprint\",\n            \"start\", \"exit\", \"child_user\", \"child_system\", \"child_idle\",\n            \"child_interrupt\", \"child_pageins\", \"child_elapsed\", \"disk_read\",\n            \"disk_written\",\n            \"qos_default\", \"qos_maintenance\", \"qos_background\", \"qos_utility\",\n            \"qos_legacy\", \"qos_user_initiated\", \"qos_user_interactive\",\n            \"billed_system\", \"serviced_system\", \"logical_writes\", \"lifetime_peak\",\n            \"instructions\", \"cycles\", \"billed_energy\", \"serviced_energy\", \"interval_peak\", \"runnable\",\n        )\n    ]\n\n\nclass Timebase(ctypes.Structure):\n    _fields_ = [(\"numer\", ctypes.c_uint32), (\"denom\", ctypes.c_uint32)]\n\n\npid = 31354\nphase_path = Path(\"/tmp/tg-169-213-gui-phase.txt\")\nlog_path = Path(\"/tmp/tg-169-213-gui-samples.jsonl\")\nassert ctypes.sizeof(Usage) == 296\nlib = ctypes.CDLL(\"/usr/lib/libproc.dylib\", use_errno=True)\nlib.proc_pid_rusage.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_void_p]\nlib.proc_pid_rusage.restype = ctypes.c_int\nmach = ctypes.CDLL(\"/usr/lib/libSystem.B.dylib\")\nmach.mach_timebase_info.argtypes = [ctypes.POINTER(Timebase)]\nmach.mach_timebase_info.restype = ctypes.c_int\nbase = Timebase()\nif mach.mach_timebase_info(ctypes.byref(base)) != 0 or not base.denom:\n    raise RuntimeError(\"mach_timebase_info falhou\")\nscale = base.numer / base.denom / 1e9\nstarted = time.monotonic()\nprevious = None\nlast_report = started - 30\nusage = Usage()\nwith log_path.open(\"w\", buffering=1) as output:\n    while time.monotonic() - started < 900:\n        phase = phase_path.read_text().strip()\n        if phase == \"stop\":\n            print(json.dumps({\"status\": \"completed\", \"seconds\": time.monotonic() - started}), flush=True)\n            break\n        before = time.monotonic()\n        if lib.proc_pid_rusage(pid, 4, ctypes.byref(usage)) != 0:\n            raise OSError(ctypes.get_errno(), \"proc_pid_rusage falhou\")\n        now = time.monotonic()\n        cpu_seconds = (usage.user_time + usage.system_time) * scale\n        row = {\n            \"pid\": pid, \"phase\": phase, \"wall_time\": time.time(),\n            \"monotonic\": now, \"elapsed\": now - started,\n            \"resident_bytes\": usage.resident_size,\n            \"footprint_bytes\": usage.phys_footprint, \"lifetime_peak_bytes\": usage.lifetime_peak,\n            \"cpu_seconds\": cpu_seconds,\n            \"cpu_interval_percent\": None if previous is None else\n                (cpu_seconds - previous[1]) / (now - previous[0]) * 100,\n            \"disk_read_bytes\": usage.disk_read, \"disk_written_bytes\": usage.disk_written,\n            \"wakeups\": usage.idle_wakeups, \"probe_seconds\": now - before,\n            \"timebase_numer\": base.numer, \"timebase_denom\": base.denom,\n        }\n        if previous is None:\n            row[\"ps_calibration\"] = subprocess.check_output(\n                [\"ps\", \"-p\", str(pid), \"-o\", \"rss=,cputime=\"], text=True).strip()\n        output.write(json.dumps(row) + \"\\n\")\n        previous = (now, cpu_seconds)\n        if now - last_report >= 30:\n            print(json.dumps({k: row[k] for k in (\n                \"phase\", \"elapsed\", \"resident_bytes\", \"footprint_bytes\",\n                \"cpu_interval_percent\", \"probe_seconds\",\n            )}), flush=True)\n            last_report = now\n        time.sleep(max(0, 1 - (time.monotonic() - before)))\n    else:\n        raise TimeoutError(\"Janela maxima de 900s atingida; perfil nao concluido\")\n"
+    },
+    "tg-merge-build-v2.py": {
+      "source": "from pathlib import Path\nimport subprocess,json,hashlib,time,sys\nroot=Path('${REPO}');mode=sys.argv[1];core=sorted((root/'Sources/TokenGraphCore').glob('*.swift'))\nobjects=sorted((root/'.build/package-arm64/arm64-apple-macosx/release/libzstd.build').rglob('*.o'))\npaths=[]\nfor p in core:\n if mode=='baseline' and p.name in ['UsageArchiveJSONMerge.swift','UsageMetadataCapture.swift']:\n  q=Path('/tmp/tg-merge-original-'+p.name);q.write_bytes(subprocess.check_output(['git','show','f860c59:'+str(p.relative_to(root))],cwd=root));paths.append(q)\n else:paths.append(p)\nsourcehashes={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}\nargs=['xcrun','swiftc','-O','-g','-whole-module-optimization','-swift-version','6','-parse-as-library','-module-name','TokenGraphCore','-target','arm64-apple-macosx14.0','-Xcc','-fmodule-map-file='+str(root/'.build/package-arm64/checkouts/zstd/lib/module.modulemap')]+[str(p) for p in paths]+['/tmp/tg-merge-profile.swift','/tmp/tg-release-allocation-metrics.o']+[str(p) for p in objects]+['-lsqlite3','-o','/tmp/tg-merge-v2-'+mode]\nstarted=time.monotonic();result=subprocess.run(args,cwd='/tmp')\nmanifest={'command':args,'exit_code':result.returncode,'duration_seconds':time.monotonic()-started,'core_source_count':len(core),'zstd_object_count':len(objects),'core_source_sha256':sourcehashes,'source_unchanged_during_compile':all(sourcehashes[str(p)]==hashlib.sha256(p.read_bytes()).hexdigest() for p in paths),'baseline_head':'f860c59a62b480c8f74a587791f111962283e268','variant':mode,'harness_sha256':hashlib.sha256(Path('/tmp/tg-merge-profile.swift').read_bytes()).hexdigest()}\nPath('/tmp/tg-merge-v2-build-'+mode+'.json').write_text(json.dumps(manifest,indent=2));print(json.dumps({k:v for k,v in manifest.items() if k not in ['command','core_source_sha256']}));raise SystemExit(result.returncode)\n",
+      "original_sha256": "00b1d2152f52079a9d76754d66776a9797be662227cb40dd04bc4308b9fe14aa"
+    },
+    "tg-merge-run-v2.py": {
+      "source": "import subprocess,json,time,sys,hashlib\nfrom pathlib import Path\nvariant=sys.argv[1];results=[]\nfor scenario in ['raw','requested','capture','actualCapture']:\n for mode in (['before','pool'] if variant=='baseline' else ['before']):\n  command=['timeout','240','/tmp/tg-merge-v2-'+variant,scenario,mode,'4000'];started=time.monotonic();p=subprocess.run(command,text=True,capture_output=True)\n  prefix='/tmp/tg-merge-v2-'+variant+'-'+scenario+'-'+mode\n  Path(prefix+'.jsonl').write_text(p.stdout);Path(prefix+'.stderr').write_text(p.stderr)\n  data=[json.loads(line) for line in p.stdout.splitlines()]\n  metrics=[r for r in data if 'footprint_bytes' in r]\n  result={'scenario':scenario,'variant':variant,'mode':mode,'exit_code':p.returncode,'duration_seconds':time.monotonic()-started,'command':command,'stdout_path':prefix+'.jsonl','stderr_path':prefix+'.stderr','metrics':metrics,'cycles':[r for r in data if 'cycle' in r],'contracts':data[-1].get('contracts'), 'stdout_sha256':hashlib.sha256(p.stdout.encode()).hexdigest()}\n  results.append(result);print(json.dumps({k:v for k,v in result.items() if k not in ['contracts','metrics','cycles']}),flush=True)\n  if p.returncode:raise RuntimeError('Repro failed; inspect local stderr')\nPath('/tmp/tg-merge-v2-run-'+variant+'.json').write_text(json.dumps(results,indent=2))\n",
+      "original_sha256": "657302654de8476d3970b2c880c3ce7f3ae10e913c9341592de18d1ee80d52a2"
+    },
+    "tg-merge-compare.py": {
+      "source": "from pathlib import Path\nimport json,hashlib\nbase=json.loads(Path('/tmp/tg-merge-v2-run-baseline.json').read_text());patch=json.loads(Path('/tmp/tg-merge-v2-run-patched.json').read_text())\ncontracts=base[0]['contracts'];rows=[]\nfor p in patch:\n b=next(r for r in base if r['scenario']==p['scenario'] and r['mode']=='before')\n c=next(r for r in base if r['scenario']==p['scenario'] and r['mode']=='pool')\n def metric(r):\n  m=r['metrics'];return {'start_footprint_bytes':m[0]['footprint_bytes'],'released_by_cycle_bytes':[v['footprint_bytes'] for v in m if 'released' in v['phase']], 'lifetime_peak_bytes':m[-1]['lifetime_peak_bytes'],'native_workload_cpu_seconds':m[-1]['cpu_seconds']-m[0]['cpu_seconds'],'workload_seconds':sum(v['seconds'] for v in r['cycles']),'process_wall_seconds':r['duration_seconds']}\n a=metric(b);d=metric(p)\n rows.append({'scenario':p['scenario'],'function':{'raw':'tg_raw_usage_merge','requested':'tg_requested_model','capture':'preservingMetadata','actualCapture':'capture'}[p['scenario']],'calls_per_process':12000,'baseline_unpooled':a,'baseline_external_pool':metric(c),'actual_patched_no_external_pool':d,'peak_reduction_percent':100*(1-d['lifetime_peak_bytes']/a['lifetime_peak_bytes']),'contracts_equal_baseline':p['contracts']==b['contracts']==contracts})\nmb=json.loads(Path('/tmp/tg-merge-v2-build-baseline.json').read_text());mp=json.loads(Path('/tmp/tg-merge-v2-build-patched.json').read_text())\ndef logical_sources(m):return {Path(p).name.removeprefix('tg-merge-original-'):v for p,v in m['core_source_sha256'].items()}\nbs=logical_sources(mb);ps=logical_sources(mp);changed=[k for k in bs if bs[k]!=ps[k]]\nfiles=[\"/tmp/tg-release-allocation-metrics.c\",\"/tmp/tg-release-allocation-metrics.o\",'/tmp/tg-merge-baseline','/tmp/tg-merge-v2-baseline','/tmp/tg-merge-v2-patched','/tmp/tg-merge-profile.swift','/tmp/tg-merge-build-v2.py','/tmp/tg-merge-run-v2.py','/tmp/tg-merge-compare.py','/tmp/tg-merge-inventory.json','/tmp/tg-merge-v2-build-baseline.json','/tmp/tg-merge-v2-build-patched.json','/tmp/tg-merge-v2-run-baseline.json','/tmp/tg-merge-v2-run-patched.json']\ndef sha(path):\n h=hashlib.sha256()\n with open(path,'rb') as f:\n  for b in iter(lambda:f.read(1048576),b''):h.update(b)\n return h.hexdigest()\nreport={'status':'PASS' if all(r['exit_code']==0 and r['contracts']==contracts for r in base+patch) and mb['source_unchanged_during_compile'] and mp['source_unchanged_during_compile'] else 'FAIL','baseline_head':mb['baseline_head'],'real_core_sources_compiled':114,'baseline_harness_sha256':mb['harness_sha256'],'patched_harness_sha256':mp['harness_sha256'],'compile_exit_codes':[mb['exit_code'],mp['exit_code']],'source_files_changed_between_variants':changed,'source_hashes_baseline':{k:bs[k] for k in changed},'source_hashes_patched':{k:ps[k] for k in changed},'process_count':len(base)+len(patch),'all_exit_zero':all(r['exit_code']==0 for r in base+patch),'contract_count':len(contracts),'contracts_all_equal_across_all_processes':all(r['contracts']==contracts for r in base+patch),'contracts':contracts,'rows':rows,'commands':['timeout 240 uv run --no-project python /tmp/tg-merge-build-v2.py baseline','uv run --no-project python /tmp/tg-merge-run-v2.py baseline','timeout 240 uv run --no-project python /tmp/tg-merge-build-v2.py patched','uv run --no-project python /tmp/tg-merge-run-v2.py patched','uv run --no-project python /tmp/tg-merge-compare.py'],'artifacts_sha256':{p:sha(p) for p in files},'limits':['Dados exclusivamente sinteticos, SQLite :memory:, sem fonte pessoal/rede','Pool externo somente controle baseline; variante real SEM pool externo','Footprint nativo e lifetime peak sao diferentes de RSS/GUI','Uma execucao por processo/cenario/modo com3ciclos, sem intervalo de confianca ou benchmark estatistico','CPU/latencia de amostra curta nao certificam desempenho da GUI','Hashes Codable validam todos campos typed da UsageMetadata desses fixtures; nao todas40colunas SQLite ou dados desconhecidos','UDF strings sao comparadas por tamanho/bytes SHA256 independente entre binarios; incluiUnicode/nulos/JSONmalformado e SQLNULL','Erros preservados nos fixtures declarados, nao em todos inputs possiveis','Outros parses inventariados nao foram medidos; nao afirmar todo padrao resolvido']}\nPath('/tmp/tg-merge-final-report.json').write_text(json.dumps(report,indent=2));print(json.dumps({k:report[k] for k in ['status','source_files_changed_between_variants','process_count','contract_count','contracts_all_equal_across_all_processes','rows']},indent=2))\nif report['status']!='PASS':raise RuntimeError('Equivalence or execution failed')\n",
+      "original_sha256": "a2cbd18ef288b3f1d865270910d6422d54ebb8291d0588af7436dee9aed003ee"
+    }
+  },
+  "limits": [
+    "Frozen main SQLite read-only, no producer reattestation this stage",
+    "Decoded field hashes do not certify all40 SQL columns",
+    "Diagnostic .lock and SQLite sidecars may exist under tmp",
+    "No universal speedup, global no-leak or hardware crash certification",
+    "175 historical Devin rows remain unverified; no identity invented",
+    "No full suite or heavy scanners this round; no push"
+  ],
+  "code_review": [
+    {
+      "tool": "CodeRabbit",
+      "scope": [
+        "UsageEventValidation.swift"
+      ],
+      "result": "completed",
+      "exit_code": 0,
+      "issues": 0,
+      "log_sha256": "0e61e911fdccbb4a453615e2542269e3695b250be1fb192cf39bd20bb3c50105"
+    },
+    {
+      "tool": "CodeRabbit",
+      "scope": [
+        "UsageArchiveJSONMerge.swift",
+        "UsageMetadataCapture.swift"
+      ],
+      "result": "completed",
+      "exit_code": 0,
+      "issues": 0,
+      "log_sha256": "a4eaa6e65050e050c2ae6899ec2a8709812f00b2c2235c5bf14990c971dc923e",
+      "limit": "Before possible further capture() change; no global leak guarantee"
+    },
+    {
+      "tool": "CodeRabbit",
+      "scope": [
+        "UsageArchiveJSONMerge.swift",
+        "UsageMetadataCapture.swift including capture"
+      ],
+      "result": "completed",
+      "exit_code": 0,
+      "issues": 0,
+      "log_sha256": "a4eaa6e65050e050c2ae6899ec2a8709812f00b2c2235c5bf14990c971dc923e"
+    }
+  ],
+  "additional_json_paths": {
+    "status": "PASS",
+    "baseline_head": "f860c59a62b480c8f74a587791f111962283e268",
+    "real_core_sources_compiled": 114,
+    "baseline_harness_sha256": "78c4bbb216ae9c8e8328d2f480e6434c2dd0a48e73e7e20a5a20c3472fcb32e6",
+    "patched_harness_sha256": "78c4bbb216ae9c8e8328d2f480e6434c2dd0a48e73e7e20a5a20c3472fcb32e6",
+    "compile_exit_codes": [
+      0,
+      0
+    ],
+    "source_files_changed_between_variants": [
+      "UsageArchiveJSONMerge.swift",
+      "UsageMetadataCapture.swift"
+    ],
+    "source_hashes_baseline": {
+      "UsageArchiveJSONMerge.swift": "1bc64900951c419e4e0654beb12f87ba272656ad01e3496229ce4ff6fc99179d",
+      "UsageMetadataCapture.swift": "89df6ccb1277eabac00fc8d15f9f739e0c15b030fd4531538197ebb5d964317c"
+    },
+    "source_hashes_patched": {
+      "UsageArchiveJSONMerge.swift": "43b4cb826df9f445672b2acff7973e6f3f04f7b12763a35cca049c6761a7d8ad",
+      "UsageMetadataCapture.swift": "d1f67e9cdd36905d617c8fd3b45e89d33adb9accc8bb3fa27aa99d800cc012b1"
+    },
+    "process_count": 12,
+    "all_exit_zero": true,
+    "contract_count": 19,
+    "contracts_all_equal_across_all_processes": true,
+    "contracts": [
+      {
+        "bytes": 879,
+        "code": 100,
+        "kind": "raw",
+        "sha256": "481eb1c423cafd86e90feef6f9f239379d90a6d6ec43f3946393919ca0cf8679",
+        "type": 3
+      },
+      {
+        "bytes": 48,
+        "code": 100,
+        "kind": "raw",
+        "sha256": "2fb56d900376e954e75ca224f4c2059f4fbf23de5ad946a546385e5dbd813b7f",
+        "type": 3
+      },
+      {
+        "code": 1,
+        "error": "Falha ao fundir metadados de uso JSON.",
+        "kind": "raw"
+      },
+      {
+        "code": 1,
+        "error": "Falha ao fundir metadados de uso JSON.",
+        "kind": "raw"
+      },
+      {
+        "code": 1,
+        "error": "Falha ao fundir metadados de uso JSON.",
+        "kind": "raw"
+      },
+      {
+        "code": 1,
+        "error": "Falha ao fundir metadados de uso JSON.",
+        "kind": "raw"
+      },
+      {
+        "code": 1,
+        "error": "Falha ao fundir metadados de uso JSON.",
+        "kind": "raw"
+      },
+      {
+        "bytes": 11,
+        "code": 100,
+        "kind": "requested",
+        "sha256": "08d46e492755de812be5f891498e93637e488dad26e6f271687eaf75551668fd",
+        "type": 3
+      },
+      {
+        "code": 1,
+        "error": "Falha ao preservar modelo solicitado do historico.",
+        "kind": "requested"
+      },
+      {
+        "code": 1,
+        "error": "Falha ao preservar modelo solicitado do historico.",
+        "kind": "requested"
+      },
+      {
+        "code": 1,
+        "error": "Falha ao preservar modelo solicitado do historico.",
+        "kind": "requested"
+      },
+      {
+        "code": 1,
+        "error": "Falha ao preservar modelo solicitado do historico.",
+        "kind": "requested"
+      },
+      {
+        "code": 100,
+        "kind": "requested",
+        "type": 5
+      },
+      {
+        "bytes": 2088,
+        "kind": "preservingMetadata",
+        "sha256": "8d14614cb916f4266840e0fe3ee8da9f36469c402e364fad5d1365c78ff7e03c"
+      },
+      {
+        "bytes": 2339,
+        "kind": "capture",
+        "sha256": "af924dd3ccc41dbeb77331554aaf518090c012f2c573cb9f340ff565791b4483"
+      },
+      {
+        "error": "message(\"Contador de consumo invalido.\")",
+        "kind": "captureInvalidCount"
+      },
+      {
+        "error": "message(\"Duracao de consumo invalida.\")",
+        "kind": "captureInvalidDuration"
+      },
+      {
+        "error": "message(\"Metadados de consumo excedem o limite de 64 KiB.\")",
+        "kind": "captureLimit"
+      },
+      {
+        "error": "EncodingError",
+        "kind": "preservingMetadataNonFinite"
+      }
+    ],
+    "rows": [
+      {
+        "scenario": "raw",
+        "function": "tg_raw_usage_merge",
+        "calls_per_process": 12000,
+        "baseline_unpooled": {
+          "start_footprint_bytes": 3375632,
+          "released_by_cycle_bytes": [
+            35389968,
+            67371584,
+            99304000
+          ],
+          "lifetime_peak_bytes": 99304000,
+          "native_workload_cpu_seconds": 0.248228834,
+          "workload_seconds": 0.24832216670620255,
+          "process_wall_seconds": 0.2656885829928797
+        },
+        "baseline_external_pool": {
+          "start_footprint_bytes": 3375632,
+          "released_by_cycle_bytes": [
+            3523088,
+            3555856,
+            3637776
+          ],
+          "lifetime_peak_bytes": 3637776,
+          "native_workload_cpu_seconds": 0.252548292,
+          "workload_seconds": 0.2527005000447389,
+          "process_wall_seconds": 0.26931966698612086
+        },
+        "actual_patched_no_external_pool": {
+          "start_footprint_bytes": 3424784,
+          "released_by_cycle_bytes": [
+            3572240,
+            3621392,
+            3703312
+          ],
+          "lifetime_peak_bytes": 3703312,
+          "native_workload_cpu_seconds": 0.272481291,
+          "workload_seconds": 0.2726068750198465,
+          "process_wall_seconds": 0.5770820410107262
+        },
+        "peak_reduction_percent": 96.27073229678564,
+        "contracts_equal_baseline": true
+      },
+      {
+        "scenario": "requested",
+        "function": "tg_requested_model",
+        "calls_per_process": 12000,
+        "baseline_unpooled": {
+          "start_footprint_bytes": 3392016,
+          "released_by_cycle_bytes": [
+            10748432,
+            17891856,
+            25084456
+          ],
+          "lifetime_peak_bytes": 25084456,
+          "native_workload_cpu_seconds": 0.331962375,
+          "workload_seconds": 0.33220983331557363,
+          "process_wall_seconds": 0.349640125001315
+        },
+        "baseline_external_pool": {
+          "start_footprint_bytes": 3392016,
+          "released_by_cycle_bytes": [
+            3686928,
+            3768848,
+            3867152
+          ],
+          "lifetime_peak_bytes": 3867152,
+          "native_workload_cpu_seconds": 0.3415925,
+          "workload_seconds": 0.3417937916528899,
+          "process_wall_seconds": 0.36006116701173596
+        },
+        "actual_patched_no_external_pool": {
+          "start_footprint_bytes": 3375632,
+          "released_by_cycle_bytes": [
+            3703312,
+            3768848,
+            3801616
+          ],
+          "lifetime_peak_bytes": 3801616,
+          "native_workload_cpu_seconds": 0.343863458,
+          "workload_seconds": 0.34405137499561533,
+          "process_wall_seconds": 0.3620095409860369
+        },
+        "peak_reduction_percent": 84.84473412538824,
+        "contracts_equal_baseline": true
+      },
+      {
+        "scenario": "capture",
+        "function": "preservingMetadata",
+        "calls_per_process": 12000,
+        "baseline_unpooled": {
+          "start_footprint_bytes": 3392016,
+          "released_by_cycle_bytes": [
+            91144768,
+            178438792,
+            265913040
+          ],
+          "lifetime_peak_bytes": 265913040,
+          "native_workload_cpu_seconds": 0.75238675,
+          "workload_seconds": 0.7529226249898784,
+          "process_wall_seconds": 0.7732445420115255
+        },
+        "baseline_external_pool": {
+          "start_footprint_bytes": 3392016,
+          "released_by_cycle_bytes": [
+            3998224,
+            4030992,
+            4276752
+          ],
+          "lifetime_peak_bytes": 4276752,
+          "native_workload_cpu_seconds": 0.765334584,
+          "workload_seconds": 0.7659099166630767,
+          "process_wall_seconds": 0.7830754999886267
+        },
+        "actual_patched_no_external_pool": {
+          "start_footprint_bytes": 3375632,
+          "released_by_cycle_bytes": [
+            3949072,
+            4047376,
+            4227600
+          ],
+          "lifetime_peak_bytes": 4227600,
+          "native_workload_cpu_seconds": 0.753295791,
+          "workload_seconds": 0.7585347083513625,
+          "process_wall_seconds": 0.7758839580055792
+        },
+        "peak_reduction_percent": 98.41015694454097,
+        "contracts_equal_baseline": true
+      },
+      {
+        "scenario": "actualCapture",
+        "function": "capture",
+        "calls_per_process": 12000,
+        "baseline_unpooled": {
+          "start_footprint_bytes": 3392016,
+          "released_by_cycle_bytes": [
+            38732328,
+            73876032,
+            109068888
+          ],
+          "lifetime_peak_bytes": 109068888,
+          "native_workload_cpu_seconds": 0.5314495419999999,
+          "workload_seconds": 0.5318410416948609,
+          "process_wall_seconds": 0.5498719169991091
+        },
+        "baseline_external_pool": {
+          "start_footprint_bytes": 3392016,
+          "released_by_cycle_bytes": [
+            3637776,
+            3686928,
+            3818000
+          ],
+          "lifetime_peak_bytes": 3818000,
+          "native_workload_cpu_seconds": 0.528884375,
+          "workload_seconds": 0.529259875009302,
+          "process_wall_seconds": 0.5470316669961903
+        },
+        "actual_patched_no_external_pool": {
+          "start_footprint_bytes": 3375632,
+          "released_by_cycle_bytes": [
+            3654160,
+            3719696,
+            3834384
+          ],
+          "lifetime_peak_bytes": 3834384,
+          "native_workload_cpu_seconds": 0.5269120420000001,
+          "workload_seconds": 0.5272567916545086,
+          "process_wall_seconds": 0.5446030829916708
+        },
+        "peak_reduction_percent": 96.48443834872508,
+        "contracts_equal_baseline": true
+      }
+    ],
+    "commands": [
+      "timeout 240 uv run --no-project python /tmp/tg-merge-build-v2.py baseline",
+      "uv run --no-project python /tmp/tg-merge-run-v2.py baseline",
+      "timeout 240 uv run --no-project python /tmp/tg-merge-build-v2.py patched",
+      "uv run --no-project python /tmp/tg-merge-run-v2.py patched",
+      "uv run --no-project python /tmp/tg-merge-compare.py"
+    ],
+    "artifacts_sha256": {
+      "/tmp/tg-release-allocation-metrics.c": "f2749845772e6fefe610a11f6304dd45d91d85e6cc5792da608023e814c41beb",
+      "/tmp/tg-release-allocation-metrics.o": "ecc1059cf262064ba1d36a773957c1544941881e446b0d58e78cd1edcdd94df3",
+      "/tmp/tg-merge-baseline": "7b566ac3f5de5e5bfaae4ef4b264250034d475a5e405214d99ec48bcd867a57b",
+      "/tmp/tg-merge-v2-baseline": "4458a06afc7da9141be130fc509564932ccfecd0da0bb159ad9e1b0540ecd4b7",
+      "/tmp/tg-merge-v2-patched": "427825e81bc859ad51f9481ba321097e24f11dfa329c0b1be3fd28b3ff31c1ce",
+      "/tmp/tg-merge-profile.swift": "78c4bbb216ae9c8e8328d2f480e6434c2dd0a48e73e7e20a5a20c3472fcb32e6",
+      "/tmp/tg-merge-build-v2.py": "00b1d2152f52079a9d76754d66776a9797be662227cb40dd04bc4308b9fe14aa",
+      "/tmp/tg-merge-run-v2.py": "657302654de8476d3970b2c880c3ce7f3ae10e913c9341592de18d1ee80d52a2",
+      "/tmp/tg-merge-compare.py": "a2cbd18ef288b3f1d865270910d6422d54ebb8291d0588af7436dee9aed003ee",
+      "/tmp/tg-merge-inventory.json": "fc5e8725a7227a2578fc8703f92d23ecd4a079a21b03209331696484a3111ea7",
+      "/tmp/tg-merge-v2-build-baseline.json": "7dd31b0b4a04e7893509d2b2430bba106bdd75a20d7abf8a319f188d01c0d136",
+      "/tmp/tg-merge-v2-build-patched.json": "1800e429a0911794f29715cbbd009cff8aaeb7d9de2100fa558349f4f4703971",
+      "/tmp/tg-merge-v2-run-baseline.json": "fe8ed602ac2a8a0a9e74b2a0af0827ce66b5da00e7eb619d5f6af6dbef789801",
+      "/tmp/tg-merge-v2-run-patched.json": "47b1b31ddc8e06a58219c96187d73366ee441c5d862cb08d5be9e9239b2d3e3a"
+    },
+    "limits": [
+      "Dados exclusivamente sinteticos, SQLite :memory:, sem fonte pessoal/rede",
+      "Pool externo somente controle baseline; variante real SEM pool externo",
+      "Footprint nativo e lifetime peak sao diferentes de RSS/GUI",
+      "Uma execucao por processo/cenario/modo com3ciclos, sem intervalo de confianca ou benchmark estatistico",
+      "CPU/latencia de amostra curta nao certificam desempenho da GUI",
+      "Hashes Codable validam todos campos typed da UsageMetadata desses fixtures; nao todas40colunas SQLite ou dados desconhecidos",
+      "UDF strings sao comparadas por tamanho/bytes SHA256 independente entre binarios; incluiUnicode/nulos/JSONmalformado e SQLNULL",
+      "Erros preservados nos fixtures declarados, nao em todos inputs possiveis",
+      "Outros parses inventariados nao foram medidos; nao afirmar todo padrao resolvido"
+    ]
+  },
+  "parse_inventory": {
+    "scope": "Leitura focal Core JSONSerialization/pools, sem bancos ou fontes vivas",
+    "baseline_head": "f860c59a62b480c8f74a587791f111962283e268",
+    "confirmed_synthetic_paths": [
+      "UsageArchiveJSONMerge tg_raw_usage_merge callback",
+      "UsageArchiveJSONMerge tg_requested_model callback",
+      "UsageMetadataCapture.preservingMetadata",
+      "UsageMetadataCapture.capture"
+    ],
+    "existing_pool_scopes": [
+      {
+        "path": "Sources/TokenGraphCore/JSONSupport.swift",
+        "line": 214,
+        "scope": "Bloco 256KiB em FileWalker.forEachJSONL; nao por linha. Linha final sem newline fora pool em230"
+      },
+      {
+        "path": "Sources/TokenGraphCore/ZstdJSONL.swift",
+        "line": 29,
+        "scope": "Bloco comprimido"
+      },
+      {
+        "path": "Sources/TokenGraphCore/UsageEventValidation.swift",
+        "lines": [
+          21,
+          34
+        ],
+        "scope": "Validacao por chamada"
+      }
+    ],
+    "preservingMetadata_callers": [
+      "DevinReconciliation.swift:37,102",
+      "ClaudeResponseCopies.swift:91,130",
+      "MiniMaxLoader.swift:118,153"
+    ],
+    "reachable_unpooled_parse_inventory_not_measured": [
+      {
+        "path": "DevinLoader.swift",
+        "lines": [
+          116,
+          161
+        ],
+        "reason": "Loop SQL e parse responseMetadata ANTES de capture"
+      },
+      {
+        "path": "SkillUsageLoader.swift",
+        "lines": [
+          140,
+          185,
+          199
+        ],
+        "reason": "Loop SQL e parse payload/arguments"
+      },
+      {
+        "path": "LocalUsageLoaders.swift",
+        "lines": [
+          107
+        ],
+        "reason": "Whole-file JSON"
+      },
+      {
+        "path": "OpenCodeLoader.swift",
+        "lines": [
+          130
+        ],
+        "reason": "Whole-file JSON"
+      },
+      {
+        "path": "ExtraLoaders.swift",
+        "lines": [
+          138
+        ],
+        "reason": "Whole-file JSON"
+      },
+      {
+        "path": "DSHLoader.swift",
+        "lines": [
+          76
+        ],
+        "reason": "Whole-file JSON"
+      },
+      {
+        "path": "DSHDailyCache.swift",
+        "lines": [
+          40
+        ],
+        "reason": "Whole-file JSON"
+      },
+      {
+        "path": "ClaudeResponseCopies.swift",
+        "lines": [
+          16,
+          154
+        ],
+        "reason": "Serializacao response copies; escopo do caller varia"
+      }
+    ],
+    "jsonl_chunk_pool_examples": [
+      "LocalUsageLoaders.swift:13,58",
+      "MiniMaxLoader.swift:73",
+      "ExtraLoaders.swift:146",
+      "CodexLoader.swift:87",
+      "SurfaceLoaders.swift:12",
+      "SkillJSONLSource.swift:27"
+    ],
+    "limits": [
+      "Inventario nao e prova de acumulacao em todos os caminhos listados",
+      "Somente quatro caminhos medidos justificam pool nesta rodada",
+      "Nao atribui crescimento da GUI a partir de workload sintetico",
+      "JSONSerialization anterior a capture nao fica coberto por pool interno em capture"
+    ]
+  },
+  "tests_metadata": {
+    "command": "swift test --scratch-path .build/check-208 --build-system native --disable-automatic-resolution --filter 'ArchiveRawJSONMergeTests|RequestedModelRetentionTests|ImportMetadataTests|Devin|MiniMax|Claude'",
+    "exit_code": 0,
+    "tests": 103,
+    "suites": 11,
+    "seconds": 1.417,
+    "log_sha256": "4b0a11ffc15f86199061afa7c242f39291bb74dddb82ba7b7b23a24b7d3d6225",
+    "not_unique_sum_with_first_batch": true
+  },
+  "commits": [
+    "c54cf4b",
+    "f860c59",
+    "6e8e25d",
+    "1d92250"
+  ],
+  "delivery": {
+    "version": "0.169.0",
+    "build": 213,
+    "source": "1d92250",
+    "arch": "arm64",
+    "package_and_installed_binary_sha256": "5bddd79b127d612c76dd9583c9c065a38ac0b7e9d34903c71074ddeda9cb80cf",
+    "codesign_deep_strict": true,
+    "package_smoke_seconds": 12,
+    "package_exit_code": 0,
+    "app": "/Applications/TokenGraph.app",
+    "normal_quit_previous_pid_confirmed": true,
+    "version_backup": "/tmp/tg-version-before213-20261006-021636.env",
+    "previous_app_backup": "/tmp/TokenGraph-212-before213.zip"
+  },
+  "visual_about_213": {
+    "pid": 31354,
+    "window_id": 6893,
+    "snapshot_id": "7F242CDE-F603-4404-B0F2-723ABE9B0599",
+    "version_seen": "0.169.0",
+    "x_fechar_seen_and_dismissed": true,
+    "note": "Build213/source1d92250 verified in installed Info.plist; About displays marketing version only"
+  },
+  "gui_build213": {
+    "build": 213,
+    "source": "1d92250",
+    "pid": 31354,
+    "sample_count": 302,
+    "window_seconds": 302.1965178340033,
+    "sampler_completed": true,
+    "native_lifetime_peak_bytes": 1615759640,
+    "native_lifetime_peak_at_first_sample": 1604225184,
+    "sample_window_footprint_peak_bytes": 1595279616,
+    "last_footprint_bytes": 427428096,
+    "last_resident_bytes": 1856372736,
+    "phase_stats": {
+      "startup": {
+        "samples": 49,
+        "span_seconds": 48.18724266599747,
+        "cpu_percent_window": 5.849077236485048,
+        "footprint_first_last": [
+          1545144552,
+          1302874416
+        ],
+        "footprint_min_max": [
+          1266190616,
+          1595279616
+        ],
+        "rss_first_last": [
+          1851670528,
+          1888665600
+        ],
+        "last30_footprint_median": 1302858032.0
+      },
+      "baseline": {
+        "samples": 35,
+        "span_seconds": 34.12813637498766,
+        "cpu_percent_window": 2.996823589864228,
+        "footprint_first_last": [
+          1302874416,
+          1049217280
+        ],
+        "footprint_min_max": [
+          903776512,
+          1302874416
+        ],
+        "rss_first_last": [
+          1888665600,
+          1848442880
+        ],
+        "last30_footprint_median": 1089800496.0
+      },
+      "refresh1": {
+        "samples": 82,
+        "span_seconds": 81.33458495797822,
+        "cpu_percent_window": 31.68221147454894,
+        "footprint_first_last": [
+          1058228504,
+          755878264
+        ],
+        "footprint_min_max": [
+          755829112,
+          1059162536
+        ],
+        "rss_first_last": [
+          1857486848,
+          1919172608
+        ],
+        "last30_footprint_median": 755878264.0
+      },
+      "settle1": {
+        "samples": 136,
+        "span_seconds": 135.5356280420092,
+        "cpu_percent_window": 0.006652125444984896,
+        "footprint_first_last": [
+          755878264,
+          427428096
+        ],
+        "footprint_min_max": [
+          427428096,
+          755878264
+        ],
+        "rss_first_last": [
+          1919172608,
+          1856372736
+        ],
+        "last30_footprint_median": 427428096.0
+      }
+    },
+    "preferences": [
+      {
+        "semantic_equal": true,
+        "byte_equal": true,
+        "before_sha256": "435f6bee2de3cce08fe86890427646dbf2d2f1cca1b35bb2838e3f6d24440bf2",
+        "after_sha256": "435f6bee2de3cce08fe86890427646dbf2d2f1cca1b35bb2838e3f6d24440bf2"
+      }
+    ],
+    "app_stderr_bytes": 0,
+    "sample_log_sha256": "8182db33ae192a697938988d4b5d290e98b441f4c5d92909da984abc01592df5",
+    "events": [
+      {
+        "event": "startup_ready_observed",
+        "wall_time": 1791263998.393013
+      },
+      {
+        "event": "refresh1_phase_started",
+        "wall_time": 1791264033.561387
+      },
+      {
+        "event": "refresh1_ready_observed",
+        "wall_time": 1791264116.233115
+      }
+    ],
+    "limits": [
+      "Live sources; no controlled GUI before-after benchmark",
+      "Readiness observed sparsely; phase span is not refresh latency",
+      "Native lifetime peak includes startup before sampler",
+      "Baseline includes About verification",
+      "Short window, no global or hours-long leak certification"
+    ]
+  },
+  "frozen_readonly_stat": {
+    "bytes": 1094270976,
+    "mtime": 1791259121.2673593,
+    "ctime": 1791259121.2673593,
+    "unchanged": true
+  },
+  "completion_checks": {
+    "no_source_changes_after_final_external_packet": true,
+    "full_suite": false,
+    "heavy_scanners": false,
+    "new_unit_fixtures": false,
+    "new_executed_native_harnesses": true,
+    "push": false,
+    "branch_or_worktree": false,
+    "history_rewrite": false
+  },
+  "visual_final_213": {
+    "pid": 31354,
+    "window_id": 6893,
+    "snapshot_id": "B5938D0D-A2F1-425D-8939-BA99487AE3FA",
+    "ready_button_enabled": true,
+    "about_dismissed": true,
+    "graphs_populated": true,
+    "sidebar_days": 7,
+    "model_limit": 8,
+    "tool_limit": 6
+  }
+}

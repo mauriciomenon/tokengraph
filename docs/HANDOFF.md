@@ -2,14 +2,22 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
-## Perfil GUI Release 0.168 - continuacao atual
+## Alocacoes da importacao 0.169 - estado atual
+
+- App 0.169.0/build 213, fonte 1d92250, instalado em /Applications/TokenGraph.app, arm64. Assinatura deep/strict e SHA-256 da copia 5bddd79b127d612c76dd9583c9c065a38ac0b7e9d34903c71074ddeda9cb80cf conferidos. About/versao/X/Fechar e recarga observados; preferencias iguais em bytes. Commits somente locais, sem push.
+- Temporarios JSON reproduzidos e corrigidos em seis escopos existentes: validacao de evidencia/horario, dois callbacks SQLite, preservingMetadata e capture. Contratos de dados e SQL conservados. Snapshot mais historico congelados: pico 1.828 MB para 739 MB, final 1.819 MB para 189 MB; 58.968/293.722 eventos e hashes de todos os campos Codable iguais. Esse controle mede o delta de validacao.
+- Quatro caminhos adicionais sinteticos, 12 processos/3x4.000 chamadas/19 contratos iguais, patch real sem pool externo. Picos 99,30/25,08/265,91/109,07 MB para 3,70/3,80/4,23/3,83 MB. CPU raw +9,8% em uma amostra curta, sem garantia estatistica. 247 testes/26 suites e 103/11 suites PASS com sobreposicao; lint zero, tres revisoes CodeRabbit sem issues. Seis pareceres Pi/GLM e OMP/Kimi em tres passagens; ultimo PASS restrito ao escopo medido.
+- GUI final: 302 amostras/302,20 s, uma recarga; pico de vida 1,616 GB, footprint final 427 MB/RSS 1,856 GB, CPU de recuperacao 0,0067% de um nucleo. Fontes vivas e readiness esparsa nao provam latencia exata ou causalidade entre builds. Perfil intermediario 212 separado. Perfil de horas, suite completa, scanners pesados e novo SIGKILL pessoal nao executados.
+- Relatorio docs/VALIDACAO_0.169.md e evidencia docs/EVIDENCIAS_0.169.json. P2: stacks da GUI, parses anteriores a capture, arquivos inteiros e ClaudeResponseCopies ainda sem repro propria. P1: 175 Devin incertos permanecem preservados/nao reatestados. P3: tooltip Visivel continua no backlog. Importacao depende do processo, backup diario, nenhum daemon. Secoes 0.168 seguintes sao historicas.
+
+## Perfil GUI Release 0.168 - historico
 
 - Perfil real de 693,417 s/692 amostras, duas recargas no app instalado build 211/fonte 44a49c4. Footprint pico 4,042/4,390 GiB; recuperacao final 1,767/1,620 GiB; CPU repouso/recuperacao aproximadamente 0,10% de um nucleo. Sem crescimento progressivo entre esses dois finais; degrau frente ao basal 0,936 GiB e causa continuam abertos. RSS e footprint distintos. Fontes vivas e readiness AX observada nao provam latencia exata ou ausencia prolongada de vazamento.
 - Cinco BLOBs originais/155.053.995 bytes examinados readonly: 346 representacoes candidatas das 175 linhas possuem somente sete campos basicos, nenhuma omissao metadata/ID pelo decoder confirmada. Correspondencia individual e reatesto continuam inconclusivos, sem alterar consumo ou inventar identidade.
 - Pi/GLM e OMP/Kimi concluiram exit 0/stop, contratos de medicao e limites PASS, causa INCONCLUSIVA. Erros numericos/inferencia dos pareceres rejeitados contra a evidencia local. Conferencia offline e GUI executadas; nenhum patch, novo build, suite completa ou scanner pesado nesta continuacao.
 - Relatorio docs/PERFIL_GUI_0.168.md e evidencia duravel docs/EVIDENCIAS_PERFIL_GUI_0.168.json. Commits somente locais. P2 proximo: alocacoes/workload congelado para localizar pico/fragmentacao; P1: nova prova individual para historico incerto. Perfil de horas, energia e outras plataformas permanecem sem certificacao.
 
-## Identidades historicas e caches integrais 0.168 - estado atual
+## Identidades historicas e caches integrais 0.168 - historico
 
 - App 0.168.0/build 211 instalado em /Applications/TokenGraph.app, fonte 44a49c4, arm64; assinatura deep/strict e copia SHA-256 df71eb710d47dfe436fd675cf06fbf37aaea280b7eb85ec64b38d463ca190b9f conferidas. About/versao/X/Fechar e preferencias preservadas. Commits somente locais, sem push.
 - Perda confirmada na gravacao historica direta sem legacyImport: sessoes A/B com fingerprint igual viravam TOTAL 10. Planejamento agora inclui historicos com anonimos; fallback ordinal removido. Duas linhas/TOTAL 20, replay/ordem e descritor corrente conservados. Migracao pelo leitor e BLOB-only ja passavam antes do patch; nao confundir os caminhos. Schema 2/snapshot 18/reader 3, sem novo replay integral.
