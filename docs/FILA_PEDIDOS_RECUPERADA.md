@@ -7,11 +7,11 @@
 | Etapa | Atividade | Estado |
 | --- | --- | --- |
 | S1 | Recuperacao integral dos pedidos e registro persistente | entregue |
-| S2 | SQLite: copias conflitantes, cobertura entre sessoes, overflow e reparo dirigido | em_correcao |
-| S3 | Seletores: corte 1% e ferramentas em periodos proprios | em_correcao |
-| S4 | Tres passagens externas e revisao do delta | pendente |
-| S5 | Build 0.170, instalar app e validar GUI e banco | pendente |
-| S6 | Commits locais atomicos e atualizar evidencia e fila | em_andamento |
+| S2 | SQLite: copias conflitantes, cobertura entre sessoes, overflow, reparo e manifesto | entregue e testes PASS |
+| S3 | Seletores: corte 1% e ferramentas em periodos proprios | codigo entregue; GUI interativa pendente |
+| S4 | Tres passagens externas e revisao do delta | dez pareceres concluidos: seis PASS/quatro inconclusivos; oito casos triados |
+| S5 | Build 0.170, instalar app e validar GUI e banco | build 217 instalado; 1.722 Pi fonte/SQLite conferidos; renders conferidos; GUI pessoal bloqueada |
+| S6 | Commits locais atomicos e atualizar evidencia e fila | 14 commits de codigo/build conferidos; fechamento documental em commit local |
 
 ## Pedidos humanos
 
@@ -19,15 +19,15 @@
 | --- | --- | --- | --- |
 | R01 | Levantamento aprofundado do estado do repositorio/codigo usando skills e varias passagens | parcial | Revisoes anteriores sao por escopo; nao ha certificacao universal do repo. |
 | R02 | Pesquisar/evoluir limitacoes de fontes Electron/daemons, inclusive com.vorssaint.utils/clipboard/agent-prices.json | parcial | Preco/config/credencial/quotas nao comprovam consumo; fontes pendentes exigem contrato. |
-| R03 | Compilar e entregar app em /Applications, conferir versao/arquitetura/copia e abertura | parcial | Entrega build213 documentada; nova rodada requer pacote do codigo corrigido e GUI. |
+| R03 | Compilar e entregar app em /Applications, conferir versao/arquitetura/copia e abertura | parcial | Build 217 instalado, assinatura/copia e importacao normal conferidas; campos de modelo dos 1.722 Pi iguais a fonte. GUI interativa bloqueada pelo Mac. |
 | R04 | Remover sufixo de esforco high tambem em Flash sem unir Flash/Pro/familias distintas | parcial | normalizacao existente encontrada; conferir seletor/graficos/skills/pinos/filtros atuais. |
 | R05 | Commit local somente e um ou mais commits atomicos ao concluir cada etapa | parcial | Obrigacao recorrente; sem push/PR/branch/merge por inferencia. |
 | R06 | Usar commits locais sem GPG nesta rodada preservando identidade e configuracaoGit | parcial | Permissao especifica presente; nao mudar identidade nem config global. |
 | R07 | Revisar importacao inteira, background/janela/Quit e fechamento abrupto | parcial | Importacao depende do processo, semdaemon; ensaios SIGKILL anteriores nao provam energia/hardware/todos interleavings. |
 | R08 | SQLite proprio como espelho historico ativo; migrar caches binarios integralmente preservandooriginais | parcial | SQLite ativo/BLOBs preservados documentados; historico semprova ainda limitado. |
-| R09 | Preservar campos opcionais e desconhecidos uteis: reasoning,requested/effective/sessionmodel,IDs,tempo,custo,duracao/raw | parcial | Campos presentes quando comprovados; nao inventar dadoausente ou dizer todo schemafuturo coberto. |
+| R09 | Preservar campos opcionais e desconhecidos uteis: reasoning, modelos, IDs, tempo, custo, duracao/raw | parcial | Pi responseId/parentId e sessao corrigidos; 1.722 eventos enriquecidos sem mudar chaves/base, 15 IDs conferidos. responseModel corrigido no 74999dd/leitor 2; 1.722 registros conferidos, 236 retornos comprovados/1.486 desconhecidos; schemas futuros nao certificados. |
 | R10 | Corrigir TODOS problemas reproduzidos e riscos da Auditoria da importacao/persistencia | parcial | Auditoria e precorrecao; cada item necessita comparar codigo/evidencias posteriores, nao repetir findings como atuais. |
-| R11 | Tres passagens com modelos EXTERNOS reais distintos de plugins/skills; tambem usar skills/plugins | parcial | Pi/OMP/Grok/GLM/Kimi reais antes documentados; nova rodada exige passagens do novo pacote. Falha/timeout/auth/quota naoPASS. |
+| R11 | Tres passagens com modelos EXTERNOS reais distintos de plugins/skills; tambem usar skills/plugins | parcial | Tres passagens com GLM/Kimi via CLI e dois suplementos: dez pareceres, seis PASS/quatro inconclusivos. Plugins/skills complementam; falhas e timeouts nao contam PASS. |
 | R12 | Usar outras rotas CLI reais pi/omp/hermes/opencode/claude/devin/cursor em vez de repetir so ferramentas falhas | parcial | Nem todoCLI tem isolamento valido; inventario prova controles antes de enviar apenas codigo sintetico. |
 | R13 | Corrigir report/grafico temporal Devin minutoaminuto e investigar outras fontes com mesmo padrao | parcial | Horarioresposta/identity corrigidos documentados. Outrasfontes nao certificadas integralmente por minuto. |
 | R14 | Distinguir materializacaonode.created_at do horario proprio metadata.created_at | parcial | Validadortemporal deve confrontar campossource/SQLite/agregacao semconfundir timestampsauxiliares. |
@@ -36,7 +36,7 @@
 | R17 | Unir copias legadas divergentes e usar backupSQLite na recuperacao sem perdade metadata/duplaconsumo | parcial | Correcoes documentadas; fontes/BLOBs antigos devem continuar integrais, ensaioisolado pertinente. |
 | R18 | Corrigir Hermes excesso de uma sessao ocultando saldo de outra | parcial | Saldo por sessao/eixos positivos documentado; confirmar fixtures/codigo atual semrepetirsuiteinteira. |
 | R19 | Corrigir warning Charts Custom UnitPoint em AxisValueLabel anchor | parcial | Anchor nomeada entregue historicamente; warning automaticdimension diferente permanece aberto. |
-| R20 | Validacao focada: nao rodar todos testes/gitleaks a cada rodada | parcial | Instrucao humana prioritaria sobre checklists genericos; suite/scanners apenas por risco/proporcionalidade. |
+| R20 | Validacao focada: nao rodar todos testes/gitleaks a cada rodada | entregue nesta rodada | Testes pertinentes executados; suite completa e scanners pesados nao executados. |
 | R21 | Corrigir sincronismo/consistencia de botoes,selecao e periodos nao aplicados | parcial | Correcoes0.166 documentadas nao fecham queixa nova; reprodutores atuais sao obrigatorios. |
 | R22 | Corrigir historicos de sessoes distintas com mesmo horario/consumo, preservando TOTAL20 e originais | parcial | Caminhogravacaohistoricadireta diferente de migracao/replay; nao usar fingerprint como identidade. |
 | R23 | Continuar perfil/validacao e debug do software | parcial | Debug pedido amplo; GUI nao possui runtimeisolado suportado por flag; diagnostico sem dadospessoais porharness. |
@@ -103,11 +103,11 @@
 | P04 | P2 | KimiDesktop/CLI e MiniMaxAgent consumo/schema semregistroprovado |
 | P05 | P2 | gooeypi atribuicaosemduplasoma PI/OMP |
 | P06 | P2 | DSH assistant/attempt/futurosschemas e cobertura diaria parcialmenteambigua |
-| P07 | P2 | Rotulos23:00 e05/10 sobrepostos naextremidadedireita graficoempilhado |
-| P08 | P2 | WarningAutomaticMarkdimension noempilhadoLog isolado semdefeitodadosprovado |
+| P07 | P2 | Corrigido7ed69a0/build215: rotulos medidos e sem colisao nos renders |
+| P08 | P2 | Corrigido7ed69a0/build215: warning, barras invisiveis e contador acumulado emLog |
 | P09 | P2 | StacksGUI e parses anterioresacapture/wholefiles/ClaudeResponseCopies semrepro |
 | P10 | P2 | Perfil horas/energia/hardware/intercalacao multiprocesso nao certificados |
-| P11 | P3 | TooltipVisivel omitefixadosextras; N+fixados explica6/8vs8/12 |
+| P11 | P3 | Entregue8551ada/build215: tooltip explica limite mais fixados |
 | P12 | P3 | MotorSwiftPMnative depreciado; futurobuildisolado swiftbuild |
 | P13 | P2 | TempoZcode/historicoalto e filtrosantesparse exigemequivalencia produtor |
 | P14 | P2 | PISourceexterna/GeminiJSONLnovos/CursorAgentbinario semschema |
@@ -118,16 +118,30 @@
 | P19 | P3 | Bito/Qodo/Qlty/Sourceryintegracoeshistoricas semnovapedidopatchautomatico |
 | P20 | P3 | Arraste real janela semevidencia; renderizacao minimo/largo naosubstitui |
 
+| P21 | P2 | Cliente Pi/gateway OpenCodex: IDs distintos e correlacao forte; camada gateway desabilitada atualmente; nao deduplicar por vetor |
+
 ## Falhas desta rodada
 
 | ID | Prioridade | Falha | Estado |
 | --- | --- | --- | --- |
-| F1 | P1 | Escrita une identidade repetida com metadata conflitante | reproduzido |
-| F2 | P1 | Cobertura legada retira consumo de sessao diferente | reproduzido |
-| F3 | P1 | Validacao aceita agregado SQLite com overflow | reproduzido |
-| F4 | P2 | Corte1% recalcula denominador apos desligar modelo | reproduzido |
-| F5 | P1 | Ferramenta com dados no periodo proprio nao entra no painel | reproduzido |
-| F6 | P2 | Geracao do descritor sem manifesto nao diferencia vazio legitimo de referencia alterada | limite_confirmado |
+| F1 | P1 | Escrita une identidade repetida com metadata conflitante | corrigido e validado localmente |
+| F2 | P1 | Cobertura legada retira consumo de sessao diferente | corrigido e validado localmente |
+| F3 | P1 | Validacao aceita agregado SQLite com overflow | corrigido e validado localmente |
+| F4 | P2 | Corte1% recalcula denominador apos desligar modelo | corrigido e validado localmente |
+| F5 | P1 | Ferramenta com dados no periodo proprio nao entra no painel | corrigido e validado localmente |
+| F6 | P2 | Geracao do descritor sem manifesto nao diferencia vazio legitimo de referencia alterada | corrigido e validado localmente |
+| F7 | P1 | Log usa contador acumulado e nao desenha barras | corrigido e validado localmente |
+| F8 | P2 | Rotulos colidem apos clamp | corrigido e validado localmente |
+| F9 | P1 | Eixo causa crash acima de Int.max | corrigido e validado localmente |
+| F10 | P1 | Pi descarta responseId e sessao do header | corrigido e validado; IDs pessoais conferidos no build 216 |
+| F11 | P1 | Pi confunde modelo selecionado com efetivo e ignora responseModel | corrigido no build 217; campos Pi fonte/SQLite conferidos |
+| F12 | P1 | Periodo global restaura ferramentas conhecidas removidas | corrigido no codigo/build 217; GUI pessoal pendente |
+
+## Evidencia desta continuacao
+
+Doze falhas atuais foram corrigidas no codigo, com regressao antes/depois. O teste de overflow foi isolado do manifesto para provar SUM sem mascara. Tres passagens externas e dois suplementos concluiram dez pareceres (seis PASS/quatro inconclusivos) e oito casos locais de triagem passaram no contrato reproduzido. Ver docs/VALIDACAO_0.170.md e docs/EVIDENCIAS_0.170.json. Estados antigos parciais preservam as limitacoes de cobertura; nao significam que todas as implementacoes historicas foram desfeitas. O JSON registra os commits e estados atuais por etapa.
+
+Proveniencia responseModel Pi corrigida no 74999dd, leitor 2. Selecao global corrigida no 168af2a. Build 217 instalado; importacao normal e confronto Pi concluidos, zero divergencias nos 1.722 registros identificados. Suplemento IDs versao 1 recebeu dois PASS; suplemento final versao 2/global recebeu outros dois PASS, com escopos separados. CodeRabbit views concluiu com sete observacoes (cinco trivial/duas minor), triadas e delimitadas; Core final concluiu com findings 0, outcome completed_with_warnings preservado. GUI pessoal depende do desbloqueio manual.
 
 ## Rastreabilidade e limites
 

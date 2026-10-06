@@ -2452,7 +2452,7 @@
           "end_line": 24
         }
       ],
-      "current_proof": "Aberto segundo documento; diagnostico/repro atual nao executado nesta recuperacao."
+      "current_proof": "175 Devin/TOTAL 21.840.364 identicos nas 20 colunas basicas no confronto readonly; preservados, sem reatesto individual ou identidade/hora inventada."
     },
     {
       "id": "P02",
@@ -2544,7 +2544,7 @@
       "request": "Rotulos23:00 e05/10 sobrepostos naextremidadedireita graficoempilhado",
       "priority": 2,
       "origin": "pendencia_documentada_nao_pedido_humano_literal_novo",
-      "status": "aberto",
+      "status": "corrigido_no_escopo_reproduzido",
       "evidence": [
         {
           "file": "RECOVERY_BACKLOG.md",
@@ -2552,14 +2552,15 @@
           "end_line": 103
         }
       ],
-      "current_proof": "Aberto segundo documento; diagnostico/repro atual nao executado nesta recuperacao."
+      "current_proof": "Defeito reproduzido e corrigido em 7ed69a0; 12 renders antes/depois, 38 fixtures, 76 traces sem colisao ou AutomaticMarkDimension. GUI pessoal bloqueada; limites numericos explicitados.",
+      "round_evidence": "7ed69a0/build215: fonte individual/base positiva/span explicito, layout por largura real, renders isolados PASS; GUI pessoal locked."
     },
     {
       "id": "P08",
       "request": "WarningAutomaticMarkdimension noempilhadoLog isolado semdefeitodadosprovado",
       "priority": 2,
       "origin": "pendencia_documentada_nao_pedido_humano_literal_novo",
-      "status": "aberto",
+      "status": "corrigido_no_escopo_reproduzido",
       "evidence": [
         {
           "file": "RECOVERY_BACKLOG.md",
@@ -2567,7 +2568,8 @@
           "end_line": 48
         }
       ],
-      "current_proof": "Aberto segundo documento; diagnostico/repro atual nao executado nesta recuperacao."
+      "current_proof": "Defeito reproduzido e corrigido em 7ed69a0; 12 renders antes/depois, 38 fixtures, 76 traces sem colisao ou AutomaticMarkDimension. GUI pessoal bloqueada; limites numericos explicitados.",
+      "round_evidence": "7ed69a0/build215: fonte individual/base positiva/span explicito, layout por largura real, renders isolados PASS; GUI pessoal locked."
     },
     {
       "id": "P09",
@@ -2609,7 +2611,7 @@
       "request": "TooltipVisivel omitefixadosextras; N+fixados explica6/8vs8/12",
       "priority": 3,
       "origin": "pendencia_documentada_nao_pedido_humano_literal_novo",
-      "status": "aberto",
+      "status": "entregue",
       "evidence": [
         {
           "file": "RECOVERY_BACKLOG.md",
@@ -2617,7 +2619,8 @@
           "end_line": 18
         }
       ],
-      "current_proof": "Aberto segundo documento; diagnostico/repro atual nao executado nesta recuperacao."
+      "current_proof": "Texto Visivel corrigido no 8551ada e presente no build 215; CodeRabbit sem issues nesse delta. Conferencia GUI interativa pendente.",
+      "round_evidence": "8551ada/build215 instalado; texto explica fixados, lint/CodeRabbit PASS. GUI interativa locked."
     },
     {
       "id": "P12",
@@ -2722,7 +2725,7 @@
           "end_line": 34
         }
       ],
-      "current_proof": "Aberto segundo documento; diagnostico/repro atual nao executado nesta recuperacao."
+      "current_proof": "Dez pareceres reais, seis PASS/quatro inconclusivos. Suplementos Pi leitor1 e leitor2/global dois PASS cada, escopos distintos. CodeRabbit views sete observacoes triadas; Core final findings0 mas outcome completed_with_warnings. Timeouts/erros nao contam parecer."
     },
     {
       "id": "P19",
@@ -2753,6 +2756,13 @@
         }
       ],
       "current_proof": "Aberto segundo documento; diagnostico/repro atual nao executado nesta recuperacao."
+    },
+    {
+      "id": "P21",
+      "priority": "P2",
+      "description": "Sobreposicao entre cliente Pi e gateway OpenCodex ao selecionar ambas as camadas",
+      "status": "limite_comprovado_sem_id_compartilhado",
+      "round_evidence": "15 pares unicos de vetor/ordem/duracao, rota Pi->gateway; IDs nao compartilhados. OpenCodex desabilitado atualmente, sem dupla soma GUI destes pares. Politica de camada/proveniencia requer prova e escolha explicita; nao aposentar por vetor."
     }
   ],
   "ambiguities": [
@@ -2845,7 +2855,8 @@
     "Afirmacoes antigas dos assistentes foram classificadas como alegacao/evidenciahistorica, nao como pedido",
     "Nao inferir daemon, ausencia global de fonte, identidademodelo ou conteudo perdido",
     "Anexo contem marcadoresimage.png mas nao pixels; printsnaorevistos",
-    "Nao editarrepo/app/DB/settings; arquivos locais .mimosa preservados"
+    "Nao editarrepo/app/DB/settings; arquivos locais .mimosa preservados",
+    "Uma inspecao local inicial imprimiu inadvertidamente source_path Pi em caracteres, incluindo ID tecnico de sessao no nome. Sem conversa impressa, envio externo ou commit desse ID; resultados finais apresentam apenas contagens/campos e os detalhes ficam em /tmp."
   ],
   "history_source": {
     "sha256": "a653a61a52b72fbdf1d3031761e6de7dad8168212d4cf2a11c844c3ae378cde2",
@@ -2960,14 +2971,15 @@
       "related_recovered_ids": [
         "H01"
       ],
-      "remaining": "Entrega build213 documentada; nova rodada requer pacote do codigo corrigido e GUI.",
-      "fresh_runtime_validation": false
+      "remaining": "GUI pessoal apos desbloqueio manual; pacote217/importacao/confrontoPi entregues.",
+      "fresh_runtime_validation": false,
+      "round_evidence": "docs/VALIDACAO_0.170.md; F10/235ec52 e build 216 conferidos, overflow b76c183; pareceres delimitados e testes focados."
     },
     {
       "id": "R04",
       "request": "Remover sufixo de esforco high tambem em Flash sem unir Flash/Pro/familias distintas",
       "origin": "pedido_humano_historico_chat",
-      "status": "parcial",
+      "status": "entregue_no_escopo_reproduzido",
       "human_evidence": [
         {
           "file": "rollout-2026-10-04T18-37-02-01a108d9-5093-7110-a991-fdaf4eeee171.jsonl",
@@ -2997,14 +3009,15 @@
         }
       ],
       "related_recovered_ids": [],
-      "remaining": "normalizacao existente encontrada; conferir seletor/graficos/skills/pinos/filtros atuais.",
-      "fresh_runtime_validation": false
+      "remaining": "Novos schemas/produtos exigem evidencia e fixture; nao normalizar IDsqualificados que distinguem roteamento.",
+      "fresh_runtime_validation": false,
+      "current_proof": "SeletorModelosTests aliases GeminiFlashhigh/Low eRotaModeloTests distintosprovedorproduto PASS nesta rodada; nao unirFlashPro."
     },
     {
       "id": "R05",
       "request": "Commit local somente e um ou mais commits atomicos ao concluir cada etapa",
       "origin": "pedido_humano_historico_chat",
-      "status": "parcial",
+      "status": "entregue_nesta_rodada",
       "human_evidence": [
         {
           "file": "rollout-2026-10-04T18-37-02-01a108d9-5093-7110-a991-fdaf4eeee171.jsonl",
@@ -3029,14 +3042,14 @@
         }
       ],
       "related_recovered_ids": [],
-      "remaining": "Obrigacao recorrente; sem push/PR/branch/merge por inferencia.",
+      "remaining": "Obrigacao recorrente mantida. Sem push e sem suite/scanners pesados nesta rodada.",
       "fresh_runtime_validation": false
     },
     {
       "id": "R06",
       "request": "Usar commits locais sem GPG nesta rodada preservando identidade e configuracaoGit",
       "origin": "pedido_humano_historico_chat",
-      "status": "parcial",
+      "status": "entregue_nesta_rodada",
       "human_evidence": [
         {
           "file": "rollout-2026-10-04T18-37-02-01a108d9-5093-7110-a991-fdaf4eeee171.jsonl",
@@ -3055,7 +3068,7 @@
         }
       ],
       "related_recovered_ids": [],
-      "remaining": "Permissao especifica presente; nao mudar identidade nem config global.",
+      "remaining": "Obrigacao recorrente mantida. Sem push e sem suite/scanners pesados nesta rodada.",
       "fresh_runtime_validation": false
     },
     {
@@ -3104,7 +3117,7 @@
       "id": "R08",
       "request": "SQLite proprio como espelho historico ativo; migrar caches binarios integralmente preservandooriginais",
       "origin": "pedido_humano_historico_chat",
-      "status": "parcial",
+      "status": "entregue_com_limite_historico",
       "human_evidence": [
         {
           "file": "rollout-2026-10-04T18-37-02-01a108d9-5093-7110-a991-fdaf4eeee171.jsonl",
@@ -3149,8 +3162,9 @@
         "A04",
         "A23"
       ],
-      "remaining": "SQLite ativo/BLOBs preservados documentados; historico semprova ainda limitado.",
-      "fresh_runtime_validation": false
+      "remaining": "175Devin semprovaindividual permanecem incertos; nao inventarmetadadosausentes nosoriginais.",
+      "fresh_runtime_validation": false,
+      "current_proof": "SQLiteativo schema2/snapshot18; cincoBLOBsintegrais SHAiguais e712652chavesanteriorespreservadas, manifesto62196 confere."
     },
     {
       "id": "R09",
@@ -3194,8 +3208,9 @@
       "related_recovered_ids": [
         "A05"
       ],
-      "remaining": "Campos presentes quando comprovados; nao inventar dadoausente ou dizer todo schemafuturo coberto.",
-      "fresh_runtime_validation": false
+      "remaining": "Campos Pi conferidos para 1.722 fontes identificadas; 1.486 sem modelo retornado comprovado. Schemas novos e fontes ausentes sem certificacao universal.",
+      "fresh_runtime_validation": false,
+      "round_evidence": "docs/VALIDACAO_0.170.md; F10/235ec52 e build 216 conferidos, overflow b76c183; pareceres delimitados e testes focados."
     },
     {
       "id": "R10",
@@ -3293,8 +3308,9 @@
         }
       ],
       "related_recovered_ids": [],
-      "remaining": "Pi/OMP/Grok/GLM/Kimi reais antes documentados; nova rodada exige passagens do novo pacote. Falha/timeout/auth/quota naoPASS.",
-      "fresh_runtime_validation": false
+      "remaining": "Quatro pareceres originais INCONCLUSIVO mantidos. Dez finais/seis PASS no escopo fornecido nao certificam todos os produtores ou historico pessoal.",
+      "fresh_runtime_validation": false,
+      "round_evidence": "docs/VALIDACAO_0.170.md; F10/235ec52 e build 216 conferidos, overflow b76c183; pareceres delimitados e testes focados."
     },
     {
       "id": "R12",
@@ -3484,7 +3500,7 @@
       "id": "R18",
       "request": "Corrigir Hermes excesso de uma sessao ocultando saldo de outra",
       "origin": "pedido_humano_historico_chat",
-      "status": "parcial",
+      "status": "entregue_no_escopo_reproduzido",
       "human_evidence": [
         {
           "file": "rollout-2026-10-04T18-37-02-01a108d9-5093-7110-a991-fdaf4eeee171.jsonl",
@@ -3505,8 +3521,9 @@
       "related_recovered_ids": [
         "A21"
       ],
-      "remaining": "Saldo por sessao/eixos positivos documentado; confirmar fixtures/codigo atual semrepetirsuiteinteira.",
-      "fresh_runtime_validation": false
+      "remaining": "Novosschemas eprodutores semhorarioindividual nao ganhamminutoproprio porinferencia.",
+      "fresh_runtime_validation": false,
+      "current_proof": "HermesLoaderTests excessoemsessao eemsamadimensao,residuocrescendo/replay/persistencia PASS nesta rodada."
     },
     {
       "id": "R19",
@@ -3543,7 +3560,7 @@
       "id": "R20",
       "request": "Validacao focada: nao rodar todos testes/gitleaks a cada rodada",
       "origin": "pedido_humano_historico_chat",
-      "status": "parcial",
+      "status": "entregue_nesta_rodada",
       "human_evidence": [
         {
           "file": "rollout-2026-10-04T18-37-02-01a108d9-5093-7110-a991-fdaf4eeee171.jsonl",
@@ -3562,8 +3579,9 @@
         }
       ],
       "related_recovered_ids": [],
-      "remaining": "Instrucao humana prioritaria sobre checklists genericos; suite/scanners apenas por risco/proporcionalidade.",
-      "fresh_runtime_validation": false
+      "remaining": "Suites completas e scanners pesados somente quando o escopo/risco justificar nova rodada.",
+      "fresh_runtime_validation": false,
+      "round_evidence": "docs/VALIDACAO_0.170.md; F10/235ec52 e build 216 conferidos, overflow b76c183; pareceres delimitados e testes focados."
     },
     {
       "id": "R21",
@@ -3595,13 +3613,15 @@
         "C60"
       ],
       "remaining": "Correcoes0.166 documentadas nao fecham queixa nova; reprodutores atuais sao obrigatorios.",
-      "fresh_runtime_validation": false
+      "fresh_runtime_validation": false,
+      "current_proof": "b7ff350/a398f08: denominador1%, periodo proprio, ferramentas novas, desligamento explicito e Undo/redo validados por regressao; GUI interativa ainda bloqueada.",
+      "round_evidence": "168af2a: periodo global preserva vazio/subset/novas e Undo/redo; 69 testes/14 suites PASS; build217 instalado. GUI pessoal bloqueada."
     },
     {
       "id": "R22",
       "request": "Corrigir historicos de sessoes distintas com mesmo horario/consumo, preservando TOTAL20 e originais",
       "origin": "pedido_humano_historico_chat",
-      "status": "parcial",
+      "status": "entregue_no_escopo_reproduzido",
       "human_evidence": [
         {
           "file": "rollout-2026-10-04T18-37-02-01a108d9-5093-7110-a991-fdaf4eeee171.jsonl",
@@ -3622,7 +3642,7 @@
       "related_recovered_ids": [
         "A22"
       ],
-      "remaining": "Caminhogravacaohistoricadireta diferente de migracao/replay; nao usar fingerprint como identidade.",
+      "remaining": "7406c10 preserva sessoes distintas na cobertura legada; testes de migracao, replay e reparo PASS. Historicos sem identidade continuam explicitamente incertos.",
       "fresh_runtime_validation": false
     },
     {
@@ -3707,7 +3727,8 @@
         "H22"
       ],
       "remaining": "Pedidoatual abrange fila anterior, nao cancela requisitos; root integra repros/correcoes por slices.",
-      "fresh_runtime_validation": false
+      "fresh_runtime_validation": false,
+      "current_proof": "Fila integral recuperada no f7c10df; seis falhas atuais corrigidas em slices locais; pendencias antigas e limites seguem explicitamente registrados."
     }
   ],
   "history_coverage": {
@@ -3764,7 +3785,7 @@
     "missing": [],
     "all_covered": true
   },
-  "updated_at": "2026-10-06T15:41:09.358739+00:00",
+  "updated_at": "2026-10-06T17:25:57.701996+00:00",
   "round": "0.170",
   "activity_queue": [
     {
@@ -3776,29 +3797,32 @@
     {
       "id": "S2",
       "description": "SQLite: copias conflitantes, cobertura entre sessoes, overflow e reparo dirigido",
-      "status": "em_correcao",
-      "evidence": "Harnesses sinteticos vermelhos; testes de regressao em preparacao"
+      "status": "entregue",
+      "evidence": "7406c10/23b2f02: contexto, reparo dirigido, overflow e manifesto; 153 testes/20 suites e 99/8 focados PASS."
     },
     {
       "id": "S3",
       "description": "Seletores: corte 1% e ferramentas em periodos proprios",
-      "status": "em_correcao",
-      "evidence": "Harnesses do UsageStore reproduzem corte 0.1% e ferramenta ausente em periodo proprio"
+      "status": "entregue_no_codigo",
+      "evidence": "b7ff350/a398f08: testes de corte e periodo proprio/Undo PASS; conferencia visual interativa bloqueada pelo Mac locked. 168af2a conserva selecao global vazia/subset; RED oito combinacoes/38 issues, GREEN 69 testes/14 suites."
     },
     {
       "id": "S4",
       "description": "Tres passagens externas e revisao do delta",
-      "status": "pendente"
+      "status": "executado_limites_preservados",
+      "evidence": "Tres passagens originais GLM/Kimi e dois suplementos: dez pareceres reais, seis PASS/quatro INCONCLUSIVO, sem reinterpretacao. Passagem4 IDs Pi leitor1 e passagem5 modelo Pi leitor2/selecao global: dois PASS cada. Oito casos triados e overflow isolado. CodeRabbit views sete observacoes triadas; Core quatro Sources findings0 com outcome completed_with_warnings, testes excluidos."
     },
     {
       "id": "S5",
       "description": "Build 0.170, instalar app e validar GUI e banco",
-      "status": "pendente"
+      "status": "parcial",
+      "evidence": "0.170/build 217 arm64 fonte ad93ded instalado, assinatura deep/strict exit0 e SHA da copia 4f71795869224688ea1383f77881149663326dcf4263594ec7a6231b6b095cb2. Fonte/SQLite 1.722 Pi conferidos por campo, zero divergencias; 236 rotulos declarados pela resposta / 1.486 sem prova do modelo do servidor. Chaves/17 campos base iguais, manifesto 63.785 igual ao SQL, schema 2/snapshot 18, failedTools vazio, cinco BLOBs/settings iguais e 175 Devin incertos preservados. GUI pessoal bloqueada."
     },
     {
       "id": "S6",
       "description": "Commits locais atomicos e atualizar evidencia e fila",
-      "status": "em_andamento"
+      "status": "entregue",
+      "evidence": "Commits locais atomicos de codigo/build e fechamento documental; identidade humana conferida, sem assinatura por comando autorizado e sem push."
     }
   ],
   "current_findings": [
@@ -3806,38 +3830,122 @@
       "id": "F1",
       "priority": "P1",
       "description": "Escrita une identidade repetida com metadata conflitante",
-      "status": "reproduzido"
+      "status": "corrigido_validado_localmente",
+      "commit": "7406c10",
+      "evidence": "docs/VALIDACAO_0.170.md; testes permanentes versionados; limites historicos preservados."
     },
     {
       "id": "F2",
       "priority": "P1",
       "description": "Cobertura legada retira consumo de sessao diferente",
-      "status": "reproduzido"
+      "status": "corrigido_validado_localmente",
+      "commit": "7406c10",
+      "evidence": "docs/VALIDACAO_0.170.md; testes permanentes versionados; limites historicos preservados."
     },
     {
       "id": "F3",
       "priority": "P1",
       "description": "Validacao aceita agregado SQLite com overflow",
-      "status": "reproduzido"
+      "status": "corrigido_validado_localmente",
+      "commit": "7406c10",
+      "evidence": "7406c10 valida SUM; b76c183 isola a linha historica da contagem do manifesto. Oito metodos/duas suites PASS em 0,686 s, sem mascara por COUNT."
     },
     {
       "id": "F4",
       "priority": "P2",
       "description": "Corte1% recalcula denominador apos desligar modelo",
-      "status": "reproduzido"
+      "status": "corrigido_validado_localmente",
+      "commit": "b7ff350",
+      "evidence": "docs/VALIDACAO_0.170.md; testes permanentes versionados; limites historicos preservados."
     },
     {
       "id": "F5",
       "priority": "P1",
       "description": "Ferramenta com dados no periodo proprio nao entra no painel",
-      "status": "reproduzido"
+      "status": "corrigido_validado_localmente",
+      "commit": "a398f08",
+      "evidence": "docs/VALIDACAO_0.170.md; testes permanentes versionados; limites historicos preservados."
     },
     {
       "id": "F6",
       "priority": "P2",
       "description": "Geracao do descritor sem manifesto nao diferencia vazio legitimo de referencia alterada",
-      "status": "limite_confirmado",
-      "action": "Exige contrato de manifesto; nao inferir corrupcao por contagem zero."
+      "status": "corrigido_validado_localmente",
+      "action": "Exige contrato de manifesto; nao inferir corrupcao por contagem zero.",
+      "commit": "23b2f02",
+      "evidence": "docs/VALIDACAO_0.170.md; testes permanentes versionados; limites historicos preservados."
+    },
+    {
+      "id": "F7",
+      "priority": "P1",
+      "description": "Grafico logaritmico sem barras e valores acumulados em vez do contador individual",
+      "status": "corrigido_validado_localmente",
+      "commit": "7ed69a0",
+      "evidence": "docs/EVIDENCIAS_0.170.json: chart_slice; 12 renders antes/depois,38 fixtures,76 traces e limites numericos."
+    },
+    {
+      "id": "F8",
+      "priority": "P2",
+      "description": "Rotulos do eixo X colidem apos clamp nas pontas",
+      "status": "corrigido_validado_localmente",
+      "commit": "7ed69a0",
+      "evidence": "docs/EVIDENCIAS_0.170.json: chart_slice; 12 renders antes/depois,38 fixtures,76 traces e limites numericos."
+    },
+    {
+      "id": "F9",
+      "priority": "P1",
+      "description": "Formatter do eixo causa crash com dominio acima de Int.max",
+      "status": "corrigido_validado_localmente",
+      "commit": "7ed69a0",
+      "evidence": "docs/EVIDENCIAS_0.170.json: chart_slice; 12 renders antes/depois,38 fixtures,76 traces e limites numericos."
+    },
+    {
+      "id": "F10",
+      "priority": "P1",
+      "description": "Pi descarta responseId e ID de sessao do header",
+      "status": "corrigido_validado_importacao_pessoal_conferida",
+      "commit": "235ec52",
+      "evidence": "235ec52 e build 216: resposta/parent/sessao preservados; 64 testes/oito suites PASS. Importacao normal enriqueceu 1.722 Pi sem alterar chaves/17 campos basicos, 15 IDs de resposta/sessao exatos; BLOBs/settings iguais. /tmp/tg-170-post216-personal-evidence.json."
+    },
+    {
+      "id": "F11",
+      "priority": "P1",
+      "description": "Pi trata modelo selecionado como efetivo e ignora responseModel retornado",
+      "status": "corrigido_codigo_build_confronto_pessoal_conferido",
+      "commit": "74999dd",
+      "evidence": "Contrato SDK local e 263 registros responseModel; RED dois casos/16 issues e retencao historica quatro issues; GREEN 71 testes/nove suites, lint zero. Leitor Pi 2 direcionado, display/date/identity/counters conservados, build 217 instalado; todos os 1.722 Pi identificados conferem cinco campos de modelo na fonte/SQLite, zero divergencias. 236 com rotulo declarado pela resposta / 1.486 sem prova do modelo do servidor; sem equivalencia inventada. /tmp/tg-170-post217-personal-evidence.json."
+    },
+    {
+      "id": "F12",
+      "priority": "P1",
+      "description": "Periodo global restaura ferramentas conhecidas removidas da selecao explicita",
+      "status": "corrigido_codigo_build_GUI_pendente",
+      "commit": "168af2a",
+      "evidence": "RED oito combinacoes/38 issues; GREEN 69 testes/14 suites, lint zero. Preserva vazio/subset e descoberta de novas, Undo/redo. Build 217 instalado; GUI pessoal bloqueada."
     }
-  ]
+  ],
+  "ongoing_diagnostics": [
+    {
+      "id": "D01",
+      "scope": "Pi responseModel versus modelo selecionado",
+      "status": "corrigido_confronto_pessoal_conferido",
+      "evidence": "74999dd e build 217/leitor Pi 2; SDK comprovado, RED/GREEN/lint, 1.722 Pi identificados conferidos campo a campo com a fonte. 236 com rotulo declarado pela resposta, 1.486 sem prova do modelo do servidor; chaves/base conservadas."
+    }
+  ],
+  "external_closeout": {
+    "status": "executado_limites_preservados",
+    "total_final_opinions": 10,
+    "pass": 6,
+    "inconclusive": 4,
+    "original_inconclusives_unchanged": true,
+    "supplement_v1": "/tmp/tg-170-audit/pi-supplement-report.json",
+    "supplement_v2_global": "/tmp/tg-170-audit/final-supplement-p5-report.json",
+    "supplement_v2_sha256": "fdc275952cce2842224f4852f0e847950a5a41ee32a14ee4aff3ba2bb2e39a63",
+    "native_json_proof": "/tmp/tg-170-audit/p5-native-json-proof.json",
+    "core_coderabbit": "/tmp/tg-coderabbit-170-core-final-evidence.json",
+    "core_coderabbit_outcome": "completed_with_warnings",
+    "core_coderabbit_findings": 0,
+    "GUI_coderabbit_findings": 7,
+    "tests_excluded_from_core_coderabbit": true
+  }
 }
