@@ -166,4 +166,48 @@ struct LegacyAnonymousOrderTests {
             }
         }
     }
+
+    @Test(arguments: [false, true])
+    func realocacaoLongaSincronizaFlagsNoPlanoENaGravacao(aposGravacao: Bool) throws {
+        try ArchiveMigrationTests().fixture { _, archive, _ in
+            var previous = inputs(partial: true, reversed: false).previous
+            var third = previous[1]
+            third.metadata?.sessionID = "B"
+            previous.append(third)
+            var incoming = [previous[0], previous[1], previous[0]]
+            incoming[0].metadata?.requestID = nil
+            incoming[0].metadata?.reconciledResidual = true
+            for index in [1, 2] {
+                incoming[index].metadata?.sessionID = nil
+                incoming[index].metadata?.reconciledResidual = false
+            }
+            try UsageArchive.save(
+                UsageSnapshot(savedAt: Date(timeIntervalSince1970: 20), stamps: [:], events: previous), at: archive)
+            let options = UsageArchive.WriteOptions(
+                legacyImport: nil, retiredLegacyScopes: [], unverifiedLegacyScopes: [], legacyWarning: nil,
+                unverifiedLegacyFingerprints: [], legacyContent: nil, legacyReplay: false)
+            try UsageArchive.withDatabase(archive, writing: true) { database, deadline in
+                try UsageArchive.execute(database, "BEGIN IMMEDIATE")
+                defer { UsageArchive.rollback(database) }
+                let writer = try UsageArchiveWriter(
+                    database: database, deadline: deadline,
+                    snapshot: UsageSnapshot(
+                        savedAt: Date(timeIntervalSince1970: 30), stamps: [:], events: incoming), options: options)
+                try writer.prepareStatements()
+                if aposGravacao { try writer.appendEvents() } else { try writer.planAnonymousEvents() }
+                let statement = try UsageArchive.prepare(database, """
+                    SELECT json_extract(metadata_json,'$.sessionID') || '/' ||
+                      json_extract(metadata_json,'$.requestID'),reconciled_residual
+                    FROM current_keys JOIN usage_events USING(event_key) ORDER BY 1
+                    """)
+                defer { sqlite3_finalize(statement) }
+                for (scope, expected) in [("A/X", 0), ("A/Y", 1), ("B/Y", 0)] {
+                    #expect(sqlite3_step(statement) == SQLITE_ROW)
+                    #expect(UsageArchive.text(statement, 0) == scope)
+                    #expect(sqlite3_column_int(statement, 1) == expected)
+                }
+                #expect(sqlite3_step(statement) == SQLITE_DONE)
+            }
+        }
+    }
 }

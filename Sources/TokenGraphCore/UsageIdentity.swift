@@ -8,7 +8,7 @@ enum UsageIdentity {
     static func reassignAnonymous<Cursor>(
         _ root: Int, assignments: inout [Int: String], owners: inout [String: Int],
         nextCandidate: (Int, Cursor?) throws -> (key: String, cursor: Cursor)?
-    ) throws -> String? {
+    ) throws -> [(index: Int, key: String)]? {
         var queue = [root]
         var visited = Set<String>()
         var predecessors: [Int: (index: Int, key: String)] = [:]
@@ -29,12 +29,14 @@ enum UsageIdentity {
                 } else {
                     assignments[index] = candidate.key
                     owners[candidate.key] = index
+                    var path = [(index: index, key: candidate.key)]
                     while let predecessor = predecessors[index] {
                         index = predecessor.index
                         assignments[index] = predecessor.key
                         owners[predecessor.key] = index
+                        path.append((index, predecessor.key))
                     }
-                    return candidate.key
+                    return path
                 }
             }
         }

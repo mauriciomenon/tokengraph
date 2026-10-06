@@ -112,13 +112,19 @@ extension UsageArchiveWriter {
                 if !blocked.contains(candidate.identity.key) { return (candidate.identity.key, candidate.position) }
             }
         }
-        if let key = try UsageIdentity.reassignAnonymous(
+        if let path = try UsageIdentity.reassignAnonymous(
             order, assignments: &assignments, owners: &owners, nextCandidate: next) {
-            guard let owner = owners[key], let current else { throw UsageArchive.Failure.invalidEvent }
-            UsageArchive.reset(current)
-            UsageArchive.bindText(current, 1, key)
-            sqlite3_bind_int(current, 2, snapshot.events[owner].metadata?.reconciledResidual == true ? 1 : 0)
-            try UsageArchive.stepDone(database, current)
+            guard let current else { throw UsageArchive.Failure.invalidEvent }
+            for (owner, key) in path {
+                try Task.checkCancellation()
+                guard ContinuousClock.now < deadline else {
+                    throw UsageArchive.Failure.sqlite("Tempo limite ao reservar historico realocado")
+                }
+                UsageArchive.reset(current)
+                UsageArchive.bindText(current, 1, key)
+                sqlite3_bind_int(current, 2, snapshot.events[owner].metadata?.reconciledResidual == true ? 1 : 0)
+                try UsageArchive.stepDone(database, current)
+            }
         }
     }
 
