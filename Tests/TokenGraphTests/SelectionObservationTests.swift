@@ -5,7 +5,7 @@ import Testing
 @testable import TokenGraphCore
 
 struct SelectionObservationTests {
-    @Test @MainActor func periodoAmpliadoSincronizaLayoutRestauradoSemReligarDesligados() {
+    @Test @MainActor func periodoAmpliadoPreservaSelecaoRestauradaSemReligarConhecidos() {
         let original = UsageStore(settings: AppSettings(), installedTools: [.codex, .claude])
         original.setToolsOnAllPanels([.codex])
         let store = UsageStore(settings: original.settings, installedTools: [.codex, .claude])
@@ -16,13 +16,14 @@ struct SelectionObservationTests {
         ]
         store.knownAvailableTools = Set(ToolID.allCases)
         store.applyPreset(.last30d)
-        #expect(store.sharedTools == [.codex, .claude])
+        #expect(store.sharedTools == [.codex])
+        #expect(store.periodInventoryByTool[.claude]?.total == 20)
         #expect(store.settings.panelLayout?.panels.first?.tools == store.sharedTools)
         store.undo()
         #expect(store.sharedTools == [.codex])
         #expect(store.preset == .last7d)
         store.redo()
-        #expect(store.sharedTools == [.codex, .claude])
+        #expect(store.sharedTools == [.codex])
         store.setToolEnabled(.claude, enabled: false)
         store.applyPreset(.last365d)
         #expect(!store.isToolEnabled(.claude))

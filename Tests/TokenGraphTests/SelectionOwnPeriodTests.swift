@@ -5,6 +5,48 @@ import Testing
 struct SelectionOwnPeriodTests {
     private let end = Date(timeIntervalSince1970: 1_800_000_000)
 
+    @Test @MainActor func gatewayExigeSelecaoExplicitaSemPerderInventario() throws {
+        let store = makeStore()
+        store.events.append(TokenEvent(date: end, tool: .opencodex, model: "gateway", input: 10, output: 0, total: 10))
+        store.seedPanelsIfNeeded()
+        let panel = try #require(store.panels.first)
+        #expect(!store.isToolEnabled(.opencodex))
+        #expect(!store.plottedTools(in: panel, range: store.range).contains(.opencodex))
+        #expect(store.periodTotals.total == 10)
+        #expect(store.inventoryByModel(range: store.range)["gateway"] == nil)
+        #expect(store.periodInventoryByTool[.opencodex]?.total == 10)
+        #expect(store.events.count == 3)
+
+        store.setToolEnabled(.opencodex, enabled: true)
+        #expect(store.isToolEnabled(.opencodex))
+        #expect(store.periodTotals.total == 20)
+        #expect(store.inventoryByModel(range: store.range)["gateway"]?.total == 10)
+        store.undo()
+        #expect(!store.isToolEnabled(.opencodex))
+        #expect(store.periodTotals.total == 10)
+        store.redo()
+        #expect(store.isToolEnabled(.opencodex))
+        #expect(store.periodTotals.total == 20)
+        store.setToolEnabled(.opencodex, enabled: false)
+        #expect(!store.isToolEnabled(.opencodex))
+        #expect(store.periodTotals.total == 10)
+    }
+
+    @Test @MainActor func gatewayExplicitoRestauradoRespeitaDesligamento() {
+        var settings = AppSettings()
+        settings.periodPreset = .custom
+        settings.customPeriodFrom = end.addingTimeInterval(-86400)
+        settings.customPeriodTo = end
+        settings.enabledTools = [ToolID.opencodex.rawValue]
+        let store = UsageStore(settings: settings, installedTools: [.opencodex])
+        store.events = [TokenEvent(date: end, tool: .opencodex, input: 10, output: 0, total: 10)]
+        #expect(store.isToolEnabled(.opencodex))
+        #expect(store.periodTotals.total == 10)
+        store.settings.disabledTools = [ToolID.opencodex.rawValue]
+        #expect(!store.isToolEnabled(.opencodex))
+        #expect(store.periodTotals.total == 0)
+    }
+
     @MainActor private func makeStore() -> UsageStore {
         var settings = AppSettings()
         settings.periodPreset = .custom

@@ -20,9 +20,11 @@ extension UsageStore {
 
     public var activeEvents: [TokenEvent] {
         access(keyPath: \.events)
-        if settings.disabledTools.isEmpty { return events }
+        let gatewayEnabled = settings.enabledTools.contains(ToolID.opencodex.rawValue)
+        if settings.disabledTools.isEmpty && (gatewayEnabled || !eventTools.contains(.opencodex)) { return events }
         if let enabledEventsCache { return enabledEventsCache }
-        let disabled = Set(settings.disabledTools)
+        var disabled = Set(settings.disabledTools)
+        if !gatewayEnabled { disabled.insert(ToolID.opencodex.rawValue) }
         let result = events.filter { !disabled.contains($0.tool.rawValue) }
         enabledEventsCache = result
         return result

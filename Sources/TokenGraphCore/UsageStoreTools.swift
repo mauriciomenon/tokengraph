@@ -65,7 +65,7 @@ extension UsageStore {
         return toolGroups(range: range).installed.filter { (inventory[$0]?.total ?? 0) > 0 }
     }
 
-    /// Padrão: ligada só se tem dados no período. Zerada ou não instalada nasce desligada.
+    /// Dados no periodo ligam clientes; o gateway OpenCodex exige escolha explicita.
     public func isToolEnabled(_ tool: ToolID) -> Bool {
         isToolEnabled(tool, range: range)
     }
@@ -73,6 +73,7 @@ extension UsageStore {
     public func isToolEnabled(_ tool: ToolID, range: ClosedRange<Date>) -> Bool {
         guard isToolAvailable(tool), !settings.disabledTools.contains(tool.rawValue) else { return false }
         if settings.enabledTools.contains(tool.rawValue) { return true }
+        if tool == .opencodex { return false }
         return (inventoryByTool(range: range)[tool]?.total ?? 0) > 0
     }
 

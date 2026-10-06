@@ -70,10 +70,8 @@ public final class UsageStore {
     public var closedPanels: [ChartPanel] = []
     public var settings: AppSettings {
         didSet {
-            if settings.disabledTools != oldValue.disabledTools {
-                enabledEventsCache = nil
-            }
             if settings.disabledTools != oldValue.disabledTools || settings.enabledTools != oldValue.enabledTools {
+                enabledEventsCache = nil
                 clearAggregationCaches()
             }
             if settings.disabledModels != oldValue.disabledModels {
