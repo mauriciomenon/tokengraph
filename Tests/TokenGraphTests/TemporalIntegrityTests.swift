@@ -3,6 +3,30 @@ import Testing
 @testable import TokenGraphCore
 
 struct TemporalIntegrityTests {
+    @Test func blocosCivisConservamConsumoQuandoMeiaNoiteNaoExiste() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Santiago"))
+        let iso = ISO8601DateFormatter()
+        let start = try #require(iso.date(from: "2026-09-06T04:00:00Z"))
+        let range = start...start.addingTimeInterval(30 * 3600)
+        let events = (0..<30).map { index in
+            TokenEvent(date: start.addingTimeInterval(Double(index) * 3600 + 1800), tool: .codex,
+                       model: "fixture", input: 1, output: 0, total: 1)
+        }
+        for interval in [SampleInterval.hours6, .hours12] {
+            let next = try #require(interval.next(after: start, calendar: calendar))
+            #expect(calendar.component(.hour, from: next) == interval.seconds / 3600)
+            let sparse = Aggregation.buckets(events: events, range: range, tools: [.codex],
+                                             calendar: calendar, interval: interval)
+            let dense = Aggregation.denseBuckets(from: sparse, range: range, tools: [.codex],
+                                                 calendar: calendar, interval: interval)
+            #expect(Set(sparse.map(\.date)).isSubset(of: Set(dense.map(\.date))))
+            #expect(dense.reduce(0) { $0 + $1.tokens } == 30)
+            #expect(Aggregation.denseCumulative(from: sparse, range: range, calendar: calendar,
+                                               interval: interval).last?.tokens == 30)
+        }
+    }
+
     @Test func pisoHorarioPreservaInstantesNasTransicoes() throws {
         let iso = ISO8601DateFormatter()
         let cases = [

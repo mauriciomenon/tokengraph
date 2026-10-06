@@ -85,7 +85,8 @@ public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStrin
             }
             return seguinte
         case .hours6, .hours12:
-            let hora = (calendar.component(.hour, from: inicio) + seconds / 3600) % 24
+            let passo = seconds / 3600
+            let hora = ((calendar.component(.hour, from: inicio) / passo + 1) * passo) % 24
             return calendar.nextDate(
                 after: inicio, matching: DateComponents(hour: hora, minute: 0, second: 0),
                 matchingPolicy: .nextTime, repeatedTimePolicy: .first)
