@@ -1,6 +1,17 @@
 # Pendencias de recuperacao
 
-## Horarios e persistencia 0.163 - estado atual
+## Base e fontes 0.164 - estado atual
+
+- Correcoes confirmadas entregues, app 0.164/build 207 instalado e banco pessoal migrado. Primario/backup 670.055 linhas iguais, integrity_check=ok; zero chaves antigas ausentes ou BLOBs alterados. 801 testes/68 suites, lint e scanners finais PASS. Ver `docs/VALIDACAO_0.164.md` e duas evidencias JSON. Commits locais, sem push.
+- P1 evidencia historica: 175 registros Devin sem identidade/horario proprio recuperavel, 103 requests Zcode/TOTAL 30.243.472 ausentes do produtor atual e reconciliacoes Codex antigas nao podem ser reatestados por inferencia. Representacoes incertas seguem preservadas; uma linha Cursor recebeu marcador explicito `unverified-cursor-export`, sem ser declarada duplicata comprovada. Nova evidencia e necessaria para decidir seu consumo.
+- P2 desempenho Zcode: aproximadamente 585 MB lidos, 40,16 s no harness debug. Investigar filtro de eventos antes do parse apenas apos demonstrar contrato do produtor e equivalencia em fixtures; nao descartar possiveis atualizacoes de modelo em streams. Medir Release/GUI e memoria prolongada. O gargalo SQLite confirmado foi corrigido com indice parcial existente: mais de 56 s para 0,844 s na etapa reproduzida.
+- P2 visual: GUI 207 nao certificada porque servidor CUA encerrou com erro -10005, inclusive apos reset. Pacote/assinatura/banco foram conferidos via CLI; nao converter falha de automacao em PASS. Proxima atividade e repetir abertura, About e periodo quando o servidor responder.
+- P2 cobertura: DSH comprimido nao teve novo confronto independente; Gemini atual sem dados reais foi coberto por fixtures. Hermes/Grok agregados nao permitem inventar distribuicao por minuto. Claude usa ultimo bloco conhecido com precisao segmento, sem atestacao da conclusao API no servidor. Campos desconhecidos de novos schemas exigem contrato e fixture.
+- P3 CodeRabbit final: duas sugestoes triviais de mensagem exata de erro nos testes de contexto/cap Claude. Fixtures atuais controlam o contexto e UUID compartilhado e a suite passou; sem finding de codigo. Reforcar assertions ao alterar esses casos, sem refatoracao transversal.
+- Importacao pertence ao processo do app: janela fechada conserva processo, Quit termina; sem daemon. Suite cobre rollback/concorrencia/cancelamento; ensaios fisicos SIGKILL registrados pertencem ao build 206. Energia/hardware, GUI Release prolongada e outras plataformas permanecem sem certificacao.
+- Tres familias externas PASS apenas no pacote final delimitado; CodeRabbit/skills e confrontos reais complementam a revisao, nao certificam universalmente o historico. Captura original sanitizada, raw enriquecido e metadados opcionais conservam evidencia sem inventar campos ausentes.
+
+## Horarios e persistencia 0.163 - historico
 
 - Defeitos confirmados de horario/duplicidade Devin e MiniMax corrigidos, primario/backup SQLite atualizados e build 206 instalado. Ver `docs/VALIDACAO_0.163.md` e duas evidencias JSON. 748 testes/60 suites PASS; CodeRabbit/skills e tres familias externas usados, com Grok em escopo menor. Commits locais, sem push.
 - 175 registros Devin/TOTAL 21.840.364 nao possuem prova suficiente para recuperar identidade/horario proprio; preservar com aviso e reconciliar somente com nova evidencia. As 1.522 representacoes incertas anteriores continuam arquivadas fora da soma. Nao inventar identidade/delta nem apagar originais.

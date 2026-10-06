@@ -1,0 +1,375 @@
+{
+  "code_rabbit": {
+    "autenticado": true,
+    "cli": "0.8.2",
+    "primeira_passagem_sources": 35,
+    "primeira_passagem_tests": 17,
+    "sources_findings": 0,
+    "sources_ultima": 3,
+    "tests_findings": 2,
+    "tests_severidade": "trivial",
+    "tests_triagem": "Sugestoes de mensagem exata nos testes de contexto/cap; fixture controla contexto e UUID. Registradas no backlog; zero finding de codigo.",
+    "tests_ultima": 2,
+    "ultima_passagem_base": "58c23fd",
+    "ultima_passagem_concluida": true,
+    "ultima_passagem_diff_sha256": "d95c963196888a737cc906d2136bb209babdde59588d8c37b045e4b3779ecc8e",
+    "ultima_passagem_head": "40d667e"
+  },
+  "dados_pessoais_e_credenciais_enviados": false,
+  "escopo_final": "Revisao estatica delimitada: agrupamento Claude, chamador, guardas de copia, captura/cap raw, testes e indices apresentados. Nao aprova o repo inteiro.",
+  "familias_finais": [
+    {
+      "actual_models": [
+        [
+          "google-antigravity",
+          "claude-opus-5-5-low"
+        ]
+      ],
+      "duration_s": 36.29,
+      "errors": [],
+      "exit": 0,
+      "family": "claude55",
+      "final_response_bytes": 1447,
+      "final_response_sha256": "7a3a540c1339dd9d77395019fec7ba7387d21ab463d32bb5eb4503cf9bce60ab",
+      "isolation_flags": [
+        "--model=google-antigravity/claude-opus-5-5-low",
+        "--mode=json",
+        "-p",
+        "--no-tools",
+        "--no-session",
+        "--no-skills",
+        "--no-rules",
+        "--no-extensions",
+        "--no-lsp",
+        "--no-pty",
+        "--no-prewalk",
+        "--no-title",
+        "--hide-thinking",
+        "--thinking=low",
+        "--max-time=245",
+        "--system-prompt=You are a read-only code reviewer. Analyze only the supplied sanitized packet. Tools, web and project discovery are unavailable. Return concise JSON, no speculation."
+      ],
+      "packet_sent": true,
+      "packet_sha256": "92a233f313b4fc5757681340e20816aa1808591ba94dd2ab6b99fdf6d0e511ae",
+      "raw_sha256": "7a35445e710789e8412441770655277431eaf334ccbaf73b1ab34d6c746ddcc1",
+      "requested_model": "google-antigravity/claude-opus-5-5-low",
+      "resposta": {
+        "findings": [],
+        "limitations": [
+          "Static review only. Nothing was run. The tests were read as code, not as proof that the behavior works.",
+          "Same-index date divergence fails only because capture defaults precision to \"event\" (validateCopies line 34). The caller never overrides that default.",
+          "Blocks with different indexes are checked against the first record. Equality checks on context (session, request, source path, model) and usage carry over to later blocks.",
+          "UUIDs on the same block may be missing on one side but must match if both are present. Different UUIDs on different blocks are allowed.",
+          "The 64KiB check runs on the final annotated rawUsageJSON (UTF-8 bytes). Intermediate raw merges are not checked, but the final check covers them. sourceTimestampsJSON also gets claudeBlocks and has no limit, which is allowed because the limit applies only to RAW.",
+          "sourceUsageJSON comes from the last block's capture through the preservingMetadata overwrite. annotated() never writes to it. The internals of rawUsage/sanitize were not shown, so whether claudeBlocks could already be in the source data was not checked.",
+          "For a duplicated block, the timestamp kept as evidence is the first copy's original string, even when both copies parse to the same date.",
+          "JSONValue.date/int/bool, DatabaseUsage, the label/billing helpers, the UsageMetadata Codable fields and SQLite runtime query plans were not reviewed."
+        ],
+        "verdict": "PASS"
+      },
+      "stderr_bytes": 140,
+      "stop_reason": null,
+      "thinking": "low",
+      "unexpected_tool_events": false
+    },
+    {
+      "actual_models": [
+        [
+          "google-antigravity",
+          "gemini-3.1-pro"
+        ]
+      ],
+      "duration_s": 19.26,
+      "errors": [],
+      "exit": 0,
+      "family": "gemini31",
+      "final_response_bytes": 339,
+      "final_response_sha256": "a83a9b4e73a29d75bd1ed30239e0275544988b23966d7961aef95bcb9c7a69a2",
+      "isolation_flags": [
+        "--model=google-antigravity/gemini-3.1-pro",
+        "--mode=json",
+        "-p",
+        "--no-tools",
+        "--no-session",
+        "--no-skills",
+        "--no-rules",
+        "--no-extensions",
+        "--no-lsp",
+        "--no-pty",
+        "--no-prewalk",
+        "--no-title",
+        "--hide-thinking",
+        "--thinking=low",
+        "--max-time=245",
+        "--system-prompt=You are a read-only code reviewer. Analyze only the supplied sanitized packet. Tools, web and project discovery are unavailable. Return concise JSON, no speculation."
+      ],
+      "packet_sent": true,
+      "packet_sha256": "92a233f313b4fc5757681340e20816aa1808591ba94dd2ab6b99fdf6d0e511ae",
+      "raw_sha256": "f3b8749dcd5038bc312dac75e8a5ab96dbb62efaf1af0095e49dee2d823016a6",
+      "requested_model": "google-antigravity/gemini-3.1-pro",
+      "resposta": {
+        "findings": [],
+        "limitations": [
+          "Runtime execution and memory limits are not evaluated.",
+          "Numeric/date parser internals and label/billing/sanitize helpers are omitted and assumed correct.",
+          "Completeness and performance of the grouping logic are outside the scope of this review."
+        ],
+        "verdict": "PASS"
+      },
+      "stderr_bytes": 140,
+      "stop_reason": null,
+      "thinking": "low",
+      "unexpected_tool_events": false
+    },
+    {
+      "actual_models": [
+        [
+          "cursor",
+          "cursor-grok-4.6"
+        ]
+      ],
+      "duration_s": 76.53,
+      "errors": [],
+      "exit": 0,
+      "family": "grok46",
+      "final_response_bytes": 307,
+      "final_response_sha256": "81dae448f5c20ee65c8cfc7c2dbe5c1ff5bc302ea1c318022a986844ed07056c",
+      "isolation_flags": [
+        "--model=cursor/cursor-grok-4.6",
+        "--mode=json",
+        "-p",
+        "--no-tools",
+        "--no-session",
+        "--no-skills",
+        "--no-rules",
+        "--no-extensions",
+        "--no-lsp",
+        "--no-pty",
+        "--no-prewalk",
+        "--no-title",
+        "--hide-thinking",
+        "--thinking=off",
+        "--max-time=245",
+        "--system-prompt=You are a read-only code reviewer. Analyze only the supplied sanitized packet. Tools, web and project discovery are unavailable. Return concise JSON, no speculation."
+      ],
+      "packet_sent": true,
+      "packet_sha256": "92a233f313b4fc5757681340e20816aa1808591ba94dd2ab6b99fdf6d0e511ae",
+      "raw_sha256": "c5ff654f125dce110eef4833c0d38ae6cff87bb76ff62e141091e7b63d2bcdf1",
+      "requested_model": "cursor/cursor-grok-4.6",
+      "resposta": {
+        "findings": [],
+        "limitations": [
+          "JSONValue/DatabaseUsage/FileWalker/tokenMetadata/captureLabels/captureBilling/sanitized internals omitted; not inferred",
+          "Index DDL only; runtime plans omitted",
+          "First/single block has no join",
+          "Tests are code, not execution",
+          "Legacy copy path out of scope"
+        ],
+        "verdict": "PASS"
+      },
+      "stderr_bytes": 140,
+      "stop_reason": null,
+      "thinking": "off",
+      "unexpected_tool_events": false
+    }
+  ],
+  "pacote_final_bytes": 15914,
+  "pacote_final_sha256": "92a233f313b4fc5757681340e20816aa1808591ba94dd2ab6b99fdf6d0e511ae",
+  "retencao_provedor": "Nao ha garantia independente de retencao zero.",
+  "skills": [
+    "backend-design:data-modeling-discipline",
+    "backend-design:migration-safety",
+    "external-model-audit-coordinator"
+  ],
+  "tentativas_anteriores": [
+    {
+      "actual_models": [
+        [
+          "google-antigravity",
+          "claude-opus-5-5-low"
+        ]
+      ],
+      "duration_s": 106.53,
+      "errors": [],
+      "exit": 0,
+      "family": "claude55",
+      "packet_sha256": "2468fa572b6852eb4568c133231b1f3072341810837ed0c0bca2d3c76f002dd3",
+      "requested_model": "google-antigravity/claude-opus-5-5-low",
+      "resposta": {
+        "findings": [
+          {
+            "claim": "A repeated envelope with the same block index is checked only by validateCopies. For tool .claude, sameScope is always true, and validateCopies accepts a requestID that is nil on one side. It never compares sessionID or sourcePath. Envelopes at different indices must match on session, request and source (validateBlocks, L111-115), but same-index envelopes from another session or file are merged without error. The newer metadata then wins (L90). This breaks the rule that same-index conflicts stay strict.",
+            "confidence": "confirmed",
+            "file": "Core/ClaudeBlocks.swift",
+            "line": 83,
+            "minimal_repro": "Load two envelopes with message.id 'r' and apiBlockIndex 0. Give both the same timestamp, model and usage, but sessionId 's1' in one and 's2' in the other, or remove requestId from the second. load() returns one event with session s2 and does not throw. Change the second envelope to apiBlockIndex 1 with the same difference and it throws LoaderError.",
+            "severity": "medium"
+          },
+          {
+            "claim": "annotated() adds the claudeBlocks evidence to rawUsageJSON and sourceTimestampsJSON after rawUsage has already applied the 64 KiB check. A newly captured response with many blocks can therefore produce over 64 KiB of new data that was never checked. This is new capture, not a historical merge.",
+            "confidence": "hypothesis",
+            "file": "Core/ClaudeBlocks.swift",
+            "line": 142,
+            "minimal_repro": "Load one response ID with enough contiguous apiBlockIndex envelopes (each with uuid and thinkingDurationMs) that the claudeBlocks array pushes rawUsageJSON past 65536 bytes. No error is raised.",
+            "severity": "low"
+          },
+          {
+            "claim": "'superseded_by=(SELECT replaced.event_key ...)' is a scalar subquery, so SQLite uses only its first row. If more than one row has the same tool and source_event_id (other than the current key), rows marked as replaced by the other rows are not reactivated. The uniqueness of tool+source_event_id is not shown.",
+            "confidence": "hypothesis",
+            "file": "Core/SourceRelations.swift",
+            "line": 32,
+            "minimal_repro": "Rows K1 and K2 both have tool T and source_event_id X. Current row C (in current_keys) has superseded_by=K2. Run a replacement with replaced=X and key\u2260K1/K2. If the subquery returns K1 first, C stays retired.",
+            "severity": "low"
+          }
+        ],
+        "limitations": [
+          "How event_key/fingerprint are derived and how current_keys is filled are omitted, so I can't tell whether identical anonymous Cursor rows collide.",
+          "JSONValue.date/DatabaseUsage.date are omitted, so how the 2\u00b5s tolerance treats epoch milliseconds can't be checked.",
+          "No migration evidence shows usage_retired_markers exists in older databases. Partial-index use of INDEXED BY is judged from the SQL text only, with no EXPLAIN.",
+          "Legacy Cursor rows with sourcePath NULL and a different raw format are never retired. They may stay in totals with no warning; the legacy format is unknown.",
+          "The tests were read but not run."
+        ],
+        "verdict": "FAIL"
+      },
+      "rodada": "tg-external-audit207",
+      "thinking": "low",
+      "unexpected_tool_events": false
+    },
+    {
+      "actual_models": [
+        [
+          "google-antigravity",
+          "claude-opus-5-5-low"
+        ]
+      ],
+      "duration_s": 54.25,
+      "errors": [],
+      "exit": 0,
+      "family": "claude55",
+      "packet_sha256": "5d49c9e196fcb7304048805e076938fbc1c9592657e4eaa9e4f8abaace6f9492",
+      "requested_model": "google-antigravity/claude-opus-5-5-low",
+      "resposta": {
+        "findings": [],
+        "limitations": [
+          "The visible block path looks right. Blocks for the same message ID must match on session, sourcePath, model and usage. Request IDs may both be missing, but one present and one missing is rejected. UUIDs may be missing on one side but cannot differ. Thinking duration must match. Mixing block and non-block copies is rejected. Gaps in block indexes or out-of-order dates fail. The result uses the last block, adds the claudeBlocks evidence and sets timePrecision to segment. sourceUsageJSON is not touched by annotated().",
+          "Two copies of the same block are only compared by date through validateCopies' preciseDates check, which runs only when both have timePrecision \"event\". Their raw timestamps are never compared, and the first copy's timestamp is kept. Claude capture/event construction is omitted, so I can't tell whether a different date gets dropped.",
+          "For non-block copies, the result rests on CopyGate sameDetails/sameRequest, which are omitted. sameScope is always true for .claude, and the first copy is returned while later UUIDs and metadata are dropped. I can't tell whether that is intended.",
+          "The 64 KiB check covers only the annotated rawUsageJSON. sourceTimestampsJSON gets the same evidence with no visible size check, and its limit is not shown.",
+          "validateBlocks is skipped for the first record and for groups with one block, so their context requirements are not enforced.",
+          "Tests were captured, not run, so they don't prove anything."
+        ],
+        "verdict": "UNVERIFIABLE"
+      },
+      "rodada": "tg-external-audit207-final3",
+      "thinking": "low",
+      "unexpected_tool_events": false
+    },
+    {
+      "actual_models": [
+        [
+          "google-antigravity",
+          "gemini-3.1-pro"
+        ]
+      ],
+      "duration_s": 115.94,
+      "errors": [
+        "Deadline exceeded"
+      ],
+      "exit": 1,
+      "family": "gemini31",
+      "packet_sha256": "2468fa572b6852eb4568c133231b1f3072341810837ed0c0bca2d3c76f002dd3",
+      "requested_model": "google-antigravity/gemini-3.1-pro",
+      "rodada": "tg-external-audit207",
+      "thinking": "low",
+      "unexpected_tool_events": false
+    },
+    {
+      "actual_models": [
+        [
+          "google-antigravity",
+          "gemini-3.1-pro"
+        ]
+      ],
+      "duration_s": 24.07,
+      "errors": [],
+      "exit": 0,
+      "family": "gemini31",
+      "packet_sha256": "5d49c9e196fcb7304048805e076938fbc1c9592657e4eaa9e4f8abaace6f9492",
+      "requested_model": "google-antigravity/gemini-3.1-pro",
+      "resposta": {
+        "findings": [
+          {
+            "claim": "alter sourceUsageJSON?",
+            "file": "Core/ClaudeBlocks.swift",
+            "line": 147,
+            "minimal_repro": "The annotated() function successfully appends 'claudeBlocks' evidence to metadata.rawUsageJSON and metadata.sourceTimestampsJSON, but fails to apply the same updates to metadata.sourceUsageJSON, leaving the raw and source JSON representations out of sync."
+          }
+        ],
+        "limitations": [
+          "Missing dependencies: UNVERIFIABLE completeness and performance.",
+          "No tools, web, reads, or execution available to verify runtime behavior."
+        ],
+        "verdict": "PASS"
+      },
+      "rodada": "tg-external-audit207-final3",
+      "thinking": "low",
+      "unexpected_tool_events": false
+    },
+    {
+      "actual_models": [
+        [
+          "cursor",
+          "cursor-grok-4.6"
+        ]
+      ],
+      "duration_s": 115.99,
+      "errors": [
+        "Deadline exceeded"
+      ],
+      "exit": 1,
+      "family": "grok46",
+      "packet_sha256": "2468fa572b6852eb4568c133231b1f3072341810837ed0c0bca2d3c76f002dd3",
+      "requested_model": "cursor/cursor-grok-4.6",
+      "rodada": "tg-external-audit207",
+      "thinking": "off",
+      "unexpected_tool_events": false
+    },
+    {
+      "actual_models": [
+        [
+          "cursor",
+          "cursor-grok-4.6"
+        ]
+      ],
+      "duration_s": 115.47,
+      "errors": [
+        "Deadline exceeded"
+      ],
+      "exit": 1,
+      "family": "grok46",
+      "packet_sha256": "5d49c9e196fcb7304048805e076938fbc1c9592657e4eaa9e4f8abaace6f9492",
+      "requested_model": "cursor/cursor-grok-4.6",
+      "rodada": "tg-external-audit207-final3",
+      "thinking": "off",
+      "unexpected_tool_events": false
+    }
+  ],
+  "triagem": [
+    {
+      "acao": "Corrigido em 1cbc0b8, testes executados, pacote final tres PASS.",
+      "finding": "Opus: copias Claude no mesmo indice nao exigiam contexto em todos os caminhos."
+    },
+    {
+      "acao": "Limite final 64 KiB aplicado em 1cbc0b8.",
+      "finding": "Raw anotado podia ultrapassar o limite da captura original."
+    },
+    {
+      "acao": "Rejeitado: sourceUsageJSON conserva a captura original, derivacoes pertencem ao raw enriquecido.",
+      "finding": "Gemini final3 pediu anotacao derivada tambem em sourceUsageJSON."
+    },
+    {
+      "acao": "Nao reproduzida: indice UNIQUE tool/source_event_id ja impede o caso.",
+      "finding": "Hipotese de identidades SQLite multiplas no subselect."
+    }
+  ]
+}

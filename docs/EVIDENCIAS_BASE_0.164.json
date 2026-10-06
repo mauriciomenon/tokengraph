@@ -1,0 +1,534 @@
+{
+  "artefato": {
+    "build": 207,
+    "build_release_segundos": 23.14,
+    "codesign_deep_strict": "PASS",
+    "commit": "40d667e",
+    "sha256": "ad819e6c410f0ab1fd17a5ea5f7eeb9cacf9edb6547fa31b4633a45c3ccf6313",
+    "versao": "0.164.0"
+  },
+  "build": 207,
+  "codigo_instalado": "40d667e",
+  "commits_locais": [
+    "aef0c38",
+    "8e1c755",
+    "58c23fd",
+    "1cbc0b8",
+    "40d667e"
+  ],
+  "comparacao_pessoal": {
+    "blobs_legados_ausentes_ou_alterados": 0,
+    "chaves_antigas_ausentes": 0,
+    "cursor_incerto_fora_da_soma": 1,
+    "cursor_total_ativo": 1659719127,
+    "diferencas_primario_backup": 0,
+    "diferencas_tabelas_auxiliares": {
+      "import_state": 0,
+      "usage_legacy_conflicts": 0,
+      "usage_legacy_failures": 0,
+      "usage_legacy_imports": 0,
+      "usage_legacy_snapshots": 0
+    },
+    "integridade": {
+      "backup": "ok",
+      "baseline": "ok",
+      "primario": "ok"
+    },
+    "linhas_fisicas": {
+      "backup": 670055,
+      "baseline": 668408,
+      "primario": 670055
+    },
+    "modo": "readonly integral antes de nova abertura GUI"
+  },
+  "confrontos": {
+    "claude": {
+      "blocos_multibloco": 181,
+      "campos_confrontados": [
+        "identidade",
+        "modelo",
+        "sessao",
+        "request",
+        "indices",
+        "UUID",
+        "horarios",
+        "thinkingDuration",
+        "vetor",
+        "usage sanitizado completo"
+      ],
+      "divergencias": 0,
+      "envelopes_positivos": 222,
+      "grupos_multibloco": 73,
+      "limite": "Ultimo bloco conhecido com precisao segmento, sem atestacao do horario final do servidor.",
+      "respostas": 114
+    },
+    "codex_qwen": {
+      "classification": "local_sanitized_aggregate",
+      "codex": {
+        "archive_active_response_ids": 21856,
+        "changed_files_during_read": 0,
+        "contexts_with_effort": 295,
+        "malformed_relevant_lines": 0,
+        "matched_response_ids": 4944,
+        "metadata_present_matched": {
+          "effort": 4944,
+          "reasoning_tokens": 4944,
+          "requested_model": 4944,
+          "root_turn_id": 4944,
+          "thread_token_usage": 4944,
+          "turn_id": 4944,
+          "turn_token_usage": 4944
+        },
+        "mismatch_counts": {},
+        "missing_ids": 51,
+        "missing_not_newer": 0,
+        "missing_only_newer_than_latest_match": 51,
+        "source_conflicting_identity_groups": 0,
+        "source_content_manifest_sha256": "7fec89d5712ba0e608b5a369b4b39ef31dd1e57cdff72f000bd9e66b9162964d",
+        "source_files": 84,
+        "source_positive_response_ids": 4995,
+        "turn_contexts": 295
+      },
+      "database_open_mode": "read_only",
+      "limits": [
+        "Archived rows absent from current sources remain historical evidence; this audit does not re-attest those sources.",
+        "Sources may grow after the importer snapshot; later unmatched response timestamps are reported separately.",
+        "No legacy cumulative Codex reconciliation, Qwen aggregate/chats, UI or external review execution is performed."
+      ],
+      "qwen": {
+        "changed_files_during_read": 0,
+        "matched_response_ids": 338,
+        "mismatch_counts": {},
+        "missing_ids": 0,
+        "positive_auxiliary_records": {
+          "cachedTokens": 332,
+          "thoughtsTokens": 295
+        },
+        "source_conflicting_identity_groups": 0,
+        "source_content_manifest_sha256": "e186b8a6510b6b14d759e21c4127f3f4932ec73f30b8394685659ca2c1616604",
+        "source_files": 2,
+        "source_positive_ids": 338,
+        "source_zero_records": 0
+      },
+      "scope": [
+        "Codex modern responses",
+        "Qwen API responses"
+      ]
+    },
+    "devin_pessoal_final": {
+      "anonymous_unproven_rows": 175,
+      "anonymous_unproven_total_tokens": 21840364,
+      "archive_identified_historical_total": 0,
+      "archive_identified_rows_without_current_source": 0,
+      "archive_identified_visible_rows": 16427,
+      "checks": {
+        "effectiveModel": 16427,
+        "eventDateField": 16427,
+        "event_date": 16427,
+        "model": 16427,
+        "record_context:generation_model": 16427,
+        "record_context:message_id": 16427,
+        "record_context:session_model": 16427,
+        "reported_duration_ms": 16427,
+        "requestID": 16427,
+        "requestedModel_not_invented": 16427,
+        "sessionID": 16427,
+        "sessionModel": 16427,
+        "source_usage_exact": 16427,
+        "timePrecision": 16427,
+        "timestamp:created_at_copy_membership": 16427,
+        "timestamp:response_created_at": 16427,
+        "timestamp:started_generation_at": 16427,
+        "vector": 16427
+      },
+      "duplicate_source_copies": 25207,
+      "failures": {},
+      "limits": [
+        "Producer and mirror are separately frozen read transactions; freshness after the snapshot is separate.",
+        "Historical rows lacking a current producer identity cannot be attested.",
+        "Node storage timestamps vary across copies; provenance was checked against any actual copy of that identity.",
+        "Only sanitized metrics and technical context checked, without message content or credentials.",
+        "Duration checked against reported total_time_ms; no guessed subtraction of source timestamps."
+      ],
+      "matched_auxiliary_generation_events": 128,
+      "matched_effective_model_differs_from_session_default": 789,
+      "matched_reported_duration_events": 16427,
+      "matched_storage_precision_events": 0,
+      "maximum_date_difference_seconds": 2.384185791015625e-07,
+      "maximum_response_storage_difference_seconds": 1372084.7013349533,
+      "missing_source_totals_by_freshness": {},
+      "nodes_without_positive_use": 32,
+      "positive_metric_nodes": 41634,
+      "read_only": true,
+      "shared_identities": 16427,
+      "snapshot_version": 18,
+      "source_copy_conflicts": {},
+      "source_rows_missing_by_freshness": {},
+      "source_storage_different_minutes_nodes": 40724,
+      "tool": "devin",
+      "unique_source_identities": 16427
+    },
+    "hermes": {
+      "checked_nullable_pricing_version_on_model_rows": false,
+      "checks": {
+        "actual_cost_usd_typed": 89,
+        "raw:actual_cost_usd": 89,
+        "raw:api_call_count": 89,
+        "raw:billing_base_url": 89,
+        "raw:billing_mode": 89,
+        "raw:billing_provider": 89,
+        "raw:cost_source": 46,
+        "raw:cost_status": 46,
+        "raw:estimated_cost_usd": 89,
+        "raw:first_seen": 89,
+        "raw:last_seen": 89,
+        "raw:task": 89,
+        "selected_date_and_precision": 89,
+        "timestamp:ended_at": 67,
+        "timestamp:first_seen": 89,
+        "timestamp:last_seen": 89,
+        "timestamp:started_at": 89,
+        "vectors": 89
+      },
+      "clone_rows_without_current_model_usage_match": 0,
+      "failures": {},
+      "header_provenance_after_commit": "40d667e",
+      "header_provenance_validation": {
+        "checks": {
+          "null_session_pricing_not_invented": 89,
+          "requestedModel_not_invented": 89,
+          "sessionModel_typed": 89,
+          "session_model_merged_raw": 89,
+          "session_model_source_raw": 89
+        },
+        "failures": {},
+        "fixture_validation_owned_by_root": "Distinct session/model pricing tested by project suite; no real nonnull session pricing available.",
+        "rows": 89,
+        "rows_with_nonnull_session_pricing_version": 0,
+        "session_default_differs_from_effective_rows": 15,
+        "source_header_sessions": 47
+      },
+      "limits": [
+        "Session/model aggregates have no per-call token vectors.",
+        "Only current matched rows checked; no provider-server attestation.",
+        "Session pricing_version is preserved separately as session_pricing_version; real headers contain no nonnull value, so distinct prices are covered by fixture only."
+      ],
+      "max_timestamp_difference_seconds": 0,
+      "persisted_header_provenance_validation": {
+        "different_session_effective_rows": 15,
+        "failures": {},
+        "real_nonnull_session_pricing": 0,
+        "rows": 89,
+        "sessionModels_checked": 89,
+        "source_and_merged_header_fields_checked": 89
+      },
+      "pricing_version_present_in_producer_model_usage_columns": false,
+      "pricing_version_present_in_producer_session_columns": true,
+      "producer_api_calls": 1260,
+      "producer_model_usage_rows": 89,
+      "read_only": true,
+      "shared_model_usage_rows": 89,
+      "source_rows_absent_from_clone": 0,
+      "timestamp_comparison": "Native producer REAL values compared numerically with captured source strings; CAST AS TEXT was not used for timestamp equality.",
+      "tool": "hermes"
+    },
+    "zcode": {
+      "clone_rows_absent_from_current_source": 103,
+      "clone_visible_request_rows": 10299,
+      "historical_extra_rows_absent_from_entire_producer": 103,
+      "historical_extra_total_tokens": 30243472,
+      "known_technical_keys": 37,
+      "limits": [
+        "Current producer and frozen clone were read at different instants.",
+        "Producer error_message was deliberately excluded from technical capture.",
+        "Sanitization excludes credentials and personal/message fields.",
+        "No provider-server attestation or inaccessible historical records checked."
+      ],
+      "producer_nonzero_rows": 10196,
+      "read_only": true,
+      "shared_rows": 10196,
+      "source_and_merged_raw_different_rows": 0,
+      "source_raw_field_checks": {
+        "agent": 10196,
+        "assistant_message_id": 10172,
+        "attempt_index": 10196,
+        "cache_creation_input_tokens": 10196,
+        "cache_read_input_tokens": 10196,
+        "cancelled_by_user": 10196,
+        "completed_at": 10196,
+        "computed_total_tokens": 10196,
+        "context_exceeded": 10196,
+        "duration_ms": 10196,
+        "error_type": 40,
+        "finish_reason": 10196,
+        "first_token_at": 6175,
+        "id": 10196,
+        "input_tokens": 10196,
+        "logical_request_id": 10196,
+        "mode": 10196,
+        "model_id": 10196,
+        "output_tokens": 10196,
+        "parent_user_message_id": 10191,
+        "provider_id": 10196,
+        "provider_metadata_json": 10196,
+        "provider_total_tokens": 10196,
+        "query_source": 10196,
+        "raw_usage_json": 10196,
+        "reasoning_tokens": 10196,
+        "request_id": 10196,
+        "retry_count": 10196,
+        "retryable": 10196,
+        "session_id": 10196,
+        "span_id": 10196,
+        "started_at": 10196,
+        "status": 10196,
+        "task_type": 10196,
+        "time_to_first_token_ms": 6175,
+        "tool_call_count": 10196,
+        "trace_id": 10196,
+        "turn_id": 10196,
+        "variant": 10196
+      },
+      "source_raw_field_failures": {},
+      "source_rows_absent_from_clone": 0,
+      "tool": "zcode",
+      "typed_checks": {
+        "cacheReadTokens": 10196,
+        "cacheWriteTokens": 10196,
+        "durationMilliseconds": 10196,
+        "effectiveModel": 10196,
+        "eventDateField": 10196,
+        "provider": 10196,
+        "reasoningEffort": 10196,
+        "reasoningTokens": 10196,
+        "requestID": 10196,
+        "sessionID": 10196,
+        "sourceTimestamp:completed_at": 10196,
+        "sourceTimestamp:started_at": 10196,
+        "turnID": 10196
+      },
+      "typed_failures": {}
+    }
+  },
+  "gui_207": {
+    "erro": "Computer Use server error -10005: codex app-server exited before returning a response",
+    "estado": "NAO CERTIFICADA",
+    "reset_e_retentativa": "mesmo erro"
+  },
+  "limites": [
+    "Dados historicos sem fonte restante nao foram reatestados.",
+    "DSH comprimido nao teve novo confronto independente; Gemini sem dados reais foi coberto por fixtures.",
+    "Outras plataformas e falta de energia/hardware nao certificados.",
+    "Ensaios fisicos SIGKILL pertencem ao build 206; nao repetidos no 207.",
+    "Custos, modelos e agregados seguem a semantica informada pelo produtor."
+  ],
+  "lint": {
+    "swiftlint_estrito": "PASS zero alertas"
+  },
+  "perfil_debug_pessoal": {
+    "cancelado": false,
+    "erro_cache": "",
+    "eventos_snapshot": 55624,
+    "importacao_validacao_segundos": 139.31994593143463,
+    "limite": "Harness debug; nao mede GUI Release nem prova ausencia de vazamento.",
+    "persistido": true,
+    "rss_pico_bytes": 1880522752,
+    "save_backup_segundos": 41.34625494480133,
+    "save_segundos": 21.458266019821167,
+    "zcode_segundos": 40.15763306617737
+  },
+  "plataforma_validada": "macOS arm64",
+  "preferencias_identicas": true,
+  "preferencias_sha256": "4048b51516392260083d9114915a6b152f7048aa5d43f9fe783b3de3b0520569",
+  "push": false,
+  "scanners": {
+    "gitleaks_sources": {
+      "exit": 0,
+      "findings": 0
+    },
+    "gitleaks_tests": {
+      "exit": 0,
+      "findings": 0
+    },
+    "semgrep": {
+      "arquivos_core": 114,
+      "exit": 0,
+      "findings": 0,
+      "parsing": "aproximadamente 100%",
+      "regras": 58
+    }
+  },
+  "schema": 2,
+  "snapshot": 18,
+  "testes": {
+    "log_sha256": "f620909cb2d2c3e1fe768dab5447fa27c9941f1f4fe2ef54a1eae9487840cb3c",
+    "resultado": "PASS",
+    "segundos": 3.182,
+    "suites": 68,
+    "testes": 801
+  },
+  "validacao_interna_independente": {
+    "aposentadoria_encadeada": 0,
+    "aposentadoria_orfa": 0,
+    "aposentadoria_propria": 0,
+    "auxiliares_negativos": 0,
+    "cache_maior_input": 0,
+    "campos_presentes_todos_registros": {
+      "agy": {
+        "eventDateField": 56,
+        "requestedModel": 56,
+        "sourceTimestampsJSON": 56,
+        "sourceUsageJSON": 56
+      },
+      "bito": {
+        "effectiveModel": 35,
+        "eventDateField": 39,
+        "sourceTimestampsJSON": 39,
+        "sourceUsageJSON": 39
+      },
+      "ccMirror": {
+        "effectiveModel": 2,
+        "sourceUsageJSON": 2
+      },
+      "claude": {
+        "effectiveModel": 114,
+        "eventDateField": 114,
+        "metadata_ausente": 1,
+        "sourceTimestampsJSON": 114,
+        "sourceUsageJSON": 114
+      },
+      "codex": {
+        "eventDateField": 7363,
+        "reasoningTokens": 7363,
+        "requestedModel": 7340,
+        "sourceTimestampsJSON": 7363,
+        "sourceUsageJSON": 7363
+      },
+      "copilot": {
+        "cost": 27,
+        "durationMilliseconds": 31,
+        "effectiveModel": 31,
+        "eventDateField": 27,
+        "reasoningTokens": 28,
+        "sourceTimestampsJSON": 27,
+        "sourceUsageJSON": 31
+      },
+      "cursor": {
+        "cost": 2479,
+        "effectiveModel": 2479,
+        "eventDateField": 2478,
+        "sourceTimestampsJSON": 2478,
+        "sourceUsageJSON": 2478
+      },
+      "devin": {
+        "durationMilliseconds": 16427,
+        "effectiveModel": 63695,
+        "eventDateField": 16427,
+        "metadata_ausente": 175,
+        "requestedModel": 47571,
+        "sourceTimestampsJSON": 16427,
+        "sourceUsageJSON": 16427
+      },
+      "dsh": {
+        "effectiveModel": 1,
+        "reasoningTokens": 1,
+        "sourceUsageJSON": 1
+      },
+      "grok": {
+        "effectiveModel": 10,
+        "reasoningTokens": 10,
+        "sourceUsageJSON": 10
+      },
+      "hermes": {
+        "cost": 89,
+        "durationMilliseconds": 67,
+        "effectiveModel": 89,
+        "eventDateField": 89,
+        "reasoningTokens": 89,
+        "sourceTimestampsJSON": 89,
+        "sourceUsageJSON": 89
+      },
+      "mimo": {
+        "cost": 933,
+        "eventDateField": 933,
+        "reasoningTokens": 933,
+        "requestedModel": 933,
+        "sourceTimestampsJSON": 933,
+        "sourceUsageJSON": 933
+      },
+      "minimax": {
+        "effectiveModel": 264,
+        "eventDateField": 119,
+        "sourceTimestampsJSON": 119,
+        "sourceUsageJSON": 119
+      },
+      "omp": {
+        "effectiveModel": 3142,
+        "eventDateField": 3164,
+        "reasoningTokens": 1790,
+        "sourceTimestampsJSON": 3164,
+        "sourceUsageJSON": 3164
+      },
+      "opencode": {
+        "cost": 3743,
+        "effectiveModel": 3743,
+        "eventDateField": 3743,
+        "reasoningTokens": 3743,
+        "sourceTimestampsJSON": 3743,
+        "sourceUsageJSON": 3743
+      },
+      "opencodex": {
+        "durationMilliseconds": 412,
+        "effectiveModel": 412,
+        "eventDateField": 412,
+        "reasoningTokens": 412,
+        "requestedModel": 412,
+        "sourceTimestampsJSON": 412,
+        "sourceUsageJSON": 412
+      },
+      "pi": {
+        "effectiveModel": 1707,
+        "eventDateField": 1707,
+        "reasoningTokens": 1204,
+        "sourceTimestampsJSON": 1707,
+        "sourceUsageJSON": 1707
+      },
+      "qwen": {
+        "durationMilliseconds": 347,
+        "effectiveModel": 9,
+        "eventDateField": 777,
+        "reasoningTokens": 786,
+        "sourceTimestampsJSON": 786,
+        "sourceUsageJSON": 786
+      },
+      "zcode": {
+        "cost": 6650,
+        "durationMilliseconds": 10299,
+        "effectiveModel": 18150,
+        "eventDateField": 18047,
+        "metadata_ausente": 1261,
+        "reasoningTokens": 16846,
+        "sourceTimestampsJSON": 18047,
+        "sourceUsageJSON": 18047
+      }
+    },
+    "datas_duplas_divergentes": 0,
+    "fingerprints_divergentes_por_ferramenta": {},
+    "ids_vazios": 0,
+    "keys_inconsistentes": 0,
+    "limites": [
+      "Validacao interna independente; nao confronta registros com fontes externas.",
+      "Normalizacao de modelos reproduzida em Python a partir do algoritmo Swift atual.",
+      "Nao exige reasoning<=output nem total=input+output; semantica depende da fonte.",
+      "Metadados ausentes sao registrados; ausencia nao prova corrupcao."
+    ],
+    "linhas": 670055,
+    "metadata_json_invalido": 0,
+    "prova_de_horario": {
+      "campo_escolhido_ausente": 613123,
+      "horario_confere_com_evidencia": 55495
+    },
+    "raw_invalido_ou_nao_objeto": 0
+  },
+  "versao": "0.164.0"
+}

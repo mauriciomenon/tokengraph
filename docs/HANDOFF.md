@@ -2,7 +2,18 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
-## Horarios e persistencia 0.163 - estado atual
+## Base e fontes 0.164 - estado atual
+
+- App 0.164.0/build 207 macOS arm64 instalado em `/Applications/TokenGraph.app`, codigo `40d667e`, assinatura deep/strict PASS e SHA-256 igual ao pacote. Commits somente locais, sem push. GUI 207 nao certificada: servidor CUA falhou com -10005, inclusive apos reset.
+- SQLite schema 2/snapshot 18, 20 colunas virtuais consultaveis de identidade/modelos/raciocinio/custo/duracao/proveniencia. Captura original sanitizada separada de raw historico enriquecido; nulls preservados. Linha final apos merge validada antes do COMMIT. Fluxo ativo SQLite; cinco caches antigos sao evidencias BLOB, nao cache ativo.
+- Banco pessoal migrado: 670.055 linhas fisicas em primario e backup, zero diferencas de registros/estados, integrity_check=ok. Baseline pessoal tinha 668.408 linhas; zero chaves antigas ausentes e zero BLOBs legados alterados. Preferencias identicas. 55.495 provas de campo temporal conferidas; historico sem prova propria continua explicitamente nao reatestado.
+- Horario/identidade Devin da 0.163 preservados. Novas correcoes: campos Codex/Qwen/Zcode/OpenCodex, blocos Claude, modelo/precificacao de sessao Hermes, uma representacao Cursor incerta fora da soma com evidencia preservada, merge raw e indice de reativacao. Modelos de sessao, solicitado e efetivo nao sao intercambiaveis.
+- Suite 801 testes/68 suites PASS, SwiftLint estrito zero alertas, Semgrep final 58 regras/114 Core/zero findings/parsing aproximadamente 100%, Gitleaks Sources/Tests zero findings. CodeRabbit CLI autenticado: revisao inicial 35 fontes/17 testes; diff final 3 fontes sem findings e 2 testes com duas sugestoes triviais de assertions, registradas no backlog.
+- Claude Opus 5.5 low, Gemini 3.1 Pro low e Grok 4.6 off concluidos com PASS no mesmo pacote final sanitizado de Claude/guardas/raw. Nao e aprovacao do repositorio inteiro; tentativas falhas e finding Opus corrigido documentados. Skills de modelagem/migracao e coordenacao externa usados.
+- Relatorio: `docs/VALIDACAO_0.164.md`; provas: `docs/EVIDENCIAS_BASE_0.164.json` e `docs/EVIDENCIAS_MODELOS_0.164.json`. As conclusoes antigas de cobertura integral de metadados ficam superadas pelo confronto desta rodada.
+- Proxima atividade: recuperar conferencia visual quando CUA responder e medir custo da leitura Zcode em Release. Historico sem fonte restante, agregados sem horario individual, energia/hardware e outras plataformas nao certificados. As rodadas abaixo sao historicas.
+
+## Horarios e persistencia 0.163 - historico
 
 - App 0.163.0/build 206 macOS arm64 instalado em `/Applications/TokenGraph.app`, codigo `e8969b4`, assinatura deep/strict PASS e SHA-256 igual ao pacote. GUI/contagens/periodo completo e fechamento do About conferidos. Somente commits locais, sem push.
 - Devin usa horario proprio de `chat_message.metadata.created_at` e identidade session/message. O horario de materializacao do node agrupava indevidamente respostas; 39.747/40.924 linhas identificadas tinham desvio superior a um minuto. Conclusoes temporais da 0.162 ficam superadas: conferir node/vetor nao comprovava horario/unicidade da resposta.
