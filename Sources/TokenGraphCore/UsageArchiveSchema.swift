@@ -52,15 +52,19 @@ extension UsageArchive {
         if !(try columns(database, table: "usage_legacy_imports")).contains("snapshot") {
             try execute(database, "ALTER TABLE usage_legacy_imports ADD COLUMN snapshot BLOB")
         }
+        let legacyColumns = try columns(database, table: "usage_legacy_snapshots")
+        for (name, type) in [
+            ("anonymous_scope_version", "INTEGER NOT NULL DEFAULT 0"), ("anonymous_scope_error", "TEXT")
+        ] where !legacyColumns.contains(name) {
+            try execute(database, "ALTER TABLE usage_legacy_snapshots ADD COLUMN \(name) \(type)")
+        }
         if !(try columns(database, table: "usage_events")).contains("legacy_scope") {
             try execute(database, "ALTER TABLE usage_events ADD COLUMN legacy_scope TEXT")
         }
         if !(try columns(database, table: "import_state")).contains("legacy_source") {
             try execute(database, "ALTER TABLE import_state ADD COLUMN legacy_source TEXT")
         }
-        try execute(
-            database,
-            """
+        try execute(database, """
             CREATE INDEX IF NOT EXISTS usage_legacy_scope ON usage_events(legacy_import,legacy_scope)
               WHERE legacy_import IS NOT NULL;
             CREATE INDEX IF NOT EXISTS usage_retired_markers ON usage_events(superseded_by)

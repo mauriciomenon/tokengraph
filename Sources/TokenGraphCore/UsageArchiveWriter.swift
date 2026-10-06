@@ -15,6 +15,7 @@ final class UsageArchiveWriter {
     var insert: OpaquePointer!
     var current: OpaquePointer?
     var nativeCandidate: OpaquePointer?
+    var retiredSourceOverlap: OpaquePointer?
     var promote: OpaquePointer!
     var coverLegacy: OpaquePointer?
     var retireAnonymousLegacy: OpaquePointer?
@@ -60,12 +61,12 @@ final class UsageArchiveWriter {
             throw UsageArchive.databaseError(database)
         }
         let previousLegacy = originStep == SQLITE_ROW ? UsageArchive.text(origin, 0) : nil
-        latest =
+        latest = !options.legacyReplay && (
             previousSnapshot.map {
                 if options.legacyImport != nil, previousLegacy == nil { return false }
                 if options.legacyImport != nil, snapshot.version < 8, $0.version >= 8 { return false }
                 return options.legacyImport == nil && previousLegacy != nil || snapshot.savedAt >= $0.savedAt
-            } ?? true
+            } ?? true)
         generation = previous?.1 ?? UUID().uuidString
         encoder.outputFormatting = [.sortedKeys]
     }
@@ -104,8 +105,10 @@ final class UsageArchiveWriter {
             RETURNING \(UsageArchive.eventColumns)
             """)
         insert = try prepareOwned(insertionSQL)
-        current = latest ? try prepareOwned("INSERT OR IGNORE INTO current_keys VALUES(?,?)") : nil
-        nativeCandidate = latest ? try prepareOwned(Self.nativeCandidateSQL) : nil
+        let planAnonymous = latest || legacyImport != nil
+        current = planAnonymous ? try prepareOwned("INSERT OR IGNORE INTO current_keys VALUES(?,?)") : nil
+        nativeCandidate = planAnonymous ? try prepareOwned(Self.nativeCandidateSQL) : nil
+        retiredSourceOverlap = legacyImport != nil ? try prepareOwned(Self.retiredSourceOverlapSQL) : nil
         promote = try prepareOwned(
             """
             UPDATE usage_events SET event_key=?,legacy_import=\(clearLegacy)

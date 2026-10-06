@@ -57,6 +57,15 @@ extension UsageArchiveWriter {
                 try UsageArchive.storeLegacyContent(
                     database, path: path, stamp: stampJSON, content: legacyContent)
             }
+            let repaired = try UsageArchive.prepare(database, """
+                UPDATE usage_legacy_snapshots SET anonymous_scope_version=1,anonymous_scope_error=NULL
+                WHERE path=? AND stamp=?
+                """)
+            defer { sqlite3_finalize(repaired) }
+            UsageArchive.bindText(repaired, 1, path)
+            UsageArchive.bindText(repaired, 2, stampJSON)
+            try UsageArchive.stepDone(database, repaired)
+            if options.legacyReplay { return }
             let clearFailure = try UsageArchive.prepare(
                 database, "DELETE FROM usage_legacy_failures WHERE path=?")
             defer { sqlite3_finalize(clearFailure) }

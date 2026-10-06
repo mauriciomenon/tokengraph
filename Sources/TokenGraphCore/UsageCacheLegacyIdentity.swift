@@ -23,11 +23,20 @@ extension UsageCache {
 
     static func recordLegacyReadFailure(
         _ error: Error, source: URL, archive: URL,
-        stamp: FileStamp? = nil, content: Data? = nil
+        stamp: FileStamp? = nil, content: Data? = nil, replay: Bool = false
     ) throws {
         let warning =
             "Cache legado nao importado (\(source.lastPathComponent)): \(error.localizedDescription)"
         AppLog.cache.error("\(warning, privacy: .public)")
+        if replay {
+            guard let stamp else { throw UsageArchive.Failure.invalidEvent }
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            let detail = "\(warning) [stamp: \(try UsageArchive.jsonString(stamp, encoder: encoder))]"
+            try UsageArchive.recordLegacyReplayFailure(
+                path: source.path, stamp: stamp, detail: detail, at: archive)
+            return
+        }
         try UsageArchive.recordLegacyFailure(
             path: source.path, detail: warning, at: archive,
             stamp: stamp, content: content)

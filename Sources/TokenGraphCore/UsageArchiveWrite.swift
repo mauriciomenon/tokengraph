@@ -26,10 +26,10 @@ extension UsageArchive {
         _ snapshot: UsageSnapshot, at url: URL, beforeCommit: (() throws -> Void)? = nil,
         legacyImport: (String, FileStamp)? = nil, retiredLegacyScopes: Set<String> = [],
         unverifiedLegacyScopes: Set<String> = [], legacyWarning: String? = nil,
-        unverifiedLegacyFingerprints: Set<String> = [], legacyContent: Data? = nil
+        unverifiedLegacyFingerprints: Set<String> = [], legacyContent: Data? = nil, legacyReplay: Bool = false
     ) throws {
         try Task.checkCancellation()
-        guard legacyContent == nil || legacyImport != nil else {
+        guard legacyImport != nil || (legacyContent == nil && !legacyReplay) else {
             throw Failure.sqlite("Conteudo legado sem identidade de origem")
         }
         guard legacyContent.map({ $0.count <= Int(Int32.max) }) ?? true else {
@@ -38,7 +38,8 @@ extension UsageArchive {
         let options = WriteOptions(
             legacyImport: legacyImport, retiredLegacyScopes: retiredLegacyScopes,
             unverifiedLegacyScopes: unverifiedLegacyScopes, legacyWarning: legacyWarning,
-            unverifiedLegacyFingerprints: unverifiedLegacyFingerprints, legacyContent: legacyContent)
+            unverifiedLegacyFingerprints: unverifiedLegacyFingerprints, legacyContent: legacyContent,
+            legacyReplay: legacyReplay)
         try withDatabase(url, writing: true) { database, deadline in
             try execute(database, "BEGIN IMMEDIATE")
             var committed = false
@@ -69,5 +70,6 @@ extension UsageArchive {
         let legacyWarning: String?
         let unverifiedLegacyFingerprints: Set<String>
         let legacyContent: Data?
+        let legacyReplay: Bool
     }
 }

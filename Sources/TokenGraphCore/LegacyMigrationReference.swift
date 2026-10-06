@@ -6,26 +6,27 @@ struct LegacyMigrationReference {
     var referenceTotals: [String: [Int]]?
     var otherReference: [UsageCache.LegacyUsageVector: Set<String>]?
     var unknownReference: [UsageCache.LegacyUsageVector: Set<String>]?
-    var identifiedReference: [String: [String]]?
+    var identifiedReference: [String: [(id: String, scope: [String?])]]?
     mutating func identifyAnonymous(in migrated: inout UsageSnapshot) throws {
         guard migrated.events.contains(where: { $0.sourceEventID == nil }) else { return }
+        let scopeFields: [KeyPath<UsageMetadata, String?>] = [\.sessionID, \.threadID, \.turnID, \.requestID]
         if identifiedReference == nil {
             let reference =
                 FileManager.default.fileExists(atPath: archiveURL.path)
                 ? try UsageArchive.events(at: archiveURL, excludingLegacy: true) : []
-            var identities: [String: [String]] = [:]
+            var identities: [String: [(id: String, scope: [String?])]] = [:]
             for event in reference {
                 try Task.checkCancellation()
                 guard let id = event.sourceEventID else { continue }
                 let fingerprint = try UsageIdentity.fingerprint(event)
-                identities["fingerprint|" + fingerprint, default: []].append(id)
+                let identity = (id: id, scope: scopeFields.map { event.metadata?[keyPath: $0] })
+                identities["fingerprint|" + fingerprint, default: []].append(identity)
                 if let scope = UsageCache.legacyProducerScope(event) {
-                    identities["source|" + scope + "|" + fingerprint, default: []].append(id)
+                    identities["source|" + scope + "|" + fingerprint, default: []].append(identity)
                 }
             }
             identifiedReference = identities
         }
-        var occurrences: [String: Int] = [:]
         var matchedIDs = Set(
             migrated.events.compactMap { event in
                 event.sourceEventID.map { event.tool.rawValue + "|" + $0 }
@@ -37,15 +38,15 @@ struct LegacyMigrationReference {
             let identity =
                 UsageCache.legacyProducerScope(event).map { "source|" + $0 + "|" + fingerprint }
                 ?? "fingerprint|" + fingerprint
-            guard let ids = identifiedReference?[identity] else { continue }
-            var ordinal = occurrences[identity, default: 0]
-            while ordinal < ids.count && matchedIDs.contains(event.tool.rawValue + "|" + ids[ordinal]) {
-                ordinal += 1
-            }
-            occurrences[identity] = ordinal + 1
-            guard ordinal < ids.count else { continue }
-            migrated.events[index].sourceEventID = ids[ordinal]
-            matchedIDs.insert(event.tool.rawValue + "|" + ids[ordinal])
+            let scope = scopeFields.map { event.metadata?[keyPath: $0] }
+            guard let matched = identifiedReference?[identity]?.first(where: { candidate in
+                !matchedIDs.contains(event.tool.rawValue + "|" + candidate.id)
+                    && zip(scope, candidate.scope).allSatisfy {
+                        $0.0 == nil || $0.1 == nil || $0.0 == $0.1
+                    }
+            }) else { continue }
+            migrated.events[index].sourceEventID = matched.id
+            matchedIDs.insert(event.tool.rawValue + "|" + matched.id)
         }
     }
     mutating func reconcileRollouts(in migrated: inout UsageSnapshot) throws -> RolloutCoverage {

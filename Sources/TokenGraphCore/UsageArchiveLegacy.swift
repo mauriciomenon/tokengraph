@@ -48,7 +48,8 @@ extension UsageArchive {
 
     static func storeLegacyContent(_ database: OpaquePointer, path: String, stamp: String, content: Data)
         throws {
-        let statement = try prepare(database, "INSERT OR IGNORE INTO usage_legacy_snapshots VALUES(?,?,?)")
+        let statement = try prepare(
+            database, "INSERT OR IGNORE INTO usage_legacy_snapshots(path,stamp,content) VALUES(?,?,?)")
         defer { sqlite3_finalize(statement) }
         bindText(statement, 1, path)
         bindText(statement, 2, stamp)

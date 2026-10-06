@@ -3,6 +3,44 @@ import Foundation
 import SQLite3
 
 extension UsageArchive {
+    static func legacyAnonymousScopeRepairs(at url: URL) throws -> [(url: URL, stamp: FileStamp)] {
+        guard FileManager.default.fileExists(atPath: url.path) else { return [] }
+        return try withDatabase(url, writing: true) { database, deadline in
+            let statement = try prepare(database, """
+                SELECT path,stamp FROM usage_legacy_snapshots
+                WHERE anonymous_scope_version=0 ORDER BY path,stamp
+                """)
+            defer { sqlite3_finalize(statement) }
+            var pending: [(url: URL, stamp: FileStamp)] = []
+            while true {
+                try Task.checkCancellation()
+                guard ContinuousClock.now < deadline else {
+                    throw Failure.sqlite("Tempo limite ao ler pendencias de escopo legado")
+                }
+                let result = sqlite3_step(statement)
+                if result == SQLITE_DONE { return pending }
+                guard result == SQLITE_ROW, let path = text(statement, 0), let stamp = text(statement, 1) else {
+                    throw databaseError(database)
+                }
+                let decoded = try JSONDecoder().decode(FileStamp.self, from: Data(stamp.utf8))
+                pending.append((URL(fileURLWithPath: path), decoded))
+            }
+        }
+    }
+
+    static func legacyContent(at url: URL, source: URL, stamp: FileStamp) throws -> Data {
+        try withDatabase(url, writing: false) { database, _ in
+            let statement = try prepare(database, "SELECT content FROM usage_legacy_snapshots WHERE path=? AND stamp=?")
+            defer { sqlite3_finalize(statement) }
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            bindText(statement, 1, source.path)
+            bindText(statement, 2, try jsonString(stamp, encoder: encoder))
+            guard sqlite3_step(statement) == SQLITE_ROW else { throw databaseError(database) }
+            return try data(statement, column: 0)
+        }
+    }
+
     static func legacyImports(at url: URL) throws -> [String: FileStamp] {
         guard FileManager.default.fileExists(atPath: url.path) else { return [:] }
         return try withDatabase(url, writing: false) { database, _ in
@@ -36,6 +74,10 @@ extension UsageArchive {
             }
             if try columns(database, table: "usage_legacy_failures").contains("detail") {
                 queries.append("SELECT detail FROM usage_legacy_failures")
+            }
+            if try columns(database, table: "usage_legacy_snapshots").contains("anonymous_scope_error") {
+                queries.append(
+                    "SELECT anonymous_scope_error FROM usage_legacy_snapshots WHERE anonymous_scope_error IS NOT NULL")
             }
             queries.append(
                 """
@@ -100,6 +142,28 @@ extension UsageArchive {
                     database, path: path,
                     stamp: try jsonString(stamp, encoder: encoder), content: content)
             }
+            try Task.checkCancellation()
+            try execute(database, "COMMIT")
+            committed = true
+        }
+    }
+
+    static func recordLegacyReplayFailure(path: String, stamp: FileStamp, detail: String, at url: URL) throws {
+        try withDatabase(url, writing: true) { database, _ in
+            try execute(database, "BEGIN IMMEDIATE")
+            var committed = false
+            defer { if !committed { rollback(database) } }
+            let statement = try prepare(database, """
+                UPDATE usage_legacy_snapshots SET anonymous_scope_version=-1,anonymous_scope_error=?
+                WHERE path=? AND stamp=? AND anonymous_scope_version=0
+                """)
+            defer { sqlite3_finalize(statement) }
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            bindText(statement, 1, detail)
+            bindText(statement, 2, path)
+            bindText(statement, 3, try jsonString(stamp, encoder: encoder))
+            try stepDone(database, statement)
             try Task.checkCancellation()
             try execute(database, "COMMIT")
             committed = true

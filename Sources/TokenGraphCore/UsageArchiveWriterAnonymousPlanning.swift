@@ -11,10 +11,10 @@ extension UsageArchiveWriter {
         let turnID: String?
         let requestID: String?
 
-        init(event: TokenEvent, fingerprint: String) {
+        init(event: TokenEvent, fingerprint: String, includeSourcePath: Bool) {
             tool = event.tool
             self.fingerprint = fingerprint
-            sourcePath = event.metadata?.sourcePath
+            sourcePath = includeSourcePath ? event.metadata?.sourcePath : nil
             sessionID = event.metadata?.sessionID
             threadID = event.metadata?.threadID
             turnID = event.metadata?.turnID
@@ -34,7 +34,7 @@ extension UsageArchiveWriter {
     }
 
     func planAnonymousEvents() throws {
-        guard latest, legacyImport == nil, let current else { return }
+        guard latest || legacyImport != nil, let current else { return }
         var positions: [AnonymousScope: AnonymousPosition] = [:]
         for (order, event) in snapshot.events.enumerated() where event.sourceEventID == nil {
             try Task.checkCancellation()
@@ -43,12 +43,27 @@ extension UsageArchiveWriter {
             }
             try validate(event)
             let fingerprint = try UsageIdentity.fingerprint(event)
-            let scope = AnonymousScope(event: event, fingerprint: fingerprint)
+            let scope = AnonymousScope(
+                event: event, fingerprint: fingerprint, includeSourcePath: legacyImport == nil)
             let candidate = try anonymousCandidate(
                 event, fingerprint: fingerprint, includeLegacy: true, lowerBound: positions[scope])
             if let candidate { positions[scope] = candidate.position }
             let identity = candidate?.identity ?? EventIdentity(
                 key: "\(event.tool.rawValue):hash:\(fingerprint):\(UUID().uuidString)", fingerprint: fingerprint)
+            if candidate == nil, event.tool == .devin || event.tool == .minimax, let overlap = retiredSourceOverlap {
+                UsageArchive.reset(overlap)
+                UsageArchive.bindText(overlap, 1, event.tool.rawValue)
+                sqlite3_bind_double(overlap, 2, event.date.timeIntervalSince1970)
+                UsageArchive.bindText(overlap, 3, fingerprint)
+                UsageArchive.bindText(
+                    overlap, 4, try event.metadata.map { try UsageArchive.jsonString($0, encoder: encoder) })
+                let result = sqlite3_step(overlap)
+                guard result == SQLITE_ROW || result == SQLITE_DONE else { throw UsageArchive.databaseError(database) }
+                if result == SQLITE_ROW {
+                    legacyRetirements.append((identity.key, "unverified-legacy-overlap:" + identity.key))
+                }
+                UsageArchive.reset(overlap)
+            }
             anonymousPlan[order] = identity
             UsageArchive.reset(current)
             UsageArchive.bindText(current, 1, identity.key)
@@ -74,6 +89,7 @@ extension UsageArchiveWriter {
         UsageArchive.bindText(nativeCandidate, 7, metadata)
         UsageArchive.bindText(nativeCandidate, 8, metadata)
         UsageArchive.bindText(nativeCandidate, 9, metadata)
+        sqlite3_bind_int(nativeCandidate, 10, legacyImport == nil ? 0 : 1)
         let result = sqlite3_step(nativeCandidate)
         if result == SQLITE_DONE { return nil }
         guard result == SQLITE_ROW else { throw UsageArchive.databaseError(database) }

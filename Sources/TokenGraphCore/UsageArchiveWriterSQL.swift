@@ -1,10 +1,33 @@
 import Foundation
 
 extension UsageArchiveWriter {
+    static let retiredSourceOverlapSQL = """
+        SELECT 1 FROM usage_events AS retired INDEXED BY usage_tool_date
+        JOIN usage_events AS target ON target.event_key=retired.superseded_by
+        WHERE retired.tool=?1 AND retired.event_date=?2 AND retired.fingerprint=?3
+          AND retired.tool IN ('devin','minimax') AND retired.source_event_id IS NOT NULL
+          AND target.tool=retired.tool AND target.source_event_id IS NOT NULL
+          AND target.superseded_by IS NULL AND target.source_event_id!=retired.source_event_id
+          AND target.input_tokens=retired.input_tokens AND target.output_tokens=retired.output_tokens
+          AND target.cache_tokens=retired.cache_tokens AND target.total_tokens=retired.total_tokens
+          AND length(json_extract(target.metadata_json,'$.sessionID'))>0
+          AND instr(target.source_event_id,json_extract(target.metadata_json,'$.sessionID') || ':message:')=1
+          AND length(target.source_event_id)>length(json_extract(target.metadata_json,'$.sessionID'))+9
+          AND NOT EXISTS(SELECT 1 FROM json_each(retired.metadata_json) AS previous
+            WHERE previous.key IN ('sessionID','threadID','turnID','requestID')
+              AND previous.type!='null' AND json_extract(?4,'$.' || previous.key) IS NOT NULL
+              AND previous.value IS NOT json_extract(?4,'$.' || previous.key))
+          AND NOT EXISTS(SELECT 1 FROM json_each(target.metadata_json) AS previous
+            WHERE previous.key IN ('sessionID','threadID','turnID','requestID')
+              AND previous.type!='null' AND json_extract(?4,'$.' || previous.key) IS NOT NULL
+              AND previous.value IS NOT json_extract(?4,'$.' || previous.key))
+        LIMIT 1
+        """
+
     static let nativeCandidateSQL = """
         SELECT \(UsageArchive.eventColumns),event_key,active_order FROM usage_events
         WHERE tool=?1 AND fingerprint=?2 AND source_event_id IS NULL
-          AND (superseded_by IS NULL OR (tool='cursor'
+          AND ((?10 AND legacy_import IS NOT NULL) OR superseded_by IS NULL OR (tool='cursor'
             AND superseded_by GLOB 'unverified-cursor-export:*'
             AND json_extract(?9,'$.sourcePath')='\(CursorLoader.exportSourcePath)'
             AND json_extract(?9,'$.eventDateField')='Date'
@@ -18,6 +41,7 @@ extension UsageArchiveWriter {
           AND (active_order,event_key)>(?5,?6)
           AND NOT EXISTS(SELECT 1 FROM json_each(usage_events.metadata_json) AS previous
             WHERE previous.key IN ('sourcePath','sessionID','threadID','turnID','requestID')
+              AND (?10=0 OR previous.key!='sourcePath')
               AND previous.type!='null' AND json_extract(?7,'$.' || previous.key) IS NOT NULL
               AND previous.value IS NOT json_extract(?8,'$.' || previous.key))
         ORDER BY active_order,event_key LIMIT 1

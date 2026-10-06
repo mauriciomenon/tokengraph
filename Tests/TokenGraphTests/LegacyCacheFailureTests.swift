@@ -45,7 +45,15 @@ struct LegacyCacheFailureTests {
             _ = try UsageCache.loadChecked(archiveURL: archive, backupURL: backup, sources: [bad, good])
             #expect(try UsageArchive.events(at: archive).count == 3)
             #expect(try UsageArchive.legacyImports(at: archive)[bad.path] != nil)
-            #expect(try UsageArchive.legacyWarnings(at: archive).isEmpty)
+            #expect(try UsageArchive.hasLegacyFailure(path: bad.path, at: archive) == false)
+            let warnings = try UsageArchive.legacyWarnings(at: archive)
+            #expect(warnings.count == 1)
+            #expect(warnings.allSatisfy { $0.contains(bad.lastPathComponent) && $0.contains("[stamp:") })
+            let preserved = try SQLite.query(
+                archive,
+                sql: "SELECT hex(content) AS content FROM usage_legacy_snapshots WHERE anonymous_scope_version=-1")
+            #expect(preserved.count == 1)
+            #expect(preserved.first?["content"] == Data(text.utf8).map { String(format: "%02X", $0) }.joined())
         }
     }
 
