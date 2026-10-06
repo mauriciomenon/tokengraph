@@ -1,5 +1,12 @@
 # TokenGraph — handoff e ordens do produto
 
+## Fila e consistencia 0.170 - em andamento
+
+- Fila persistente: docs/FILA_PEDIDOS_RECUPERADA.md e docs/FILA_PEDIDOS_RECUPERADA.json. Todo o historico humano e anexo mapeados; atividades e limites separados.
+- Corrigir perdas comprovadas de cobertura legada entre sessoes e copias conflitantes, overflow na validacao e corte de modelos/periodos proprios. Reproducoes sinteticas atuais; implementacao e validacao em andamento.
+- App instalado no inicio: 0.169/build213; ainda nao e a entrega desta rodada. Banco readonly quick_check=ok; cinco BLOBs preservados; backup diario esta em corte anterior. Sem alteracao manual dos dados pessoais.
+- Proxima atividade: patches minimos e regressao, tres passagens externas, build/instalacao/conferencia visual e commits somente locais. As secoes anteriores sao historicas.
+
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
 ## Alocacoes da importacao 0.169 - estado atual

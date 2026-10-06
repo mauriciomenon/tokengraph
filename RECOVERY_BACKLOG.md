@@ -1,5 +1,12 @@
 # Pendencias de recuperacao
 
+## Fila recuperada 0.170 - em andamento
+
+- Fila persistente: docs/FILA_PEDIDOS_RECUPERADA.md e docs/FILA_PEDIDOS_RECUPERADA.json. Todo o historico humano e anexo mapeados; atividades e limites separados.
+- Corrigir perdas comprovadas de cobertura legada entre sessoes e copias conflitantes, overflow na validacao e corte de modelos/periodos proprios. Reproducoes sinteticas atuais; implementacao e validacao em andamento.
+- App instalado no inicio: 0.169/build213; ainda nao e a entrega desta rodada. Banco readonly quick_check=ok; cinco BLOBs preservados; backup diario esta em corte anterior. Sem alteracao manual dos dados pessoais.
+- Proxima atividade: patches minimos e regressao, tres passagens externas, build/instalacao/conferencia visual e commits somente locais. As secoes anteriores sao historicas.
+
 ## Alocacoes da importacao 0.169 - estado atual
 
 - App 0.169.0/build 213, fonte 1d92250, instalado em /Applications/TokenGraph.app, arm64. Assinatura deep/strict e SHA-256 da copia 5bddd79b127d612c76dd9583c9c065a38ac0b7e9d34903c71074ddeda9cb80cf conferidos. About/versao/X/Fechar e recarga observados; preferencias iguais em bytes. Commits somente locais, sem push.
