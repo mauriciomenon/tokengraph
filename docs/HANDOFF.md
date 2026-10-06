@@ -2,7 +2,17 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
-## Sincronismo de selecao e periodo 0.166 - estado atual
+## Confronto de fontes e controles 0.167 - estado atual
+
+- App 0.167.0/build 210 instalado em /Applications/TokenGraph.app, origem 922967b, arm64; assinatura deep/strict e copia conferidas. SHA-256 7ca5a0ec06446567ca9d0e43e4a3b574ebe12db14824e9e71c6eb889f891c1d8. About/versao/X observados; Fechar confirmado. Preferencias semanticamente iguais ao baseline: sete dias, modelos 8/ferramentas 6. Commits somente locais, sem push.
+- Leitor Devin 3: modelo comprovado por resposta/dimensao; papel auxiliar conserva contexto da sessao separado. Evidencias tecnicas originais conservadas; solicitado recuperado de prova explicita. Auxiliares legados conciliados somente por escopo unico, vetor e gerador comprovados. Horario corrigido nao permite promover vetor divergente; historico ambiguo conserva identidades/consumo e informa incerteza. Schema 2/snapshot 18 e cinco BLOBs legados conservados; persistencia ativa SQLite.
+- Intervalos conservam horas repetidas, transicoes de meia hora e meia-noite inexistente. Limite zero mostra somente fixados; zerados obedecem ao controle. Skills usam periodo global e cache por tipo; periodos proprios correntes reancoram. TOTAL acompanha ferramentas selecionadas; Outros explica series/modelos fora do corte.
+- 294 testes focados/17 suites, SwiftLint strict dos arquivos alterados e diff check PASS. CodeRabbit delta 01818eb..922967b: quatro fontes/duas fixtures, completed/exit 0/zero issues. Familias externas reais: Cursor/Grok, Pi/GLM 5.3 e OMP/Kimi K3; passagens FAIL produziram repros corrigidos. Pi e OMP concluiram PASS nos tres contratos finais, sem auditoria integral do repositorio ou dados pessoais. Tentativas falhas nao contam como parecer.
+- Prova local: 16.861 respostas Devin congeladas e 1.707 Pi confrontadas com fontes, SQL e Swift; 56 combinacoes de periodo/selecao. Janela pessoal de dez minutos: 127 Devin/16.575.800 tokens, somas por minuto iguais. 175 registros Devin/21.840.364 tokens sem prova propria continuam preservados e nao reatestados. Outras fontes nao receberam nova certificacao integral por minuto. Ultimo postcheck: 17.014 respostas Devin atuais conferidas; uma posterior explica lag. Delta Codex 240 identidades/28.905.960 tokens comprovado em quatro JSONL; demais 17 ferramentas sem mudanca dos agregados. Detalhes no relatorio.
+- Backup SQLite diario, nao espelho simultaneo. Importacao continua enquanto o processo existe; fechar janela conserva processo, Sair encerra. Nenhum daemon foi adicionado. Suite completa, scanners pesados, novo SIGKILL, perfil prolongado e outras plataformas nao executados nesta rodada.
+- Relatorio docs/VALIDACAO_0.167.md e evidencias docs/EVIDENCIAS_0.167.json. Proxima atividade: perfil controlado Release e novas provas para historico incerto. Secoes seguintes sao historicas.
+
+## Sincronismo de selecao e periodo 0.166 - historico
 
 - App 0.166.0/build 209 instalado em /Applications/TokenGraph.app, origem 29567bd, arm64, assinatura deep/strict PASS, SHA-256 1015500be0cbf204ed3474e3eac858380a281c210016ac530c98e2355915fccb igual ao pacote. Commits locais, sem push.
 - Agregacoes memoizadas registram dependencias de events/settings mesmo com cache quente. Inventario, cores e eventos ativos tambem preservam observacao. Skills aplicam periodo, selecao de ferramenta e modelos desligados, com alias mimocode para Mimo.

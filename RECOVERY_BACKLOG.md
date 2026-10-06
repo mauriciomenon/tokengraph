@@ -1,6 +1,15 @@
 # Pendencias de recuperacao
 
-## Sincronismo de selecao e periodo 0.166 - estado atual
+## Confronto de fontes e controles 0.167 - estado atual
+
+- Correcoes confirmadas entregues no build 210/origem 922967b; relatorio docs/VALIDACAO_0.167.md e evidencias docs/EVIDENCIAS_0.167.json. 294 testes focados/17 suites, lint e GUI conferidos. Pi/GLM e OMP/Kimi deram PASS nos tres contratos finais; CodeRabbit delta final concluiu sem issues. Pareceres estaticos nao certificam integralmente produtores ou dados pessoais.
+- P1 evidencia historica: 175 registros Devin/21.840.364 tokens sem identidade/horario proprio recuperavel conservados. Outros produtores/agregados nao receberam nova certificacao integral por minuto; fonte ausente nao pode ser reconstruida por inferencia. Obter novos contratos e evidencias para representacoes diferentes.
+- P2 desempenho: recarga pessoal inicial 39,8 s; pico RSS preliminar 4,4 GB, depois aproximadamente 1 GB. Amostra final top 0,0% CPU/MEM 2282M e ps RSS 324.880 KiB; metricas distintas, sem perfil prolongado ou garantia de ausencia de vazamento. Medir Release controlado antes de refatorar carregamento/metadata.
+- P2 recuperacao/ambientes: backup diario de 86.400 s pode representar corte anterior. Processo importa enquanto existe, sem daemon. Nenhum novo ensaio de energia/hardware/SIGKILL ou outras plataformas nesta rodada; ensaios anteriores continuam historicos.
+- P2 ferramentas externas: Claude 401/ECONNREFUSED, Hermes com modulo ausente, Gemini quota/timeout e inventario isolado OpenCode/Devin insuficiente nao contam como parecer. Corrigir instalacao/acesso/isolamento antes de nova tentativa; nao mudar auth nem usar fallback automaticamente. Familias Grok, GLM e Kimi reais foram utilizadas com codigo sanitizado.
+- P3 CodeRabbit anterior 8f1350e..01818eb: sugestao de checar tipo BLOB na UDF e asserts extras sem defeito de chamador demonstrado; caminhos atuais usam TEXT e JSON invalido e rejeitado. Reexaminar se entrar novo chamador, sem adicionar guardas especulativas ou testes que copiem implementacao. Delta final 01818eb..922967b: completed/zero issues.
+
+## Sincronismo de selecao e periodo 0.166 - historico
 
 - Defeitos reproduzidos corrigidos e build 209 instalado. 225 testes focados, lint e GUI passaram. Ver docs/VALIDACAO_0.166.md e docs/EVIDENCIAS_0.166.json. Commits locais, sem push; SQLite e leitores nao foram alterados nesta rodada.
 - P2 revisao: CodeRabbit recusou os tres escopos antes da analise por quota, indicando espera de 16 minutos. Repetir o mesmo diff quando liberar; nenhum parecer foi obtido nesta rodada.
