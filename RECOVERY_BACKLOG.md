@@ -1,3 +1,9 @@
+## Correcao 0.177 - retirada dos avisos
+
+- Pedido explicito: retirar a faixa e nao transferir os avisos para outro local.5138f75 remove paineis/PNG individual/lote;2c6b9e5 remove o bloco de avisos dos Indicadores. Nao recolocar avisos temporais na interface.
+- App0.177.0/build225, fonte2c6b9e5, instalado em /Applications, arm64; assinatura/hash e GUI conferidos. Seis testes temporais, compilacao, lint, PNG sintetico e diff focados PASS. Core/leitores/SQLite sem edicao de codigo nesta rodada. Dados historicos nao recebem certificacao pelo ajuste visual.
+- Relatorio VALIDACAO_0.177.md. Handoff atualizado em docs/HANDOFF_CLAUDE_0.176.md e fila MD/JSON. Proxima atividade: Claude continuar casos de confiabilidade pendentes, sem recriar avisos. Commits locais somente; nenhum push.
+
 ## Encerramento 0.175/0.176 e transferencia
 
 - App0.176.0/build223/fonte18cf1f3 instalado; commits locais758929c e18cf1f3, sem push. Parametros DSH, modelo solicitado/diario e leitor2 entregues. 40testes/5suites,28/2suites e6temporais focados PASS; sobreposicao nao somada.

@@ -4,6 +4,8 @@
 
 ## Atividades atuais
 
+Atualizacao0.177: faixa longa contestada pelo usuario removida da tela e dos dois caminhos PNG,5138f75+2c6b9e5/build225. Bloco de avisos dos Indicadores tambem retirado por ordem explicita. SQLite preservado; nao recolocar avisos em outro local. Validacao focada em VALIDACAO_0.177.md. A exibicao anterior113 nao comprova qualidade da base nem equivale aos175Devin historicos.
+
 Atualizacao0.175/0.176: S11/F16 entregues no escopo testado,758929c/18cf1f3/build223. Parametros DSH e proveniencia diaria preservados,40/28/6testes focados com sobreposicao;manifesto65.904=SQL/BLOBsintactos. P26 backfill diario sem fonte pendente, zero linhas pessoais afetadas;P25nao reproduzido. Cursor/OMPcanceladosantesenvio. Etapa encerrada por pedido do usuario;handoff docs/HANDOFF_CLAUDE_0.176.md.
 
 Atualizacao 0.174: P23 entregue no dc35bef/build221. Eixos verticais sem sobreposicao, legenda PNG completa, Core e SQLite intactos. Seis testes focados e quatro renders/GUI/SQL aprovados; CodeRabbit parcial. Relatorio VALIDACAO_0.174.md/EVIDENCIAS_0.174.json.
@@ -18,9 +20,9 @@ Atualizacao 0.172: F14 entregue no 941c426/build 219. Aviso de precisao temporal
 | S2 | SQLite: copias conflitantes, cobertura entre sessoes, overflow, reparo e manifesto | entregue e testes PASS |
 | S3 | Seletores: corte 1% e ferramentas em periodos proprios | codigo e GUI entregues no escopo observado |
 | S4 | Tres passagens externas e suplementos de revisao | serie 0.170-0.172: 14 pareceres, dez PASS/quatro inconclusivos, por escopos distintos |
-| S5 | Build corrente, instalar app e validar GUI e banco | build 219 instalado; GUI/PNG/precisao temporal/SQL/Undo conferidos; prova Pi anterior preservada |
-| S6 | Commits locais atomicos e atualizar evidencia e fila | 941c426 fonte/build 219; fechamento documental local separado; sem push |
-| S8 | Qualidade temporal visivel sem afetar importacao | entregue no escopo testado; historico sem prova continua parcial |
+| S5 | Build corrente, instalar app e validar GUI e banco | build225/0.177 instalado; validacao visual em VALIDACAO_0.177.md; provas SQL223 e anteriores preservadas como historicas |
+| S6 | Commits locais atomicos e atualizar evidencia e fila | 2c6b9e5 fonte/build225; fechamento documental local separado; sem push |
+| S8 | Qualidade temporal visivel sem afetar importacao | avisos retirados dos Indicadores; faixa contestada removida dos paineis/PNGs; historico sem prova continua parcial |
 | S9 | Versoes DeepSeek e preservacao SQLite sem fontes | entregue no escopo comprovado;59incertos conservados, externos timeout |
 | S10 | Eixos verticais e legenda PNG | entregue nas larguras observadas; dados conservados |
 | S11 | DSH: parametros tecnicos, proveniencia transcript/diario, releitura isolada | entregue no escopo testado; limite sem fonte em P26 |
@@ -31,7 +33,7 @@ Atualizacao 0.172: F14 entregue no 941c426/build 219. Aviso de precisao temporal
 | --- | --- | --- | --- |
 | R01 | Levantamento aprofundado do estado do repositorio/codigo usando skills e varias passagens | parcial | Revisoes anteriores sao por escopo; nao ha certificacao universal do repo. |
 | R02 | Pesquisar/evoluir limitacoes de fontes Electron/daemons, inclusive com.vorssaint.utils/clipboard/agent-prices.json | parcial | Preco/config/credencial/quotas nao comprovam consumo; fontes pendentes exigem contrato. |
-| R03 | Compilar e entregar app em /Applications, conferir versao/arquitetura/copia e abertura | entregue no alvo Mac arm64 | Build221/0.174.0 instalado, assinatura/hash/About/X/DeepSeekGUI/SQL e renders de export conferidos; outras plataformas nao executadas. |
+| R03 | Compilar e entregar app em /Applications, conferir versao/arquitetura/copia e abertura | entregue no alvo Mac arm64 | Build225/0.177.0, fonte2c6b9e5; comprovacao em VALIDACAO_0.177.md. SQL223 e testes anteriores sao provas historicas; outras plataformas nao executadas. |
 | R04 | Remover sufixo de esforco high tambem em Flash sem unir Flash/Pro/familias distintas | parcial | normalizacao existente encontrada; conferir seletor/graficos/skills/pinos/filtros atuais. |
 | R05 | Commit local somente e um ou mais commits atomicos ao concluir cada etapa | parcial | Obrigacao recorrente; sem push/PR/branch/merge por inferencia. |
 | R06 | Usar commits locais sem GPG nesta rodada preservando identidade e configuracaoGit | parcial | Permissao especifica presente; nao mudar identidade nem config global. |
@@ -150,7 +152,7 @@ Atualizacao 0.172: F14 entregue no 941c426/build 219. Aviso de precisao temporal
 | F11 | P1 | Pi confunde modelo selecionado com efetivo e ignora responseModel | corrigido no build 217; campos Pi fonte/SQLite conferidos |
 | F12 | P1 | Periodo global restaura ferramentas conhecidas removidas | corrigido no codigo/build 217; GUI conferida no escopo observado |
 | F13 | P1 | Gateway OpenCodex entra automaticamente nos totais | opt-in corrigido no 7fc4333/build 218 |
-| F14 | P1 | Graficos e status ocultam precisao temporal historica/agregada | corrigido no 941c426/build 219, GUI/PNG/SQL conferidos |
+| F14 | P1 | Precisao temporal historica/agregada | Implementacao219 historica; usuario mandou retirar avisos da interface.5138f75/2c6b9e5, build225, retirada entregue. Metadados conservados. |
 | F15 | P1 | Alias DeepSeek unia versoes/rotas/datas sem evidencia persistida | corrigido5821f9b/build220;59registros sem prova continuam explicitos |
 
 ## Evidencia desta continuacao

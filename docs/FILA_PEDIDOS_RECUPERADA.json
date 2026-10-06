@@ -3011,7 +3011,7 @@
       "remaining": "Outras plataformas nao executadas nesta etapa.",
       "fresh_runtime_validation": true,
       "round_evidence": "docs/VALIDACAO_0.170.md; F10/235ec52 e build 216 conferidos, overflow b76c183; pareceres delimitados e testes focados.",
-      "current_proof": "0.174.0/build221/dc35bef instalado, assinatura/hash/About/X/GUI SQL conferidos"
+      "current_proof": "0.177.0/build225/2c6b9e5; VALIDACAO_0.177.md. Validacao de importacao223 historica."
     },
     {
       "id": "R04",
@@ -3838,7 +3838,7 @@
     "all_covered": true
   },
   "updated_at": "2026-10-06T19:51:55.812010+00:00",
-  "round": "0.176",
+  "round": "0.177",
   "activity_queue": [
     {
       "id": "S1",
@@ -3866,15 +3866,17 @@
     },
     {
       "id": "S5",
-      "description": "Build 0.170, instalar app e validar GUI e banco",
+      "description": "Build corrente, instalar app e validar GUI",
       "status": "entregue_escopo_testado",
-      "evidence": "Build218/0.171.0 fonte7fc4333 arm64 instalado, assinatura/hash/abertura. Sete valores GUI=SQL; gateway opt-in/Undo delta1724070; manifesto64422=SQL,175Devin intactos. About217 X/Esc e218 X. Nao e certificacao universal."
+      "evidence": "0.177.0/build225/2c6b9e5; VALIDACAO_0.177.md. Provas de banco anteriores preservadas, nao reexecutadas pelo ajuste visual.",
+      "historical_evidence": "Build218/0.171.0 fonte7fc4333 arm64 instalado, assinatura/hash/abertura. Sete valores GUI=SQL; gateway opt-in/Undo delta1724070; manifesto64422=SQL,175Devin intactos. About217 X/Esc e218 X. Nao e certificacao universal."
     },
     {
       "id": "S6",
       "description": "Commits locais atomicos e atualizar evidencia e fila",
       "status": "entregue",
-      "evidence": "Commits locais atomicos de codigo/build e fechamento documental; identidade humana conferida, sem assinatura por comando autorizado e sem push."
+      "evidence": "Commits locais atomicos de codigo/build e fechamento documental; identidade humana conferida, sem assinatura por comando autorizado e sem push.",
+      "current_source_commit": "2c6b9e5"
     },
     {
       "id": "S7",
@@ -3886,7 +3888,8 @@
       "id": "S8",
       "description": "Qualidade temporal visivel, sem alterar dados historicos ou sinalizar falha de importacao",
       "status": "entregue_escopo_testado",
-      "evidence": "941c426, build219, VALIDACAO_0.172.md/EVIDENCIAS_0.172.json; CodeRabbit fontes limpas/testes parcial;GLM/KimiPASS."
+      "evidence": "941c426, build219, VALIDACAO_0.172.md/EVIDENCIAS_0.172.json; CodeRabbit fontes limpas/testes parcial;GLM/KimiPASS.",
+      "ui_followup": "Faixa contestada retirada da tela e PNGs; bloco de avisos retirado dos Indicadores por ordem explicita no225. Nao recolocar em outro local."
     },
     {
       "id": "S9",
@@ -4019,7 +4022,8 @@
       "description": "Precisao temporal historica/agregada descartada dos graficos e status de exibicao",
       "status": "corrigido_codigo_build_GUI_SQL",
       "commit": "941c426",
-      "evidence": "71 testes/quatro suites; caption compartilhada painel/dois PNGs; GUI semana384/dia97/Undo iguais ao SQL; importacao nova nao bloqueada por qualidade;175 Devin intactos."
+      "evidence": "71 testes/quatro suites; caption compartilhada painel/dois PNGs; GUI semana384/dia97/Undo iguais ao SQL; importacao nova nao bloqueada por qualidade;175 Devin intactos.",
+      "ui_followup": "Usuario mandou retirar avisos da interface.5138f75 remove painel/PNG/lote;2c6b9e5 remove bloco de avisos dos Indicadores. SQLite preservado; nao recolocar avisos.113 do painel223 nao equivale aos175Devin historicos."
     },
     {
       "id": "F15",
@@ -4255,6 +4259,13 @@
       "handoff": "docs/HANDOFF_CLAUDE_0.176.md",
       "version": "0.176.0",
       "build": 223
+    },
+    "visual_0_177": {
+      "source_commit": "2c6b9e5",
+      "build": 225,
+      "report": "docs/VALIDACAO_0.177.md",
+      "scope": "Somente retirada da faixa; nao certifica a base inteira.",
+      "status": "EXECUTED"
     }
   }
 }
