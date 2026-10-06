@@ -21,15 +21,39 @@ struct ChartTimeAxis: ViewModifier {
     /// espacamento do VStack e poem o rodape abaixo da faixa.
     static let respiroDosRotulos: CGFloat = 8
 
-    /// Meia largura de rotulo assumida para o texto nao passar da area de
-    /// plotagem: 38 pt e a mesma largura de rotulo do stride do eixo de barra.
-    /// So aperta as PONTAS (o eixo de linha tem tick na propria borda do
-    /// dominio; o de barra ja ganha o recuo de meio rotulo).
-    static let meiaLarguraRotulo: CGFloat = 19
+    private struct Rotulo {
+        var data: Date
+        var texto: String
+        var centro: CGFloat
+        var largura: CGFloat
+    }
 
-    /// Centro do rotulo no pixel do tick, preso dentro da area de plotagem.
-    private func centroDoRotulo(_ positionX: CGFloat, plot: CGRect) -> CGFloat {
-        min(max(positionX, plot.minX + Self.meiaLarguraRotulo + 2), plot.maxX - Self.meiaLarguraRotulo - 2)
+    private func rotulos(proxy: ChartProxy, plot: CGRect) -> [Rotulo] {
+        let fonte = NSFont.monospacedDigitSystemFont(
+            ofSize: NSFont.preferredFont(forTextStyle: .caption1).pointSize, weight: .regular)
+        let candidatos = ticks.compactMap { tick -> Rotulo? in
+            guard let posicao = proxy.position(forX: tick.data) else { return nil }
+            let largura = (tick.texto as NSString).size(withAttributes: [.font: fonte]).width
+            let centro = min(
+                max(plot.minX + posicao, plot.minX + largura / 2 + 2),
+                plot.maxX - largura / 2 - 2)
+            return Rotulo(data: tick.data, texto: tick.texto, centro: centro, largura: largura)
+        }
+        guard let primeiro = candidatos.first, let ultimo = candidatos.last,
+            candidatos.count > 1
+        else { return candidatos }
+        guard primeiro.centro + primeiro.largura / 2 + 4 <= ultimo.centro - ultimo.largura / 2
+        else { return [ultimo] }
+        var resultado = [primeiro]
+        for candidato in candidatos.dropFirst().dropLast() {
+            let anterior = resultado[resultado.count - 1]
+            if candidato.centro - candidato.largura / 2 >= anterior.centro + anterior.largura / 2 + 4,
+                candidato.centro + candidato.largura / 2 + 4 <= ultimo.centro - ultimo.largura / 2 {
+                resultado.append(candidato)
+            }
+        }
+        resultado.append(ultimo)
+        return resultado
     }
 
     private var ticks: [(data: Date, texto: String)] {
@@ -87,24 +111,18 @@ struct ChartTimeAxis: ViewModifier {
                     // eixo Y: medido no app, 48 pt de deslocamento em barras de
                     // 160 pt (96,5 px em captura 2x) e o MESMO em painel estreito e
                     // largo — logo geometrico, nao de dominio.
-                    let plot = proxy.plotFrame.map { geo[$0] }
-                    let baseY = plot?.maxY ?? geo.size.height
-                    let origemX = plot?.minX ?? 0
+                    let plot = proxy.plotFrame.map { geo[$0] } ?? CGRect(origin: .zero, size: geo.size)
+                    let baseY = plot.maxY
                     // Barra: centro de cada BLOCO (barAxisTicks), rotulo pelo dia do
                     // bloco. Linha: ticks por ESCALA em stride pela largura, rotulo
                     // pelo instante real.
                     ZStack(alignment: .topLeading) {
-                        ForEach(ticks, id: \.data) { tick in
-                            if let positionX = proxy.position(forX: tick.data) {
-                                Text(tick.texto)
-                                    .font(.caption.monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                                    .fixedSize()
-                                    .position(
-                                        x: plot.map { centroDoRotulo(origemX + positionX, plot: $0) }
-                                            ?? origemX + positionX,
-                                        y: baseY + 9)
-                            }
+                        ForEach(rotulos(proxy: proxy, plot: plot), id: \.data) { rotulo in
+                            Text(rotulo.texto)
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                                .fixedSize()
+                                .position(x: rotulo.centro, y: baseY + 9)
                         }
                     }
                     .allowsHitTesting(false)

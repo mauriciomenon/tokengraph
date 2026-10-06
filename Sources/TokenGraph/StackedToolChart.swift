@@ -67,20 +67,39 @@ struct StackedToolChart: View {
         )
         // Mesma separacao do empilhamento por modelo: o BarMark nao tem
         // contorno, entao o fio de 0,75 pt vem do vao entre os segmentos.
-        // Segmento empilhado acumula: o teto e o total do dia (maxDailySum) nas
-        // duas escalas. Com o maior ponto isolado no modo log, a barra mais alta
-        // era cortada pelo eixo.
+        // O dominio conserva o teto pelo total do bloco nas duas escalas.
+        // Linear acumula segmentos; log desenha os valores individuais lado a
+        // lado, sem somar as series nem aplicar o vao do empilhamento.
         let dominio = chartYDomain(
             maxDailySum(points),
             log: panel.logScale, inlineLegend: legendPlacement != .none
         )
         let alturaBase = plotHeight > 0 ? plotHeight : 320
         let vao = 1.0 * (dominio.upperBound - dominio.lowerBound) / Double(alturaBase)
-        let segmentos = Aggregation.stackedSegments(
-            points, date: \.date, name: { $0.tool.title }, tokens: \.tokens, gap: vao)
+        let segmentos = panel.logScale ? [] : Aggregation.stackedSegments(
+            points, date: \.date, name: { $0.tool.title }, tokens: \.tokens,
+            gap: vao)
         Chart {
-            ForEach(segmentos, id: \.self) { segmento in
-                segmentMark(segmento, largura: barWidth(in: dominioX), cores: colorByTitle)
+            if panel.logScale {
+                ForEach(points) { point in
+                    if point.tokens > 0 {
+                        let largura = barWidth(in: dominioX)
+                        BarMark(
+                            x: .value("Quando", Aggregation.barSpan(for: point.date, interval: intervalo).center),
+                            yStart: .value("Base", 1.0),
+                            yEnd: .value("Tokens", Double(point.tokens)),
+                            width: .fixed(largura / Double(max(1, tools.count)))
+                        )
+                        .position(
+                            by: .value("Ferramenta", point.tool.title), axis: .horizontal,
+                            span: .fixed(largura))
+                        .foregroundStyle(Palette.serieGradient(cor: colorByTitle[point.tool.title] ?? .accentColor))
+                    }
+                }
+            } else {
+                ForEach(segmentos, id: \.self) { segmento in
+                    segmentMark(segmento, largura: barWidth(in: dominioX), cores: colorByTitle)
+                }
             }
             if let hoverDate {
                 // Barra desenhada no centro do bloco: a regua cai na barra.
@@ -150,8 +169,7 @@ struct StackedToolChart: View {
             })
     }
 
-    /// Marca de um segmento: largura um pouco menor que a faixa e, no modo log,
-    /// barras lado a lado (somar no log nao faz sentido).
+    /// Marca de um segmento linear, com largura um pouco menor que a faixa.
     /// Largura da barra em pontos: 85% da faixa, tirada da area de plotagem real
     /// e do MESMO intervalo X que o grafico desenha (o eixo pode ser um pouco
     /// maior que o periodo, para a barra do primeiro e do ultimo bloco caberem
@@ -191,22 +209,12 @@ struct StackedToolChart: View {
         // Mesmo degrade dos verticais por modelo: escuro na base do segmento,
         // cor pura na ponta.
         let degrade = Palette.serieGradient(cor: cores[segmento.name] ?? Color.accentColor)
-        if panel.logScale {
-            BarMark(
-                x: .value("Quando", centro),
-                y: .value("Tokens", chartYValue(Int(segmento.end), log: true)),
-                width: .fixed(largura)
-            )
-            .position(by: .value("Ferramenta", segmento.name))
-            .foregroundStyle(degrade)
-        } else {
-            BarMark(
-                x: .value("Quando", centro),
-                yStart: .value("Base", segmento.start),
-                yEnd: .value("Tokens", segmento.end),
-                width: .fixed(largura)
-            )
-            .foregroundStyle(degrade)
-        }
+        BarMark(
+            x: .value("Quando", centro),
+            yStart: .value("Base", segmento.start),
+            yEnd: .value("Tokens", segmento.end),
+            width: .fixed(largura)
+        )
+        .foregroundStyle(degrade)
     }
 }

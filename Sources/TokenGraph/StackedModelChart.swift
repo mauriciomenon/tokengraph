@@ -68,11 +68,31 @@ struct StackedModelChart: View {
             maxDailyModelSum(points), log: panel.logScale, inlineLegend: legendPlacement != .none)
         let alturaBase = plotHeight > 0 ? plotHeight : 320
         let vao = 1.0 * (dominio.upperBound - dominio.lowerBound) / Double(alturaBase)
-        let segmentos = Aggregation.stackedSegments(
-            points, date: \.date, name: \.model, tokens: \.tokens, gap: vao)
+        let segmentos = panel.logScale ? [] : Aggregation.stackedSegments(
+            points, date: \.date, name: \.model, tokens: \.tokens,
+            gap: vao)
         Chart {
-            ForEach(segmentos, id: \.self) { segmento in
-                segmentMark(segmento, largura: barWidth(in: dominioX), hexes: hexByModel)
+            if panel.logScale {
+                ForEach(points) { point in
+                    if point.tokens > 0 {
+                        let largura = barWidth(in: dominioX)
+                        BarMark(
+                            x: .value("Quando", Aggregation.barSpan(for: point.date, interval: barInterval).center),
+                            yStart: .value("Base", 1.0),
+                            yEnd: .value("Tokens", Double(point.tokens)),
+                            width: .fixed(largura / Double(max(1, orderedNames.count)))
+                        )
+                        .position(
+                            by: .value("Modelo", point.model), axis: .horizontal,
+                            span: .fixed(largura))
+                        .foregroundStyle(
+                            Palette.modelGradient(hex: hexByModel[point.model] ?? Palette.fallbackModelHex))
+                    }
+                }
+            } else {
+                ForEach(segmentos, id: \.self) { segmento in
+                    segmentMark(segmento, largura: barWidth(in: dominioX), hexes: hexByModel)
+                }
             }
             if let hoverDate {
                 // A barra e desenhada no CENTRO do bloco: a regua tem de cair na
@@ -177,23 +197,13 @@ struct StackedModelChart: View {
         // Mesmo degrade dos verticais por modelo: escuro na base do segmento,
         // cor pura na ponta.
         let degrade = Palette.modelGradient(hex: hexes[segmento.name] ?? Palette.fallbackModelHex)
-        if panel.logScale {
-            BarMark(
-                x: .value("Quando", centro),
-                y: .value("Tokens", chartYValue(Int(segmento.end), log: true)),
-                width: .fixed(largura)
-            )
-            .position(by: .value("Modelo", segmento.name))
-            .foregroundStyle(degrade)
-        } else {
-            BarMark(
-                x: .value("Quando", centro),
-                yStart: .value("Base", segmento.start),
-                yEnd: .value("Tokens", segmento.end),
-                width: .fixed(largura)
-            )
-            .foregroundStyle(degrade)
-        }
+        BarMark(
+            x: .value("Quando", centro),
+            yStart: .value("Base", segmento.start),
+            yEnd: .value("Tokens", segmento.end),
+            width: .fixed(largura)
+        )
+        .foregroundStyle(degrade)
     }
 
     private func stackedPoints(tools: Set<ToolID>, limit: Int) -> [ModelPoint] {

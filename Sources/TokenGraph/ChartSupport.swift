@@ -166,11 +166,14 @@ struct SeriesDot: View {
 }
 
 func peopleAxisText(_ value: AxisValue) -> Text {
+    if let number = value.as(Double.self) {
+        if abs(number) >= 1_000_000_000 {
+            return Text(String(format: "%.1fB", number / 1_000_000_000))
+        }
+        return Text(TokenFormat.people(Int(number.rounded())))
+    }
     if let number = value.as(Int.self) {
         return Text(TokenFormat.people(number))
-    }
-    if let number = value.as(Double.self) {
-        return Text(TokenFormat.people(Int(number.rounded())))
     }
     return Text("")
 }
