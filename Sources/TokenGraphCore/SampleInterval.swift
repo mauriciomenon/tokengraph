@@ -38,14 +38,21 @@ public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStrin
     /// Bloco ao qual a data pertence.
     public func floor(_ date: Date, calendar: Calendar = .current) -> Date {
         switch self {
-        case .hours1, .hours6, .hours12:
-            let inicio = calendar.startOfDay(for: date)
-            // Hora de RELOGIO (component), nao horas decorridas: no dia da virada
-            // de horario de verao as duas diferem e o bloco de 6 h/12 h caia na
-            // hora errada (barra de 06:00 desenhada as 05:00 ou as 23:00).
+        case .hours1:
+            let offset = Double(calendar.timeZone.secondsFromGMT(for: date))
+            let stamp = date.timeIntervalSince1970
+            let inicio = Date(timeIntervalSince1970: ((stamp + offset) / 3600).rounded(.down) * 3600 - offset)
+            // Mudancas de meia hora produzem um bloco parcial na transicao.
+            if let transicao = calendar.timeZone.nextDaylightSavingTimeTransition(
+                after: date.addingTimeInterval(-3600)), transicao <= date, transicao > inicio {
+                return transicao
+            }
+            return inicio
+        case .hours6, .hours12:
             let horas = calendar.component(.hour, from: date)
-            let passo = max(1, seconds / 3600)
-            return calendar.date(byAdding: .hour, value: (horas / passo) * passo, to: inicio) ?? inicio
+            let passo = seconds / 3600
+            return calendar.date(bySettingHour: (horas / passo) * passo, minute: 0, second: 0, of: date)
+                ?? calendar.startOfDay(for: date)
         case .days1:
             return calendar.startOfDay(for: date)
         case .weeks1, .weeks2, .weeks4:
@@ -68,8 +75,20 @@ public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStrin
     /// Inicio do bloco seguinte ao informado.
     public func next(after inicio: Date, calendar: Calendar = .current) -> Date? {
         switch self {
-        case .hours1, .hours6, .hours12:
-            return calendar.date(byAdding: .hour, value: max(1, seconds / 3600), to: inicio)
+        case .hours1:
+            let seguinte = calendar.nextDate(
+                after: inicio, matching: DateComponents(minute: 0, second: 0),
+                matchingPolicy: .nextTime, repeatedTimePolicy: .first)
+            if let transicao = calendar.timeZone.nextDaylightSavingTimeTransition(after: inicio),
+                transicao > inicio, let seguinte, transicao < seguinte {
+                return transicao
+            }
+            return seguinte
+        case .hours6, .hours12:
+            let hora = (calendar.component(.hour, from: inicio) + seconds / 3600) % 24
+            return calendar.nextDate(
+                after: inicio, matching: DateComponents(hour: hora, minute: 0, second: 0),
+                matchingPolicy: .nextTime, repeatedTimePolicy: .first)
         case .days1:
             // startOfDay depois de somar: sem isso o cursor "anda" 01:00 nos dias
             // seguintes a virada de horario de verao a meia-noite e o bloco nao

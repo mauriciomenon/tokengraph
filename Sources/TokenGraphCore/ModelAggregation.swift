@@ -316,7 +316,7 @@ extension Aggregation {
     ) -> [ModelPoint] {
         guard !topModels.isEmpty else { return [] }
         let intervalo = interval ?? SampleInterval.automatic(for: range)
-        var floorCache: [Int: Date] = [:]
+        var floorCache: [Double: Date] = [:]
         var normCache: [String: String] = [:]
         var totals: [ModelBucketKey: Int] = [:]
         for event in lazyFiltered(events, range: range, tools: tools) {

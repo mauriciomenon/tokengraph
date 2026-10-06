@@ -45,7 +45,7 @@ public enum Aggregation {
     ) -> [TimeBucket] {
         let intervalo = interval ?? SampleInterval.automatic(for: range)
         var totals: [BucketKey: Int] = [:]
-        var floorCache: [Int: Date] = [:]
+        var floorCache: [Double: Date] = [:]
         for event in lazyFiltered(events, range: range, tools: tools) {
             let floored = blockFloor(
                 for: event.date, interval: intervalo, calendar: calendar, cache: &floorCache)
@@ -95,13 +95,14 @@ public enum Aggregation {
     /// direto — com o cache por quociente um slot continha dois pisos e segunda a
     /// quarta era somada na semana anterior.
     static func blockFloor(
-        for date: Date, interval: SampleInterval, calendar: Calendar, cache: inout [Int: Date]
+        for date: Date, interval: SampleInterval, calendar: Calendar, cache: inout [Double: Date]
     ) -> Date {
         switch interval {
         case .hours1, .hours6, .hours12, .days1:
             let divisor = Double(interval.seconds)
             let offset = Double(calendar.timeZone.secondsFromGMT(for: date))
-            let slot = Int((date.timeIntervalSince1970 + offset) / divisor)
+            // A ancora absoluta distingue as duas ocorrencias da hora repetida.
+            let slot = ((date.timeIntervalSince1970 + offset) / divisor).rounded(.down) * divisor - offset
             if let cached = cache[slot] { return cached }
             let calculado = interval.floor(date, calendar: calendar)
             cache[slot] = calculado
