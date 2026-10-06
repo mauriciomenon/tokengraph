@@ -5,7 +5,7 @@ enum UsageMetadataCapture {
     private static let timestampKeys: Set<String> = [
         "timestamp", "created_at", "createdAt", "updated_at", "started_at", "completed_at",
         "response_created_at", "started_generation_at", "time", "ended_at", "first_seen", "last_seen",
-        "startedAt", "date", "Date", "datetime", "time_updated"
+        "startedAt", "date", "Date", "datetime", "time_updated", "request_header_time", "request_context_time"
     ]
     static func preservingMetadata(_ old: UsageMetadata?, current: UsageMetadata?) throws -> UsageMetadata? {
         guard let old, let current else { return current ?? old }
@@ -238,7 +238,9 @@ enum UsageMetadataCapture {
             "cacheProvenance", "transportPhase", "terminalSource", "apiBlockIndex", "stop_reason", "uuid",
             "responseId", "responseModel", "sessionId", "sessionID", "session_id", "parentId",
             "model", "modelId", "model_id", "modelVersion", "model_version", "model_revision",
-            "provider", "api", "system_fingerprint", "finish_reason", "response_id"
+            "provider", "api", "system_fingerprint", "finish_reason", "response_id",
+            "maxTokens", "contextWindow", "adapterDefaults", "request_header_time", "request_header_seq",
+            "request_context_time", "request_context_seq", "turn", "step"
         ]
         let context = record.filter { contextKeys.contains($0.key) }
         if !context.isEmpty { captured["recordMetadata"] = context }

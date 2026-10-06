@@ -2,6 +2,7 @@ import Foundation
 import CryptoKit
 
 enum DSHLoader {
+    static let readerVersion = 1
     struct Chave: Hashable {
         let sessao: String
         let registro: String
@@ -89,6 +90,7 @@ enum DSHLoader {
         _ arquivo: URL, calendar: Calendar, eventos: inout [Chave: TokenEvent], cobertas: inout Set<Chave>
     ) throws {
         var sessao: String?
+        var requisicao = MetadadosDaRequisicao()
         func consumir(_ linha: String) throws {
             guard !linha.isEmpty else { return }
             guard let objeto = JSONValue.object(try JSONSerialization.jsonObject(with: Data(linha.utf8))) else {
@@ -101,9 +103,11 @@ enum DSHLoader {
                     throw LoaderError.message("DSH: cabecalho de sessao nao suportado em \(arquivo.lastPathComponent).")
                 }
                 sessao = id
+                requisicao = MetadadosDaRequisicao()
                 return
             }
-            guard let medicao = try mensagem(objeto, sessao: sessao) else { return }
+            if try requisicao.consumir(objeto) { return }
+            guard let medicao = try mensagem(objeto, sessao: sessao, requisicao: requisicao) else { return }
             var consumo = medicao.evento
             let chave = medicao.chave
             if let anterior = eventos[chave],
@@ -113,6 +117,8 @@ enum DSHLoader {
                 throw LoaderError.message("DSH: consumo divergente entre copias da mesma mensagem.")
             }
             consumo.metadata?.sourcePath = arquivo.path
+            consumo.metadata = try UsageMetadataCapture.preservingMetadata(eventos[chave]?.metadata,
+                                                                          current: consumo.metadata)
             eventos[chave] = consumo
             let cobertura = chaveCobertura(chave.sessao, data: consumo.date, modelo: consumo.model, calendar: calendar)
             cobertas.insert(cobertura)
@@ -130,7 +136,7 @@ enum DSHLoader {
     }
 
     private static func mensagem(
-        _ objeto: [String: Any], sessao: String?
+        _ objeto: [String: Any], sessao: String?, requisicao: MetadadosDaRequisicao
     ) throws -> (chave: Chave, evento: TokenEvent)? {
         guard JSONValue.string(objeto["type"]) == "assistant/message",
             let dados = JSONValue.object(objeto["data"])
@@ -155,7 +161,8 @@ enum DSHLoader {
         guard let registro else { throw LoaderError.message("DSH: consumo sem identidade.") }
         var consumo = try evento(
             uso, data: data, modelo: JSONValue.string(origem["model"]) ?? "",
-            provedor: JSONValue.string(origem["provider"]))
+            provedor: JSONValue.string(origem["provider"]),
+            record: requisicao.detalhes(objeto, dados: dados, mensagem: mensagem, origem: origem), origin: "selected")
         consumo.sourceEventID = "\(sessao):\(registro)"
         consumo.metadata?.sessionID = sessao
         consumo.metadata?.requestID = registro
@@ -164,7 +171,8 @@ enum DSHLoader {
     }
 
     static func evento(
-        _ uso: [String: Any], data: Date, modelo: String, provedor: String? = nil
+        _ uso: [String: Any], data: Date, modelo: String, provedor: String? = nil,
+        record: [String: Any] = [:], origin: String = "reported"
     ) throws -> TokenEvent {
         var contadores: [String: Int] = [:]
         let campos = [
@@ -197,7 +205,8 @@ enum DSHLoader {
         return TokenEvent(
             date: data, tool: .dsh, model: modelo, input: total - saida,
             output: saida, cache: cache.partialValue, total: total, provider: provedor,
-            metadata: try UsageMetadataCapture.capture(usage: uso, model: modelo))
+            metadata: try UsageMetadataCapture.capture(usage: uso, record: record, model: modelo,
+                                                       origin: origin, dateField: record["time"] == nil ? nil : "time"))
     }
 
     static func chaveCobertura(_ sessao: String, data: Date, modelo: String, calendar: Calendar) -> Chave {

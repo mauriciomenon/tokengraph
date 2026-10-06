@@ -48,7 +48,7 @@ extension UsageArchiveWriter {
         """
 
     static let mergedMetadata = """
-        CASE WHEN excluded.tool='pi' AND json_extract(excluded.metadata_json,'$.modelOrigin')='selected'
+        CASE WHEN excluded.tool IN ('pi','dsh') AND json_extract(excluded.metadata_json,'$.modelOrigin')='selected'
           AND json_extract(excluded.metadata_json,'$.effectiveModel') IS NULL
         THEN CASE WHEN json_valid(json_extract(usage_events.metadata_json,'$.rawUsageJSON'))
           AND EXISTS(SELECT 1 FROM json_each(json_extract(usage_events.metadata_json,'$.rawUsageJSON'),
