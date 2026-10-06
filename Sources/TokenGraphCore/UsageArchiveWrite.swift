@@ -56,6 +56,7 @@ extension UsageArchive {
             try writer.updateDescriptor()
             try writer.validateTotals()
             try writer.recordLegacyImport()
+            _ = try annotateModelResolutions(database, deadline: deadline)
             try beforeCommit?()
             try Task.checkCancellation()
             try execute(database, "COMMIT")

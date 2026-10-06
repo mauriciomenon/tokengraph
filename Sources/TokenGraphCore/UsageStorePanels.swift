@@ -123,14 +123,24 @@ extension UsageStore {
         persistPanelLayout()
     }
 
+    public func displayPinnedModels(in panel: ChartPanel) -> Set<String> {
+        access(keyPath: \.events)
+        if let cached = pinnedModelsCache[panel.pinnedModels] { return cached }
+        let resolved = Aggregation.resolvedModelSelection(panel.pinnedModels, events: events)
+        pinnedModelsCache[panel.pinnedModels] = resolved
+        return resolved
+    }
+
     public func togglePinnedModel(_ model: String, in panelID: UUID) {
         guard let index = panels.firstIndex(where: { $0.id == panelID }),
             panels[index].kind.usesModels
         else { return }
         userChangedPanels = true
         pushUndo()
-        if !panels[index].pinnedModels.insert(model).inserted {
-            panels[index].pinnedModels.remove(model)
+        panels[index].pinnedModels = displayPinnedModels(in: panels[index])
+        let normalized = Aggregation.displayModelName(model)
+        if !panels[index].pinnedModels.insert(normalized).inserted {
+            panels[index].pinnedModels.remove(normalized)
         }
         persistPanelLayout()
     }

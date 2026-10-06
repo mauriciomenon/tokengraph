@@ -9,6 +9,7 @@ public struct UsageMetadata: Sendable, Hashable, Codable {
     public var sessionModel: String?
     public var effectiveModel: String?
     public var modelOrigin: String?
+    public var modelResolution: ModelResolution?
     public var sessionID: String?
     public var threadID: String?
     public var turnID: String?
@@ -28,6 +29,13 @@ public struct UsageMetadata: Sendable, Hashable, Codable {
     public var reconciledResidual: Bool?
 
     public init() {}
+}
+
+public struct ModelResolution: Sendable, Hashable, Codable {
+    public var canonicalModel: String
+    public var basis: String
+    public var evidence: String
+    public var ruleVersion: Int = 1
 }
 
 public struct TokenEvent: Sendable, Hashable, Codable {

@@ -36,7 +36,7 @@ struct ArchiveProvenanceColumnsTests {
             #expect(try UsageArchive.events(at: archive) == [event])
         }
         let columns = try SQLite.query(archive, sql: "PRAGMA table_xinfo(usage_events)")
-        #expect(columns.filter { $0["hidden"] == "2" }.count == 20)
+        #expect(columns.filter { $0["hidden"] == "2" }.count == 23)
         let backup = root.appendingPathComponent("backup.sqlite3")
         try UsageArchive.backup(from: archive, to: backup)
         #expect(try UsageArchive.events(at: backup) == [event])

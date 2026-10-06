@@ -23,15 +23,16 @@ struct ModelPinMenu: View {
         Menu {
             let tools = store.plottedTools(in: panel, range: range)
             let all = store.allModelStats(range: range, tools: tools)
+            let pinned = store.displayPinnedModels(in: panel)
             let shown = Set(
                 store.modelBars(
                     range: range, tools: tools,
                     limit: Self.limit(for: panel, settings: store.settings),
-                    pinned: panel.pinnedModels
+                    pinned: pinned
                 ).map(\.name)
             )
-            let hidden = all.filter { !shown.contains($0.name) && !panel.pinnedModels.contains($0.name) }
-            if hidden.isEmpty && panel.pinnedModels.isEmpty {
+            let hidden = all.filter { !shown.contains($0.name) && !pinned.contains($0.name) }
+            if hidden.isEmpty && pinned.isEmpty {
                 Text("Todos os modelos do período já aparecem")
             } else {
                 ForEach(hidden, id: \.name) { stat in
@@ -43,9 +44,9 @@ struct ModelPinMenu: View {
             // Solta qualquer fixado, inclusive o que ficou sem evento no
             // periodo: sem isto, fixado que sai do periodo ficaria preso no
             // layout sem caminho de remocao.
-            if !panel.pinnedModels.isEmpty {
+            if !pinned.isEmpty {
                 Divider()
-                ForEach(panel.pinnedModels.sorted(), id: \.self) { name in
+                ForEach(pinned.sorted(), id: \.self) { name in
                     Button("Soltar \(name)") {
                         store.togglePinnedModel(name, in: panel.id)
                     }

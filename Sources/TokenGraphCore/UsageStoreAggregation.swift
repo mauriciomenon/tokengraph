@@ -15,7 +15,8 @@ extension UsageStore {
         insightsCache.removeAll()
         modelInventoryCache.removeAll()
         modelHexesCache = nil
-        disabledRawModelsCache = nil
+        disabledModelsCache = nil
+        pinnedModelsCache.removeAll()
         resolvedCache.removeAll()
         cumulativeCache.removeAll()
         skillStatsCache.removeAll()
@@ -33,14 +34,14 @@ extension UsageStore {
         let key = aggKey("skills", range, selected, "\(kind.rawValue)|\(tools == nil)")
         if let cached = skillStatsCache[key] { return cached }
         let disabledTools = Set(settings.disabledTools)
-        let disabledModels = Set(settings.disabledModels.map(Aggregation.normalizedModel))
+        let disabledModels = Set(settings.disabledModels.map(Aggregation.displayModelName))
         let selectedNames = Set(selected.map(\.rawValue))
         let events = (skillEvents ?? []).filter {
             let tool = $0.tool == "mimocode" ? "mimo" : $0.tool
             return range.contains($0.date)
                 && (tools == nil || selectedNames.contains(tool))
                 && !disabledTools.contains(tool)
-                && (disabledModels.isEmpty || !disabledModels.contains(Aggregation.normalizedModel($0.model)))
+                && (disabledModels.isEmpty || !disabledModels.contains(Aggregation.displayModelName($0.model)))
         }
         let value: [SkillUsageLoader.SkillStat]
         switch kind {
@@ -67,36 +68,20 @@ extension UsageStore {
     /// nao desligados no seletor da sidebar (todos nascem ligados).
     var modelEvents: [TokenEvent] {
         guard !settings.disabledModels.isEmpty else { return activeEvents }
-        let disabledRaw = disabledRawModelSet
-        return activeEvents.filter { !disabledRaw.contains($0.model) }
+        let disabled = disabledModelSet
+        var cache: [String: String] = [:]
+        return activeEvents.filter { !disabled.contains(Aggregation.cachedNormalizedModel($0, cache: &cache)) }
     }
 
-    /// Nomes crus cujo modelo normalizado esta desligado: comparar pelo cru
-    /// evita normalizar evento a evento; a tabela e invalidada junto das
-    /// agregacoes (muda com eventos e com disabledModels).
-    var disabledRawModelSet: Set<String> {
+    /// Preferencias antigas por alias conservam seu alcance em todas as versoes
+    /// daquele alias; preferencias novas por versao excluem apenas aquela versao.
+    var disabledModelSet: Set<String> {
         access(keyPath: \.events)
         access(keyPath: \.settings)
-        if let cached = disabledRawModelsCache { return cached }
-        let disabled = Set(settings.disabledModels.map(Aggregation.normalizedModel))
-        var raw: Set<String> = []
-        if !disabled.isEmpty {
-            var normCache: [String: String] = [:]
-            for event in activeEvents where !raw.contains(event.model) {
-                let normalized: String
-                if let hit = normCache[event.model] {
-                    normalized = hit
-                } else {
-                    normalized = Aggregation.normalizedModel(event.model)
-                    normCache[event.model] = normalized
-                }
-                if disabled.contains(normalized) {
-                    raw.insert(event.model)
-                }
-            }
-        }
-        disabledRawModelsCache = raw
-        return raw
+        if let cached = disabledModelsCache { return cached }
+        let disabled = Aggregation.resolvedModelSelection(Set(settings.disabledModels), events: activeEvents)
+        disabledModelsCache = disabled
+        return disabled
     }
 
     public func totals(range: ClosedRange<Date>, tools: Set<ToolID>) -> TokenTotals {
@@ -113,10 +98,12 @@ extension UsageStore {
     ) -> String? {
         let key = aggKey("temporalCoverage", range, tools, "\(modelsOnly)")
         if let count = temporalCoverageCache[key] { return TokenEvent.temporalWarning(count: count) }
-        let disabled = modelsOnly ? disabledRawModelSet : []
+        let disabled = modelsOnly ? disabledModelSet : []
+        var cache: [String: String] = [:]
         let count = activeEvents.lazy.filter {
             range.contains($0.date) && tools.contains($0.tool)
-                && !disabled.contains($0.model) && !$0.hasIndividualTimestamp
+                && !disabled.contains(Aggregation.cachedNormalizedModel($0, cache: &cache))
+                && !$0.hasIndividualTimestamp
         }.count
         temporalCoverageCache[key] = count
         return TokenEvent.temporalWarning(count: count)

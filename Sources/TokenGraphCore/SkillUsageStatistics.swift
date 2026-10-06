@@ -22,7 +22,7 @@ extension SkillUsageLoader {
         for event in events where !event.model.isEmpty { counts[event.model, default: 0] += 1 }
         var normalizados: [String: Int] = [:]
         for (modelo, chamadas) in counts {
-            let nome = Aggregation.normalizedModel(modelo)
+            let nome = Aggregation.displayModelName(modelo)
             guard !nome.isEmpty else { continue }
             normalizados[nome, default: 0] += chamadas
         }

@@ -113,7 +113,7 @@ extension Aggregation {
         var totals: [String: Int] = [:]
         var normCache: [String: String] = [:]
         for event in events {
-            let name = cachedNormalizedModel(event.model, cache: &normCache)
+            let name = cachedNormalizedModel(event, cache: &normCache)
             guard !name.isEmpty else { continue }
             totals[name, default: 0] += event.total
         }
@@ -133,10 +133,15 @@ extension Aggregation {
         topModels(in: events, limit: 1).first
     }
 
-    private static func cachedNormalizedModel(_ raw: String, cache: inout [String: String]) -> String {
-        if let cached = cache[raw] { return cached }
-        let normalized = normalizedModel(raw)
-        cache[raw] = normalized
+    static func cachedNormalizedModel(_ event: TokenEvent, cache: inout [String: String]) -> String {
+        let contextual = event.model.lowercased().contains("deepseek")
+        let key = contextual ? [event.model, event.provider ?? "", event.qualifiedModel ?? "",
+                                event.metadata?.effectiveModel ?? "", event.metadata?.timePrecision ?? "",
+                                String(Foundation.floor(event.date.timeIntervalSince1970 / 86_400))]
+            .joined(separator: "\u{001F}") : event.model
+        if let cached = cache[key] { return cached }
+        let normalized = contextual ? normalizedModel(event) : normalizedModel(event.model)
+        cache[key] = normalized
         return normalized
     }
 
@@ -187,7 +192,7 @@ extension Aggregation {
         var normCache: [String: String] = [:]
         var sum = 0
         for event in lazyFiltered(events, range: range, tools: tools)
-        where !cachedNormalizedModel(event.model, cache: &normCache).isEmpty {
+        where !cachedNormalizedModel(event, cache: &normCache).isEmpty {
             sum += event.total
         }
         return sum
@@ -200,7 +205,7 @@ extension Aggregation {
         var totals: [String: Int] = [:]
         var normCache: [String: String] = [:]
         for event in events {
-            let name = cachedNormalizedModel(event.model, cache: &normCache)
+            let name = cachedNormalizedModel(event, cache: &normCache)
             guard !name.isEmpty else { continue }
             totals[name, default: 0] += event.total
         }
@@ -225,7 +230,7 @@ extension Aggregation {
         var result: [String: TokenTotals] = [:]
         var normCache: [String: String] = [:]
         for event in lazyFiltered(events, range: range, tools: tools) {
-            let name = cachedNormalizedModel(event.model, cache: &normCache)
+            let name = cachedNormalizedModel(event, cache: &normCache)
             guard !name.isEmpty else { continue }
             var current = result[name] ?? TokenTotals()
             current.input += event.input
@@ -250,11 +255,12 @@ extension Aggregation {
         var normCache: [String: String] = [:]
         for event in lazyFiltered(events, range: range, tools: tools) {
             grand += event.total
-            let name = cachedNormalizedModel(event.model, cache: &normCache)
+            let name = cachedNormalizedModel(event, cache: &normCache)
             guard !name.isEmpty else { continue }
             totals[name, default: 0] += event.total
         }
-        return panelModelNames(totals: totals, grand: periodTotal ?? grand, limit: limit, pinned: pinned)
+        return panelModelNames(totals: totals, grand: periodTotal ?? grand, limit: limit,
+                               pinned: resolvedModelSelection(pinned, events: events))
             .map { ModelStat(name: $0, tokens: totals[$0] ?? 0) }
     }
 
@@ -265,7 +271,7 @@ extension Aggregation {
         totals: [String: Int], grand: Int, limit: Int, pinned: Set<String>
     ) -> [String] {
         guard grand > 0 else { return [] }
-        let pinned = Set(pinned.map(normalizedModel))
+        let pinned = Set(pinned.map(displayModelName))
         let rows =
             totals
             .map { ModelStat(name: $0.key, tokens: $0.value) }
@@ -293,7 +299,7 @@ extension Aggregation {
         var totals: [String: Int] = [:]
         var normCache: [String: String] = [:]
         for event in lazyFiltered(events, range: range, tools: tools) {
-            let name = cachedNormalizedModel(event.model, cache: &normCache)
+            let name = cachedNormalizedModel(event, cache: &normCache)
             guard !name.isEmpty else { continue }
             totals[name, default: 0] += event.total
         }
@@ -321,7 +327,7 @@ extension Aggregation {
         var normCache: [String: String] = [:]
         var totals: [ModelBucketKey: Int] = [:]
         for event in lazyFiltered(events, range: range, tools: tools) {
-            let name = cachedNormalizedModel(event.model, cache: &normCache)
+            let name = cachedNormalizedModel(event, cache: &normCache)
             guard topModels.contains(name) else { continue }
             let floored = blockFloor(
                 for: event.date, interval: intervalo, calendar: calendar, cache: &floorCache)

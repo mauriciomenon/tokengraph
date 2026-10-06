@@ -91,7 +91,7 @@ extension Aggregation {
         for event in lazyFiltered(events, range: range, tools: tools) {
             let dia = calendar.startOfDay(for: event.date)
             if !event.model.isEmpty {
-                modelosPorDia[dia, default: [:]][Aggregation.normalizedModel(event.model), default: 0] += event.total
+                modelosPorDia[dia, default: [:]][Aggregation.normalizedModel(event), default: 0] += event.total
             }
             toolsPorDia[dia, default: [:]][event.tool, default: 0] += event.total
         }
@@ -139,7 +139,7 @@ extension Aggregation {
             cells[index].tokens = max(0, cells[index].tokens) + event.total
             maxTokens = max(maxTokens, cells[index].tokens)
             if !event.model.isEmpty {
-                modelosPorCelula[index, default: [:]][Aggregation.normalizedModel(event.model), default: 0] +=
+                modelosPorCelula[index, default: [:]][Aggregation.normalizedModel(event), default: 0] +=
                     event.total
             }
             toolsPorCelula[index, default: [:]][event.tool, default: 0] += event.total

@@ -63,7 +63,8 @@ enum UsageCache {
             try UsageArchive.recover(from: backupURL, to: archiveURL)
             snapshot = try UsageArchive.load(at: archiveURL)
         }
-        let changed = try importLegacyCaches(at: archiveURL, sources: sources)
+        var changed = try importLegacyCaches(at: archiveURL, sources: sources)
+        if try UsageArchive.annotateModelResolutions(at: archiveURL) { changed = true }
         if changed {
             do {
                 try UsageArchive.backup(from: archiveURL, to: backupURL)

@@ -182,7 +182,8 @@ public final class UsageStore {
     @ObservationIgnored var modelHexesCache: [String: UInt32]?
     /// Nomes crus cujo modelo normalizado esta desligado; invalidado junto
     /// das agregacoes (muda com eventos e com a lista de modelos desligados).
-    @ObservationIgnored var disabledRawModelsCache: Set<String>?
+    @ObservationIgnored var disabledModelsCache: Set<String>?
+    @ObservationIgnored var pinnedModelsCache: [Set<String>: Set<String>] = [:]
     @ObservationIgnored var resolvedCache: [String: ClosedRange<Date>] = [:]
     @ObservationIgnored var cumulativeCache: [String: [(date: Date, tokens: Int)]] = [:]
 }

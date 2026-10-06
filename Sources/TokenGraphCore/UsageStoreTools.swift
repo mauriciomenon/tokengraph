@@ -83,16 +83,17 @@ extension UsageStore {
 
     /// Todos os modelos nascem ligados: disabledModels guarda so os desligados.
     public func isModelEnabled(_ model: String) -> Bool {
-        let normalized = Aggregation.normalizedModel(model)
-        return !settings.disabledModels.contains { Aggregation.normalizedModel($0) == normalized }
+        !disabledModelSet.contains(Aggregation.displayModelName(model))
     }
 
     public func setModelEnabled(_ model: String, enabled: Bool) {
         guard enabled != isModelEnabled(model) else { return }
         captureBeforeEdit()
-        let normalized = Aggregation.normalizedModel(model)
+        let normalized = Aggregation.displayModelName(model)
         if enabled {
-            settings.disabledModels.removeAll { Aggregation.normalizedModel($0) == normalized }
+            // Abrir uma versao de um alias antigo preserva as outras versoes desligadas.
+            let enabledModels = Aggregation.resolvedModelSelection([model], events: activeEvents)
+            settings.disabledModels = disabledModelSet.subtracting(enabledModels).sorted()
         } else {
             settings.disabledModels.append(normalized)
         }

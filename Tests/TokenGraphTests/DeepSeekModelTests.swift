@@ -1,0 +1,117 @@
+import Foundation
+import Testing
+@testable import TokenGraphCore
+
+struct DeepSeekModelTests {
+    private func event(_ model: String, date: String = "2026-09-16T12:00:00Z",
+                       provider: String? = "deepseek", qualified: String? = nil,
+                       effective: String? = nil, precision: String = "event") throws -> TokenEvent {
+        var metadata = UsageMetadata()
+        metadata.timePrecision = precision
+        metadata.effectiveModel = effective
+        return TokenEvent(date: try #require(JSONValue.date(date)), tool: .omp, model: model,
+                          input: 10, output: 0, total: 10, provider: provider,
+                          qualifiedModel: qualified, metadata: metadata)
+    }
+
+    @Test func aliasTemporalSeparaVersoesSemMudarConsumo() throws {
+        let events = [
+            try event("deepseek-v4-flash", date: "2026-09-09T12:00:00Z"),
+            try event("deepseek-v4-flash"),
+            try event("deepseek-flash"),
+            try event("deepseek-v4-pro", provider: "opencode-go"),
+            try event("deepseek-v4-flash", provider: "nvidia",
+                      qualified: "nvidia/deepseek-ai/deepseek-v4-flash-0731")
+        ]
+        let start = try #require(JSONValue.date("2026-09-01T00:00:00Z"))
+        let end = try #require(JSONValue.date("2026-10-01T00:00:00Z"))
+        let range = start...end
+        let rows = Aggregation.allModelBars(events: events, range: range, tools: [.omp])
+        #expect(Set(rows.map(\.name)) == ["deepseek-v4.0-flash", "deepseek-v4.1-flash", "deepseek-v4.0-pro"])
+        #expect(rows.first { $0.name == "deepseek-v4.0-flash" }?.tokens == 20)
+        #expect(rows.first { $0.name == "deepseek-v4.1-flash" }?.tokens == 20)
+        #expect(rows.reduce(0) { $0 + $1.tokens } == 50)
+    }
+
+    @Test func fronteirasEProNaoHerdamRedirectCancelado() throws {
+        let cases: [(TokenEvent, String)] = [
+            (try event("deepseek-v4-flash", date: "2026-09-09T23:59:59Z"), "deepseek-v4.0-flash"),
+            (try event("deepseek-v4-flash", date: "2026-09-10T00:00:00Z"),
+             "deepseek-flash (transicao 4.0/4.1)"),
+            (try event("deepseek-v4-flash", date: "2026-09-10T23:59:59Z"),
+             "deepseek-flash (transicao 4.0/4.1)"),
+            (try event("deepseek-v4-flash", date: "2026-09-11T00:00:00Z"), "deepseek-v4.1-flash"),
+            (try event("deepseek-v4-flash", date: "2026-10-07T00:00:00Z"),
+             "deepseek-flash (versao nao comprovada)"),
+            (try event("deepseek-v4-pro"), "deepseek-v4.0-pro"),
+            (try event("deepseek-v4.0-flash"), "deepseek-v4.0-flash"),
+            (try event("deepseek-v4-flash", provider: "opencode-go"), "deepseek-v4.0-flash"),
+            (try event("deepseek-flash", provider: nil), "deepseek-flash (versao nao comprovada)"),
+            (try event("deepseek-v4-flash", precision: "session"), "deepseek-flash (versao nao comprovada)"),
+            (try event("deepseek-v4.1-flash", provider: "nvidia",
+                       qualified: "nvidia/deepseek-ai/deepseek-v4-flash-0731"), "deepseek-v4.1-flash"),
+            (try event("deepseek-flash", effective: "deepseek-v4.1-flash"), "deepseek-v4.1-flash")
+        ]
+        for (event, expected) in cases { #expect(Aggregation.normalizedModel(event) == expected) }
+        #expect(DeepSeekModelResolution.transitionStart == JSONValue.date("2026-09-10T00:00:00Z")?
+            .timeIntervalSince1970)
+        #expect(DeepSeekModelResolution.verifiedUntil == JSONValue.date("2026-10-07T00:00:00Z")?
+            .timeIntervalSince1970)
+    }
+
+    @Test @MainActor func selecaoEspecificaNaoOcultaOutraVersaoEUndoRestaura() throws {
+        let store = UsageStore(settings: AppSettings(), installedTools: [.omp])
+        let events = [try event("deepseek-v4-flash", date: "2026-09-09T12:00:00Z"),
+                      try event("deepseek-v4-flash")]
+        store.events = events
+        let range = events[0].date...events[1].date
+        store.setModelEnabled("deepseek-v4.1-flash", enabled: false)
+        #expect(store.modelEvents == [events[0]])
+        #expect(store.totals(range: range, tools: [.omp]).total == 20)
+        #expect(store.inventoryByModel(range: range)["deepseek-v4.1-flash"]?.total == 10)
+        #expect(store.allModelStats(range: range, tools: [.omp]).map(\.name) == ["deepseek-v4.0-flash"])
+        store.undo()
+        #expect(store.modelEvents == events)
+        store.settings.disabledModels = ["deepseek-v4-flash"]
+        #expect(store.modelEvents.isEmpty)
+        store.setModelEnabled("deepseek-v4.1-flash", enabled: true)
+        #expect(store.modelEvents == [events[1]])
+        #expect(!store.isModelEnabled("deepseek-v4.0-flash"))
+        store.undo()
+        #expect(store.settings.disabledModels == ["deepseek-v4-flash"])
+    }
+
+    @Test @MainActor func fixacaoAntigaDivideVersoesESoltarUmaPreservaOutra() throws {
+        let store = UsageStore(settings: AppSettings(), installedTools: [.omp])
+        store.events = [try event("deepseek-v4-flash", date: "2026-09-09T12:00:00Z"),
+                        try event("deepseek-v4-flash")]
+        var panel = ChartPanel(title: "Modelos", kind: .modelLines, tools: [.omp], colorMode: .brand)
+        panel.pinnedModels = ["deepseek-v4-flash"]
+        store.panels = [panel]
+        #expect(store.displayPinnedModels(in: panel) == ["deepseek-v4.0-flash", "deepseek-v4.1-flash"])
+        let range = store.events[0].date...store.events[1].date
+        #expect(Aggregation.modelBars(events: store.events, range: range, tools: [.omp], limit: 0,
+                                      pinned: panel.pinnedModels).count == 2)
+        store.togglePinnedModel("deepseek-v4.1-flash", in: panel.id)
+        #expect(store.panels[0].pinnedModels == ["deepseek-v4.0-flash"])
+        store.undo()
+        #expect(store.panels[0].pinnedModels == panel.pinnedModels)
+    }
+
+    @Test func evidenciaTecnicaMantemCamposFuturosSemTextoOuCredenciais() throws {
+        let record: [String: Any] = ["model": "deepseek-flash", "model_version": "4.1",
+            "provider": "deepseek", "api": "anthropic-messages", "system_fingerprint": "build-1",
+            "response_id": "r", "prompt": "privado", "api_key": "privado"]
+        let metadata = try UsageMetadataCapture.capture(usage: ["future_counter": 7], record: record,
+                                                      model: "deepseek-flash")
+        let raw = try #require(metadata.sourceUsageJSON)
+        #expect(raw.contains("future_counter") && raw.contains("model_version") && raw.contains("build-1"))
+        #expect(!raw.contains("privado") && !raw.contains("api_key"))
+        let event = try event("deepseek-v4-flash")
+        let before = try UsageIdentity.fingerprint(event)
+        var annotated = event
+        annotated.metadata?.modelResolution = DeepSeekModelResolution.resolve(event)
+        #expect(try UsageIdentity.fingerprint(annotated) == before)
+        #expect(Aggregation.normalizedModel("deepseek-v4-flash") == "deepseek-v4-flash")
+    }
+}
