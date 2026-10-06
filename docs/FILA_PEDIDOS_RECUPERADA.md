@@ -4,6 +4,8 @@
 
 ## Atividades atuais
 
+Atualizacao0.173: R25/F15/S9 entregues no escopo comprovado, fonte5821f9b/build220. Versoes DeepSeek separadas, evidencia no SQLite e originais preservados;184testes focados/GUI=SQL.59aliases incertos e sobreposicao vertical pendentes. Duas chamadas externas timeout, zero pareceres novos. Relatorios VALIDACAO_0.173.md/EVIDENCIAS_0.173.json.
+
 Atualizacao 0.172: F14 entregue no 941c426/build 219. Aviso de precisao temporal no painel/PNG/Indicadores, separado de falhas do importador. 71 testes focados e GUI/SQL semana 384/dia 97/Undo; 175 Devin preservados. CodeRabbit fontes limpas/testes parcial e suplemento externo GLM/Kimi PASS. Relatorio VALIDACAO_0.172.md/EVIDENCIAS_0.172.json. As pendencias amplas continuam parciais; nenhuma certificacao universal.
 
 | Etapa | Atividade | Estado |
@@ -15,6 +17,7 @@ Atualizacao 0.172: F14 entregue no 941c426/build 219. Aviso de precisao temporal
 | S5 | Build corrente, instalar app e validar GUI e banco | build 219 instalado; GUI/PNG/precisao temporal/SQL/Undo conferidos; prova Pi anterior preservada |
 | S6 | Commits locais atomicos e atualizar evidencia e fila | 941c426 fonte/build 219; fechamento documental local separado; sem push |
 | S8 | Qualidade temporal visivel sem afetar importacao | entregue no escopo testado; historico sem prova continua parcial |
+| S9 | Versoes DeepSeek e preservacao SQLite sem fontes | entregue no escopo comprovado;59incertos conservados, externos timeout |
 
 ## Pedidos humanos
 
@@ -22,7 +25,7 @@ Atualizacao 0.172: F14 entregue no 941c426/build 219. Aviso de precisao temporal
 | --- | --- | --- | --- |
 | R01 | Levantamento aprofundado do estado do repositorio/codigo usando skills e varias passagens | parcial | Revisoes anteriores sao por escopo; nao ha certificacao universal do repo. |
 | R02 | Pesquisar/evoluir limitacoes de fontes Electron/daemons, inclusive com.vorssaint.utils/clipboard/agent-prices.json | parcial | Preco/config/credencial/quotas nao comprovam consumo; fontes pendentes exigem contrato. |
-| R03 | Compilar e entregar app em /Applications, conferir versao/arquitetura/copia e abertura | entregue no alvo Mac arm64 | Build219/0.172.0 instalado, assinatura/hash/About/X/export e GUI/SQL conferidos; outras plataformas nao executadas. |
+| R03 | Compilar e entregar app em /Applications, conferir versao/arquitetura/copia e abertura | entregue no alvo Mac arm64 | Build220/0.173.0 instalado, assinatura/hash/About/X e DeepSeekGUI/SQL conferidos; export anterior219, outras plataformas nao executadas. |
 | R04 | Remover sufixo de esforco high tambem em Flash sem unir Flash/Pro/familias distintas | parcial | normalizacao existente encontrada; conferir seletor/graficos/skills/pinos/filtros atuais. |
 | R05 | Commit local somente e um ou mais commits atomicos ao concluir cada etapa | parcial | Obrigacao recorrente; sem push/PR/branch/merge por inferencia. |
 | R06 | Usar commits locais sem GPG nesta rodada preservando identidade e configuracaoGit | parcial | Permissao especifica presente; nao mudar identidade nem config global. |
@@ -44,6 +47,7 @@ Atualizacao 0.172: F14 entregue no 941c426/build 219. Aviso de precisao temporal
 | R22 | Corrigir historicos de sessoes distintas com mesmo horario/consumo, preservando TOTAL20 e originais | parcial | Caminhogravacaohistoricadireta diferente de migracao/replay; nao usar fingerprint como identidade. |
 | R23 | Continuar perfil/validacao e debug do software | parcial | Debug pedido amplo; GUI nao possui runtimeisolado suportado por flag; diagnostico sem dadospessoais porharness. |
 | R24 | Recuperar toda fila perdida e corrigir muitos erros/inconsistencias do software | parcial | Pedidoatual abrange fila anterior, nao cancela requisitos; root integra repros/correcoes por slices. |
+| R25 | DeepSeek Flash/Pro com versao e aliases por data/rota; SQLite rico para futura remocao de fontes; testes focados | entregue no escopo comprovado | Build220,184testes/GUI=SQL/hash dos originais;59aliases sem prova conservados; campos nao capturados nao sao recuperaveis sem fonte. |
 | H01 | Adicionar X de fechar no About, mantendo padrao visual | entregue no escopo observado | About217 fecha pelo X/Esc; About218 exibe0.171.0 e fechaX; janela principal reaparece. |
 | H02 | Corrigir labels deslocados dos graficos de linha mantendo padrao dos demais graficos | parcial | Eixo compartilhado atual soma origem do plot, stride e clamp. Backlog ainda registra colisao na ponta direita dos empilhados. Confrontar todos paineis/periodos/larguras atuais, sem considerar antigo alinhamento prova de ausencia de sobreposicao. |
 | H03 | Dar distancia adequada entre legenda e grafico de linhas | parcial | ModelLineChart atual tem ChartZeroLegend e padding superior16. Entrega visual antiga registrada. Implementacao encontrada em codigo, mas fechamento integral exige evidencia atual na rodada. Nao houve nova medicao de geometria nesta subtarefa; reabrir se repro atual divergir. |
@@ -141,6 +145,7 @@ Atualizacao 0.172: F14 entregue no 941c426/build 219. Aviso de precisao temporal
 | F12 | P1 | Periodo global restaura ferramentas conhecidas removidas | corrigido no codigo/build 217; GUI conferida no escopo observado |
 | F13 | P1 | Gateway OpenCodex entra automaticamente nos totais | opt-in corrigido no 7fc4333/build 218 |
 | F14 | P1 | Graficos e status ocultam precisao temporal historica/agregada | corrigido no 941c426/build 219, GUI/PNG/SQL conferidos |
+| F15 | P1 | Alias DeepSeek unia versoes/rotas/datas sem evidencia persistida | corrigido5821f9b/build220;59registros sem prova continuam explicitos |
 
 ## Evidencia desta continuacao
 
@@ -161,3 +166,9 @@ GUI nativa conferida: About/X/Escape, Devin desligado atraves de periodos globai
 F13 corrigido no7fc4333: o relatorio anterior afirmou incorretamente OpenCodex desligado. Dados o ligavam automaticamente. Agora gateway exige selecao explicita nos paineis/Indicadores/modelos; inventario bruto e SQLite completos. 53testes/7suites, lint/diffcheck; CodeRabbit0issues e suplemento GLM/KimiPASS. Total12pareceres/oitoPASS/quatroinconclusivos, sem reinterpretacao.
 
 Build218/0.171.0 entregue em /Applications; GUI opt-in/Undo confere delta1724070 com SQL. Manifesto64422=SQL/quick_checkOK;175Devin preservados. Inventario150SQLite sem nova ponte para identidade/horario historicos. Ver VALIDACAO_0.171.md/EVIDENCIAS_0.171.json. Proxima atividade: proveniencia individual e politica de camadas com prova, demais fontes pendentes no backlog.
+
+## Continuacao0.173
+
+DeepSeekV4.0Flash/V4.1Flash/V4.0Pro separados; aliases temporais apenas na rota nativa comprovada. Originais/fingerprints/JSON desconhecido conservados, resolucao versionada no SQLite e backup; migracao sem fontes testada.184testes focados, lint18Swift e GUI=SQL. Build220 instalado/assinatura/hash/AboutX; preferencias restauradas. Copia717651linhas com hash de campos originais igual;5216DeepSeek reais/chaves/base e dezBLOBs preservados. Codex mudou durante leitura e dados anteriores foram preservados, failedTools nao vazio.
+
+CodeRabbit sete sugestoes triadas, completed_with_warnings e hash final nao atestado. GLM/Kimi novos timeout260s, zero novos pareceres. PendentesP23sobreposicao vertical eP24evidencia individual para59aliases, alem da fila ampla anterior. Proxima atividade: slice visual e prova de aliases; nao apagar fontes que contem campos ainda nao capturados.

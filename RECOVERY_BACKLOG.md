@@ -1,5 +1,13 @@
 # Pendencias de recuperacao
 
+## Continuacao 0.173 - versoes DeepSeek e evidencia SQLite
+
+- Fonte5821f9b,0.173.0/build220 instalado /Applications, arm64, assinatura/hash/About/X conferidos. V4.0 Flash/V4.1 Flash/V4.0 Pro separados por nome/rota/data; Pro nao recebe redirecionamento antigo retirado. Alias antigo nativo no dia10/09 fica transicao, sem inventar hora. Regra verificada ate06/10;59registros sem versao unica comprovada preservados.
+- SQLite continua historico ativo: original/raw/metadata desconhecida preservados; modelResolution versionada e tres colunas virtuais. Resolucao apos merge e dentro da transacao; migracao de todo historico sem fontes atualiza backup. Chaves/fingerprints nao mudam por rotulo. Captura tecnica ampliada; campos nunca capturados exigem fonte existente.
+- 184 testes focados/dez suites0.741s, followup dez testes0.131s, strict lint18Swift/diff check PASS. Copia717.651linhas/hash imutavel;5.216DeepSeek/TOTAL1.554.460.617 iguais; segunda migracao sem mudanca. DB real chaves/17campos DeepSeek e dez BLOBs intactos, manifesto65.050=SQL/quick_checkOK; Codex mudou durante leitura e failedTools preserva falha/snapshot anterior.
+- GUI quatro valores DeepSeek iguais ao SQL; V4.1off conserva V4.0/Undo, Hoje/preferencias restauradas semanticamente. CodeRabbit sete sugestoes triadas/completed_with_warnings; nao atesta hash final. Duas chamadas Pi/GLM/Kimi timeout260s, zero novos pareceres, revisao externa parcial. Sem suite completa/scanners/apagamento de fontes/push.
+- VALIDACAO_0.173.md/EVIDENCIAS_0.173.json registram provas e limites. Sobreposicao de labels verticais com muitos pinos observada e pendente. Proxima atividade: slice visual e evidencia individual para aliases incertos; fila ampla/Devin/fontes/perfil continuam parciais.
+
 ## Continuacao 0.172 - qualidade temporal
 
 - F14 entregue: precisao temporal exibida em painel/PNG/Indicadores, inclusive historico/cache; warning do importador conservado como falha de leitura. Fonte 941c426, build 219 / 0.172.0 instalado, arm64, assinatura/copia/About/X/export conferidos.

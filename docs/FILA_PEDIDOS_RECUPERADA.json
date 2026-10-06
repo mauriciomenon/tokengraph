@@ -2772,6 +2772,20 @@
       "description": "Titulo Falha na leitura tambem apresenta ressalvas de conciliacao legada; texto preserva limite e failedTools vazio",
       "status": "pendente_rotulo",
       "evidence": "GUI219 Indicadores; nao e falha nova de importacao."
+    },
+    {
+      "id": "P23",
+      "priority": "P3",
+      "description": "Sobreposicao de nomes no eixo vertical com14modelos/pinos, inclusive aliases expandidos",
+      "status": "reproduzido_GUI220_pendente_slice_visual",
+      "evidence": "/tmp/tg-173-native-deepseek.png;docs/VALIDACAO_0.173.md"
+    },
+    {
+      "id": "P24",
+      "priority": "P1",
+      "description": "58eventos nativos Flash no dia10/09 sem hora de troca comprovada e1aliasDSH sem rota comprovada",
+      "status": "dados_preservados_incerteza_explicita",
+      "evidence": "Sem versao inventada;TOTAL14515584 intacto;janela futura de alias requer nova evidencia;docs/EVIDENCIAS_0.173.json"
     }
   ],
   "ambiguities": [
@@ -2983,7 +2997,7 @@
       "remaining": "Outras plataformas nao executadas nesta etapa.",
       "fresh_runtime_validation": true,
       "round_evidence": "docs/VALIDACAO_0.170.md; F10/235ec52 e build 216 conferidos, overflow b76c183; pareceres delimitados e testes focados.",
-      "current_proof": "Build218/0.171.0 instalado assinatura/hash/arquitetura/abertura conferidos; About e fluxo gateway/Undo observados."
+      "current_proof": "0.173.0/build220/fonte5821f9b instalado em /Applications, arm64, assinatura/hash/About/X/GUI=SQL"
     },
     {
       "id": "R04",
@@ -3739,6 +3753,20 @@
       "remaining": "Pedidoatual abrange fila anterior, nao cancela requisitos; root integra repros/correcoes por slices.",
       "fresh_runtime_validation": false,
       "current_proof": "Fila integral recuperada no f7c10df; seis falhas atuais corrigidas em slices locais; pendencias antigas e limites seguem explicitamente registrados."
+    },
+    {
+      "id": "R25",
+      "request": "DeepSeek Flash/Pro exige versao, aliases por data/rota; SQLite rico e independente das fontes; testes somente tocados",
+      "origin": "pedido_humano_atual_chat",
+      "status": "entregue_escopo_comprovado_com_limites",
+      "evidence": [
+        {
+          "file": "docs/VALIDACAO_0.173.md"
+        }
+      ],
+      "remaining": "59registros sem versao unica comprovada, futuras trocas de alias exigem evidencia; campos nao capturados exigem fonte; revisao externa desta rodada inconclusiva",
+      "fresh_runtime_validation": true,
+      "current_proof": "5821f9b/build220;184testes;GUI=SQL;717651linhas/hash;5216DeepSeek intactos;backup/migracao sem fontes"
     }
   ],
   "history_coverage": {
@@ -3795,8 +3823,8 @@
     "missing": [],
     "all_covered": true
   },
-  "updated_at": "2026-10-06T18:32:30.429358+00:00",
-  "round": "0.172",
+  "updated_at": "2026-10-06T19:07:20.959737+00:00",
+  "round": "0.173",
   "activity_queue": [
     {
       "id": "S1",
@@ -3845,6 +3873,12 @@
       "description": "Qualidade temporal visivel, sem alterar dados historicos ou sinalizar falha de importacao",
       "status": "entregue_escopo_testado",
       "evidence": "941c426, build219, VALIDACAO_0.172.md/EVIDENCIAS_0.172.json; CodeRabbit fontes limpas/testes parcial;GLM/KimiPASS."
+    },
+    {
+      "id": "S9",
+      "description": "Versoes DeepSeek por evidencia e preservacao SQLite independente de fontes",
+      "status": "entregue_escopo_comprovado",
+      "evidence": "5821f9b/build220;184testes focados;GUI=SQL;717651linhas/hash original igual;59aliases incertos conservados;externos timeout, naoPASS"
     }
   ],
   "current_findings": [
@@ -3960,6 +3994,14 @@
       "status": "corrigido_codigo_build_GUI_SQL",
       "commit": "941c426",
       "evidence": "71 testes/quatro suites; caption compartilhada painel/dois PNGs; GUI semana384/dia97/Undo iguais ao SQL; importacao nova nao bloqueada por qualidade;175 Devin intactos."
+    },
+    {
+      "id": "F15",
+      "priority": "P1",
+      "description": "Alias DeepSeek unia versoes/datas/rotas e faltava conclusao rastreavel no SQLite",
+      "status": "corrigido_codigo_build_GUI_SQL_com_incertezas_explicitadas",
+      "commit": "5821f9bbd6d12577482bc6991a04f4f682bb45ed",
+      "evidence": "docs/VALIDACAO_0.173.md/EVIDENCIAS_0.173.json;original preservado,59registros sem prova"
     }
   ],
   "ongoing_diagnostics": [
@@ -4009,6 +4051,18 @@
       "coderabbit_sources": "completed zero findings",
       "coderabbit_tests": "completed_with_warnings zero findings, partial",
       "evidence": "docs/EVIDENCIAS_0.172.json"
+    },
+    "deepseek_followup": {
+      "round": "0.173",
+      "attempts": 2,
+      "completed_opinions": 0,
+      "outcome": "TIMEOUT_NO_FINAL_RESPONSE",
+      "models": [
+        "glm-5.3",
+        "kimi-k3"
+      ],
+      "prior14opinions_not_recounted": true,
+      "evidence": "docs/EVIDENCIAS_0.173.json"
     }
   },
   "native_followup": {
@@ -4118,6 +4172,20 @@
         "Only precision disclosure verified, no individual timestamp recertification",
         "Raw historical count shown in Indicators is all-time, panel count is selected period"
       ]
+    },
+    "deepseek_0_173": {
+      "proof": "docs/EVIDENCIAS_0.173.json",
+      "source_commit": "5821f9bbd6d12577482bc6991a04f4f682bb45ed",
+      "build": 220,
+      "oldDeepSeekRowsPreserved": 5216,
+      "copyArchiveRows": 717651,
+      "fourGUIvaluesEqualSQL": true,
+      "settingsSemanticEqual": true,
+      "failedTools": [
+        "codex"
+      ],
+      "failureExplanation": "Fonte ativa mudou durante leitura; snapshot anterior preservado",
+      "denseAxisOverlap": "pending"
     }
   }
 }
