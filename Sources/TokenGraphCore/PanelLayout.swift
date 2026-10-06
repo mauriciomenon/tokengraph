@@ -5,6 +5,7 @@ public struct UISnapshot: Equatable, Sendable {
     public var enabledTools: [String] = []
     public var disabledTools: [String] = []
     public var disabledModels: [String] = []
+    public var knownAvailableTools: Set<ToolID> = []
     public var panels: [ChartPanel]
     public var preset: PeriodPreset
     public var customFrom: Date

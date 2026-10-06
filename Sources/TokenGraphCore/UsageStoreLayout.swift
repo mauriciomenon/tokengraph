@@ -131,6 +131,10 @@ extension UsageStore {
         if keyPath == \ChartPanel.usesCustomScale || keyPath == \ChartPanel.scalePreset {
             slideCustomScalePanels(only: id, now: now)
         }
+        if keyPath == \ChartPanel.kind || keyPath == \ChartPanel.usesCustomScale || keyPath == \ChartPanel.scalePreset
+            || keyPath == \ChartPanel.scaleFrom || keyPath == \ChartPanel.scaleTo {
+            seedPanelsIfNeeded()
+        }
         persistPanelLayout()
     }
 }

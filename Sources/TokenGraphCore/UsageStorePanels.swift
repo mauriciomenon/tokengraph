@@ -143,6 +143,7 @@ extension UsageStore {
             enabledTools: settings.enabledTools,
             disabledTools: settings.disabledTools,
             disabledModels: settings.disabledModels,
+            knownAvailableTools: knownAvailableTools,
             panels: panels,
             preset: preset,
             customFrom: customFrom,
@@ -168,6 +169,7 @@ extension UsageStore {
         settings.enabledTools = snapshot.enabledTools
         settings.disabledTools = snapshot.disabledTools
         settings.disabledModels = snapshot.disabledModels
+        knownAvailableTools = snapshot.knownAvailableTools
         persistPanelLayout()
         preset = snapshot.preset
         customFrom = snapshot.customFrom

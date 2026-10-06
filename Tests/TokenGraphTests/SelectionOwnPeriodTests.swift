@@ -1,0 +1,114 @@
+import Foundation
+import Testing
+@testable import TokenGraphCore
+
+struct SelectionOwnPeriodTests {
+    private let end = Date(timeIntervalSince1970: 1_800_000_000)
+
+    @MainActor private func makeStore() -> UsageStore {
+        var settings = AppSettings()
+        settings.periodPreset = .custom
+        settings.customPeriodFrom = end.addingTimeInterval(-7 * 86400)
+        settings.customPeriodTo = end
+        let store = UsageStore(settings: settings, installedTools: [.codex, .claude])
+        store.events = [
+            TokenEvent(date: end, tool: .codex, input: 10, output: 0, total: 10),
+            TokenEvent(date: end.addingTimeInterval(-15 * 86400), tool: .claude, input: 20, output: 0, total: 20)
+        ]
+        store.seedPanelsIfNeeded()
+        return store
+    }
+
+    @Test @MainActor func periodoProprioIncluiFerramentaNovaSemAlterarGlobal() throws {
+        let store = makeStore()
+        let global = store.range
+        let panel = try #require(store.panels.first)
+        store.editPanel(panel.id, keyPath: \.usesCustomScale, value: true, now: end)
+        store.editPanel(panel.id, keyPath: \.scalePreset, value: .last30d, now: end)
+        let own = try #require(store.panels.first)
+        let range = store.resolvedRange(panel: own)
+        #expect(store.sharedTools == [.codex, .claude])
+        #expect(store.plottedTools(in: own, range: range) == [.codex, .claude])
+        #expect(store.totals(range: range, tools: store.plottedTools(in: own, range: range)).total == 30)
+        #expect(store.range == global)
+        #expect(store.settings.panelLayout?.panels.first?.tools == store.sharedTools)
+        store.undo()
+        #expect(store.sharedTools == [.codex])
+        store.editPanel(panel.id, keyPath: \.scalePreset, value: .last30d, now: end)
+        #expect(store.sharedTools == [.codex, .claude])
+        store.editPanel(panel.id, keyPath: \.scalePreset, value: .last24h, now: end)
+        #expect(store.sharedTools == [.codex, .claude])
+        let shorter = try #require(store.panels.first)
+        #expect(store.plottedTools(in: shorter, range: store.resolvedRange(panel: shorter)) == [.codex])
+    }
+
+    @Test @MainActor func vazioExplicitoNaoReligaFerramentasConhecidas() throws {
+        let store = makeStore()
+        let panel = try #require(store.panels.first)
+        store.editPanel(panel.id, keyPath: \.usesCustomScale, value: true, now: end)
+        store.editPanel(panel.id, keyPath: \.scalePreset, value: .last30d, now: end)
+        store.setToolsOnAllPanels([])
+        store.editPanel(panel.id, keyPath: \.usesCustomScale, value: false, now: end)
+        store.editPanel(panel.id, keyPath: \.usesCustomScale, value: true, now: end)
+        store.seedPanelsIfNeeded()
+        #expect(store.sharedTools.isEmpty)
+        #expect(store.knownAvailableTools == [.codex, .claude])
+        store.undo()
+        #expect(store.sharedTools.isEmpty)
+        store.redo()
+        #expect(store.sharedTools.isEmpty)
+    }
+
+    @Test @MainActor func proprioCustomizadoRespeitaDesligadaEAtualizaNovasDatas() throws {
+        let store = makeStore()
+        let panel = try #require(store.panels.first)
+        store.setToolEnabled(.claude, enabled: false)
+        store.editPanel(panel.id, keyPath: \.usesCustomScale, value: true, now: end)
+        store.editPanel(panel.id, keyPath: \.scalePreset, value: .custom, now: end)
+        store.editPanel(panel.id, keyPath: \.scaleFrom, value: end.addingTimeInterval(-30 * 86400), now: end)
+        #expect(store.sharedTools == [.codex])
+        store.setToolEnabled(.claude, enabled: true)
+        #expect(store.sharedTools == [.codex, .claude])
+        store.undo()
+        #expect(store.sharedTools == [.codex])
+        #expect(!store.isToolEnabled(.claude, range: end.addingTimeInterval(-30 * 86400)...end))
+
+        let fresh = makeStore()
+        let freshPanel = try #require(fresh.panels.first)
+        fresh.editPanel(freshPanel.id, keyPath: \.usesCustomScale, value: true, now: end)
+        fresh.editPanel(freshPanel.id, keyPath: \.scalePreset, value: .custom, now: end)
+        fresh.editPanel(freshPanel.id, keyPath: \.scaleFrom, value: end.addingTimeInterval(-30 * 86400), now: end)
+        #expect(fresh.sharedTools == [.codex, .claude])
+    }
+
+    @Test @MainActor func layoutAntigoRestauradoConsideraPeriodoProprioNaRecarga() throws {
+        let original = makeStore()
+        let panel = try #require(original.panels.first)
+        original.editPanel(panel.id, keyPath: \.usesCustomScale, value: true, now: end)
+        original.editPanel(panel.id, keyPath: \.scalePreset, value: .last30d, now: end)
+        var settings = original.settings
+        settings.panelLayout?.knownAvailableTools = [.codex]
+        for index in settings.panelLayout?.panels.indices ?? 0..<0 {
+            settings.panelLayout?.panels[index].tools = [.codex]
+        }
+        let restored = UsageStore(settings: settings, installedTools: [.codex, .claude])
+        restored.events = original.events
+        restored.seedPanelsIfNeeded()
+        #expect(restored.sharedTools == [.codex, .claude])
+        #expect(restored.panels.first?.id == panel.id)
+        #expect(restored.settings.panelLayout?.panels.first?.tools == restored.sharedTools)
+    }
+
+    @Test @MainActor func voltarDeSkillsSincronizaPeriodoProprioPreservado() throws {
+        let store = makeStore()
+        let panel = try #require(store.panels.first)
+        store.editPanel(panel.id, keyPath: \.kind, value: .skillByTool, now: end)
+        store.editPanel(panel.id, keyPath: \.usesCustomScale, value: true, now: end)
+        store.editPanel(panel.id, keyPath: \.scalePreset, value: .last30d, now: end)
+        #expect(store.sharedTools == [.codex])
+        store.editPanel(panel.id, keyPath: \.kind, value: .bar, now: end)
+        #expect(store.sharedTools == [.codex, .claude])
+        let updated = try #require(store.panels.first)
+        #expect(store.totals(range: store.resolvedRange(panel: updated), tools: store.sharedTools).total == 30)
+    }
+}

@@ -110,15 +110,21 @@ extension UsageStore {
     }
 
     func seedPanelsIfNeeded(includeExisting: Bool = false) {
+        var available = availableTools
+        let ownPeriods = Set(panels.lazy.filter { $0.usesCustomScale && !$0.kind.isSkills }.map {
+            min($0.scaleFrom, $0.scaleTo)...max($0.scaleFrom, $0.scaleTo)
+        })
+        for period in ownPeriods {
+            available.formUnion(ToolID.allCases.filter { isToolEnabled($0, range: period) })
+        }
         if !didSeedPanels && !userChangedPanels {
-            panels = ChartPanel.defaultLayout(available: availableTools, settings: settings)
+            panels = ChartPanel.defaultLayout(available: available, settings: settings)
             didSeedPanels = true
-            knownAvailableTools = availableTools
+            knownAvailableTools = available
             return
         }
-        let available = availableTools
         let newcomers = includeExisting ? available : available.subtracting(knownAvailableTools)
-        knownAvailableTools = available
+        knownAvailableTools.formUnion(available)
         guard !newcomers.isEmpty else { return }
         guard panels.contains(where: { !$0.tools.isSuperset(of: newcomers) }) else { return }
         for index in panels.indices {
@@ -137,6 +143,7 @@ extension UsageStore {
                 enabledTools: settings.enabledTools,
                 disabledTools: settings.disabledTools,
                 disabledModels: settings.disabledModels,
+                knownAvailableTools: knownAvailableTools,
                 panels: panels,
                 preset: preset,
                 customFrom: customFrom,
