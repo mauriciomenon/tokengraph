@@ -41,6 +41,7 @@ struct UsageSnapshot: Codable, Sendable {
     var cursorSavedAt: Date?
     var fileRanges: [String: Range<Int>]?
     var codexModernFiles: Set<String>?
+    var devinReaderVersion: Int? = DevinLoader.readerVersion
 
     var hasValidFileRanges: Bool {
         guard let fileRanges else { return true }

@@ -87,6 +87,7 @@ enum UsageCache {
         requiresFreshCursor: Bool = true
     ) -> Bool {
         snapshot.version == UsageSnapshot.currentVersion && snapshot.failedTools.isEmpty
+            && snapshot.devinReaderVersion == DevinLoader.readerVersion
             && snapshot.stamps == stamps
             && (!requiresFreshCursor || cursorIsFresh(snapshot, now: now))
     }
@@ -105,6 +106,7 @@ enum UsageCache {
         else {
             return false
         }
+        if tool == .devin, snapshot.devinReaderVersion != DevinLoader.readerVersion { return false }
         if tool == .cursor && !cursorIsFresh(snapshot, now: now) { return false }
         let roots = UsageSources.stampRoots(for: tool, custom: customRoots).map(\.path)
         func belongs(_ path: String) -> Bool {

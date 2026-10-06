@@ -27,7 +27,7 @@ extension DevinLoaderTests {
             #expect(first.metadata?.eventDateField == "response_created_at")
             #expect(first.metadata?.sourceTimestampsJSON?.contains("created_at") == true)
             #expect(first.metadata?.sourceUsageJSON?.contains("generation_model") == true)
-            #expect(incoming[1].metadata?.modelOrigin == "session")
+            #expect(incoming[1].metadata?.modelOrigin == "auxiliary")
             #expect(incoming[1].metadata?.requestedModel == nil && incoming[1].metadata?.effectiveModel == nil)
             var legacy = first
             legacy.metadata?.sessionModel = nil

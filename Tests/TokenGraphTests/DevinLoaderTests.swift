@@ -71,11 +71,11 @@ struct DevinLoaderTests {
             #expect(result.events.map(\.model) == [
                 "claude-opus-5-5-medium",
                 "gemini-3-8-flash-medium",
-                "swe-2-high",
+                "compactor",
                 "swe-2-high",
                 "swe-2-high"
             ])
-            #expect(result.detail.contains("passos auxiliares (compactor, summarizer) contam no modelo da sessao: 1"))
+            #expect(result.detail.contains("sem atribuir o consumo auxiliar ao modelo da sessao: 1"))
         }
     }
 
