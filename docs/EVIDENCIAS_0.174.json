@@ -1,0 +1,245 @@
+{
+  "round": "0.174",
+  "captured_at": "2026-10-06T19:21:27.823002+00:00",
+  "source_commit": "dc35bef5d925a74ff326b2b3441bb9f4f7266f1e",
+  "branch": "dev",
+  "scope": [
+    "Sources/TokenGraph/VerticalCharts.swift",
+    "version.env"
+  ],
+  "installation": {
+    "path": "/Applications/TokenGraph.app",
+    "version": "0.174.0",
+    "build": 221,
+    "architecture": "arm64",
+    "signature_deep_strict": "PASS",
+    "binary_source_installed_sha256": "abed77928c4fedd0ac23c955e3557f3f4374c024394ea134c13fb584571330b0",
+    "About_version_X_main_window": "EXECUTED",
+    "settings_and_today_restored": "EXECUTED_SEMANTIC_EQUAL"
+  },
+  "visual": {
+    "before_after_images": {
+      "docs/EVIDENCIA_VERTICAL_0.174_baseline_1100.png": {
+        "path": "/Users/menon/git/tokengrafos/docs/EVIDENCIA_VERTICAL_0.174_baseline_1100.png",
+        "sha256": "744a1749f5eabcd080ea56a851739e4e112cf59573c82cfaaedd78b962302da5",
+        "bytes": 184356
+      },
+      "docs/EVIDENCIA_VERTICAL_0.174_final_1100.png": {
+        "path": "/Users/menon/git/tokengrafos/docs/EVIDENCIA_VERTICAL_0.174_final_1100.png",
+        "sha256": "d5e2fc40d4054df6868cf2cb4416cc83f55d17d1efa3107c84c4af2b24b510d2",
+        "bytes": 179049
+      },
+      "docs/EVIDENCIA_VERTICAL_0.174_final_560.png": {
+        "path": "/Users/menon/git/tokengrafos/docs/EVIDENCIA_VERTICAL_0.174_final_560.png",
+        "sha256": "c208f722d69c39f9c8cbbac5e2cec1358e2d45cbb07114a61a5d8b17a12af0b4",
+        "bytes": 128743
+      }
+    },
+    "four_final_renders": [
+      {
+        "path": "/tmp/tg-174-final-modelos-560.png",
+        "sha256": "c208f722d69c39f9c8cbbac5e2cec1358e2d45cbb07114a61a5d8b17a12af0b4",
+        "bytes": 128743
+      },
+      {
+        "path": "/tmp/tg-174-final-modelos-1100.png",
+        "sha256": "d5e2fc40d4054df6868cf2cb4416cc83f55d17d1efa3107c84c4af2b24b510d2",
+        "bytes": 179049
+      },
+      {
+        "path": "/tmp/tg-174-final-ferramentas-560.png",
+        "sha256": "15d026bde37df67f39c529d17cd35ee699c5330c84bb1cc6b9c21769f069124e",
+        "bytes": 123201
+      },
+      {
+        "path": "/tmp/tg-174-final-ferramentas-1100.png",
+        "sha256": "a1146c6eee745fa2b61149125113012f1655c36a6ae1292e925abe87944b95d5",
+        "bytes": 174174
+      }
+    ],
+    "render_fixture": {
+      "path": "/tmp/tg-174-render.swift",
+      "sha256": "f8bec8fb30c8806c5262db653a1e280de76af2664abbc62ad269f39a804f474e",
+      "bytes": 3245,
+      "content": "import AppKit\nimport SwiftUI\n@testable import TokenGraph\nimport TokenGraphCore\n\n@main struct RenderVerticais174 {\n    @MainActor static func main() throws {\n        _ = NSApplication.shared\n        let phase = CommandLine.arguments.dropFirst().first ?? \"baseline\"\n        let names = [\"swe-2 (kimi k3)\", \"gpt-6-astra\", \"gpt-6.1-sol\", \"deepseek-v4.1-flash\",\n                     \"glm-5.3\", \"glm-5.3-flash\", \"gpt-6-sol\", \"cursor-grok-4.6\", \"claude-opus-5-5\",\n                     \"deepseek-v4.0-flash\", \"deepseek-v4.0-pro\", \"grok-4.7\", \"deepseek-v4-flash\",\n                     \"minimax-m3.1-flash-preview\"]\n        let tools: [ToolID] = [.codex, .zcode, .devin, .omp, .cursor, .mimo, .claude, .hermes,\n                               .gemini, .grok, .opencode, .qwen, .factory, .continueAgent]\n        let end = Date(timeIntervalSince1970: 1_791_244_800)\n        let range = end.addingTimeInterval(-30 * 86_400)...end\n        let store = UsageStore(settings: AppSettings(), installedTools: Set(tools))\n        store.events = names.enumerated().map { index, model in\n            var event = TokenEvent(date: index == 12 ? Date(timeIntervalSince1970: 1_789_030_800)\n                                   : end.addingTimeInterval(-3_600), tool: tools[index], model: model,\n                                   input: 3_000_000 - index * 100_000, output: 100,\n                                   total: 3_000_100 - index * 100_000, provider: \"deepseek\")\n            var metadata = UsageMetadata()\n            metadata.timePrecision = \"event\"\n            event.metadata = metadata\n            return event\n        }\n        store.setToolsOnAllPanels(Set(tools))\n        let values = store.modelBars(range: range, tools: Set(tools), limit: 8, pinned: Set(names))\n        print(\"modelos\", values.map { \"\\($0.name)=\\($0.tokens)\" }.joined(separator: \";\"))\n        for width: CGFloat in [560, 1100] {\n            let panel = ChartPanel(title: \"Modelos sinteticos\", kind: .modelsVertical,\n                                   tools: Set(tools), colorMode: .brand, pinnedModels: Set(names),\n                                   pinnedTools: Set(tools))\n            try render(VerticalModelBarChart(store: store, panel: panel, range: range, isExport: true),\n                       width: width, path: \"/tmp/tg-174-\\(phase)-modelos-\\(Int(width)).png\")\n            try render(VerticalToolBarChart(store: store, panel: panel, range: range, isExport: true),\n                       width: width, path: \"/tmp/tg-174-\\(phase)-ferramentas-\\(Int(width)).png\")\n        }\n    }\n    @MainActor static func render<V: View>(_ view: V, width: CGFloat, path: String) throws {\n        let renderer = ImageRenderer(content: view.padding(20).frame(width: width)\n            .background(.white).environment(\\.colorScheme, .light))\n        renderer.scale = 1\n        guard let image = renderer.nsImage, let tiff = image.tiffRepresentation,\n              let bitmap = NSBitmapImageRep(data: tiff),\n              let png = bitmap.representation(using: .png, properties: [:]) else {\n            throw NSError(domain: \"RenderVerticais174\", code: 1)\n        }\n        try png.write(to: URL(fileURLWithPath: path))\n        print(\"render \\(path) \\(bitmap.pixelsWide)x\\(bitmap.pixelsHigh)\")\n    }\n}\n"
+    },
+    "baseline_log": {
+      "path": "/tmp/tg-174-baseline-render.log",
+      "sha256": "8939709a17951a2e43e0189894a7e355393ac71d0183f4d4d55b0a05b1b1131d",
+      "bytes": 573,
+      "content": "modelos swe-2 (kimi k3)=3000100;gpt-6-astra=2900100;gpt-6.1-sol=2800100;deepseek-v4.1-flash=2700100;glm-5.3=2600100;glm-5.3-flash=2500100;gpt-6-sol=2400100;cursor-grok-4.6=2300100;claude-opus-5-5=2200100;deepseek-v4.0-flash=2100100;deepseek-v4.0-pro=2000100;grok-4.7=1900100;deepseek-flash (transicao 4.0/4.1)=1800100;minimax-m3.1-flash-preview=1700100\nrender /tmp/tg-174-baseline-modelos-560.png 560x748\nrender /tmp/tg-174-baseline-ferramentas-560.png 560x462\nrender /tmp/tg-174-baseline-modelos-1100.png 1100x384\nrender /tmp/tg-174-baseline-ferramentas-1100.png 1100x345\n"
+    },
+    "final_log": {
+      "path": "/tmp/tg-174-final-render.log",
+      "sha256": "4979bff6c51b43a301780cd007883719428eb60ec2a704e06c4c9d22aa66f03c",
+      "bytes": 561,
+      "content": "modelos swe-2 (kimi k3)=3000100;gpt-6-astra=2900100;gpt-6.1-sol=2800100;deepseek-v4.1-flash=2700100;glm-5.3=2600100;glm-5.3-flash=2500100;gpt-6-sol=2400100;cursor-grok-4.6=2300100;claude-opus-5-5=2200100;deepseek-v4.0-flash=2100100;deepseek-v4.0-pro=2000100;grok-4.7=1900100;deepseek-flash (transicao 4.0/4.1)=1800100;minimax-m3.1-flash-preview=1700100\nrender /tmp/tg-174-final-modelos-560.png 560x399\nrender /tmp/tg-174-final-ferramentas-560.png 560x381\nrender /tmp/tg-174-final-modelos-1100.png 1100x363\nrender /tmp/tg-174-final-ferramentas-1100.png 1100x345\n"
+    },
+    "fourteen_values_before_after_equal": true,
+    "dense_X_axis": "greedy minimumSpacing6, named endpoint anchors; omits labels that collide, all bars and legend names retained",
+    "PNG_legend": "existing WrapLayout; GUI HStack horizontal scroll preserved",
+    "native_screenshot_private": "/tmp/tg-174-native-dense-private.png",
+    "native_AX_private": "/tmp/tg-174-native-ax30-final.txt",
+    "native_chart_accessible_model_count": 14,
+    "native_about": "docs/EVIDENCIA_ABOUT_0.174.png",
+    "initial_about_capture": "During initial import, AX sheet then screenshot/main window; stored privately, cause not isolated; steady-state About/X succeeded",
+    "limits": [
+      "Widths560/1100 are chart/export renders, not full narrow-window control usability",
+      "No new log-scale or every-layout combinations tested"
+    ]
+  },
+  "validation": {
+    "focused_tests": 6,
+    "suites": 2,
+    "seconds": 0.007,
+    "command": "swift test --filter barrasAgrupadasComLayoutManualDoGrupo|DeepSeekModelTests",
+    "log": {
+      "path": "/tmp/tg-174-focused-final.log",
+      "sha256": "de5f4cc9cfab82df81466a1398eb4fa27feee51122d3191888f4717fecf79365",
+      "bytes": 1504,
+      "content": "Building for debugging...\n[1\u2009/\u20095]\n[2\u2009/\u20096] TokenGraph-product\n[4\u2009/\u20098] TokenGraph-product\n[5\u2009/\u20098] TokenGraph-product\n[7\u2009/\u20098] TokenGraph-product\nBuild complete! (2,05 secs)\n\udbc1\udfc8  Test run started.\n\udbc0\udd35  Testing Library Version: 2084\n\udbc0\udd35  Target Platform: arm64e-apple-macos14.0\n\udbc1\udfc8  Suite GuardaDePoliticaTests started.\n\udbc1\udfc8  Suite DeepSeekModelTests started.\n\udbc1\udfc8  Test barrasAgrupadasComLayoutManualDoGrupo() started.\n\udbc1\udfc8  Test selecaoEspecificaNaoOcultaOutraVersaoEUndoRestaura() started.\n\udbc1\udfc8  Test evidenciaTecnicaMantemCamposFuturosSemTextoOuCredenciais() started.\n\udbc1\udfc8  Test aliasTemporalSeparaVersoesSemMudarConsumo() started.\n\udbc1\udfc8  Test fronteirasEProNaoHerdamRedirectCancelado() started.\n\udbc1\udfc8  Test fixacaoAntigaDivideVersoesESoltarUmaPreservaOutra() started.\n\udbc4\udc5b  Test barrasAgrupadasComLayoutManualDoGrupo() passed after 0.001 seconds.\n\udbc4\udc5b  Suite GuardaDePoliticaTests passed after 0.001 seconds.\n\udbc4\udc5b  Test fronteirasEProNaoHerdamRedirectCancelado() passed after 0.002 seconds.\n\udbc4\udc5b  Test aliasTemporalSeparaVersoesSemMudarConsumo() passed after 0.004 seconds.\n\udbc4\udc5b  Test evidenciaTecnicaMantemCamposFuturosSemTextoOuCredenciais() passed after 0.004 seconds.\n\udbc4\udc5b  Test selecaoEspecificaNaoOcultaOutraVersaoEUndoRestaura() passed after 0.006 seconds.\n\udbc4\udc5b  Test fixacaoAntigaDivideVersoesESoltarUmaPreservaOutra() passed after 0.006 seconds.\n\udbc4\udc5b  Suite DeepSeekModelTests passed after 0.006 seconds.\n\udbc4\udc5b  Test run with 6 tests in 2 suites passed after 0.007 seconds.\n"
+    },
+    "lint": {
+      "path": "/tmp/tg-174-lint-final.log",
+      "sha256": "f1040c3656f34d1ea43d23563d7687e4b999da151f59b71a1f38367d406bef58",
+      "bytes": 161,
+      "content": "Linting Swift files at paths Sources/TokenGraph/VerticalCharts.swift\nLinting 'VerticalCharts.swift' (1/1)\nDone linting! Found 0 violations, 0 serious in 1 file.\n"
+    },
+    "diff_check": "PASS",
+    "initial_failed_invocations": [
+      "render compile: missing app module search path",
+      "render fixture: ToolID.pi instead of piCLI; fixture changed to gemini",
+      "SwiftLint --path unavailable; corrected positional file argument"
+    ],
+    "new_tests": false,
+    "full_suite_heavy_scanners": "NOT_EXECUTED"
+  },
+  "prior_source_files_unchanged": {
+    "Sources/TokenGraph/ModelPinMenu.swift": true,
+    "Sources/TokenGraphCore/DeepSeekModelResolution.swift": true,
+    "Sources/TokenGraphCore/HeatmapAggregation.swift": true,
+    "Sources/TokenGraphCore/ModelAggregation.swift": true,
+    "Sources/TokenGraphCore/SkillUsageStatistics.swift": true,
+    "Sources/TokenGraphCore/TokenEvent.swift": true,
+    "Sources/TokenGraphCore/UsageArchiveModelResolution.swift": true,
+    "Sources/TokenGraphCore/UsageArchiveSchema.swift": true,
+    "Sources/TokenGraphCore/UsageArchiveWrite.swift": true,
+    "Sources/TokenGraphCore/UsageCache.swift": true,
+    "Sources/TokenGraphCore/UsageMetadataCapture.swift": true,
+    "Sources/TokenGraphCore/UsageStore.swift": true,
+    "Sources/TokenGraphCore/UsageStoreAggregation.swift": true,
+    "Sources/TokenGraphCore/UsageStorePanels.swift": true,
+    "Sources/TokenGraphCore/UsageStoreTools.swift": true,
+    "Tests/TokenGraphTests/ArchiveProvenanceColumnsTests.swift": true,
+    "Tests/TokenGraphTests/DeepSeekArchiveTests.swift": true,
+    "Tests/TokenGraphTests/DeepSeekModelTests.swift": true
+  },
+  "sqlite_readonly_proof": {
+    "oldDeepSeekRows": 5216,
+    "oldSourceFieldsUnchanged": true,
+    "oldSourceFieldsSHA256": "93453e49561847f3d7cabd790024a9811b4ed1014acef95d7e1316230f48f048",
+    "legacyBLOBsUnchanged": true,
+    "legacyBLOBsCounts": {
+      "usage_legacy_imports": 5,
+      "usage_legacy_snapshots": 5
+    },
+    "rangeEpoch": [
+      1788722169.673421,
+      1791314169.673421
+    ],
+    "nativeDeepSeekVsSQL": {
+      "deepseek-v4.1-flash": {
+        "ax": 1417422908,
+        "sql": 1417422908,
+        "equal": true
+      },
+      "deepseek-v4.0-flash": {
+        "ax": 57108574,
+        "sql": 57108574,
+        "equal": true
+      },
+      "deepseek-v4.0-pro": {
+        "ax": 55505153,
+        "sql": 55505153,
+        "equal": true
+      },
+      "deepseek-flash (transicao 4.0/4.1)": {
+        "ax": 14443427,
+        "sql": 14443427,
+        "equal": true
+      }
+    },
+    "fourEqual": true,
+    "settingsSemanticEqual": true,
+    "archiveRows": 718174,
+    "schemaVersion": 2,
+    "snapshotVersion": 18,
+    "manifestActive": 65434,
+    "sqlActive": 65434,
+    "failedTools": [],
+    "quickCheck": "ok"
+  },
+  "coderabbit": {
+    "version": "0.8.2",
+    "attempts": 1,
+    "elapsed_seconds_approx": 98,
+    "findings": 0,
+    "outcome": "completed_with_warnings",
+    "message": "Review completed with unverified findings",
+    "exit": 0,
+    "actual_reviewed_files": [
+      "Sources/TokenGraph/VerticalCharts.swift"
+    ],
+    "baseBranch_reported": "github/dev",
+    "source_changed_during_review": true,
+    "final_hash_not_attested": true,
+    "raw_stdout": {
+      "path": "/tmp/tg-174-coderabbit.stdout.ndjson",
+      "sha256": "d0180b64a1d7abaf97f32f08107c4b269d825fd5b5aa1ddf48ff90855e695a94",
+      "bytes": 678,
+      "content": "{\"type\":\"review_context\",\"reviewType\":\"uncommitted\",\"currentBranch\":\"dev\",\"baseBranch\":\"github/dev\",\"workingDirectory\":\"/Users/menon/git/tokengrafos/Sources/TokenGraph\"}\n{\"type\":\"status\",\"phase\":\"connecting\",\"status\":\"connecting_to_review_service\"}\n{\"type\":\"status\",\"phase\":\"setup\",\"status\":\"setting_up\"}\n{\"type\":\"status\",\"phase\":\"analyzing\",\"status\":\"summarizing\"}\n{\"type\":\"status\",\"phase\":\"analyzing\",\"status\":\"reviewing\"}\n{\"type\":\"heartbeat\",\"status\":\"reviewing\"}\n{\"type\":\"complete\",\"status\":\"review_completed\",\"findings\":0,\"reviewedFiles\":[\"Sources/TokenGraph/VerticalCharts.swift\"],\"outcome\":\"completed_with_warnings\",\"message\":\"Review completed with unverified findings\"}\n"
+    },
+    "raw_stderr": {
+      "path": "/tmp/tg-174-coderabbit.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "content": ""
+    },
+    "before_hash": {
+      "path": "/tmp/tg-174-coderabbit-before.sha256",
+      "sha256": "b35432e33c5a6eaf2accd6ba96f4551b4f28d52e7bf06eab04b96177635ad94b",
+      "bytes": 106,
+      "content": "756849a940f5f0383d1d6b4965f6d2e3998c9eb11cbee926a9f5385eb86dd12b  Sources/TokenGraph/VerticalCharts.swift\n"
+    },
+    "after_hash": {
+      "path": "/tmp/tg-174-coderabbit-after.sha256",
+      "sha256": "5e16623e0771370247f213fc775bcd560d312e4ef366afa65a8910c00f8e52f1",
+      "bytes": 106,
+      "content": "31aecd34a9d3800ff02bdbdf80a6773e3f092c96d7dbd69c14d6afd5518c22ed  Sources/TokenGraph/VerticalCharts.swift\n"
+    },
+    "exit_artifact": {
+      "path": "/tmp/tg-174-coderabbit.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2,
+      "content": "0\n"
+    },
+    "final_endpoint_delta_read_by_local_reviewer": true
+  },
+  "external_models": "No new Pi/OMP/provider calls; previous DeepSeek timeouts remain incomplete",
+  "runtime": {
+    "pid": 22169,
+    "elapsed_seconds": 275,
+    "instant_CPU_percent": 0.0,
+    "RSS_KiB": 177792,
+    "stderr_bytes": 0,
+    "limits": "Single process sample; not footprint or prolonged profiling"
+  },
+  "source_sha256": "31aecd34a9d3800ff02bdbdf80a6773e3f092c96d7dbd69c14d6afd5518c22ed",
+  "local_only": true,
+  "residual_limits": [
+    "59 DeepSeek aliases without sufficient unique version evidence remain preserved",
+    "Alias rule verified through2026-10-06; future evidence required",
+    "Broad historical queue and175 uncertain Devin remain partial",
+    "Initial About capture lost sheet while import running; cause software/automation not isolated"
+  ]
+}

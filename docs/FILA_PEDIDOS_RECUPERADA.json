@@ -2777,8 +2777,8 @@
       "id": "P23",
       "priority": "P3",
       "description": "Sobreposicao de nomes no eixo vertical com14modelos/pinos, inclusive aliases expandidos",
-      "status": "reproduzido_GUI220_pendente_slice_visual",
-      "evidence": "/tmp/tg-173-native-deepseek.png;docs/VALIDACAO_0.173.md"
+      "status": "corrigido_codigo_build_GUI_PNG_escopo_testado",
+      "evidence": "dc35bef/build221;docs/VALIDACAO_0.174.md/EVIDENCIAS_0.174.json"
     },
     {
       "id": "P24",
@@ -2786,6 +2786,13 @@
       "description": "58eventos nativos Flash no dia10/09 sem hora de troca comprovada e1aliasDSH sem rota comprovada",
       "status": "dados_preservados_incerteza_explicita",
       "evidence": "Sem versao inventada;TOTAL14515584 intacto;janela futura de alias requer nova evidencia;docs/EVIDENCIAS_0.173.json"
+    },
+    {
+      "id": "P25",
+      "priority": "P2",
+      "description": "About aberto durante carga apareceu no AX, captura seguinte mostrou janela principal; diferenciar automacao e comportamento do app",
+      "status": "ocorrencia_observada_causa_nao_isolada",
+      "evidence": "/tmp/tg-174-about-during-import-private.png; apos carga About/X funcionou;docs/VALIDACAO_0.174.md"
     }
   ],
   "ambiguities": [
@@ -2997,7 +3004,7 @@
       "remaining": "Outras plataformas nao executadas nesta etapa.",
       "fresh_runtime_validation": true,
       "round_evidence": "docs/VALIDACAO_0.170.md; F10/235ec52 e build 216 conferidos, overflow b76c183; pareceres delimitados e testes focados.",
-      "current_proof": "0.173.0/build220/fonte5821f9b instalado em /Applications, arm64, assinatura/hash/About/X/GUI=SQL"
+      "current_proof": "0.174.0/build221/dc35bef instalado, assinatura/hash/About/X/GUI SQL conferidos"
     },
     {
       "id": "R04",
@@ -3823,8 +3830,8 @@
     "missing": [],
     "all_covered": true
   },
-  "updated_at": "2026-10-06T19:07:20.959737+00:00",
-  "round": "0.173",
+  "updated_at": "2026-10-06T19:21:27.823002+00:00",
+  "round": "0.174",
   "activity_queue": [
     {
       "id": "S1",
@@ -3879,6 +3886,12 @@
       "description": "Versoes DeepSeek por evidencia e preservacao SQLite independente de fontes",
       "status": "entregue_escopo_comprovado",
       "evidence": "5821f9b/build220;184testes focados;GUI=SQL;717651linhas/hash original igual;59aliases incertos conservados;externos timeout, naoPASS"
+    },
+    {
+      "id": "S10",
+      "description": "Sobreposicao dos eixos verticais e legenda PNG completa",
+      "status": "entregue_escopo_testado",
+      "evidence": "dc35bef/build221,6testes,quatro renders560/1100,14valores iguais,GUI/SQL e Undo; Core intacto"
     }
   ],
   "current_findings": [
@@ -4063,6 +4076,16 @@
       ],
       "prior14opinions_not_recounted": true,
       "evidence": "docs/EVIDENCIAS_0.173.json"
+    },
+    "vertical_followup": {
+      "round": "0.174",
+      "new_external_model_attempts": 0,
+      "coderabbit_attempts": 1,
+      "findings": 0,
+      "outcome": "completed_with_warnings",
+      "final_hash_attested": false,
+      "previous_timeouts_unchanged": true,
+      "evidence": "docs/EVIDENCIAS_0.174.json"
     }
   },
   "native_followup": {
@@ -4186,6 +4209,19 @@
       ],
       "failureExplanation": "Fonte ativa mudou durante leitura; snapshot anterior preservado",
       "denseAxisOverlap": "pending"
+    },
+    "vertical_0_174": {
+      "proof": "docs/EVIDENCIAS_0.174.json",
+      "source_commit": "dc35bef5d925a74ff326b2b3441bb9f4f7266f1e",
+      "build": 221,
+      "fourteen_models_accessible": true,
+      "fourDeepSeekGUIequalsSQL": true,
+      "settingsSemanticEqual": true,
+      "old5216DeepSeekPreserved": true,
+      "manifest": 65434,
+      "failedTools": [],
+      "quickCheck": "ok",
+      "P23": "entregue_escopo_testado"
     }
   }
 }

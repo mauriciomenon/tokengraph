@@ -4,6 +4,8 @@
 
 ## Atividades atuais
 
+Atualizacao 0.174: P23 entregue no dc35bef/build221. Eixos verticais sem sobreposicao, legenda PNG completa, Core e SQLite intactos. Seis testes focados e quatro renders/GUI/SQL aprovados; CodeRabbit parcial. Relatorio VALIDACAO_0.174.md/EVIDENCIAS_0.174.json.
+
 Atualizacao0.173: R25/F15/S9 entregues no escopo comprovado, fonte5821f9b/build220. Versoes DeepSeek separadas, evidencia no SQLite e originais preservados;184testes focados/GUI=SQL.59aliases incertos e sobreposicao vertical pendentes. Duas chamadas externas timeout, zero pareceres novos. Relatorios VALIDACAO_0.173.md/EVIDENCIAS_0.173.json.
 
 Atualizacao 0.172: F14 entregue no 941c426/build 219. Aviso de precisao temporal no painel/PNG/Indicadores, separado de falhas do importador. 71 testes focados e GUI/SQL semana 384/dia 97/Undo; 175 Devin preservados. CodeRabbit fontes limpas/testes parcial e suplemento externo GLM/Kimi PASS. Relatorio VALIDACAO_0.172.md/EVIDENCIAS_0.172.json. As pendencias amplas continuam parciais; nenhuma certificacao universal.
@@ -18,6 +20,7 @@ Atualizacao 0.172: F14 entregue no 941c426/build 219. Aviso de precisao temporal
 | S6 | Commits locais atomicos e atualizar evidencia e fila | 941c426 fonte/build 219; fechamento documental local separado; sem push |
 | S8 | Qualidade temporal visivel sem afetar importacao | entregue no escopo testado; historico sem prova continua parcial |
 | S9 | Versoes DeepSeek e preservacao SQLite sem fontes | entregue no escopo comprovado;59incertos conservados, externos timeout |
+| S10 | Eixos verticais e legenda PNG | entregue nas larguras observadas; dados conservados |
 
 ## Pedidos humanos
 
@@ -25,7 +28,7 @@ Atualizacao 0.172: F14 entregue no 941c426/build 219. Aviso de precisao temporal
 | --- | --- | --- | --- |
 | R01 | Levantamento aprofundado do estado do repositorio/codigo usando skills e varias passagens | parcial | Revisoes anteriores sao por escopo; nao ha certificacao universal do repo. |
 | R02 | Pesquisar/evoluir limitacoes de fontes Electron/daemons, inclusive com.vorssaint.utils/clipboard/agent-prices.json | parcial | Preco/config/credencial/quotas nao comprovam consumo; fontes pendentes exigem contrato. |
-| R03 | Compilar e entregar app em /Applications, conferir versao/arquitetura/copia e abertura | entregue no alvo Mac arm64 | Build220/0.173.0 instalado, assinatura/hash/About/X e DeepSeekGUI/SQL conferidos; export anterior219, outras plataformas nao executadas. |
+| R03 | Compilar e entregar app em /Applications, conferir versao/arquitetura/copia e abertura | entregue no alvo Mac arm64 | Build221/0.174.0 instalado, assinatura/hash/About/X/DeepSeekGUI/SQL e renders de export conferidos; outras plataformas nao executadas. |
 | R04 | Remover sufixo de esforco high tambem em Flash sem unir Flash/Pro/familias distintas | parcial | normalizacao existente encontrada; conferir seletor/graficos/skills/pinos/filtros atuais. |
 | R05 | Commit local somente e um ou mais commits atomicos ao concluir cada etapa | parcial | Obrigacao recorrente; sem push/PR/branch/merge por inferencia. |
 | R06 | Usar commits locais sem GPG nesta rodada preservando identidade e configuracaoGit | parcial | Permissao especifica presente; nao mudar identidade nem config global. |
@@ -172,3 +175,7 @@ Build218/0.171.0 entregue em /Applications; GUI opt-in/Undo confere delta1724070
 DeepSeekV4.0Flash/V4.1Flash/V4.0Pro separados; aliases temporais apenas na rota nativa comprovada. Originais/fingerprints/JSON desconhecido conservados, resolucao versionada no SQLite e backup; migracao sem fontes testada.184testes focados, lint18Swift e GUI=SQL. Build220 instalado/assinatura/hash/AboutX; preferencias restauradas. Copia717651linhas com hash de campos originais igual;5216DeepSeek reais/chaves/base e dezBLOBs preservados. Codex mudou durante leitura e dados anteriores foram preservados, failedTools nao vazio.
 
 CodeRabbit sete sugestoes triadas, completed_with_warnings e hash final nao atestado. GLM/Kimi novos timeout260s, zero novos pareceres. PendentesP23sobreposicao vertical eP24evidencia individual para59aliases, alem da fila ampla anterior. Proxima atividade: slice visual e prova de aliases; nao apagar fontes que contem campos ainda nao capturados.
+
+## Continuacao 0.174
+
+P23 entregue: eixo nativo omite somente textos que colidem, sem retirar barras/valores/nomes da legenda e acessibilidade. Legenda PNG em linhas usando WrapLayout existente; GUI com rolagem. Seis testes focados, quatro renders 560/1100, 14 valores sinteticos identicos, quatro totais DeepSeekGUI=SQL. Core/schema/leitores sem mudanca; 5.216 DeepSeek e dez BLOBs preservados; manifesto65.434=SQL, failedTools vazio, quick_checkOK. Hoje/preferencias restaurados por Undo. Build221 instalado/dc35bef, arm64/assinatura/hash/AboutX. CodeRabbit0findings/completed_with_warnings, hash final nao atestado; nenhuma nova chamada Pi/OMP. P25 registra captura do About trocada para janela principal durante carga, causa ainda nao isolada; apos carga funciona. Proxima atividade: reproducao dirigida desse interleaving e evidencia para aliases incertos. Fila ampla permanece parcial.

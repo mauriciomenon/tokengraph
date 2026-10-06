@@ -1,5 +1,13 @@
 # Pendencias de recuperacao
 
+## Continuacao 0.174 - rotulos verticais
+
+- dc35bef, 0.174.0/build 221 instalado em /Applications, arm64, assinatura/hash/About/X conferidos. Eixos de modelo e ferramenta usam prevencao nativa de colisao; barras/valores/nomes acessiveis conservados. Legenda PNG usa WrapLayout existente; GUI conserva rolagem horizontal.
+- Seis testes focados/duas suites, lint do arquivo e diff check PASS. Quatro renders sinteticos finais 560/1100 pontos, 14 valores iguais antes/depois; GUI real densa sem sobreposicao e quatro totais DeepSeek iguais ao SQL. Core/leitores/schema nao alterados.
+- 5.216 DeepSeek/chaves/17 campos e dez BLOBs legados intactos. Manifesto 65.434=SQL, failedTools vazio, quick_check OK. Hoje/preferencias restaurados semanticamente por Undo. About durante carga teve captura trocada para janela principal; captura correta e X apos carga conferidos, causa inicial nao isolada.
+- CodeRabbit findings 0/completed_with_warnings, hash mudou durante revisao; nao e atesto final. Sem nova chamada Pi/OMP, suite completa/scanners/apagamento de fontes/push. P23 entregue no escopo observado; demais limites preservados em VALIDACAO_0.174.md/EVIDENCIAS_0.174.json.
+- Proxima atividade: reproducao dirigida About/carga e evidencia individual dos aliases incertos. 59 DeepSeek incertos, 175 Devin e fila ampla continuam parciais.
+
 ## Continuacao 0.173 - versoes DeepSeek e evidencia SQLite
 
 - Fonte5821f9b,0.173.0/build220 instalado /Applications, arm64, assinatura/hash/About/X conferidos. V4.0 Flash/V4.1 Flash/V4.0 Pro separados por nome/rota/data; Pro nao recebe redirecionamento antigo retirado. Alias antigo nativo no dia10/09 fica transicao, sem inventar hora. Regra verificada ate06/10;59registros sem versao unica comprovada preservados.
