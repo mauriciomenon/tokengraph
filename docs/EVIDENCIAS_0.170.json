@@ -2,7 +2,7 @@
   "schema": 1,
   "round": "0.170",
   "captured_at": "2026-10-06T17:23:01.034620+00:00",
-  "status": "CODIGO_BUILD217_IMPORTACAO_CONFRONTADOS_REVISOES_EXTERNAS_CONCLUIDAS_GUI_NATIVA_PARCIAL",
+  "status": "HISTORICO_BUILD217_CONFRONTO_GUI_COMPLETADO_DEPOIS_EM_0.171",
   "repo": "/Users/menon/git/tokengrafos",
   "branch": "dev",
   "source_freeze": "23b2f020f6fd82c3941a8566ed8b005ea93456b0",
@@ -302,7 +302,7 @@
     "Capturas de slices conservam hashes da etapa, diferentes do source final em arquivos alterados depois.",
     "Sem suite completa ou scanners pesados nesta rodada.",
     "Dados pessoais nao enviados aos modelos externos.",
-    "Mac locked bloqueia screenshot e conferencia interativa atual.",
+    "Limite inicial Mac locked superado; GUI conferida nos fluxos descritos em0.171, sem cobertura universal.",
     "175Devin sem prova individual preservados; nao reatestados.",
     "Campos tecnicos Pi conferidos em 1.722 fontes identificadas: 236 modelos retornados declarados e 1.486 desconhecidos. Nao atesta o backend fisico."
   ],
@@ -3710,5 +3710,89 @@
     "backend_independent_attestation": false,
     "personal_source_data_egress": false
   },
-  "head_context": "Codigo commitado usado no build 217; fechamento documental posterior nao muda Sources ou Tests."
+  "head_context": "Codigo commitado usado no build 217; fechamento documental posterior nao muda Sources ou Tests.",
+  "native_followup": {
+    "build": 217,
+    "source_commit": "ad93ded",
+    "gui_sqlite": {
+      "start_epoch": 1790701748.922224,
+      "end_epoch": 1791306548.922224,
+      "timezone": "America/Asuncion",
+      "visible_tools": {
+        "Codex": {
+          "ax": 1485148860,
+          "sqlite": 1485148860,
+          "equal": true
+        },
+        "Zcode": {
+          "ax": 1254740445,
+          "sqlite": 1254740445,
+          "equal": true
+        },
+        "Devin": {
+          "ax": 960225072,
+          "sqlite": 960225072,
+          "equal": true
+        },
+        "Cursor": {
+          "ax": 141613899,
+          "sqlite": 141613899,
+          "equal": true
+        },
+        "Oh My Pi / OMP": {
+          "ax": 49539532,
+          "sqlite": 49539532,
+          "equal": true
+        },
+        "Claude Code": {
+          "ax": 22072474,
+          "sqlite": 22072474,
+          "equal": true
+        },
+        "Hermes": {
+          "ax": 8711792,
+          "sqlite": 8711792,
+          "equal": true
+        }
+      },
+      "all_seven_equal": true,
+      "limit": "Confronto dos sete valores exatos mostrados; nao certifica por si a verdade de cada evento de todas as fontes."
+    },
+    "settings_restoration": {
+      "undo_button_actions": 6,
+      "choices_equal_after_undo": true,
+      "known_tools_added": [
+        "agy",
+        "bito",
+        "opencodex"
+      ],
+      "known_tools_removed": [],
+      "baseline_sha256": "435f6bee2de3cce08fe86890427646dbf2d2f1cca1b35bb2838e3f6d24440bf2",
+      "final_sha256": "91221013b5b1d8b7a966dd34600a9f12f5f39a209e04e2af160730d4d9c0bba6",
+      "byte_equal": false,
+      "note": "Ordem de Set serializado difere; inventario descoberto em faixa de 30 dias conservado. Nenhuma escrita direta no arquivo para restaurar."
+    },
+    "native_checks": {
+      "about_x": true,
+      "about_escape": true,
+      "disabled_devin_preserved_on_period_change": true,
+      "own_week_kept_on_global_month": true,
+      "global_day_month_applied_after_settling": true,
+      "log_tools_visible": true,
+      "log_models_visible": true,
+      "log_undone": true
+    },
+    "limits": [
+      "Nao mede todos os interleavings, periodos ou larguras.",
+      "Cmd+Z nao mudou preferencias com menu de preset aberto; validacao de Undo usa botoes reais. Nao houve alegacao de atalho funcionando.",
+      "Captura imediata apos preset precedeu estabilizacao; estado final foi observado depois, sem repetir selecao."
+    ]
+  },
+  "gateway_claim_retification": {
+    "previous_claim": "OpenCodex desabilitado nas preferencias atuais e sem dupla soma GUI desses pares",
+    "was_supported": false,
+    "observed": "Nao constava em disabledTools; dados ligavam automaticamente. Nova regra exige enabledTools explicito e preserva todo inventario.",
+    "all_27_proven_duplicates": false
+  },
+  "followup_report": "docs/EVIDENCIAS_0.171.json"
 }

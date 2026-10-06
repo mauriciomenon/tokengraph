@@ -8,9 +8,9 @@
 | --- | --- | --- |
 | S1 | Recuperacao integral dos pedidos e registro persistente | entregue |
 | S2 | SQLite: copias conflitantes, cobertura entre sessoes, overflow, reparo e manifesto | entregue e testes PASS |
-| S3 | Seletores: corte 1% e ferramentas em periodos proprios | codigo entregue; GUI interativa pendente |
+| S3 | Seletores: corte 1% e ferramentas em periodos proprios | codigo e GUI entregues no escopo observado |
 | S4 | Tres passagens externas e revisao do delta | dez pareceres concluidos: seis PASS/quatro inconclusivos; oito casos triados |
-| S5 | Build 0.170, instalar app e validar GUI e banco | build 217 instalado; 1.722 Pi fonte/SQLite conferidos; renders conferidos; GUI pessoal bloqueada |
+| S5 | Build 0.170, instalar app e validar GUI e banco | build 218 instalado; 1.722 Pi conferidos anteriormente; GUI/SQL e gateway/Undo conferidos |
 | S6 | Commits locais atomicos e atualizar evidencia e fila | 14 commits de codigo/build conferidos; fechamento documental em commit local |
 
 ## Pedidos humanos
@@ -19,7 +19,7 @@
 | --- | --- | --- | --- |
 | R01 | Levantamento aprofundado do estado do repositorio/codigo usando skills e varias passagens | parcial | Revisoes anteriores sao por escopo; nao ha certificacao universal do repo. |
 | R02 | Pesquisar/evoluir limitacoes de fontes Electron/daemons, inclusive com.vorssaint.utils/clipboard/agent-prices.json | parcial | Preco/config/credencial/quotas nao comprovam consumo; fontes pendentes exigem contrato. |
-| R03 | Compilar e entregar app em /Applications, conferir versao/arquitetura/copia e abertura | parcial | Build 217 instalado, assinatura/copia e importacao normal conferidas; campos de modelo dos 1.722 Pi iguais a fonte. GUI interativa bloqueada pelo Mac. |
+| R03 | Compilar e entregar app em /Applications, conferir versao/arquitetura/copia e abertura | entregue no alvo Mac arm64 | Build218/0.171.0 instalado, assinatura/hash/abertura e GUI/SQL conferidos; outras plataformas nao executadas. |
 | R04 | Remover sufixo de esforco high tambem em Flash sem unir Flash/Pro/familias distintas | parcial | normalizacao existente encontrada; conferir seletor/graficos/skills/pinos/filtros atuais. |
 | R05 | Commit local somente e um ou mais commits atomicos ao concluir cada etapa | parcial | Obrigacao recorrente; sem push/PR/branch/merge por inferencia. |
 | R06 | Usar commits locais sem GPG nesta rodada preservando identidade e configuracaoGit | parcial | Permissao especifica presente; nao mudar identidade nem config global. |
@@ -41,7 +41,7 @@
 | R22 | Corrigir historicos de sessoes distintas com mesmo horario/consumo, preservando TOTAL20 e originais | parcial | Caminhogravacaohistoricadireta diferente de migracao/replay; nao usar fingerprint como identidade. |
 | R23 | Continuar perfil/validacao e debug do software | parcial | Debug pedido amplo; GUI nao possui runtimeisolado suportado por flag; diagnostico sem dadospessoais porharness. |
 | R24 | Recuperar toda fila perdida e corrigir muitos erros/inconsistencias do software | parcial | Pedidoatual abrange fila anterior, nao cancela requisitos; root integra repros/correcoes por slices. |
-| H01 | Adicionar X de fechar no About, mantendo padrao visual | parcial | Codigo atual possui dismiss, xmark, Esc e acessibilidade Fechar. HANDOFF registra clique observado build213. Implementacao encontrada em codigo, mas fechamento integral exige evidencia atual na rodada. Revalidacao visual corrente pertence a rodada do root. |
+| H01 | Adicionar X de fechar no About, mantendo padrao visual | entregue no escopo observado | About217 fecha pelo X/Esc; About218 exibe0.171.0 e fechaX; janela principal reaparece. |
 | H02 | Corrigir labels deslocados dos graficos de linha mantendo padrao dos demais graficos | parcial | Eixo compartilhado atual soma origem do plot, stride e clamp. Backlog ainda registra colisao na ponta direita dos empilhados. Confrontar todos paineis/periodos/larguras atuais, sem considerar antigo alinhamento prova de ausencia de sobreposicao. |
 | H03 | Dar distancia adequada entre legenda e grafico de linhas | parcial | ModelLineChart atual tem ChartZeroLegend e padding superior16. Entrega visual antiga registrada. Implementacao encontrada em codigo, mas fechamento integral exige evidencia atual na rodada. Nao houve nova medicao de geometria nesta subtarefa; reabrir se repro atual divergir. |
 | H04 | Usar dados intermediarios reais entre intervalos para reduzir angulos | parcial | automaticoParaLinha atual chamado pelo painel e export. Escolha manual e preservada; legenda deriva do mesmo intervalo. Implementacao encontrada em codigo, mas fechamento integral exige evidencia atual na rodada. Avaliacao visual e confronto dos dados atuais sao atividades de root/outro agente. |
@@ -118,7 +118,7 @@
 | P19 | P3 | Bito/Qodo/Qlty/Sourceryintegracoeshistoricas semnovapedidopatchautomatico |
 | P20 | P3 | Arraste real janela semevidencia; renderizacao minimo/largo naosubstitui |
 
-| P21 | P2 | Cliente Pi/gateway OpenCodex: IDs distintos e correlacao forte; camada gateway desabilitada atualmente; nao deduplicar por vetor |
+| P21 | P2 | Cliente Pi/gateway OpenCodex: default opt-in corrigido no7fc4333; selecao explicita conjunta ainda pode misturar camadas; sem ID comum nao deduplicar por vetor |
 
 ## Falhas desta rodada
 
@@ -135,16 +135,24 @@
 | F9 | P1 | Eixo causa crash acima de Int.max | corrigido e validado localmente |
 | F10 | P1 | Pi descarta responseId e sessao do header | corrigido e validado; IDs pessoais conferidos no build 216 |
 | F11 | P1 | Pi confunde modelo selecionado com efetivo e ignora responseModel | corrigido no build 217; campos Pi fonte/SQLite conferidos |
-| F12 | P1 | Periodo global restaura ferramentas conhecidas removidas | corrigido no codigo/build 217; GUI pessoal pendente |
+| F12 | P1 | Periodo global restaura ferramentas conhecidas removidas | corrigido no codigo/build 217; GUI conferida no escopo observado |
 
 ## Evidencia desta continuacao
 
 Doze falhas atuais foram corrigidas no codigo, com regressao antes/depois. O teste de overflow foi isolado do manifesto para provar SUM sem mascara. Tres passagens externas e dois suplementos concluiram dez pareceres (seis PASS/quatro inconclusivos) e oito casos locais de triagem passaram no contrato reproduzido. Ver docs/VALIDACAO_0.170.md e docs/EVIDENCIAS_0.170.json. Estados antigos parciais preservam as limitacoes de cobertura; nao significam que todas as implementacoes historicas foram desfeitas. O JSON registra os commits e estados atuais por etapa.
 
-Proveniencia responseModel Pi corrigida no 74999dd, leitor 2. Selecao global corrigida no 168af2a. Build 217 instalado; importacao normal e confronto Pi concluidos, zero divergencias nos 1.722 registros identificados. Suplemento IDs versao 1 recebeu dois PASS; suplemento final versao 2/global recebeu outros dois PASS, com escopos separados. CodeRabbit views concluiu com sete observacoes (cinco trivial/duas minor), triadas e delimitadas; Core final concluiu com findings 0, outcome completed_with_warnings preservado. GUI pessoal depende do desbloqueio manual.
+Proveniencia responseModel Pi corrigida no 74999dd, leitor 2. Selecao global corrigida no 168af2a. Build 217 instalado; importacao normal e confronto Pi concluidos, zero divergencias nos 1.722 registros identificados. Suplemento IDs versao 1 recebeu dois PASS; suplemento final versao 2/global recebeu outros dois PASS, com escopos separados. CodeRabbit views concluiu com sete observacoes (cinco trivial/duas minor), triadas e delimitadas; Core final concluiu com findings 0, outcome completed_with_warnings preservado. GUI pessoal foi conferida na continuacao0.171; ver limites no novo relatorio.
 
 ## Rastreabilidade e limites
 
 O JSON ao lado conserva origem, linha, hash, evidencia, ambiguidades e contratos indiretos. Textos privados completos permanecem somente nos arquivos locais de origem. Evidencia capturada de rodadas anteriores nao significa validacao nova nem aprovacao universal.
 
 Os documentos anteriores ficam preservados como historico. Prevalece o comportamento estabilizado atual e o pedido humano posterior, sem rollback por contradicao antiga. Commits somente locais, sem assinatura nesta rodada, autoria humana configurada, sem push.
+
+## Continuacao 0.171
+
+GUI nativa conferida: About/X/Escape, Devin desligado atraves de periodos globais, periodo proprio preservado, Log nos dois empilhamentos e Undo pelos botoes. Preferencias restauradas semanticamente; descoberta conservou agy/bito/opencodex no inventario conhecido, sem escrita direta de restauracao. Sete valores visiveis por build iguais ao SQL.
+
+F13 corrigido no7fc4333: o relatorio anterior afirmou incorretamente OpenCodex desligado. Dados o ligavam automaticamente. Agora gateway exige selecao explicita nos paineis/Indicadores/modelos; inventario bruto e SQLite completos. 53testes/7suites, lint/diffcheck; CodeRabbit0issues e suplemento GLM/KimiPASS. Total12pareceres/oitoPASS/quatroinconclusivos, sem reinterpretacao.
+
+Build218/0.171.0 entregue em /Applications; GUI opt-in/Undo confere delta1724070 com SQL. Manifesto64422=SQL/quick_checkOK;175Devin preservados. Inventario150SQLite sem nova ponte para identidade/horario historicos. Ver VALIDACAO_0.171.md/EVIDENCIAS_0.171.json. Proxima atividade: proveniencia individual e politica de camadas com prova, demais fontes pendentes no backlog.

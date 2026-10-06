@@ -45,9 +45,9 @@
           "end_line": 69
         }
       ],
-      "status": "parcial",
-      "current_proof": "Codigo atual possui dismiss, xmark, Esc e acessibilidade Fechar. HANDOFF registra clique observado build213.",
-      "remaining": "Implementacao encontrada em codigo, mas fechamento integral exige evidencia atual na rodada. Revalidacao visual corrente pertence a rodada do root.",
+      "status": "entregue_escopo_testado",
+      "current_proof": "About217 fecha X/Escape; About218 exibe0.171.0 e fechaX, janela principal reaparece.",
+      "remaining": "Nenhuma pendencia no fluxo About observado.",
       "evidence": [
         {
           "file": "Sources/TokenGraph/AboutView.swift",
@@ -65,7 +65,7 @@
           "end_line": 160
         }
       ],
-      "fresh_runtime_validation": false,
+      "fresh_runtime_validation": true,
       "implementation_present_by_code": true
     },
     {
@@ -2452,7 +2452,7 @@
           "end_line": 24
         }
       ],
-      "current_proof": "175 Devin/TOTAL 21.840.364 identicos nas 20 colunas basicas no confronto readonly; preservados, sem reatesto individual ou identidade/hora inventada."
+      "current_proof": "175/TOTAL21840364/hash20 iguais no218; inventario150SQLite sem nova ponte comprovada; preservados, nao reatestados."
     },
     {
       "id": "P02",
@@ -2762,7 +2762,9 @@
       "priority": "P2",
       "description": "Sobreposicao entre cliente Pi e gateway OpenCodex ao selecionar ambas as camadas",
       "status": "limite_comprovado_sem_id_compartilhado",
-      "round_evidence": "15 pares unicos de vetor/ordem/duracao, rota Pi->gateway; IDs nao compartilhados. OpenCodex desabilitado atualmente, sem dupla soma GUI destes pares. Politica de camada/proveniencia requer prova e escolha explicita; nao aposentar por vetor."
+      "round_evidence": "15 pares unicos de vetor/ordem/duracao, rota Pi->gateway; IDs nao compartilhados. OpenCodex desabilitado atualmente, sem dupla soma GUI destes pares. Politica de camada/proveniencia requer prova e escolha explicita; nao aposentar por vetor.",
+      "current_proof": "Relatorio anterior gateway desabilitado era incorreto. 7fc4333 torna default opt-in coerente nos totais; escolha explicita ainda pode misturar camadas. Sem IDs compartilhados nao aposentar por vetor.",
+      "round_evidence_retified_in_0_171": true
     }
   ],
   "ambiguities": [
@@ -2944,7 +2946,7 @@
       "id": "R03",
       "request": "Compilar e entregar app em /Applications, conferir versao/arquitetura/copia e abertura",
       "origin": "pedido_humano_historico_chat",
-      "status": "parcial",
+      "status": "entregue_escopo_mac_arm64",
       "human_evidence": [
         {
           "file": "rollout-2026-10-04T18-37-02-01a108d9-5093-7110-a991-fdaf4eeee171.jsonl",
@@ -2971,9 +2973,10 @@
       "related_recovered_ids": [
         "H01"
       ],
-      "remaining": "GUI pessoal apos desbloqueio manual; pacote217/importacao/confrontoPi entregues.",
-      "fresh_runtime_validation": false,
-      "round_evidence": "docs/VALIDACAO_0.170.md; F10/235ec52 e build 216 conferidos, overflow b76c183; pareceres delimitados e testes focados."
+      "remaining": "Outras plataformas nao executadas nesta etapa.",
+      "fresh_runtime_validation": true,
+      "round_evidence": "docs/VALIDACAO_0.170.md; F10/235ec52 e build 216 conferidos, overflow b76c183; pareceres delimitados e testes focados.",
+      "current_proof": "Build218/0.171.0 instalado assinatura/hash/arquitetura/abertura conferidos; About e fluxo gateway/Undo observados."
     },
     {
       "id": "R04",
@@ -3785,8 +3788,8 @@
     "missing": [],
     "all_covered": true
   },
-  "updated_at": "2026-10-06T17:25:57.701996+00:00",
-  "round": "0.170",
+  "updated_at": "2026-10-06T17:57:51.829226+00:00",
+  "round": "0.171",
   "activity_queue": [
     {
       "id": "S1",
@@ -3803,26 +3806,32 @@
     {
       "id": "S3",
       "description": "Seletores: corte 1% e ferramentas em periodos proprios",
-      "status": "entregue_no_codigo",
-      "evidence": "b7ff350/a398f08: testes de corte e periodo proprio/Undo PASS; conferencia visual interativa bloqueada pelo Mac locked. 168af2a conserva selecao global vazia/subset; RED oito combinacoes/38 issues, GREEN 69 testes/14 suites."
+      "status": "entregue_escopo_testado",
+      "evidence": "Codigo e regressao anteriores; GUI217 Devin off preservado, global24h/30d aplicado, propria semana preservada e Undo pelos botoes. Limites em VALIDACAO_0.171.md."
     },
     {
       "id": "S4",
       "description": "Tres passagens externas e revisao do delta",
       "status": "executado_limites_preservados",
-      "evidence": "Tres passagens originais GLM/Kimi e dois suplementos: dez pareceres reais, seis PASS/quatro INCONCLUSIVO, sem reinterpretacao. Passagem4 IDs Pi leitor1 e passagem5 modelo Pi leitor2/selecao global: dois PASS cada. Oito casos triados e overflow isolado. CodeRabbit views sete observacoes triadas; Core quatro Sources findings0 com outcome completed_with_warnings, testes excluidos."
+      "evidence": "Tres passagens originais GLM/Kimi e dois suplementos: dez pareceres reais, seis PASS/quatro INCONCLUSIVO, sem reinterpretacao. Passagem4 IDs Pi leitor1 e passagem5 modelo Pi leitor2/selecao global: dois PASS cada. Oito casos triados e overflow isolado. CodeRabbit views sete observacoes triadas; Core quatro Sources findings0 com outcome completed_with_warnings, testes excluidos. Suplemento gateway0.171 GLM/KimiPASS: total acumulado12pareceres,8PASS/4INCONCLUSIVO; deltas e limites separados emEVIDENCIAS_0.171.json."
     },
     {
       "id": "S5",
       "description": "Build 0.170, instalar app e validar GUI e banco",
-      "status": "parcial",
-      "evidence": "0.170/build 217 arm64 fonte ad93ded instalado, assinatura deep/strict exit0 e SHA da copia 4f71795869224688ea1383f77881149663326dcf4263594ec7a6231b6b095cb2. Fonte/SQLite 1.722 Pi conferidos por campo, zero divergencias; 236 rotulos declarados pela resposta / 1.486 sem prova do modelo do servidor. Chaves/17 campos base iguais, manifesto 63.785 igual ao SQL, schema 2/snapshot 18, failedTools vazio, cinco BLOBs/settings iguais e 175 Devin incertos preservados. GUI pessoal bloqueada."
+      "status": "entregue_escopo_testado",
+      "evidence": "Build218/0.171.0 fonte7fc4333 arm64 instalado, assinatura/hash/abertura. Sete valores GUI=SQL; gateway opt-in/Undo delta1724070; manifesto64422=SQL,175Devin intactos. About217 X/Esc e218 X. Nao e certificacao universal."
     },
     {
       "id": "S6",
       "description": "Commits locais atomicos e atualizar evidencia e fila",
       "status": "entregue",
       "evidence": "Commits locais atomicos de codigo/build e fechamento documental; identidade humana conferida, sem assinatura por comando autorizado e sem push."
+    },
+    {
+      "id": "S7",
+      "description": "Selecao explicita do gateway e coerencia paineis/Indicadores/modelos",
+      "status": "entregue_escopo_testado",
+      "evidence": "7fc4333;53testes7suites;CodeRabbit0issues;GLM/KimiPASS;build218GUI/SQL."
     }
   ],
   "current_findings": [
@@ -3919,9 +3928,17 @@
       "id": "F12",
       "priority": "P1",
       "description": "Periodo global restaura ferramentas conhecidas removidas da selecao explicita",
-      "status": "corrigido_codigo_build_GUI_pendente",
+      "status": "corrigido_codigo_build_GUI_escopo_testado",
       "commit": "168af2a",
-      "evidence": "RED oito combinacoes/38 issues; GREEN 69 testes/14 suites, lint zero. Preserva vazio/subset e descoberta de novas, Undo/redo. Build 217 instalado; GUI pessoal bloqueada."
+      "evidence": "RED oito combinacoes/38 issues; GREEN 69 testes/14 suites, lint zero. Preserva vazio/subset e descoberta de novas, Undo/redo. Build 217 instalado; GUI pessoal bloqueada. Conferencia GUI217: Devin off preservado ao trocar24h/30d; Undo restaurou escolhas."
+    },
+    {
+      "id": "F13",
+      "priority": "P1",
+      "description": "Gateway OpenCodex ligado automaticamente, relatorio anterior afirmava exclusao sem prova",
+      "status": "corrigido_codigo_build_GUI_SQL",
+      "commit": "7fc4333",
+      "evidence": "Default opt-in; explicit/disabled/Undo/caches coerentes; inventario e SQLite preservados. Dados de clientes/gateway explicitos ainda exigem politica de camada."
     }
   ],
   "ongoing_diagnostics": [
@@ -3946,6 +3963,21 @@
     "core_coderabbit_outcome": "completed_with_warnings",
     "core_coderabbit_findings": 0,
     "GUI_coderabbit_findings": 7,
-    "tests_excluded_from_core_coderabbit": true
+    "tests_excluded_from_core_coderabbit": true,
+    "gateway_followup": {
+      "report": "docs/EVIDENCIAS_0.171.json",
+      "new_final_opinions": 2,
+      "new_pass": 2,
+      "accumulated_final_opinions": 12,
+      "accumulated_pass": 8,
+      "accumulated_inconclusive": 4
+    }
+  },
+  "native_followup": {
+    "proof": "docs/EVIDENCIAS_0.171.json",
+    "source_commit": "7fc4333",
+    "build": 218,
+    "settings_choices_restored": true,
+    "historical_limits_preserved": true
   }
 }

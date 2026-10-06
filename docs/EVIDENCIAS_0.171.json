@@ -1,0 +1,711 @@
+{
+  "schema": 1,
+  "round": "0.171",
+  "captured_at": "2026-10-06T17:57:51.829226+00:00",
+  "status": "CODIGO_BUILD218_GUI_SQL_CONFRONTADOS_LIMITES_HISTORICOS_PRESERVADOS",
+  "repo": "/Users/menon/git/tokengrafos",
+  "branch": "dev",
+  "source_commit": "7fc4333",
+  "source_files": [
+    {
+      "path": "Sources/TokenGraphCore/UsageStore.swift",
+      "bytes": 11843,
+      "sha256": "e7b5964199ae8951f68ebaaf95ad3de7c689f1fd2b72103911d01818862bbad0"
+    },
+    {
+      "path": "Sources/TokenGraphCore/UsageStorePersistence.swift",
+      "bytes": 6045,
+      "sha256": "8d4a2cba54780fbd68f346b81fb21e671b81b201aedcce24c78dad5940b4e185"
+    },
+    {
+      "path": "Sources/TokenGraphCore/UsageStoreTools.swift",
+      "bytes": 6141,
+      "sha256": "f011815397e9175927724e2f1b44d1e7df68f6c6648907d021c9ec05e06a002f"
+    },
+    {
+      "path": "Tests/TokenGraphTests/SelectionOwnPeriodTests.swift",
+      "bytes": 9926,
+      "sha256": "99a049a5c4b27989518ca82d67e61cfa9543e61f64ee76095eb625a18d669907"
+    },
+    {
+      "path": "Tests/TokenGraphTests/SelectionObservationTests.swift",
+      "bytes": 8702,
+      "sha256": "169e0a40d9525adcf7d863e9cf2c28865777279d4a191b88e26f4612e8858257"
+    },
+    {
+      "path": "version.env",
+      "bytes": 43,
+      "sha256": "5036364c2ba1721319feeab371a6d2324f605140c885297b388057f7d265e384"
+    }
+  ],
+  "native_gui_build217": {
+    "build": 217,
+    "source_commit": "ad93ded",
+    "gui_sqlite": {
+      "start_epoch": 1790701748.922224,
+      "end_epoch": 1791306548.922224,
+      "timezone": "America/Asuncion",
+      "visible_tools": {
+        "Codex": {
+          "ax": 1485148860,
+          "sqlite": 1485148860,
+          "equal": true
+        },
+        "Zcode": {
+          "ax": 1254740445,
+          "sqlite": 1254740445,
+          "equal": true
+        },
+        "Devin": {
+          "ax": 960225072,
+          "sqlite": 960225072,
+          "equal": true
+        },
+        "Cursor": {
+          "ax": 141613899,
+          "sqlite": 141613899,
+          "equal": true
+        },
+        "Oh My Pi / OMP": {
+          "ax": 49539532,
+          "sqlite": 49539532,
+          "equal": true
+        },
+        "Claude Code": {
+          "ax": 22072474,
+          "sqlite": 22072474,
+          "equal": true
+        },
+        "Hermes": {
+          "ax": 8711792,
+          "sqlite": 8711792,
+          "equal": true
+        }
+      },
+      "all_seven_equal": true,
+      "limit": "Confronto dos sete valores exatos mostrados; nao certifica por si a verdade de cada evento de todas as fontes."
+    },
+    "settings_restoration": {
+      "undo_button_actions": 6,
+      "choices_equal_after_undo": true,
+      "known_tools_added": [
+        "agy",
+        "bito",
+        "opencodex"
+      ],
+      "known_tools_removed": [],
+      "baseline_sha256": "435f6bee2de3cce08fe86890427646dbf2d2f1cca1b35bb2838e3f6d24440bf2",
+      "final_sha256": "91221013b5b1d8b7a966dd34600a9f12f5f39a209e04e2af160730d4d9c0bba6",
+      "byte_equal": false,
+      "note": "Ordem de Set serializado difere; inventario descoberto em faixa de 30 dias conservado. Nenhuma escrita direta no arquivo para restaurar."
+    },
+    "native_checks": {
+      "about_x": true,
+      "about_escape": true,
+      "disabled_devin_preserved_on_period_change": true,
+      "own_week_kept_on_global_month": true,
+      "global_day_month_applied_after_settling": true,
+      "log_tools_visible": true,
+      "log_models_visible": true,
+      "log_undone": true
+    },
+    "limits": [
+      "Nao mede todos os interleavings, periodos ou larguras.",
+      "Cmd+Z nao mudou preferencias com menu de preset aberto; validacao de Undo usa botoes reais. Nao houve alegacao de atalho funcionando.",
+      "Captura imediata apos preset precedeu estabilizacao; estado final foi observado depois, sem repetir selecao."
+    ]
+  },
+  "native_gui_build218": {
+    "class": "EXECUTED_READONLY_TRANSACTION",
+    "build": 218,
+    "version": "0.171.0",
+    "source_commit": "7fc4333",
+    "captured_at": "2026-10-06T17:51:54.203856+00:00",
+    "range": {
+      "start_epoch": 1790704183.947504,
+      "end_epoch": 1791308983.947504,
+      "timezone": "America/Asuncion",
+      "inclusive": true
+    },
+    "gui_visible_sql": {
+      "Codex": {
+        "ax": 1548930490,
+        "sql": 1548930490,
+        "equal": true
+      },
+      "Zcode": {
+        "ax": 1254740445,
+        "sql": 1254740445,
+        "equal": true
+      },
+      "Devin": {
+        "ax": 971834419,
+        "sql": 971834419,
+        "equal": true
+      },
+      "Cursor": {
+        "ax": 141613899,
+        "sql": 141613899,
+        "equal": true
+      },
+      "Oh My Pi / OMP": {
+        "ax": 49539532,
+        "sql": 49539532,
+        "equal": true
+      },
+      "Claude Code": {
+        "ax": 22072474,
+        "sql": 22072474,
+        "equal": true
+      },
+      "Hermes": {
+        "ax": 8711792,
+        "sql": 8711792,
+        "equal": true
+      }
+    },
+    "all_seven_equal": true,
+    "gateway": {
+      "default_off_observed": true,
+      "inventory_preserved": true,
+      "explicit_on_observed": true,
+      "undo_off_observed": true,
+      "off_model_glm": 299270319,
+      "on_model_glm": 300994389,
+      "delta": 1724070,
+      "sql_gateway_total": 1724070,
+      "delta_matches_gateway": true,
+      "sql_glm_without_gateway": 299270319,
+      "sql_glm_matches_off": true,
+      "total_with_gateway": 4038805435,
+      "total_without_gateway": 4037081365,
+      "limit": "27 observacoes do gateway excluidas do padrao, nao 27 duplicatas fisicas comprovadas. Selecao explicita pode misturar camadas.",
+      "sql_glm_exact_raw_only_diagnostic": 3695787,
+      "model_alias_rule": "lowercase GLM-5.3 e prefixo zai/ reconhecidos por ModelAggregation.normalizedModel; Flash permanece separado.",
+      "sql_glm_raw_aliases": {
+        "GLM-5.3": 293850462,
+        "glm-5.3": 3695787,
+        "zai/glm-5.3": 1724070
+      }
+    },
+    "archive": {
+      "quick_check": [
+        "ok"
+      ],
+      "schema": 2,
+      "snapshot": 18,
+      "pi_reader": 2,
+      "expected_active": 64422,
+      "actual_active": 64422,
+      "manifest_equal": true,
+      "failed_tools": []
+    },
+    "uncertain_devin": {
+      "count": 175,
+      "total": 21840364,
+      "all20_sha256": "7f95fd932a5cd7350da63f45ef66cfca596a842e6fc41ea710e87d8652798cb8",
+      "baseline_equal": true
+    },
+    "choices_restored": true,
+    "known_added": [
+      "agy",
+      "bito",
+      "opencodex"
+    ],
+    "known_removed": [],
+    "settings_gateway_explicit": false,
+    "limits": [
+      "Fontes vivas atualizaram outros modelos durante a carga; o contraste gateway usa glm e periodo fixo, seguido de confronto SQL.",
+      "Nenhuma conversa ou identidade individual emitida.",
+      "Cache de apresentacao filtrado; arquivo historico nao alterado pelo patch."
+    ]
+  },
+  "native_about": {
+    "build217_x": true,
+    "build217_escape": true,
+    "build218_version": "0.171.0",
+    "build218_x": true,
+    "build218_main_window_after_close": true,
+    "screenshot": {
+      "path": "docs/EVIDENCIA_ABOUT_0.171.png",
+      "bytes": 47724,
+      "sha256": "ef6b36b5d16a149fa70f647be07047f9d898d862557e9387da2f7593bbdc9e73"
+    }
+  },
+  "private_visuals": [
+    {
+      "path": "/tmp/tg-170-native-baseline.png",
+      "bytes": 908720,
+      "sha256": "88cc1c736b81c5cf2b9f2478433cc05f4ddcef92377c1b3ee2fc51904ddd2ece"
+    },
+    {
+      "path": "/tmp/tg-170-native-own-week-global-month-settled.png",
+      "bytes": 968276,
+      "sha256": "7785e629cd4336b97bb33d8b3ee7a35b825e2c20b3c73600634e14bead353399"
+    },
+    {
+      "path": "/tmp/tg-170-native-log-both.png",
+      "bytes": 1156783,
+      "sha256": "7738616fc2d8e4f01c799b46bbb7f1cf56459efc8faf4766401d5eb32e327eb9"
+    },
+    {
+      "path": "/tmp/tg-171-native-final.png",
+      "bytes": 910397,
+      "sha256": "4059144d570668c1a4cbee97074a2610dfe04679b967f2934f8dd183352ca41e"
+    }
+  ],
+  "gateway_reproduction": {
+    "before": "2 metodos; 6 issues; exit 1",
+    "after": "53 testes / 7 suites; exit 0; 0.030 s de execucao",
+    "red_log": {
+      "path": "/tmp/tg-171-gateway-red.log",
+      "bytes": 141082,
+      "sha256": "dd362451bb6a3b390e25fe137454f795c9eedc27c16cb13747b01928396187a3"
+    },
+    "green_log": {
+      "path": "/tmp/tg-171-gateway-green-final.log",
+      "bytes": 10555,
+      "sha256": "95d024bebd91a5bf6d8b27995aa990623fa774de41b0036d0511cc4b957de3ee"
+    },
+    "lint": {
+      "path": "/tmp/tg-171-gateway-lint-final.log",
+      "bytes": 540,
+      "sha256": "c2e0e491f1305e812f36c27e89e58ab2d48d2376504effe164027650a2748ec4"
+    },
+    "old_test_contract_correction": "SelectionObservationTests esperava restaurar ferramenta conhecida retirada. Atualizado para contrato F12, conserva inventario Claude20; validado localmente, fora dos pareceres deste delta."
+  },
+  "coderabbit": {
+    "events": [
+      {
+        "type": "review_context",
+        "reviewType": "uncommitted",
+        "currentBranch": "dev",
+        "baseBranch": "github/dev",
+        "workingDirectory": "/Users/menon/git/tokengrafos"
+      },
+      {
+        "type": "status",
+        "phase": "connecting",
+        "status": "connecting_to_review_service"
+      },
+      {
+        "type": "status",
+        "phase": "setup",
+        "status": "setting_up"
+      },
+      {
+        "type": "status",
+        "phase": "analyzing",
+        "status": "summarizing"
+      },
+      {
+        "type": "status",
+        "phase": "analyzing",
+        "status": "reviewing"
+      },
+      {
+        "type": "complete",
+        "status": "review_completed",
+        "findings": 0,
+        "reviewedFiles": [
+          "Sources/TokenGraphCore/UsageStore.swift",
+          "Sources/TokenGraphCore/UsageStorePersistence.swift",
+          "Sources/TokenGraphCore/UsageStoreTools.swift",
+          "Tests/TokenGraphTests/SelectionOwnPeriodTests.swift"
+        ],
+        "outcome": "completed",
+        "message": "Review completed"
+      }
+    ],
+    "raw": {
+      "path": "/tmp/tg-170-gateway-coderabbit.ndjson",
+      "bytes": 732,
+      "sha256": "fd19e05e7c7864d3c2227f54c8b126c116c68eaa8eb91c125aea5ac4acbd0e11"
+    },
+    "exit_code": 0,
+    "outcome": "completed",
+    "issues": 0,
+    "scope": "3 Sources + SelectionOwnPeriodTests; SelectionObservationTests excluido"
+  },
+  "external_gateway_supplement": {
+    "scope": "GATEWAY_OPT_IN_SUPPLEMENT",
+    "packet_sha256": "d36d439a6ef45b1e6c0dd3a9b612c7d31312dc36b476e058ed2fc6dbae8716a7",
+    "source_freeze_head": "7d0abbd4c9b01c4f918c72e66de832e0da2e7dec",
+    "post_review_file_checks": [
+      {
+        "file": "Sources/TokenGraphCore/UsageStoreTools.swift",
+        "expected": "f011815397e9175927724e2f1b44d1e7df68f6c6648907d021c9ec05e06a002f",
+        "current": "f011815397e9175927724e2f1b44d1e7df68f6c6648907d021c9ec05e06a002f",
+        "unchanged": true
+      },
+      {
+        "file": "Sources/TokenGraphCore/UsageStorePersistence.swift",
+        "expected": "8d4a2cba54780fbd68f346b81fb21e671b81b201aedcce24c78dad5940b4e185",
+        "current": "8d4a2cba54780fbd68f346b81fb21e671b81b201aedcce24c78dad5940b4e185",
+        "unchanged": true
+      },
+      {
+        "file": "Sources/TokenGraphCore/UsageStore.swift",
+        "expected": "e7b5964199ae8951f68ebaaf95ad3de7c689f1fd2b72103911d01818862bbad0",
+        "current": "e7b5964199ae8951f68ebaaf95ad3de7c689f1fd2b72103911d01818862bbad0",
+        "unchanged": true
+      },
+      {
+        "file": "Tests/TokenGraphTests/SelectionOwnPeriodTests.swift",
+        "expected": "99a049a5c4b27989518ca82d67e61cfa9543e61f64ee76095eb625a18d669907",
+        "current": "99a049a5c4b27989518ca82d67e61cfa9543e61f64ee76095eb625a18d669907",
+        "unchanged": true
+      },
+      {
+        "file": "Sources/TokenGraphCore/UsageStoreAggregation.swift",
+        "expected": "fc2e68d4988b17cd2751e69df483f5a38f5593a7e881f8687db46d82e3ff025e",
+        "current": "fc2e68d4988b17cd2751e69df483f5a38f5593a7e881f8687db46d82e3ff025e",
+        "unchanged": true
+      },
+      {
+        "file": "Sources/TokenGraphCore/UsageStorePanels.swift",
+        "expected": "34846b7f25c8f5f5520ebe4d0af8cf616cfd2086cf50b4282be59348191d1cb2",
+        "current": "34846b7f25c8f5f5520ebe4d0af8cf616cfd2086cf50b4282be59348191d1cb2",
+        "unchanged": true
+      },
+      {
+        "file": "Sources/TokenGraph/IndicatorsView.swift",
+        "expected": "64fbf9f35377ad876555032e7c4a7df5db4bda09d2eea8e0be0855b8d2973d35",
+        "current": "64fbf9f35377ad876555032e7c4a7df5db4bda09d2eea8e0be0855b8d2973d35",
+        "unchanged": true
+      }
+    ],
+    "results": [
+      {
+        "model": "glm-5.3",
+        "verdict": "PASS",
+        "meta": {
+          "pass": 6,
+          "cli": "Pi",
+          "version": "1.0.2",
+          "requested_provider": "opencode-go",
+          "requested_model": "glm-5.3",
+          "thinking": "high",
+          "packet_sent": true,
+          "packet_sha256": "d36d439a6ef45b1e6c0dd3a9b612c7d31312dc36b476e058ed2fc6dbae8716a7",
+          "system_sha256": "e8ce552036bfd8bd8cc1f345127ec132e74ab955cc5df2068f74b0fe62d143a7",
+          "command": [
+            "pi",
+            "--offline",
+            "--no-extensions",
+            "--no-skills",
+            "--no-prompt-templates",
+            "--no-themes",
+            "--no-context-files",
+            "--no-approve",
+            "--no-mcp",
+            "--no-tools",
+            "--no-session",
+            "--model",
+            "opencode-go/glm-5.3",
+            "--thinking",
+            "high",
+            "--system-prompt",
+            "Independent static reviewer. Review ONLY the supplied gateway opt-in delta and cache/aggregation/undo context. No tools/files/web/prior verdict/model changes. Max5 findings/400words. Emit final PASS/FAIL/INCONCLUSIVO with exact triggers and evidence limits.\n",
+            "--mode",
+            "json",
+            "-p"
+          ],
+          "cwd": "/tmp/tg-170-audit/focused-p6-pi-glm-5.3-cwd",
+          "timeout_seconds": 600,
+          "actual_models": [
+            {
+              "provider": "opencode-go",
+              "model": "glm-5.3"
+            }
+          ],
+          "stops": [
+            "stop"
+          ],
+          "tool_events": 0,
+          "retry_events": 0,
+          "model_change_events": 0,
+          "abort_reason": null,
+          "usage": [
+            {
+              "input": 6179,
+              "output": 2350,
+              "cacheRead": 10,
+              "cacheWrite": 0,
+              "reasoning": 0,
+              "totalTokens": 8539,
+              "cost": {
+                "input": 0.0086506,
+                "output": 0.01034,
+                "cacheRead": 2.6e-06,
+                "cacheWrite": 0,
+                "total": 0.0189932
+              }
+            }
+          ],
+          "thinking_levels": [
+            "high"
+          ],
+          "actual_start_models": [
+            {
+              "provider": "opencode-go",
+              "model": "glm-5.3"
+            }
+          ],
+          "source_freeze": "7d0abbd4c9b01c4f918c72e66de832e0da2e7dec",
+          "limits": [
+            "Focused strategy replaces previous broad contract review; no prior verdict supplied",
+            "Actual model is CLI reported, not independent proxy/backend attestation",
+            "Internal transport retries not certified absent; visible retry/error aborts"
+          ],
+          "exit_code": 0,
+          "duration_seconds": 45.287,
+          "completed": true,
+          "stderr_lines": 71,
+          "stderr_warning_categories": {
+            "unsupported_catalog_patterns": 71,
+            "authentication_related": 0,
+            "private_path_mentions": 0
+          },
+          "raw_sha256": "375a2e2bc3216d13e68b15207bc609f9fb766755001809b27962251d54344355",
+          "response_sha256": "fe3ea7a083fb408a6dc7a2b6ab9cca3084476a78566cc5b7103d6b664d233f69",
+          "stderr_sha256": "aef34c3f80ed237f048a14b50693d7374119259bee84ac28e7cb2313f0b38963",
+          "response_bytes": 3211
+        },
+        "response": "## Static Review \u2014 Gateway opt-in delta\n\n**Method:** Exact-diff review against captured source excerpts (INFERRED behavior from code; no execution).\n\n### Verification against acceptance criteria\n\n1. **Default gateway-off including gateway-only store** \u2014 CONFIRMED. `isToolEnabled` line 76: `if tool == .opencodex { return false }` placed after the `enabledTools` early-return and after the `disabledTools` guard, so explicit enable and disabled precedence both hold, and data-driven auto-enable is suppressed for the gateway only. `activeEvents` lines 23\u201330 mirror this: gateway events are filtered unless `enabledTools` contains the gateway rawValue. Test 1 (gateway-only relevant event: one codex event) asserts `!isToolEnabled`, no plotted tool, model inventory nil, while raw `periodInventoryByTool` still reports 10 and events remain (count == 3).\n\n2. **Client defaults unchanged** \u2014 the early-return at line 75 plus the inventory check at line 77 are untouched for non-opencodex tools; no other tool paths modified in the delta.\n\n3. **Disabled overrides enabled** \u2014 line 74 guard fires before the enabled check; test 2 lines 45\u201347 verify `disabledTools` precedence on a persisted explicit enable.\n\n4. **Cache invalidation** \u2014 the `settings` didSet hunk fixes a real prior gap: `enabledEventsCache` is now invalidated on **either** array change (required because `activeEvents` semantics now depend on `enabledTools`), and `clearAggregationCaches()` (captured lines 4\u201320) clears all aggregation caches including `modelInventoryCache`. Events append/replacement clears via `events` didSet (UsageStore.swift lines 7\u201313), which also refreshes `eventTools` used by the fast path.\n\n5. **Fast-path correctness** \u2014 `disabledTools.isEmpty && (gatewayEnabled || !eventTools.contains(.opencodex))`: returns unfiltered events only when either the gateway is opted in or no gateway events exist; otherwise falls to the filtered/cache path. No stale-cache path identified.\n\n6. **Undo/Redo & restored opt-in** \u2014 `setToolEnabled` pushes `UISnapshot` (lines 122\u2013139, 138\u2013153); `applySnapshot` reassigns both arrays, triggering the new invalidation, plus `clearAggregationCaches()`. Test 1 exercises undo/redo/toggle-off with totals 10/20 transitions.\n\n7. **Raw preservation** \u2014 `periodInventoryByTool` (lines 10\u201319) and `inventoryByTool` for non-current ranges use raw `events`, not `activeEvents`; no deletion, migration, or dedup introduced anywhere in the delta.\n\n### Findings\nNo concrete functional regression identified in the supplied delta (0 findings).\n\n**Remaining packet limits:**\n- Static review only; source assertions (Swift Testing `#expect`) were not executed.\n- `Aggregation`, `AppSettings`, `ToolID`, `ChartPanel`, and `totals`-family implementations beyond captured lines are not supplied \u2014 cannot rule out other aggregation paths bypassing `activeEvents`.\n- `store.undo()`/`redo()` internals beyond UsageStorePanels lines 154\u2013178, persistence/decoding of `enabledTools`, and `aggKey`/cache-key composition not captured.\n- No runtime ledgers/logs/IDs supplied; behavior under concurrent mutation, large data, or real persisted settings is unverified.\n\n**VERdict: PASS**\n",
+        "files": {
+          "metadata": "/tmp/tg-170-audit/focused-p6-pi-glm-5.3.meta.json",
+          "raw": "/tmp/tg-170-audit/focused-p6-pi-glm-5.3.jsonl",
+          "response": "/tmp/tg-170-audit/focused-p6-pi-glm-5.3.response.txt",
+          "stderr": "/tmp/tg-170-audit/focused-p6-pi-glm-5.3.stderr"
+        }
+      },
+      {
+        "model": "kimi-k3",
+        "verdict": "PASS",
+        "meta": {
+          "pass": 6,
+          "cli": "Pi",
+          "version": "1.0.2",
+          "requested_provider": "opencode-go",
+          "requested_model": "kimi-k3",
+          "thinking": "high",
+          "packet_sent": true,
+          "packet_sha256": "d36d439a6ef45b1e6c0dd3a9b612c7d31312dc36b476e058ed2fc6dbae8716a7",
+          "system_sha256": "e8ce552036bfd8bd8cc1f345127ec132e74ab955cc5df2068f74b0fe62d143a7",
+          "command": [
+            "pi",
+            "--offline",
+            "--no-extensions",
+            "--no-skills",
+            "--no-prompt-templates",
+            "--no-themes",
+            "--no-context-files",
+            "--no-approve",
+            "--no-mcp",
+            "--no-tools",
+            "--no-session",
+            "--model",
+            "opencode-go/kimi-k3",
+            "--thinking",
+            "high",
+            "--system-prompt",
+            "Independent static reviewer. Review ONLY the supplied gateway opt-in delta and cache/aggregation/undo context. No tools/files/web/prior verdict/model changes. Max5 findings/400words. Emit final PASS/FAIL/INCONCLUSIVO with exact triggers and evidence limits.\n",
+            "--mode",
+            "json",
+            "-p"
+          ],
+          "cwd": "/tmp/tg-170-audit/focused-p6-pi-kimi-k3-cwd",
+          "timeout_seconds": 600,
+          "actual_models": [
+            {
+              "provider": "opencode-go",
+              "model": "kimi-k3"
+            }
+          ],
+          "stops": [
+            "stop"
+          ],
+          "tool_events": 0,
+          "retry_events": 0,
+          "model_change_events": 0,
+          "abort_reason": null,
+          "usage": [
+            {
+              "input": 6283,
+              "output": 4269,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "reasoning": 3650,
+              "totalTokens": 10552,
+              "cost": {
+                "input": 0.018849,
+                "output": 0.064035,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0.082884
+              }
+            }
+          ],
+          "thinking_levels": [
+            "max"
+          ],
+          "actual_start_models": [
+            {
+              "provider": "opencode-go",
+              "model": "kimi-k3"
+            }
+          ],
+          "source_freeze": "7d0abbd4c9b01c4f918c72e66de832e0da2e7dec",
+          "limits": [
+            "Focused strategy replaces previous broad contract review; no prior verdict supplied",
+            "Actual model is CLI reported, not independent proxy/backend attestation",
+            "Internal transport retries not certified absent; visible retry/error aborts"
+          ],
+          "exit_code": 0,
+          "duration_seconds": 127.811,
+          "completed": true,
+          "stderr_lines": 71,
+          "stderr_warning_categories": {
+            "unsupported_catalog_patterns": 71,
+            "authentication_related": 0,
+            "private_path_mentions": 0
+          },
+          "raw_sha256": "04c99fea968c0ef08640b5ecc4ec18f762a52563a5abd3793a4dbe1b01951373",
+          "response_sha256": "b1e52d4d223d0672f4c6e464b0a9138d1a7503163fcf3513b5bb56a3f5d8bcc4",
+          "stderr_sha256": "aef34c3f80ed237f048a14b50693d7374119259bee84ac28e7cb2313f0b38963",
+          "response_bytes": 2606
+        },
+        "response": "## Review findings\n\n**No concrete functional defects found in this delta.**\n\nTrace of acceptance criteria against captured code:\n\n1. **Default gateway-off**: `isToolEnabled` (UsageStoreTools L73\u201378) returns `false` for `.opencodex` unless present in `enabledTools`; availability/disabled guards run first. `activeEvents` (Persistence L21\u201331) injects `opencodex` into the disabled set when not explicitly enabled, so `totals`, `totalsByTool`, `inventoryByModel` (all consume `activeEvents`, Aggregation L104/112/279) and Indicators (`periodTotals`) exclude it. Gateway-only store: disabledTools empty + `eventTools` contains opencodex \u2192 falls to filter path, excluded. Correct.\n2. **Explicit enable**: `enabledTools.contains` \u2192 fast path returns raw `events`; `isToolEnabled` true; `setToolEnabled` inserts into all panels and persists.\n3. **Disabled precedence**: guard in `isToolEnabled` checks `disabledTools` first; in `activeEvents` the fast path requires `disabledTools.isEmpty`, and the filter applies `disabledTools` even when `enabledTools` also contains the gateway. Both-both state resolves to off. Correct.\n4. **Cache coherence**: `settings.didSet` (UsageStore L73\u201376) now clears `enabledEventsCache` **and** all aggregation caches on either array change; `events.didSet` (L8\u201312) rebuilds `eventTools` and clears both. The captured `clearAggregationCaches` list covers totals/byTool/models/inventory buckets.\n5. **Undo/Redo**: snapshots capture both arrays; `applySnapshot` (Panels L166\u2013178) mutates `settings.enabledTools/disabledTools`, firing `didSet` \u2192 cache invalidation, plus explicit `clearAggregationCaches()`. Restored persisted opt-in (test 2) behaves correctly via fast path.\n6. **Raw preservation**: `periodInventoryByTool` (L10\u201319) intentionally reads raw `events`; no deletion/migration/dedup introduced. Double counting on simultaneous explicit selection is accepted policy per brief.\n\n**Residual risks (evidence limits, not defects)**:\n- `clearAggregationCaches` capture truncated at line 20; unlisted caches (if any) unverifiable.\n- `UsageStore` initializers not captured; an init assigning `events` would not fire `didSet` (stale `eventTools`), but no such path is evidenced and the pattern is pre-existing.\n- `sharedTools`, `UsageStore(...)` init body, `AppSettings`/`ToolID` definitions, `aggKey` not captured.\n- Test excerpts are source assertions only; no independent execution performed.\n\n**Packet limits**: static-only review of supplied diff/excerpts; no tools/files/web; no runtime, build, or test verification; truncated captures as noted.\n\n**PASS**\n",
+        "files": {
+          "metadata": "/tmp/tg-170-audit/focused-p6-pi-kimi-k3.meta.json",
+          "raw": "/tmp/tg-170-audit/focused-p6-pi-kimi-k3.jsonl",
+          "response": "/tmp/tg-170-audit/focused-p6-pi-kimi-k3.response.txt",
+          "stderr": "/tmp/tg-170-audit/focused-p6-pi-kimi-k3.stderr"
+        }
+      }
+    ],
+    "egress_validation": {
+      "files": 2,
+      "findings": 0,
+      "bytes": 24331
+    },
+    "excluded_delta": [
+      "Tests/TokenGraphTests/SelectionObservationTests.swift updated locally after dispatch; unrelated known-tool selection fixture F12; no external review claimed"
+    ],
+    "limits": [
+      "Static sanitized source review, no reviewers execute code/tests",
+      "CLI provider/model reported only; physical server/backend independently unattested",
+      "Kimi high requested, max reported",
+      "Invisible SDK/transport retries and provider retention not independently attested",
+      "GLM calls first synthetic test gateway-only, but it has client plus gateway; corrected in coordinator synthesis",
+      "Pi --help locally displayed global extension flags and catalog warnings before isolated calls; reviews themselves no extensions/context/tools"
+    ]
+  },
+  "external_total_context": {
+    "old_final_opinions": 10,
+    "new_final_opinions": 2,
+    "total": 12,
+    "pass": 8,
+    "inconclusive": 4,
+    "old_inconclusives_preserved": true
+  },
+  "devin_new_source_inventory": {
+    "evidence": {
+      "path": "/tmp/tg-171-devin-new-source-evidence.json",
+      "bytes": 13870,
+      "sha256": "a67fc911b179d0a647003f72a53e2d5a72029e71ff9d7d66ad0fed47ed6c0c8e"
+    },
+    "inventory_summary": {
+      "error_types": {},
+      "newer_ctime_by_role": {
+        "canonical_cli": 1,
+        "canonical_gui": 1,
+        "gui_state": 1,
+        "other_sqlite": 2
+      },
+      "newer_mtime_by_role": {
+        "canonical_cli": 1,
+        "canonical_gui": 1,
+        "gui_state": 1,
+        "other_sqlite": 2
+      },
+      "role_counts": {
+        "canonical_cli": 1,
+        "canonical_gui": 2,
+        "cli_snapshot_or_backup": 1,
+        "gui_state": 40,
+        "other_sqlite": 106
+      },
+      "schema_variant_counts_by_role": {
+        "canonical_cli": 1,
+        "canonical_gui": 1,
+        "cli_snapshot_or_backup": 1,
+        "gui_state": 1,
+        "other_sqlite": 3
+      },
+      "sqlite_files": 150
+    },
+    "uncertain": {
+      "all20_base_columns_sha256": "7f95fd932a5cd7350da63f45ef66cfca596a842e6fc41ea710e87d8652798cb8",
+      "legacy_import_nonnull": 0,
+      "legacy_scope_nonnull": 0,
+      "metadata_nonnull": 0,
+      "post217_hash_equal": true,
+      "rows": 175,
+      "total": 21840364
+    },
+    "conclusion": {
+      "new_individual_identity_proved": false,
+      "new_individual_timestamp_proved": false,
+      "records_reidentified": 0,
+      "status": "LIMITE HISTORICO PRESERVADO; NAO HA NOVA PONTE COMPROVADA PARA IDENTIDADE/HORARIO PROPRIO",
+      "unchanged_uncertain_records": true
+    },
+    "limit": "150 bases no inventario atual, sem inventario anterior completo; nenhum novo vinculo provado. Dados individuais e caminhos privados nao copiados."
+  },
+  "build218": {
+    "version": "0.171.0",
+    "build": 218,
+    "architecture": "arm64",
+    "git_commit": "7fc4333",
+    "binary_sha256": "47645f52f345fb38cf36cfe2e3a6a73267b03c5700b5e4dadd1c6592457f7185",
+    "installed": "/Applications/TokenGraph.app",
+    "source_and_copy_equal": true,
+    "signature_deep_strict_exit": 0,
+    "package_exit": 0,
+    "swift_build_seconds": 25.13,
+    "package_smoke_enabled": false,
+    "app_started_explicitly": true,
+    "normal_import_completed_observed": true,
+    "stderr_bytes_at_check": 0,
+    "build_log": {
+      "path": "/tmp/tg-171-build218.log",
+      "bytes": 920,
+      "sha256": "bac808b33c83acd6453067d10f441a02e66604af4738b9ab223dc0672dbd9691"
+    },
+    "version_config_backup": "/tmp/tokengraph-version.env-20261006T174713Z",
+    "previous_app_backup": "/tmp/TokenGraph-before-build218.zip"
+  },
+  "report_correction": {
+    "previous_claim": "OpenCodex desabilitado nas preferencias atuais e sem dupla soma GUI desses pares",
+    "was_supported": false,
+    "observed": "Nao constava em disabledTools; dados ligavam automaticamente. Nova regra exige enabledTools explicito e preserva todo inventario.",
+    "all_27_proven_duplicates": false
+  },
+  "limits": [
+    "Escolha explicita de cliente e gateway juntos ainda pode misturar camadas; sem ID comum nao deduplicar por vetor.",
+    "175 Devin preservados, sem novo horario ou identidade propria comprovados.",
+    "Pareceres externos estaticos; nenhum teste executado remotamente e backend/retencao/retries internos nao atestados.",
+    "GUI nos fluxos observados, sem certificacao universal de periodos, larguras, interleavings ou fontes.",
+    "Nao executados suite completa, scanners pesados, novo SIGKILL pessoal, perfil de horas, energia/hardware ou outras plataformas."
+  ],
+  "source_hashes_equal_to_installed_commit": true,
+  "runtime_sample_218": {
+    "elapsed": "09:37",
+    "cpu_percent": 0.0,
+    "rss_kib": 760032,
+    "stderr_bytes": 0,
+    "limit": "Amostra de processo vivo; nao benchmark controlado ou garantia prolongada."
+  }
+}

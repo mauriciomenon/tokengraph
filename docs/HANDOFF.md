@@ -1,6 +1,16 @@
 # TokenGraph — handoff e ordens do produto
 
-## Fila e consistencia 0.170 - fechamento local
+## Continuacao 0.171 - GUI nativa e gateway opt-in
+
+- Build 218 / 0.171.0, fonte 7fc4333 instalado em /Applications, arm64, assinatura/hash/abertura conferidos. Correcoes opt-in OpenCodex/activeEvents/caches, SQLite e inventario preservados. Selecao explicita existente continua valendo; disabled prevalece.
+- Retificacao: a afirmacao anterior de OpenCodex desligado era incorreta. O padrao o ligava por dados no periodo. Novo default exige selecao explicita, sem deduplicar por vetor ou aposentar registros. Politica para cliente/gateway explicitos juntos continua parcial.
+- GUI 217: About X/Esc, Devin off atraves dos periodos, semana propria versus mes global, Log em dois empilhamentos e seis passos de Desfazer. GUI 218: About 0.171/X; gateway off/on/Undo e diferenca de 1.724.070 igual ao SQL. Sete valores exatos por build iguais ao SQL; manifesto 64.422 igual ao SQL / quick_check OK. Escolhas restauradas; inventario descoberto e ordem de Set diferem do backup.
+- 53 testes em 7 suites, lint e diff check PASS. CodeRabbit: 4 arquivos, 0 issues, outcome completed. Suplemento externo GLM/Kimi PASS; total de 12 pareceres, 8 PASS / 4 inconclusivos conservados. Teste antigo SelectionObservation alinhado ao F12, validado localmente e fora desses pareceres.
+- 175 Devin / TOTAL 21.840.364 / hash dos 20 campos preservados; inventario de 150 SQLite sem nova ponte identidade/horario. Sem fontes novas comprovadas nao redistribuir tempo, nem certificar historico. Fontes Kimi/MiniMax/Claude Desktop/gooeypi e perfil prolongado continuam na fila.
+- Relatorios VALIDACAO_0.171.md/EVIDENCIAS_0.171.json; screenshot About versionado, graficos pessoais locais. Sem suite completa, scanners, novo SIGKILL, perfil de horas, energia/hardware ou outras plataformas. Commit de codigo 7fc4333 e fechamento documental local, sem push. Proxima atividade: proveniencia individual e politica de camadas com evidencia.
+
+
+## Fila e consistencia 0.170 - historico
 
 - Fila recuperada: 23 registros humanos do historico e dez turnos do anexo, sem lacunas nesse material. docs/FILA_PEDIDOS_RECUPERADA.md/.json conservam pedidos, ambiguidades e contratos indiretos.
 - Doze falhas reproduzidas corrigidas no codigo: identidades/contextos, cobertura entre sessoes, overflow, manifesto, corte de modelos, periodos proprios, barras log, rotulos, eixo numerico, IDs Pi, modelo Pi retornado e selecao global explicita. Texto Visivel tambem corrigido. Schema 2/snapshot 18 preservados; versao Pi 2 invalida somente sua fonte.
