@@ -35,36 +35,6 @@ struct IndicatorsView: View {
                 LabeledContent("Próxima leitura") {
                     Text(nextReadCaption)
                 }
-                if store.warningStatuses.isEmpty {
-                    LabeledContent("Avisos") {
-                        Text("nenhum")
-                    }
-                } else {
-                    DisclosureGroup {
-                        ForEach(store.warningStatuses, id: \.tool) { status in
-                            DisclosureGroup(status.tool.title) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    let message = status.detail ?? status.warning ?? ""
-                                    let prefix = status.tool.title + ": "
-                                    Text(message.hasPrefix(prefix) ? String(message.dropFirst(prefix.count)) : message)
-                                    if let warning = status.warning, status.detail != nil, warning != status.detail {
-                                        Text(warning)
-                                    }
-                                }
-                                .textSelection(.enabled)
-                                .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                    } label: {
-                        HStack {
-                            Text(store.statuses.contains { $0.warning != nil } ? "Avisos" : "Detalhes")
-                            Spacer()
-                            Text("\(store.warningStatuses.count)")
-                                .monospacedDigit()
-                        }
-                    }
-                    .foregroundStyle(.secondary)
-                }
                 if let error = store.lastError {
                     DisclosureGroup("Falha na leitura") {
                         Text(error).textSelection(.enabled)
