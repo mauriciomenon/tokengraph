@@ -1,0 +1,172 @@
+{
+  "version": "0.166.0",
+  "build": 209,
+  "source_commit": "29567bdcf328753a4a9064c0595245f5ad635b9d",
+  "fix_commit": "25c1e33c93feeb3f9911cac673d13fbad6c372e0",
+  "artifact": {
+    "installed": "/Applications/TokenGraph.app",
+    "architecture": "arm64",
+    "sha256": "1015500be0cbf204ed3474e3eac858380a281c210016ac530c98e2355915fccb",
+    "codesign_deep_strict": "PASS",
+    "release_build_seconds": 32.79
+  },
+  "tests": {
+    "red": {
+      "tests": 5,
+      "issues": 13,
+      "log": "/tmp/tg-166-selection-red3.log"
+    },
+    "green": {
+      "tests": 225,
+      "suites": 8,
+      "seconds": 0.748,
+      "log": "/tmp/tg-166-selection-green3.log"
+    },
+    "new_regressions": 8,
+    "cache_entrypoints": 17,
+    "scope": "selection, observation, periods, aggregation, undo, refresh",
+    "full_suite_executed": false
+  },
+  "lint": {
+    "files": 5,
+    "violations": 0,
+    "strict": true,
+    "log": "/tmp/tg-166-lint3.log"
+  },
+  "scanners_executed": [],
+  "database_schema_or_loader_changes": false,
+  "review": {
+    "plugin": "CodeRabbit",
+    "cli": "0.8.2",
+    "skill": "1.1.4",
+    "status": "rate_limit_before_analysis",
+    "scopes": 3,
+    "wait_time": "16 minutes",
+    "verdict": null,
+    "logs": [
+      "/tmp/tg-166-coderabbit-core.jsonl",
+      "/tmp/tg-166-coderabbit-ui.jsonl",
+      "/tmp/tg-166-coderabbit-tests.jsonl"
+    ]
+  },
+  "gui": {
+    "driver": "MCP Kimi CU",
+    "screenshots_displayed_inline": true,
+    "period30": {
+      "snapshot_id": "2FB6972A-B5FC-4ABB-8366-C08643047E0C",
+      "pid": 55329,
+      "lines": [
+        "- [9] AXPopUpButton = \"\u00daltimos 30 dias\" @177,96 141\u00d724 actions=[AXPress]",
+        "- [10] AXStaticText = \"05/09/26, 23:17:46.239657 \u2192 05/10/26, 23:17:46.239657\"",
+        "- [31] AXCheckBox (Ligar swe-2 (kimi k3)) Value: 1",
+        "- [78] AXCheckBox (Ligar Codex) Value: 1 help=\"244.223 eventos no disco\"",
+        "- [123] AXStaticText = \"IN 10.6B OUT 39.9M TOTAL 10.7B\"",
+        "- [159] AXStaticText = \"Per\u00edodo: 05/09/26, 23:17:46.239657 \u2192 05/10/26, 23:17:46.239657\"",
+        "- [162] AXStaticText = \"IN 10.6B OUT 39.9M TOTAL 10.7B\"",
+        "- [208] AXStaticText = \"Per\u00edodo: 05/09/26, 23:17:46.239657 \u2192 05/10/26, 23:17:46.239657\"",
+        "- [211] AXStaticText = \"IN 10.6B OUT 39.9M TOTAL 10.7B\"",
+        "- [229] AXStaticText = \"Modelos exibidos: 88.7% do TOTAL | Outros: 1.2B (11.3%) swe-2 (kimi k3) 1.9B | 17.6% gpt-6-astra 1.8B | 16.5% glm-5.3 1.4B | 12.9% glm-5.3-flash 1.3B | 12.4% gpt-6.1-sol 1.0B | 9.7% deepseek-flash 958.4M | 9.0% gpt-6-sol 772.6M | 7.2% deepseek-v4-flash 346.6M | 3.2% claude-opus-5 23.9M | 0.2% Per\u00edodo: 05/09/26, 23:23:07.479000 \u2192 05/10/26, 23:17:46.239657\"",
+        "- [285] AXStaticText = \"Per\u00edodo: 05/09/26, 23:17:46.239657 \u2192 05/10/26, 23:17:46.239657\"",
+        "- [297] AXStaticText = \"codex 257 devin 64 mimocode 31 zcode 29 hermes 14\"",
+        "- [307] AXStaticText = \"Per\u00edodo: 05/09/26, 23:17:46.239657 \u2192 05/10/26, 23:17:46.239657\""
+      ]
+    },
+    "model_off": {
+      "snapshot_id": "39D179AE-6C7C-4895-8FB4-5EE624654211",
+      "pid": 55329,
+      "lines": [
+        "- [9] AXPopUpButton = \"\u00daltimos 30 dias\" @177,96 141\u00d724 actions=[AXPress]",
+        "- [10] AXStaticText = \"05/09/26, 23:17:46.239657 \u2192 05/10/26, 23:17:46.239657\"",
+        "- [31] AXCheckBox (Ligar swe-2 (kimi k3)) Value: 0",
+        "- [78] AXCheckBox (Ligar Codex) Value: 1 help=\"244.223 eventos no disco\"",
+        "- [123] AXStaticText = \"IN 10.6B OUT 39.9M TOTAL 10.7B\"",
+        "- [159] AXStaticText = \"Per\u00edodo: 05/09/26, 23:17:46.239657 \u2192 05/10/26, 23:17:46.239657\"",
+        "- [162] AXStaticText = \"IN 10.6B OUT 39.9M TOTAL 10.7B\"",
+        "- [206] AXStaticText = \"Per\u00edodo: 05/09/26, 23:17:46.239657 \u2192 05/10/26, 23:17:46.239657\"",
+        "- [209] AXStaticText = \"IN 10.6B OUT 39.9M TOTAL 10.7B\"",
+        "- [227] AXStaticText = \"Modelos exibidos: 74.2% do TOTAL | Outros: 2.8B (25.8%) gpt-6-astra 1.8B | 16.5% glm-5.3 1.4B | 12.9% glm-5.3-flash 1.3B | 12.4% gpt-6.1-sol 1.0B | 9.7% deepseek-flash 958.4M | 9.0% gpt-6-sol 772.6M | 7.2% deepseek-v4-flash 346.6M | 3.2% cursor-grok-4.6 328.6M | 3.1% claude-opus-5 23.9M | 0.2% Per\u00edodo: 05/09/26, 23:23:07.479000 \u2192 05/10/26, 23:17:46.239657\"",
+        "- [283] AXStaticText = \"Per\u00edodo: 05/09/26, 23:17:46.239657 \u2192 05/10/26, 23:17:46.239657\"",
+        "- [295] AXStaticText = \"codex 257 mimocode 31 zcode 29 hermes 14\"",
+        "- [303] AXStaticText = \"Per\u00edodo: 05/09/26, 23:17:46.239657 \u2192 05/10/26, 23:17:46.239657\""
+      ]
+    },
+    "tool_off": {
+      "snapshot_id": "11DAEEA4-356B-4C5C-A62C-FF5A8401E956",
+      "pid": 55329,
+      "lines": [
+        "- [9] AXPopUpButton = \"\u00daltimos 30 dias\" @177,96 141\u00d724 actions=[AXPress]",
+        "- [10] AXStaticText = \"05/09/26, 23:17:46.239657 \u2192 05/10/26, 23:17:46.239657\"",
+        "- [31] AXCheckBox (Ligar swe-2 (kimi k3)) Value: 1",
+        "- [78] AXCheckBox (Ligar Codex) Value: 0 help=\"244.223 eventos no disco\"",
+        "- [123] AXStaticText = \"IN 6.8B OUT 26.6M TOTAL 6.9B\"",
+        "- [159] AXStaticText = \"Per\u00edodo: 05/09/26, 23:17:46.239657 \u2192 05/10/26, 23:17:46.239657\"",
+        "- [162] AXStaticText = \"IN 6.8B OUT 26.6M TOTAL 6.9B\"",
+        "- [206] AXStaticText = \"Per\u00edodo: 05/09/26, 23:17:46.239657 \u2192 05/10/26, 23:17:46.239657\"",
+        "- [209] AXStaticText = \"IN 6.8B OUT 26.6M TOTAL 6.9B\"",
+        "- [227] AXStaticText = \"Modelos exibidos: 94.9% do TOTAL | Outros: 351.3M (5.1%) swe-2 (kimi k3) 1.9B | 27.4% glm-5.3 1.4B | 20.1% glm-5.3-flash 1.3B | 19.4% deepseek-flash 958.4M | 14.0% deepseek-v4-flash 346.6M | 5.1% cursor-grok-4.6 328.6M | 4.8% deepseek-v4.1-flash 183.5M | 2.7% mimo-pro 78.8M | 1.2% claude-opus-5 23.9M | 0.3% Per\u00edodo: 05/09/26, 23:23:07.479000 \u2192 05/10/26, 23:17:46.239657\"",
+        "- [283] AXStaticText = \"Per\u00edodo: 05/09/26, 23:17:46.239657 \u2192 05/10/26, 23:17:46.239657\"",
+        "- [295] AXStaticText = \"devin 64 mimocode 31 zcode 29 hermes 14\"",
+        "- [303] AXStaticText = \"Per\u00edodo: 05/09/26, 23:17:46.239657 \u2192 05/10/26, 23:17:46.239657\""
+      ]
+    },
+    "custom": {
+      "snapshot_id": "2645E268-F009-4296-B8C0-5E7C1D9E6E32",
+      "pid": 55329,
+      "lines": [
+        "- [9] AXPopUpButton = \"Personalizado\" @187,96 132\u00d724 actions=[AXPress]",
+        "- [20] AXStaticText = \"05/10/26, 12:21:10.828828 \u2192 05/10/26, 12:31:10.828828\"",
+        "- [41] AXCheckBox (Ligar swe-2 (kimi k3)) Value: 1",
+        "- [82] AXCheckBox (Ligar Codex) Value: 1 help=\"244.223 eventos no disco\"",
+        "- [121] AXStaticText = \"IN 32.1M OUT 126.2k TOTAL 32.2M\"",
+        "- [153] AXStaticText = \"Per\u00edodo: 05/10/26, 12:21:10.828828 \u2192 05/10/26, 12:31:10.828828\"",
+        "- [156] AXStaticText = \"IN 32.1M OUT 126.2k TOTAL 32.2M\"",
+        "- [186] AXStaticText = \"Per\u00edodo: 05/10/26, 12:21:10.828828 \u2192 05/10/26, 12:31:10.828828\"",
+        "- [189] AXStaticText = \"IN 32.1M OUT 126.2k TOTAL 32.2M\"",
+        "- [207] AXStaticText = \"Modelos exibidos: 99.6% do TOTAL | Outros: 132.4k (0.4%) swe-2 (kimi k3) 16.6M | 51.5% gpt-6.1-sol 12.8M | 39.6% glm-5.3 2.0M | 6.2% minimax-m3.1-flash-preview 714.1k | 2.2% Per\u00edodo: 05/10/26, 12:21:11.725000 \u2192 05/10/26, 12:31:10.828828\"",
+        "- [227] AXStaticText = \"Nenhuma invoca\u00e7\u00e3o de skill no per\u00edodo. Per\u00edodo: 05/10/26, 12:21:10.828828 \u2192 05/10/26, 12:31:10.828828\"",
+        "- [239] AXStaticText = \"Nenhuma invoca\u00e7\u00e3o de skill no per\u00edodo. Per\u00edodo: 05/10/26, 12:21:10.828828 \u2192 05/10/26, 12:31:10.828828\"",
+        "- [251] AXStaticText = \"Nenhuma invoca\u00e7\u00e3o de skill no per\u00edodo. Per\u00edodo: 05/10/26, 12:21:10.828828 \u2192 05/10/26, 12:31:10.828828\"",
+        "- [255] AXStaticText = \"IN 32.1M OUT 126.2k TOTAL 32.2M\""
+      ]
+    },
+    "final": {
+      "snapshot_id": "6C65587C-0692-4615-9752-3FA92C520041",
+      "pid": 55329,
+      "lines": [
+        "- [9] AXPopUpButton = \"\u00daltimos 7 dias\" @187,97 133\u00d724 actions=[AXPress]",
+        "- [10] AXStaticText = \"28/09/26, 23:16:44.842155 \u2192 05/10/26, 23:16:44.842155\"",
+        "- [36] AXCheckBox (Ligar swe-2 (kimi k3)) Value: 1",
+        "- [83] AXCheckBox (Ligar Codex) Value: 1 help=\"244.223 eventos no disco\"",
+        "- [123] AXStaticText = \"IN 3.5B OUT 13.1M TOTAL 3.5B\"",
+        "- [159] AXStaticText = \"Per\u00edodo: 28/09/26, 23:16:44.842155 \u2192 05/10/26, 23:16:44.842155\"",
+        "- [162] AXStaticText = \"IN 3.5B OUT 13.1M TOTAL 3.5B\"",
+        "- [206] AXStaticText = \"Per\u00edodo: 28/09/26, 23:16:44.842155 \u2192 05/10/26, 23:16:44.842155\"",
+        "- [209] AXStaticText = \"IN 3.5B OUT 13.1M TOTAL 3.5B\"",
+        "- [227] AXStaticText = \"Modelos exibidos: 98.0% do TOTAL | Outros: 68.6M (2.0%) gpt-6.1-sol 1.0B | 29.7% swe-2 (kimi k3) 698.2M | 20.1% deepseek-flash 576.3M | 16.6% glm-5.3-flash 453.6M | 13.1% glm-5.3 298.0M | 8.6% deepseek-v4.1-flash 183.5M | 5.3% cursor-grok-4.6 158.4M | 4.6% Per\u00edodo: 28/09/26, 23:16:50.237000 \u2192 05/10/26, 23:16:44.842155\"",
+        "- [279] AXStaticText = \"Per\u00edodo: 28/09/26, 23:16:44.842155 \u2192 05/10/26, 23:16:44.842155\"",
+        "- [291] AXStaticText = \"codex 74 devin 17 zcode 8 hermes 7\"",
+        "- [299] AXStaticText = \"Per\u00edodo: 28/09/26, 23:16:44.842155 \u2192 05/10/26, 23:16:44.842155\"",
+        "- [323] AXStaticText = \"Per\u00edodo: 28/09/26, 23:16:44.842155 \u2192 05/10/26, 23:16:44.842155\""
+      ]
+    },
+    "about_version": "0.166.0",
+    "about_closed_using": "Escape",
+    "preferences_semantically_equal_to_original": true,
+    "set_array_order_changed_only": true,
+    "app_left_running": true,
+    "menu_click_failures_counted_as_pass": false,
+    "stderr": "ApplePersistenceIgnoreState notice only"
+  },
+  "backups": [
+    "/tmp/TokenGraph-208-before209.zip",
+    "/tmp/tg-settings-before209.json"
+  ],
+  "limits": [
+    "No CodeRabbit verdict due to quota",
+    "No full suite or heavy scanners this round",
+    "No new database validation certification",
+    "No prolonged Release memory profile"
+  ],
+  "next": "Revisao CodeRabbit quando quota liberar; perfil prolongado Release permanece pendente."
+}
+

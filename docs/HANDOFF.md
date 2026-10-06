@@ -2,7 +2,16 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
-## Migracao e graficos 0.165 - estado atual
+## Sincronismo de selecao e periodo 0.166 - estado atual
+
+- App 0.166.0/build 209 instalado em /Applications/TokenGraph.app, origem 29567bd, arm64, assinatura deep/strict PASS, SHA-256 1015500be0cbf204ed3474e3eac858380a281c210016ac530c98e2355915fccb igual ao pacote. Commits locais, sem push.
+- Agregacoes memoizadas registram dependencias de events/settings mesmo com cache quente. Inventario, cores e eventos ativos tambem preservam observacao. Skills aplicam periodo, selecao de ferramenta e modelos desligados, com alias mimocode para Mimo.
+- Volta a Personalizado restaura datas salvas. Mudanca de periodo sincroniza ferramentas habilitadas na selecao dos paineis e persiste o layout; desligadas permanecem excluidas. Undo/redo e periodo proprio preservados.
+- Cinco repros RED/13 falhas; oito testes novos com 17 entradas de cache; 225 testes focados/oito suites e lint dos cinco arquivos PASS. Suite completa e scanners pesados nao executados nesta rodada. CodeRabbit parcial: quota antes da analise, nenhum parecer.
+- GUI confirmou sete/trinta dias, duas semanas, modelo/ferramenta desligados, skills filtradas, Desfazer, datas personalizadas exatas e About 0.166.0. Preferencias completas semanticamente restauradas ao baseline; app deixado aberto em sete dias. Ver docs/VALIDACAO_0.166.md e docs/EVIDENCIAS_0.166.json.
+- Proxima atividade: CodeRabbit no mesmo diff quando quota liberar; perfil prolongado Release continua pendente. SQLite e leitores nao foram alterados nem receberam nova certificacao nesta rodada. Secoes abaixo sao historicas.
+
+## Migracao e graficos 0.165 - historico
 
 - App 0.165.0/build 208 instalado em /Applications/TokenGraph.app, origem 895050c, arm64, assinatura deep/strict PASS e SHA-256 8d1d53b0cf27bc4132c05f29d1abff767fe0b31be79a5b66bddf9a3dcaaaeabc igual ao pacote. GUI populada, About 0.165.0 e X/Fechar observados. CUA anterior foi substituido por MCP Kimi CU nesta conferencia; falha visual 207 nao e estado atual. Commits locais, sem push.
 - SQLite pessoal antes da abertura: 708.435 linhas fisicas em principal/backup, integrity_check=ok, zero diferencas de eventos e tabelas de controle, zero chaves antigas ausentes e cinco BLOBs iguais ao baseline. Contagens/TOTAL ativos das 19 ferramentas preservados. Nenhum campo antigo ou chave de metadata/raw foi perdido ou alterado; preferencias identicas antes/depois da GUI. A abertura depois importou fontes vivas, corte separado da migracao; backup atualizado e confronto integral subsequente confirmou zero diferencas nas seis tabelas e 709628 linhas fisicas.

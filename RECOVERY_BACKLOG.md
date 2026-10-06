@@ -1,6 +1,12 @@
 # Pendencias de recuperacao
 
-## Migracao e graficos 0.165 - estado atual
+## Sincronismo de selecao e periodo 0.166 - estado atual
+
+- Defeitos reproduzidos corrigidos e build 209 instalado. 225 testes focados, lint e GUI passaram. Ver docs/VALIDACAO_0.166.md e docs/EVIDENCIAS_0.166.json. Commits locais, sem push; SQLite e leitores nao foram alterados nesta rodada.
+- P2 revisao: CodeRabbit recusou os tres escopos antes da analise por quota, indicando espera de 16 minutos. Repetir o mesmo diff quando liberar; nenhum parecer foi obtido nesta rodada.
+- Perfil prolongado Release e limites historicos de evidencia abaixo continuam pendentes. A validacao desta rodada cobre sincronismo dos filtros e periodos, sem nova certificacao integral das fontes.
+
+## Migracao e graficos 0.165 - historico e limites preservados
 
 - Correcoes confirmadas entregues no build 208, SQLite pessoal migrado e GUI/About/X conferidos. Ver docs/VALIDACAO_0.165.md e evidencias JSON. 821 testes, lint/scanners pertinentes e tres SIGKILL Release passaram. Commits locais, sem push. Nenhuma correcao confirmada de contagem/horario desta rodada pendente.
 - P1 evidencia: 175 registros Devin antigos sem identidade/horario proprio recuperavel, requests Zcode ausentes do produtor atual e reconciliacoes Codex historicas nao podem ser reatestados por inferencia. Preservar BLOBs e representacoes incertas; obter nova prova antes de alterar seu consumo.
