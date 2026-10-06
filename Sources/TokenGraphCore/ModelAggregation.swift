@@ -277,8 +277,8 @@ extension Aggregation {
         let significant = rows.filter {
             Double($0.tokens) / Double(grand) >= 0.01 || pinned.contains($0.name)
         }
-        let head = significant.prefix(max(1, limit))
-        let missedPinned = significant.dropFirst(max(1, limit)).filter { pinned.contains($0.name) }
+        let head = significant.prefix(max(0, limit))
+        let missedPinned = significant.dropFirst(max(0, limit)).filter { pinned.contains($0.name) }
         return (head + missedPinned).map(\.name)
     }
 

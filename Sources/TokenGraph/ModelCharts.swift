@@ -28,7 +28,7 @@ struct ModelBarChart: View {
             )
             .font(.caption)
             .foregroundStyle(.secondary)
-            .help("Outros inclui modelos fora do limite ou corte e tokens sem modelo identificado.")
+            .help("Outros inclui modelos ocultos, fora do limite ou corte e tokens sem modelo identificado.")
             if rows.isEmpty {
                 Text("Nenhum modelo identificado atingiu o corte de 1% neste periodo.")
                     .foregroundStyle(.secondary)

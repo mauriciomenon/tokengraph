@@ -21,12 +21,20 @@ extension UsageStore {
     /// com o app aberto: sem isto, "Hoje" continuaria exibindo ontem ate a
     /// proxima recarga manual. Janelas moveis seguem deslizando so no refresh.
     public func slideCurrentPeriodIfNeeded(now: Date = Date(), calendar: Calendar = .current) {
-        guard let anchor = preset.currentStart(now, calendar: calendar),
-            customFrom != anchor
-        else { return }
-        customTo = now
-        customFrom = anchor
-        if didSeedPanels { seedPanelsIfNeeded(includeExisting: true) }
+        if let anchor = preset.currentStart(now, calendar: calendar), customFrom != anchor {
+            customTo = now
+            customFrom = anchor
+            if didSeedPanels { seedPanelsIfNeeded(includeExisting: true) }
+        }
+        var changed = false
+        for index in panels.indices where panels[index].usesCustomScale {
+            guard let anchor = panels[index].scalePreset.currentStart(now, calendar: calendar),
+                  panels[index].scaleFrom != anchor else { continue }
+            panels[index].scaleFrom = anchor
+            panels[index].scaleTo = now
+            changed = true
+        }
+        if changed { persistPanelLayout() }
     }
 
     public func applyPreset(_ preset: PeriodPreset) {

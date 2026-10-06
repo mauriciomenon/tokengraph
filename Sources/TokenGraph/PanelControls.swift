@@ -152,7 +152,9 @@ extension PanelCard {
                 Toggle("Log", isOn: edit(\.logScale))
                     .help("Escala logaritmica. Barras positivas agrupadas com base em 1.")
             }
-            Toggle("Esconder zerados", isOn: edit(\.hideZeroTools))
+            if !panel.kind.isSkills {
+                Toggle("Esconder zerados", isOn: edit(\.hideZeroTools))
+            }
         }
         .fixedSize(horizontal: true, vertical: false)
     }

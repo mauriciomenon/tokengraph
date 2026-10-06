@@ -148,9 +148,8 @@ extension UsageStore {
             let right = totals[$1]?.total ?? 0
             return left != right ? left > right : $0.title < $1.title
         }
-        let comUso = ordenadas.filter { (totals[$0]?.total ?? 0) > 0 }
-        var value = Array(comUso.prefix(max(0, limit)))
-        for tool in comUso where pinned.contains(tool) && !value.contains(tool) {
+        var value = Array(ordenadas.prefix(max(0, limit)))
+        for tool in ordenadas where pinned.contains(tool) && !value.contains(tool) {
             value.append(tool)
         }
         visibleToolsCache[key] = value
@@ -316,7 +315,7 @@ extension UsageStore {
     public func resolvedRange(panel: ChartPanel) -> ClosedRange<Date> {
         let global = range
         let extra =
-            "\(panel.id.uuidString)|\(panel.usesCustomScale)|\(panel.scalePreset.rawValue)|"
+            "\(panel.id.uuidString)|\(panel.kind.rawValue)|\(panel.usesCustomScale)|\(panel.scalePreset.rawValue)|"
             + "\(panel.scaleFrom.timeIntervalSince1970)|\(panel.scaleTo.timeIntervalSince1970)|\(panel.bestFit)"
         var selectedPanel = panel
         selectedPanel.tools = panels.isEmpty ? panel.tools : sharedTools

@@ -7,6 +7,8 @@ extension Aggregation {
         events: [TokenEvent],
         now: Date = Date()
     ) -> ClosedRange<Date> {
+        // Skills nao oferecem controles de periodo proprio ou corte de inicio.
+        guard !panel.kind.isSkills else { return global }
         let base: ClosedRange<Date>
         if panel.usesCustomScale {
             if panel.scalePreset == .custom {
