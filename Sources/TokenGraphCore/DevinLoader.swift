@@ -4,7 +4,7 @@ import Foundation
 // As GUIs Devin.app e Devin - Next.app compartilham o mesmo motor e o mesmo
 // banco; os state.vscdb delas guardam apenas estado de extensoes.
 enum DevinLoader {
-    static let readerVersion = 2
+    static let readerVersion = 3
 
     static func load(
         database: URL = FileManager.default.homeDirectoryForCurrentUser
@@ -18,11 +18,22 @@ enum DevinLoader {
             var loaded = try events(from: readRows(snapshot), source: database)
             loaded.events = try reconcileMessages(loaded.events, historicalEvents: historicalEvents)
             try validateIdentityPromotion(events: loaded.events, historicalEvents: historicalEvents)
-            let unresolved = historicalEvents.filter {
-                $0.tool == .devin && $0.sourceEventID == nil && $0.metadata?.requestID == nil
-            }.count
+            let reconciled = Set(loaded.events.flatMap { $0.metadata?.supersededLegacyFingerprints ?? [] })
+            var unresolved = 0
+            var ambiguous = 0
+            for event in historicalEvents where event.tool == .devin && event.sourceEventID == nil {
+                if JSONValue.string(event.metadata?.requestID) == nil {
+                    unresolved += 1
+                } else if !reconciled.contains(try UsageIdentity.fingerprint(event)) {
+                    ambiguous += 1
+                }
+            }
             if unresolved > 0 {
                 loaded.detail += " Historico sem identidade/horario proprio recuperavel preservado: \(unresolved)."
+            }
+            if ambiguous > 0 {
+                loaded.detail += " Historico com request ausente ou ambiguo, sem correspondencia comprovada: "
+                    + "\(ambiguous); consumo historico preservado."
             }
             return loaded
         }

@@ -4,16 +4,21 @@ extension DevinLoader {
     private struct IdentityPromotionGroup: Hashable {
         let sourcePath: String
         let sessionID: String
-        let date: Date
+        let date: Date?
         let requestID: String?
 
-        init?(_ event: TokenEvent) {
+        init?(_ event: TokenEvent) throws {
             guard let sourcePath = event.metadata?.sourcePath, !sourcePath.isEmpty,
                   let sessionID = event.metadata?.sessionID, !sessionID.isEmpty else { return nil }
             self.sourcePath = sourcePath
             self.sessionID = sessionID
-            date = event.date
-            requestID = event.metadata?.requestID
+            requestID = JSONValue.string(event.metadata?.requestID)
+            if requestID != nil, let metadata = event.metadata, metadata.eventDateField != nil {
+                try UsageEventValidation.validateTimestamp(metadata, date: event.date)
+                date = nil
+            } else {
+                date = event.date
+            }
         }
     }
 
@@ -27,14 +32,14 @@ extension DevinLoader {
         for event in events where event.tool == .devin {
             try Task.checkCancellation()
             guard let identity = event.sourceEventID, !identified.contains(identity),
-                  let group = IdentityPromotionGroup(event) else { continue }
+                  let group = try IdentityPromotionGroup(event) else { continue }
             let fingerprint = try UsageIdentity.fingerprint(event)
             pending[group, default: [:]][fingerprint, default: 0] += 1
         }
         var unmatched: Set<IdentityPromotionGroup> = []
         for event in historicalEvents where event.tool == .devin && event.sourceEventID == nil {
             try Task.checkCancellation()
-            guard let group = IdentityPromotionGroup(event), pending[group] != nil else { continue }
+            guard let group = try IdentityPromotionGroup(event), pending[group] != nil else { continue }
             let fingerprint = try UsageIdentity.fingerprint(event)
             if reconciled.contains(fingerprint) { continue }
             if let count = pending[group]?[fingerprint], count > 0 {

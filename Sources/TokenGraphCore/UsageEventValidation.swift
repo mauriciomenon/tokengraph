@@ -27,7 +27,7 @@ enum UsageEventValidation {
         try validateTimestamp(metadata, date: event.date)
     }
 
-    private static func validateTimestamp(_ metadata: UsageMetadata, date: Date) throws {
+    static func validateTimestamp(_ metadata: UsageMetadata, date: Date) throws {
         guard let field = metadata.eventDateField else { return }
         guard !field.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               let json = metadata.sourceTimestampsJSON,
