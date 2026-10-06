@@ -111,4 +111,42 @@ struct SelectionOwnPeriodTests {
         let updated = try #require(store.panels.first)
         #expect(store.totals(range: store.resolvedRange(panel: updated), tools: store.sharedTools).total == 30)
     }
+
+    @Test(arguments: ["preset", "from", "to", "day"], [false, true])
+    @MainActor func selecaoExplicitaSobrevivePeriodoGlobal(fluxo: String, vazio: Bool) throws {
+        let store = makeStore()
+        let panel = try #require(store.panels.first)
+        store.editPanel(panel.id, keyPath: \.usesCustomScale, value: true, now: end)
+        store.editPanel(panel.id, keyPath: \.scalePreset, value: .last30d, now: end)
+        let selected: Set<ToolID> = vazio ? [] : [.codex]
+        store.setToolsOnAllPanels(selected)
+        if fluxo == "day" {
+            store.preset = .today
+            store.customFrom = end.addingTimeInterval(-86400)
+            store.customTo = end
+        }
+        let beforeRange = store.range
+        switch fluxo {
+        case "preset": store.applyPreset(.custom)
+        case "from": store.setCustomPeriodFrom(end.addingTimeInterval(-8 * 86400))
+        case "to": store.setCustomPeriodTo(end.addingTimeInterval(1))
+        default: store.slideCurrentPeriodIfNeeded(now: end)
+        }
+        let afterRange = store.range
+        #expect(store.sharedTools == selected)
+        #expect(store.panels.allSatisfy { $0.tools == selected })
+        #expect(store.knownAvailableTools == [.codex, .claude])
+        if fluxo != "day" {
+            store.undo()
+            #expect(store.range == beforeRange)
+            #expect(store.sharedTools == selected)
+            store.redo()
+            #expect(store.range == afterRange)
+            #expect(store.sharedTools == selected)
+        }
+        store.events.append(TokenEvent(date: end, tool: .hermes, input: 5, output: 0, total: 5))
+        store.seedPanelsIfNeeded()
+        #expect(store.sharedTools == selected.union([.hermes]))
+        #expect(store.panels.allSatisfy { $0.tools == selected.union([.hermes]) })
+    }
 }

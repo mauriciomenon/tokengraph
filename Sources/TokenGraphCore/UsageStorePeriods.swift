@@ -24,7 +24,7 @@ extension UsageStore {
         if let anchor = preset.currentStart(now, calendar: calendar), customFrom != anchor {
             customTo = now
             customFrom = anchor
-            if didSeedPanels { seedPanelsIfNeeded(includeExisting: true) }
+            if didSeedPanels { seedPanelsIfNeeded() }
         }
         var changed = false
         for index in panels.indices where panels[index].usesCustomScale {
@@ -49,7 +49,7 @@ extension UsageStore {
             if let savedTo = settings.customPeriodTo { customTo = savedTo }
         }
         clearAggregationCaches()
-        if didSeedPanels { seedPanelsIfNeeded(includeExisting: true) }
+        if didSeedPanels { seedPanelsIfNeeded() }
         persistPeriod()
     }
 
@@ -59,7 +59,7 @@ extension UsageStore {
         guard date != customFrom else { return }
         captureBeforeEdit()
         customFrom = date
-        if didSeedPanels { seedPanelsIfNeeded(includeExisting: true) }
+        if didSeedPanels { seedPanelsIfNeeded() }
         persistPeriod()
     }
 
@@ -67,7 +67,7 @@ extension UsageStore {
         guard date != customTo else { return }
         captureBeforeEdit()
         customTo = date
-        if didSeedPanels { seedPanelsIfNeeded(includeExisting: true) }
+        if didSeedPanels { seedPanelsIfNeeded() }
         persistPeriod()
     }
 
