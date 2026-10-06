@@ -1,6 +1,15 @@
 # Pendencias de recuperacao
 
-## Base e fontes 0.164 - estado atual
+## Migracao e graficos 0.165 - estado atual
+
+- Correcoes confirmadas entregues no build 208, SQLite pessoal migrado e GUI/About/X conferidos. Ver docs/VALIDACAO_0.165.md e evidencias JSON. 821 testes, lint/scanners pertinentes e tres SIGKILL Release passaram. Commits locais, sem push. Nenhuma correcao confirmada de contagem/horario desta rodada pendente.
+- P1 evidencia: 175 registros Devin antigos sem identidade/horario proprio recuperavel, requests Zcode ausentes do produtor atual e reconciliacoes Codex historicas nao podem ser reatestados por inferencia. Preservar BLOBs e representacoes incertas; obter nova prova antes de alterar seu consumo.
+- P2 desempenho: primeira reparacao de cinco BLOBs levou 176,19 s no clone e 202,56 s no pessoal; recargas 1,76/1,92 s. RSS/peak do reparo foram altos, e um ensaio Debug sob carga expirou com rollback integro. Medir perfil prolongado Release e ganho controlado antes de mudar caminhos. Grafo denso de um fingerprint pode atingir deadline e abortar atomicamente; sem garantia global de tempo.
+- P2 graficos: Custom UnitPoint corrigido. Outro aviso de dimensao automatica foi observado no empilhado log em renderer isolado; sem erro de dados demonstrado. Testar largura e dimensao da marca antes de alterar geometria; conferencia da GUI 207 antes indisponivel ja foi feita no 208.
+- P2 revisao externa: varias passagens Claude/Gemini/Grok executadas; fechamento final parcial por quota/timeout. Gemini PASS; Grok UNVERIFIABLE sem findings; Opus/Sonnet indisponiveis; MiniMax sem parecer. CodeRabbit final zero issues publicadas, Sources unverified findings. Nao contar essas limitacoes como aprovacao.
+- P2 ambientes: energia/hardware, outras plataformas, DSH comprimido e toda intercalacao multiprocesso nao receberam certificacao nova. Importacao pertence ao processo do app: fechar janela conserva processo, Sair encerra; sem daemon. Agregados sem horario individual nao permitem inventar distribuicao por minuto.
+
+## Base e fontes 0.164 - historico
 
 - Correcoes confirmadas entregues, app 0.164/build 207 instalado e banco pessoal migrado. Primario/backup 670.055 linhas iguais, integrity_check=ok; zero chaves antigas ausentes ou BLOBs alterados. 801 testes/68 suites, lint e scanners finais PASS. Ver `docs/VALIDACAO_0.164.md` e duas evidencias JSON. Commits locais, sem push.
 - P1 evidencia historica: 175 registros Devin sem identidade/horario proprio recuperavel, 103 requests Zcode/TOTAL 30.243.472 ausentes do produtor atual e reconciliacoes Codex antigas nao podem ser reatestados por inferencia. Representacoes incertas seguem preservadas; uma linha Cursor recebeu marcador explicito `unverified-cursor-export`, sem ser declarada duplicata comprovada. Nova evidencia e necessaria para decidir seu consumo.

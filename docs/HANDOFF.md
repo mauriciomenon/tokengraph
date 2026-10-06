@@ -2,7 +2,19 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
-## Base e fontes 0.164 - estado atual
+## Migracao e graficos 0.165 - estado atual
+
+- App 0.165.0/build 208 instalado em /Applications/TokenGraph.app, origem 895050c, arm64, assinatura deep/strict PASS e SHA-256 8d1d53b0cf27bc4132c05f29d1abff767fe0b31be79a5b66bddf9a3dcaaaeabc igual ao pacote. GUI populada, About 0.165.0 e X/Fechar observados. CUA anterior foi substituido por MCP Kimi CU nesta conferencia; falha visual 207 nao e estado atual. Commits locais, sem push.
+- SQLite pessoal antes da abertura: 708.435 linhas fisicas em principal/backup, integrity_check=ok, zero diferencas de eventos e tabelas de controle, zero chaves antigas ausentes e cinco BLOBs iguais ao baseline. Contagens/TOTAL ativos das 19 ferramentas preservados. Nenhum campo antigo ou chave de metadata/raw foi perdido ou alterado; preferencias identicas antes/depois da GUI. A abertura depois importou fontes vivas, corte separado da migracao; backup atualizado e confronto integral subsequente confirmou zero diferencas nas seis tabelas e 709628 linhas fisicas.
+- Schema 2/snapshot 18 preservados. Reparo por BLOB/stamp com anonymous_scope_version 0 pendente, 1 concluido, -1 erro determinista e anonymous_scope_error. Replay nao altera descritor, ledger ou falha do arquivo atual. Todos os BLOBs historicos sao revisitados mesmo sem fontes originais; marcadores/eventos atomicos. SQLite e persistencia ativa; caches binarios completos sao evidencia, nao cache ativo.
+- Matching anonimo preserva contexto e multiplicidade, com BFS iterativo compartilhado em colisao e reservas/flags de todo o caminho. Stamp/bytes conferidos antes de decodificar; BLOB vazio explicitamente armazenado. Hermes reativa residuo positivo mesmo com excesso em outra dimensao. Nove eixos com ancoras nomeadas resolveram Custom UnitPoint em 32 renders e execucao observada.
+- 821 testes/71 suites, SwiftLint global strict, Semgrep 58 regras/141 Sources/parsing aproximadamente 100%/zero findings, Gitleaks Sources/Tests e diff check PASS. Tres SIGKILL efetivos em Release com rollback e retomada completos, sem kill pessoal.
+- Reparo Release no clone 176,19 s; recarga 1,76 s. Reparo pessoal 202,56 s; recarga 1,92 s. RSS/peak altos no primeiro reparo; nao declarar desempenho global ou ausencia de vazamentos. Um clone Debug atingiu timeout, permaneceu integro/pending e nao contou como PASS.
+- Passagens externas Claude/Gemini/Grok e CodeRabbit apontaram defeitos corrigidos. Pacote final: Gemini PASS, Grok UNVERIFIABLE sem findings; Opus/Sonnet quotas e MiniMax deadline, sem parecer. CodeRabbit delta final zero issues publicadas com unverified findings em Sources; nao e aprovacao limpa. Modelos externos receberam apenas codigo/fixtures sanitizados, nunca bancos/logs pessoais.
+- Relatorio docs/VALIDACAO_0.165.md; evidencias docs/EVIDENCIAS_0.165.json e docs/EVIDENCIAS_MODELOS_0.165.json. Conclusoes antigas de completude da migracao e os dois harnesses ligados a objetos Swift antigos foram descartados. 175 registros Devin sem prova propria e historico sem fonte recuperavel permanecem explicitamente nao reatestados.
+- Proxima atividade: medir memoria/importacao prolongada em Release e obter novas provas para registros antigos, sem inferir tokens, identidade ou horario. Nenhuma correcao confirmada de contagem/horario desta rodada pendente. As secoes abaixo sao historicas.
+
+## Base e fontes 0.164 - historico
 
 - App 0.164.0/build 207 macOS arm64 instalado em `/Applications/TokenGraph.app`, codigo `40d667e`, assinatura deep/strict PASS e SHA-256 igual ao pacote. Commits somente locais, sem push. GUI 207 nao certificada: servidor CUA falhou com -10005, inclusive apos reset.
 - SQLite schema 2/snapshot 18, 20 colunas virtuais consultaveis de identidade/modelos/raciocinio/custo/duracao/proveniencia. Captura original sanitizada separada de raw historico enriquecido; nulls preservados. Linha final apos merge validada antes do COMMIT. Fluxo ativo SQLite; cinco caches antigos sao evidencias BLOB, nao cache ativo.
