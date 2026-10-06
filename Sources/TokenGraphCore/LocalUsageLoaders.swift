@@ -49,14 +49,21 @@ enum ClaudeLoader {
 }
 
 enum PiLoader {
+    static let readerVersion = 1
+
     static func load(
         root: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".pi/agent/sessions")
     ) throws -> [TokenEvent] {
         guard FileManager.default.fileExists(atPath: root.path) else { return [] }
         var events: [TokenEvent] = []
         for file in try FileWalker.filesChecked(in: root, extensions: ["jsonl"]) {
+            var sessionID: String?
             try FileWalker.forEachJSONL(in: file) { line in
                 guard let object = JSONValue.object(try JSONSerialization.jsonObject(with: Data(line.utf8))) else {
+                    return
+                }
+                if JSONValue.string(object["type"]) == "session" {
+                    sessionID = JSONValue.string(object["id"])
                     return
                 }
                 guard JSONValue.string(object["type"]) == "message" else { return }
@@ -74,6 +81,9 @@ enum PiLoader {
                 guard let date = JSONValue.date(object["timestamp"]) ?? JSONValue.date(message["timestamp"]) else {
                     throw LoaderError.message("Pi: consumo sem data valida.")
                 }
+                var record = message.merging(object) { _, rhs in rhs }
+                if JSONValue.firstString(record, keys: ["session_id", "sessionId", "sessionID"]) == nil,
+                    let sessionID { record["sessionId"] = sessionID }
                 events.append(
                     TokenEvent(
                         date: date,
@@ -86,7 +96,7 @@ enum PiLoader {
                         provider: JSONValue.string(message["provider"]) ?? JSONValue.string(object["provider"]),
                         sourceEventID: JSONValue.string(object["id"]) ?? JSONValue.string(message["id"]),
                         metadata: try UsageMetadataCapture.capture(
-                            usage: usage, record: message.merging(object) { _, rhs in rhs },
+                            usage: usage, record: record,
                             model: JSONValue.string(message["model"]) ?? "", source: file, dateField: "timestamp")
                     )
                 )

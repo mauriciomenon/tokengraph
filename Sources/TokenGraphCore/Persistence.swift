@@ -42,6 +42,7 @@ struct UsageSnapshot: Codable, Sendable {
     var fileRanges: [String: Range<Int>]?
     var codexModernFiles: Set<String>?
     var devinReaderVersion: Int? = DevinLoader.readerVersion
+    var piReaderVersion: Int? = PiLoader.readerVersion
     // Manifesto do descritor SQLite; ausente nos caches anteriores.
     var activeEventCount: Int?
 

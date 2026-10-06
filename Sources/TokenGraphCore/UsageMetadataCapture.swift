@@ -233,7 +233,8 @@ enum UsageMetadataCapture {
             "billing_provider", "billing_mode", "cost_status", "cost_source", "task", "ended_at",
             "session_pricing_version",
             "tierOutcome", "configuredServiceTier", "reasoningWireField", "reasoningWireValue", "spends",
-            "cacheProvenance", "transportPhase", "terminalSource", "apiBlockIndex", "stop_reason", "uuid"
+            "cacheProvenance", "transportPhase", "terminalSource", "apiBlockIndex", "stop_reason", "uuid",
+            "responseId", "sessionId", "sessionID", "session_id", "parentId"
         ]
         let context = record.filter { contextKeys.contains($0.key) }
         if !context.isEmpty { captured["recordMetadata"] = context }
