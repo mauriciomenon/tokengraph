@@ -1,5 +1,13 @@
 # Pendencias de recuperacao
 
+## Continuacao 0.172 - qualidade temporal
+
+- F14 entregue: precisao temporal exibida em painel/PNG/Indicadores, inclusive historico/cache; warning do importador conservado como falha de leitura. Fonte 941c426, build 219 / 0.172.0 instalado, arm64, assinatura/copia/About/X/export conferidos.
+- 71 testes focados/quatro suites, strict lint/diff check PASS. CodeRabbit oito fontes limpas; dois testes zero findings com completed_with_warnings, revisao parcial. GLM/Kimi suplemento PASS, dois intentos reais sem ferramentas/retry visivel; escopo e limites em VALIDACAO_0.172.md/EVIDENCIAS_0.172.json.
+- GUI/SQL: semana 384 versus dia 97 registros sem horario individual declarado; Undo restaura semana/384. Manifesto 64.835 igual ao SQL, failedTools vazio, quick_check OK; 175 Devin/TOTAL 21.840.364/vinte campos iguais ao baseline. Preferencias semanticamente conservadas.
+- P3: Indicadores usa o titulo Falha na leitura para ressalvas de conciliacao legada preservadas fora dos totais. Refinar rotulo sem esconder falhas reais. Render sintetico 500 pontos cortou controles/texto; nao valida janela estreita.
+- Continuam parciais: proveniencia dos 175 Devin, cliente/gateway explicitamente juntos, outras fontes e perfil prolongado. Sem nova varredura de 150 DB, suite completa, scanners, SIGKILL ou outras plataformas. Proxima atividade: evidencia primaria de identidade/horario e politica de camadas. Commits locais somente.
+
 ## Continuacao 0.171 - limites atuais
 
 - Build 218 / 0.171.0, fonte 7fc4333 instalado em /Applications, arm64, assinatura/hash/abertura conferidos. Correcoes opt-in OpenCodex/activeEvents/caches, SQLite e inventario preservados. Selecao explicita existente continua valendo; disabled prevalece.

@@ -1,5 +1,12 @@
 # TokenGraph — handoff e ordens do produto
 
+## Continuacao 0.172 - qualidade temporal visivel
+
+- 941c426 / 0.172.0/build 219 instalado em /Applications, arm64, assinatura/hash/About/X/export conferidos. F14: timePrecision nao individual ou ausente produz aviso memoizado na selecao, no painel e nos dois PNGs; Indicadores recompostos pelo historico. Status do pipeline nao recebe qualidade temporal e nao bloqueia novas importacoes.
+- 71 testes focados/quatro suites, strict lint/diff check PASS. CodeRabbit fontes completed/zero findings; testes zero findings/completed_with_warnings, parcial. GLM/Kimi suplemento PASS; hashes iguais ao fonte instalado. VER VALIDACAO_0.172.md/EVIDENCIAS_0.172.json para limites e provas.
+- GUI semana 384/dia 97, ambos iguais ao SQL; Undo restaura semana/384. Manifesto 64.835 igual ao SQL, failedTools vazio, quick_check OK. 175 Devin/TOTAL 21.840.364/vinte campos iguais ao baseline; preferencias semanticamente iguais, sem restauracao manual.
+- Persistencia continua SQLite; nenhuma data/identidade redistribuida. Proxima atividade: proveniencia individual/camadas com evidencia. Pendencias amplas preservadas no backlog. Render estreito 500 pontos nao validado; refinamento do titulo de ressalvas legadas em Indicadores pendente. Sem push ou validacao pesada.
+
 ## Continuacao 0.171 - GUI nativa e gateway opt-in
 
 - Build 218 / 0.171.0, fonte 7fc4333 instalado em /Applications, arm64, assinatura/hash/abertura conferidos. Correcoes opt-in OpenCodex/activeEvents/caches, SQLite e inventario preservados. Selecao explicita existente continua valendo; disabled prevalece.

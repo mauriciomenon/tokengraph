@@ -4,14 +4,17 @@
 
 ## Atividades atuais
 
+Atualizacao 0.172: F14 entregue no 941c426/build 219. Aviso de precisao temporal no painel/PNG/Indicadores, separado de falhas do importador. 71 testes focados e GUI/SQL semana 384/dia 97/Undo; 175 Devin preservados. CodeRabbit fontes limpas/testes parcial e suplemento externo GLM/Kimi PASS. Relatorio VALIDACAO_0.172.md/EVIDENCIAS_0.172.json. As pendencias amplas continuam parciais; nenhuma certificacao universal.
+
 | Etapa | Atividade | Estado |
 | --- | --- | --- |
 | S1 | Recuperacao integral dos pedidos e registro persistente | entregue |
 | S2 | SQLite: copias conflitantes, cobertura entre sessoes, overflow, reparo e manifesto | entregue e testes PASS |
 | S3 | Seletores: corte 1% e ferramentas em periodos proprios | codigo e GUI entregues no escopo observado |
-| S4 | Tres passagens externas e revisao do delta | dez pareceres concluidos: seis PASS/quatro inconclusivos; oito casos triados |
-| S5 | Build 0.170, instalar app e validar GUI e banco | build 218 instalado; 1.722 Pi conferidos anteriormente; GUI/SQL e gateway/Undo conferidos |
-| S6 | Commits locais atomicos e atualizar evidencia e fila | 14 commits de codigo/build conferidos; fechamento documental em commit local |
+| S4 | Tres passagens externas e suplementos de revisao | serie 0.170-0.172: 14 pareceres, dez PASS/quatro inconclusivos, por escopos distintos |
+| S5 | Build corrente, instalar app e validar GUI e banco | build 219 instalado; GUI/PNG/precisao temporal/SQL/Undo conferidos; prova Pi anterior preservada |
+| S6 | Commits locais atomicos e atualizar evidencia e fila | 941c426 fonte/build 219; fechamento documental local separado; sem push |
+| S8 | Qualidade temporal visivel sem afetar importacao | entregue no escopo testado; historico sem prova continua parcial |
 
 ## Pedidos humanos
 
@@ -19,7 +22,7 @@
 | --- | --- | --- | --- |
 | R01 | Levantamento aprofundado do estado do repositorio/codigo usando skills e varias passagens | parcial | Revisoes anteriores sao por escopo; nao ha certificacao universal do repo. |
 | R02 | Pesquisar/evoluir limitacoes de fontes Electron/daemons, inclusive com.vorssaint.utils/clipboard/agent-prices.json | parcial | Preco/config/credencial/quotas nao comprovam consumo; fontes pendentes exigem contrato. |
-| R03 | Compilar e entregar app em /Applications, conferir versao/arquitetura/copia e abertura | entregue no alvo Mac arm64 | Build218/0.171.0 instalado, assinatura/hash/abertura e GUI/SQL conferidos; outras plataformas nao executadas. |
+| R03 | Compilar e entregar app em /Applications, conferir versao/arquitetura/copia e abertura | entregue no alvo Mac arm64 | Build219/0.172.0 instalado, assinatura/hash/About/X/export e GUI/SQL conferidos; outras plataformas nao executadas. |
 | R04 | Remover sufixo de esforco high tambem em Flash sem unir Flash/Pro/familias distintas | parcial | normalizacao existente encontrada; conferir seletor/graficos/skills/pinos/filtros atuais. |
 | R05 | Commit local somente e um ou mais commits atomicos ao concluir cada etapa | parcial | Obrigacao recorrente; sem push/PR/branch/merge por inferencia. |
 | R06 | Usar commits locais sem GPG nesta rodada preservando identidade e configuracaoGit | parcial | Permissao especifica presente; nao mudar identidade nem config global. |
@@ -27,7 +30,7 @@
 | R08 | SQLite proprio como espelho historico ativo; migrar caches binarios integralmente preservandooriginais | parcial | SQLite ativo/BLOBs preservados documentados; historico semprova ainda limitado. |
 | R09 | Preservar campos opcionais e desconhecidos uteis: reasoning, modelos, IDs, tempo, custo, duracao/raw | parcial | Pi responseId/parentId e sessao corrigidos; 1.722 eventos enriquecidos sem mudar chaves/base, 15 IDs conferidos. responseModel corrigido no 74999dd/leitor 2; 1.722 registros conferidos, 236 retornos comprovados/1.486 desconhecidos; schemas futuros nao certificados. |
 | R10 | Corrigir TODOS problemas reproduzidos e riscos da Auditoria da importacao/persistencia | parcial | Auditoria e precorrecao; cada item necessita comparar codigo/evidencias posteriores, nao repetir findings como atuais. |
-| R11 | Tres passagens com modelos EXTERNOS reais distintos de plugins/skills; tambem usar skills/plugins | parcial | Tres passagens com GLM/Kimi via CLI e dois suplementos: dez pareceres, seis PASS/quatro inconclusivos. Plugins/skills complementam; falhas e timeouts nao contam PASS. |
+| R11 | Tres passagens com modelos EXTERNOS reais distintos de plugins/skills; tambem usar skills/plugins | parcial | Serie 0.170-0.172: tres passagens e suplementos, 14 pareceres/dez PASS/quatro inconclusivos em escopos distintos. CodeRabbit fontes temporal limpas/testes parcial. Falhas e timeouts nao contam PASS. |
 | R12 | Usar outras rotas CLI reais pi/omp/hermes/opencode/claude/devin/cursor em vez de repetir so ferramentas falhas | parcial | Nem todoCLI tem isolamento valido; inventario prova controles antes de enviar apenas codigo sintetico. |
 | R13 | Corrigir report/grafico temporal Devin minutoaminuto e investigar outras fontes com mesmo padrao | parcial | Horarioresposta/identity corrigidos documentados. Outrasfontes nao certificadas integralmente por minuto. |
 | R14 | Distinguir materializacaonode.created_at do horario proprio metadata.created_at | parcial | Validadortemporal deve confrontar campossource/SQLite/agregacao semconfundir timestampsauxiliares. |
@@ -136,6 +139,8 @@
 | F10 | P1 | Pi descarta responseId e sessao do header | corrigido e validado; IDs pessoais conferidos no build 216 |
 | F11 | P1 | Pi confunde modelo selecionado com efetivo e ignora responseModel | corrigido no build 217; campos Pi fonte/SQLite conferidos |
 | F12 | P1 | Periodo global restaura ferramentas conhecidas removidas | corrigido no codigo/build 217; GUI conferida no escopo observado |
+| F13 | P1 | Gateway OpenCodex entra automaticamente nos totais | opt-in corrigido no 7fc4333/build 218 |
+| F14 | P1 | Graficos e status ocultam precisao temporal historica/agregada | corrigido no 941c426/build 219, GUI/PNG/SQL conferidos |
 
 ## Evidencia desta continuacao
 

@@ -1,0 +1,598 @@
+{
+  "scope": "Temporal quality display only; no universal validation",
+  "version": "0.172.0",
+  "build": 219,
+  "source_commit": "941c42663295da059266a4e0f32fe3bcb9631a06",
+  "captured_at": "2026-10-06T18:32:30.429358+00:00",
+  "fix": "F14",
+  "tests": {
+    "command": "swift test --filter 'TemporalQualityTests|RefreshTests|RefreshCancellationTests|DevinLoaderTests|SelectionOwnPeriodTests'",
+    "tests": 71,
+    "suites": 4,
+    "exit_code": 0,
+    "final_log_sha256": "558881fe6dba9ea598d4b556b7df53f36a0ce65df7fc7bb1018cb3e1d157ed93",
+    "final_log": "Building for debugging...\n[1 / 5]\n[2 / 5] TokenGraphTests-product\n[4 / 7] TokenGraphTests-product\n[10 / 12] TokenGraphTests-product\nBuild complete! (4,02 secs)\n􀟈  Test run started.\n􀄵  Testing Library Version: 2084\n􀄵  Target Platform: arm64e-apple-macos14.0\n􀟈  Suite DevinLoaderTests started.\n􀟈  Suite TemporalQualityTests started.\n􀟈  Suite SelectionOwnPeriodTests started.\n􀟈  Suite RefreshTests started.\n􀟈  Test modeloConcretoDaRespostaMantemPrioridade() started.\n􀟈  Test mensagemCanonicaAusenteNaFonteNaoViraAliasDeOutroMinuto() started.\n􀟈  Test modeloAuxiliarCorrigidoReconciliaSomenteLegadoComProva(sourceID:) started.\n􀟈  Test schemaAntigoSemDataDaRespostaDeclaraPrecisaoDeArmazenamento() started.\n􀟈  Test dataDaRespostaInvalidaNaoViraHorarioDaGravacao() started.\n􀟈  Test contextoDaSessaoNaoViraModeloSolicitadoEHorariosFicamAuditaveis() started.\n􀟈  Test modeloEfetivoPorRespostaVenceOModeloDaSessao() started.\n􀟈  Test schemaFuturoGeraErroClaro() started.\n􀟈  Test bancoAbertoEmWALContinuaLegivelDuranteEscrita() started.\n􀟈  Test horarioDaRespostaEDuplicatasDeNodesNaoViraramNovasChamadas() started.\n􀟈  Test mensagemMalformadaOuSemSessaoNaoInterrompeImportacao() started.\n􀟈  Test leitorNovoInvalidaSomenteDevinComCarimbosIguais() started.\n􀟈  Test migracaoDoLoaderAoArquivoCorrigeMinutosSemPerderOriginaisOuMetadados() started.\n􀟈  Test bancoAusenteDevolveListaVazia() started.\n􀟈  Test modeloAuxiliarUsaSomenteRotuloComprovado(generation:label:) started.\n􀟈  Test recargaAtualizaModeloDoMesmoIDEPreservaHistoricoSemProvaNoClone() started.\n􀟈  Test copiaSemHorarioProprioNaoInvalidaMensagem(withOwnDate:) started.\n􀟈  Test duplicataComContadoresDivergentesFalhaSemEscolherCopia() started.\n􀟈  Test cacheComStatusAntigoNaoMarcaFalhaNemPerdeAviso(historyFails:) started.\n􀟈  Test copiasPreservamCamposOpcionaisERawContextoAninhado() started.\n􀟈  Test qualidadeTemporalNaoImpedeImportacaoDeNovoConsumo() started.\n􀟈  Test detalhesTecnicosPreservadosNaoIncluemTextoDeFerramentaNemAlteramTotal() started.\n􀟈  Test espelhoReabertoConservaPrecisaoEConsumo() started.\n􀟈  Test precisaoDaFonteNaoConfundeAgregadoComChamada() started.\n􀟈  Test usoPorRespostaSomaCacheNoInputEEscolheModeloDaSessao() started.\n􀟈  Test historicoSemProvaMantemAvisoMesmoSemLeitorRecente() started.\n􀟈  Test vazioExplicitoNaoReligaFerramentasConhecidas() started.\n􀟈  Test requestCompartilhadoNaoAutorizaAposentarHistoricoAmbiguo() started.\n􀟈  Test avisoSeguePeriodoFerramentasModelosUndoEEventos() started.\n􀟈  Test case passing 1 argument sourceID → \"s-sintetica:node-antigo\" to modeloAuxiliarCorrigidoReconciliaSomenteLegadoComProva(sourceID:) started.\n􀟈  Test dimensaoComprovadaVenceSessaoSemModeloDaResposta(generation:) started.\n􀟈  Test gatewayExplicitoRestauradoRespeitaDesligamento() started.\n􀟈  Test case passing 1 argument sourceID → nil to modeloAuxiliarCorrigidoReconciliaSomenteLegadoComProva(sourceID:) started.\n􀟈  Test layoutAntigoRestauradoConsideraPeriodoProprioNaRecarga() started.\n􀟈  Test selecaoExplicitaSobrevivePeriodoGlobal(fluxo:vazio:) started.\n􀟈  Test auxiliarSemModeloComprovadoPreservaPapel(generation:) started.\n􀟈  Test proprioCustomizadoRespeitaDesligadaEAtualizaNovasDatas() started.\n􀟈  Test voltarDeSkillsSincronizaPeriodoProprioPreservado() started.\n􀟈  Test gatewayExigeSelecaoExplicitaSemPerderInventario() started.\n􀟈  Test periodoProprioIncluiFerramentaNovaSemAlterarGlobal() started.\n􀟈  Test case passing 2 arguments generation → \"compactor\", label → \"Compactor (Luna)\" to modeloAuxiliarUsaSomenteRotuloComprovado(generation:label:) started.\n􀟈  Test case passing 2 arguments generation → \"summarizer\", label → \"GPT-5.6 Luna Medium Thinking\" to modeloAuxiliarUsaSomenteRotuloComprovado(generation:label:) started.\n􀟈  Test case passing 2 arguments generation → \"summarizer\", label → \"Summarizer\" to modeloAuxiliarUsaSomenteRotuloComprovado(generation:label:) started.\n􀟈  Test case passing 1 argument withOwnDate → true to copiaSemHorarioProprioNaoInvalidaMensagem(withOwnDate:) started.\n􀟈  Test taskDaJanelaEControleDeCancelamentoDoStore(cancelar:) started.\n􀟈  Test case passing 1 argument withOwnDate → false to copiaSemHorarioProprioNaoInvalidaMensagem(withOwnDate:) started.\n􀟈  Test case passing 1 argument historyFails → false to cacheComStatusAntigoNaoMarcaFalhaNemPerdeAviso(historyFails:) started.\n􀟈  Test historicoRecuperadoAtualizaTelaMesmoComCacheReutilizado() started.\n􀟈  Test forcedCodexFailureRequiresReparseBeforeClearingWarning() started.\n􀟈  Test falhaDoHistoricoDeReconciliacaoPreservaCacheEPermiteNovaTentativa() started.\n􀟈  Test case passing 1 argument historyFails → true to cacheComStatusAntigoNaoMarcaFalhaNemPerdeAviso(historyFails:) started.\n􀟈  Test pedidoRemotoDuranteBootstrapRodaSemForcarOutrasFontes() started.\n􀟈  Test indexValidationRejectsOverlapWrongToolAndMissingCoverage() started.\n􀟈  Test falhaDoHistoricoPreservaEventosERegistraErro() started.\n􀟈  Test falhaSemDadoAnteriorNaoAlegaPreservacao() started.\n􀟈  Test relativeRangesShiftAndRemoteFailureDoesNotRenewTTL() started.\n􀟈  Test snapshotAnteriorRelidoUmaVezPreservaCursorSemConsultaRemota(version:) started.\n􀟈  Test oldVersionRangesAreDiscardedWhileFailedEventsSurvive() started.\n􀟈  Test cancelarRecargaParaAntesDaProximaFonteEGravacao(explicito:) started.\n􀟈  Test falhaNasSkillsNaoApagaEventosAnteriores() started.\n􀟈  Test corruptIndexIsReportedAndNeverPassedToLoader() started.\n􀟈  Test recargaNaoOcultaFalhaDeGravacaoDasPreferencias() started.\n􀟈  Test historicoExibidoNaoAlteraIndiceDasFontesAtuais() started.\n􀟈  Test statusComSomaExcessivaNaoEncerraProcesso() started.\n􀟈  Test reusedAndFailedCodexRangesRebaseAfterEarlierToolGrows() started.\n􀟈  Test case passing 1 argument generation → nil to dimensaoComprovadaVenceSessaoSemModeloDaResposta(generation:) started.\n􀟈  Test case passing 1 argument generation → \"\" to dimensaoComprovadaVenceSessaoSemModeloDaResposta(generation:) started.\n􀟈  Test novoPedidoAposCancelamentoRetomaImportacao() started.\n􀟈  Test stampFailurePreservesMemoryAndDoesNotSave() started.\n􀟈  Test activeEventsShareStorageAndKeepFilterAcrossPeriodChanges() started.\n􀟈  Test preferenciasSobrevivemInicializacaoPeloCache() started.\n􀟈  Test bootstrapDecodesOnceAndKeepsMemoryAfterSaveFailure() started.\n􀟈  Test cachedRefreshKeepsFilteredStorage() started.\n􀟈  Test falhaDeGravacaoRetentaCacheSemRelerFontesEAtualizaHistorico() started.\n􀟈  Test bootstrapGuardCoversCacheRead() started.\n􀟈  Test cancelamentoNasSkillsNaoApagaEventosAnteriores() started.\n􀟈  Test remoteRefreshLoadsOnlyCursorAndKeepsIndex() started.\n􀟈  Test falhaPersistenteDoHistoricoMantemAvisoENovasTentativas(comAvisoDoArquivo:) started.\n􀟈  Test case passing 2 arguments fluxo → \"preset\", vazio → false to selecaoExplicitaSobrevivePeriodoGlobal(fluxo:vazio:) started.\n􀟈  Test falhaNaAberturaDoArquivoProtegeGravacaoEPermiteNovaTentativa() started.\n􀟈  Test historicoDeReconciliacaoLidoUmaVezEEncaminhadoAosLeitores() started.\n􀟈  Test case passing 1 argument generation → \"compactor\" to auxiliarSemModeloComprovadoPreservaPapel(generation:) started.\n􀟈  Test missingIndexForcesFirstCodexLoad() started.\n􀟈  Test avisoDeRepresentacaoLegadaContinuaVisivelAposRecarga() started.\n􀟈  Test case passing 2 arguments fluxo → \"preset\", vazio → true to selecaoExplicitaSobrevivePeriodoGlobal(fluxo:vazio:) started.\n􀟈  Test case passing 1 argument generation → \"summarizer\" to auxiliarSemModeloComprovadoPreservaPapel(generation:) started.\n􀟈  Test case passing 2 arguments fluxo → \"from\", vazio → false to selecaoExplicitaSobrevivePeriodoGlobal(fluxo:vazio:) started.\n􀟈  Test case passing 2 arguments fluxo → \"from\", vazio → true to selecaoExplicitaSobrevivePeriodoGlobal(fluxo:vazio:) started.\n􀟈  Test case passing 2 arguments fluxo → \"to\", vazio → false to selecaoExplicitaSobrevivePeriodoGlobal(fluxo:vazio:) started.\n􀟈  Test case passing 2 arguments fluxo → \"to\", vazio → true to selecaoExplicitaSobrevivePeriodoGlobal(fluxo:vazio:) started.\n􀟈  Test case passing 2 arguments fluxo → \"day\", vazio → false to selecaoExplicitaSobrevivePeriodoGlobal(fluxo:vazio:) started.\n􀟈  Test case passing 2 arguments fluxo → \"day\", vazio → true to selecaoExplicitaSobrevivePeriodoGlobal(fluxo:vazio:) started.\n􁁛  Test bancoAusenteDevolveListaVazia() passed after 0.040 seconds.\n􁁛  Test schemaFuturoGeraErroClaro() passed after 0.040 seconds.\n􁁛  Test dataDaRespostaInvalidaNaoViraHorarioDaGravacao() passed after 0.040 seconds.\n􁁛  Test leitorNovoInvalidaSomenteDevinComCarimbosIguais() passed after 0.040 seconds.\n􀟈  Test case passing 1 argument cancelar → false to taskDaJanelaEControleDeCancelamentoDoStore(cancelar:) started.\n􀟈  Test case passing 1 argument cancelar → true to taskDaJanelaEControleDeCancelamentoDoStore(cancelar:) started.\n􁁛  Test schemaAntigoSemDataDaRespostaDeclaraPrecisaoDeArmazenamento() passed after 0.040 seconds.\n􁁛  Test mensagemMalformadaOuSemSessaoNaoInterrompeImportacao() passed after 0.040 seconds.\n􁁛  Test modeloConcretoDaRespostaMantemPrioridade() passed after 0.040 seconds.\n􁁛  Test modeloAuxiliarUsaSomenteRotuloComprovado(generation:label:) with 3 test cases passed after 0.040 seconds.\n􁁛  Test modeloEfetivoPorRespostaVenceOModeloDaSessao() passed after 0.040 seconds.\n􁁛  Test duplicataComContadoresDivergentesFalhaSemEscolherCopia() passed after 0.041 seconds.\n􁁛  Test horarioDaRespostaEDuplicatasDeNodesNaoViraramNovasChamadas() passed after 0.041 seconds.\n􀟈  Test case passing 1 argument version → 13 to snapshotAnteriorRelidoUmaVezPreservaCursorSemConsultaRemota(version:) started.\n􀟈  Test case passing 1 argument version → 14 to snapshotAnteriorRelidoUmaVezPreservaCursorSemConsultaRemota(version:) started.\n􀟈  Test case passing 1 argument version → 15 to snapshotAnteriorRelidoUmaVezPreservaCursorSemConsultaRemota(version:) started.\n􀟈  Test case passing 1 argument version → 16 to snapshotAnteriorRelidoUmaVezPreservaCursorSemConsultaRemota(version:) started.\n􀟈  Test case passing 1 argument explicito → true to cancelarRecargaParaAntesDaProximaFonteEGravacao(explicito:) started.\n􀟈  Test case passing 1 argument explicito → false to cancelarRecargaParaAntesDaProximaFonteEGravacao(explicito:) started.\n􁁛  Test bancoAbertoEmWALContinuaLegivelDuranteEscrita() passed after 0.044 seconds.\n􁁛  Test qualidadeTemporalNaoImpedeImportacaoDeNovoConsumo() passed after 0.044 seconds.\n􀟈  Test case passing 1 argument comAvisoDoArquivo → false to falhaPersistenteDoHistoricoMantemAvisoENovasTentativas(comAvisoDoArquivo:) started.\n􀟈  Test case passing 1 argument comAvisoDoArquivo → true to falhaPersistenteDoHistoricoMantemAvisoENovasTentativas(comAvisoDoArquivo:) started.\n􁁛  Test copiaSemHorarioProprioNaoInvalidaMensagem(withOwnDate:) with 2 test cases passed after 0.044 seconds.\n􁁛  Test dimensaoComprovadaVenceSessaoSemModeloDaResposta(generation:) with 2 test cases passed after 0.045 seconds.\n􁁛  Test historicoSemProvaMantemAvisoMesmoSemLeitorRecente() passed after 0.045 seconds.\n􁁛  Test detalhesTecnicosPreservadosNaoIncluemTextoDeFerramentaNemAlteramTotal() passed after 0.045 seconds.\n􁁛  Test indexValidationRejectsOverlapWrongToolAndMissingCoverage() passed after 0.021 seconds.\n􁁛  Test snapshotAnteriorRelidoUmaVezPreservaCursorSemConsultaRemota(version:) with 4 test cases passed after 0.021 seconds.\n􁁛  Test usoPorRespostaSomaCacheNoInputEEscolheModeloDaSessao() passed after 0.045 seconds.\n􁁛  Test requestCompartilhadoNaoAutorizaAposentarHistoricoAmbiguo() passed after 0.045 seconds.\n􁁛  Test vazioExplicitoNaoReligaFerramentasConhecidas() passed after 0.045 seconds.\n􁁛  Test copiasPreservamCamposOpcionaisERawContextoAninhado() passed after 0.045 seconds.\n􁁛  Test avisoSeguePeriodoFerramentasModelosUndoEEventos() passed after 0.045 seconds.\n􁁛  Test gatewayExplicitoRestauradoRespeitaDesligamento() passed after 0.045 seconds.\n􁁛  Test historicoDeReconciliacaoLidoUmaVezEEncaminhadoAosLeitores() passed after 0.015 seconds.\n􁁛  Test layoutAntigoRestauradoConsideraPeriodoProprioNaRecarga() passed after 0.045 seconds.\n􁁛  Test falhaSemDadoAnteriorNaoAlegaPreservacao() passed after 0.021 seconds.\n􁁛  Test proprioCustomizadoRespeitaDesligadaEAtualizaNovasDatas() passed after 0.045 seconds.\n􁁛  Test voltarDeSkillsSincronizaPeriodoProprioPreservado() passed after 0.045 seconds.\n􁁛  Test relativeRangesShiftAndRemoteFailureDoesNotRenewTTL() passed after 0.021 seconds.\n􁁛  Test gatewayExigeSelecaoExplicitaSemPerderInventario() passed after 0.045 seconds.\n􁁛  Test statusComSomaExcessivaNaoEncerraProcesso() passed after 0.021 seconds.\n􁁛  Test missingIndexForcesFirstCodexLoad() passed after 0.006 seconds.\n􁁛  Test periodoProprioIncluiFerramentaNovaSemAlterarGlobal() passed after 0.046 seconds.\n􁁛  Test remoteRefreshLoadsOnlyCursorAndKeepsIndex() passed after 0.017 seconds.\n􁁛  Test auxiliarSemModeloComprovadoPreservaPapel(generation:) with 2 test cases passed after 0.047 seconds.\n􁁛  Test corruptIndexIsReportedAndNeverPassedToLoader() passed after 0.023 seconds.\n􁁛  Test forcedCodexFailureRequiresReparseBeforeClearingWarning() passed after 0.025 seconds.\n􁁛  Test oldVersionRangesAreDiscardedWhileFailedEventsSurvive() passed after 0.026 seconds.\n􁁛  Test reusedAndFailedCodexRangesRebaseAfterEarlierToolGrows() passed after 0.026 seconds.\n􁁛  Test selecaoExplicitaSobrevivePeriodoGlobal(fluxo:vazio:) with 8 test cases passed after 0.052 seconds.\n􁁛  Suite SelectionOwnPeriodTests passed after 0.053 seconds.\n􁁛  Test precisaoDaFonteNaoConfundeAgregadoComChamada() passed after 0.053 seconds.\n􁁛  Test activeEventsShareStorageAndKeepFilterAcrossPeriodChanges() passed after 0.024 seconds.\n􁁛  Test falhaNasSkillsNaoApagaEventosAnteriores() passed after 0.036 seconds.\n􁁛  Test historicoExibidoNaoAlteraIndiceDasFontesAtuais() passed after 0.038 seconds.\n􁁛  Test espelhoReabertoConservaPrecisaoEConsumo() passed after 0.063 seconds.\n􁁛  Test falhaDoHistoricoPreservaEventosERegistraErro() passed after 0.040 seconds.\n􁁛  Test cancelarRecargaParaAntesDaProximaFonteEGravacao(explicito:) with 2 test cases passed after 0.039 seconds.\n􁁛  Test stampFailurePreservesMemoryAndDoesNotSave() passed after 0.034 seconds.\n􁁛  Test cancelamentoNasSkillsNaoApagaEventosAnteriores() passed after 0.035 seconds.\n􁁛  Test novoPedidoAposCancelamentoRetomaImportacao() passed after 0.035 seconds.\n􁁛  Test recargaNaoOcultaFalhaDeGravacaoDasPreferencias() passed after 0.040 seconds.\n􁁛  Test cacheComStatusAntigoNaoMarcaFalhaNemPerdeAviso(historyFails:) with 2 test cases passed after 0.065 seconds.\n􁁛  Suite TemporalQualityTests passed after 0.066 seconds.\n􁁛  Test historicoRecuperadoAtualizaTelaMesmoComCacheReutilizado() passed after 0.042 seconds.\n􁁛  Test falhaPersistenteDoHistoricoMantemAvisoENovasTentativas(comAvisoDoArquivo:) with 2 test cases passed after 0.036 seconds.\n􁁛  Test taskDaJanelaEControleDeCancelamentoDoStore(cancelar:) with 2 test cases passed after 0.046 seconds.\n􁁛  Test preferenciasSobrevivemInicializacaoPeloCache() passed after 0.037 seconds.\n􁁛  Test cachedRefreshKeepsFilteredStorage() passed after 0.037 seconds.\n􁁛  Test avisoDeRepresentacaoLegadaContinuaVisivelAposRecarga() passed after 0.027 seconds.\n􁁛  Test falhaNaAberturaDoArquivoProtegeGravacaoEPermiteNovaTentativa() passed after 0.037 seconds.\n􁁛  Test contextoDaSessaoNaoViraModeloSolicitadoEHorariosFicamAuditaveis() passed after 0.068 seconds.\n􁁛  Test bootstrapGuardCoversCacheRead() passed after 0.038 seconds.\n􁁛  Test falhaDoHistoricoDeReconciliacaoPreservaCacheEPermiteNovaTentativa() passed after 0.045 seconds.\n􁁛  Test falhaDeGravacaoRetentaCacheSemRelerFontesEAtualizaHistorico() passed after 0.039 seconds.\n􁁛  Test pedidoRemotoDuranteBootstrapRodaSemForcarOutrasFontes() passed after 0.046 seconds.\n􁁛  Test bootstrapDecodesOnceAndKeepsMemoryAfterSaveFailure() passed after 0.042 seconds.\n􁁛  Suite RefreshTests passed after 0.072 seconds.\n􁁛  Test modeloAuxiliarCorrigidoReconciliaSomenteLegadoComProva(sourceID:) with 2 test cases passed after 0.088 seconds.\n􁁛  Test mensagemCanonicaAusenteNaFonteNaoViraAliasDeOutroMinuto() passed after 0.098 seconds.\n􁁛  Test migracaoDoLoaderAoArquivoCorrigeMinutosSemPerderOriginaisOuMetadados() passed after 0.108 seconds.\n􁁛  Test recargaAtualizaModeloDoMesmoIDEPreservaHistoricoSemProvaNoClone() passed after 0.179 seconds.\n􁁛  Suite DevinLoaderTests passed after 0.179 seconds.\n􁁛  Test run with 71 tests in 4 suites passed after 0.179 seconds.\n",
+    "red_log": "Building for debugging...\n[Planning deferred tasks]\n[4 / 20] TokenGraphCore\n[6 / 15] TokenGraphTests-product\n[8 / 17] TokenGraphTests-product\n[14 / 16] TokenGraphTests-product\nBuild complete! (4,16 secs)\n􀟈  Test run started.\n􀄵  Testing Library Version: 2084\n􀄵  Target Platform: arm64e-apple-macos14.0\n􀟈  Suite TemporalQualityTests started.\n􀟈  Test historicoSemProvaMantemAvisoMesmoSemLeitorRecente() started.\n􀢄  Test historicoSemProvaMantemAvisoMesmoSemLeitorRecente() recorded an issue at TemporalQualityTests.swift:11:9: Expectation failed: status.warning != nil\n􀄵  status.warning != nil → false\n􀄵    status.warning → nil\n􀢄  Test historicoSemProvaMantemAvisoMesmoSemLeitorRecente() recorded an issue at TemporalQualityTests.swift:18:9: Expectation failed: display.warning?.contains(\"horario individual\") == true\n􀄵  display.warning?.contains(\"horario individual\") == true → false\n􀄵    display.warning?.contains(\"horario individual\") → false\n􀄵      some → false\n􀄵      some → true\n􀢄  Test historicoSemProvaMantemAvisoMesmoSemLeitorRecente() failed after 0.003 seconds with 2 issues.\n􀢄  Suite TemporalQualityTests failed after 0.003 seconds with 2 issues.\n􀢄  Test run with 1 test in 1 suite failed after 0.003 seconds with 2 issues.\nNote: Some test targets reported failures:\n  - TokenGraphTests (Swift Testing)\n",
+    "limits": [
+      "Initial RED reproduced display omission and raw status missing quality; implementation preserves raw status contract, warning is display only",
+      "Intermediate fixture order/index and Swift initializer failures corrected before final run"
+    ]
+  },
+  "lint": {
+    "command": "swiftlint lint --strict --quiet on 10 changed Swift files",
+    "exit_code": 0,
+    "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "coderabbit": {
+    "sources": {
+      "events": [
+        {
+          "type": "review_context",
+          "reviewType": "uncommitted",
+          "currentBranch": "dev",
+          "baseBranch": "github/dev",
+          "baseCommit": "f3d9cdc90341512d19abf63dc000c4d7f36fbf45",
+          "workingDirectory": "/Users/menon/git/tokengrafos/Sources"
+        },
+        {
+          "type": "status",
+          "phase": "connecting",
+          "status": "connecting_to_review_service"
+        },
+        {
+          "type": "status",
+          "phase": "setup",
+          "status": "setting_up"
+        },
+        {
+          "type": "status",
+          "phase": "analyzing",
+          "status": "summarizing"
+        },
+        {
+          "type": "status",
+          "phase": "analyzing",
+          "status": "reviewing"
+        },
+        {
+          "type": "complete",
+          "status": "review_completed",
+          "findings": 0,
+          "reviewedFiles": [
+            "Sources/TokenGraph/ChartExportBatch.swift",
+            "Sources/TokenGraph/PanelCard.swift",
+            "Sources/TokenGraphCore/TokenEvent.swift",
+            "Sources/TokenGraphCore/UsageStore.swift",
+            "Sources/TokenGraphCore/UsageStoreAggregation.swift",
+            "Sources/TokenGraphCore/UsageStoreDiskRefresh.swift",
+            "Sources/TokenGraphCore/UsageStoreRefresh.swift",
+            "Sources/TokenGraphCore/UsageStoreSnapshot.swift"
+          ],
+          "outcome": "completed",
+          "message": "Review completed"
+        }
+      ],
+      "origin": "Reconstructed from exact tool events; not captured raw stdout; stderr unavailable",
+      "sha256": "b52bbfa2ef6dd55b3bb9fca6ba8deb5e4a285b43c4a487d9d729d15fb799ef3a",
+      "outcome": "completed",
+      "findings": 0,
+      "exit_code": 0
+    },
+    "tests": {
+      "events": [
+        {
+          "type": "review_context",
+          "reviewType": "uncommitted",
+          "currentBranch": "dev",
+          "baseBranch": "github/dev",
+          "baseCommit": "f3d9cdc90341512d19abf63dc000c4d7f36fbf45",
+          "workingDirectory": "/Users/menon/git/tokengrafos/Tests/TokenGraphTests"
+        },
+        {
+          "type": "status",
+          "phase": "connecting",
+          "status": "connecting_to_review_service"
+        },
+        {
+          "type": "status",
+          "phase": "setup",
+          "status": "setting_up"
+        },
+        {
+          "type": "status",
+          "phase": "analyzing",
+          "status": "summarizing"
+        },
+        {
+          "type": "status",
+          "phase": "analyzing",
+          "status": "reviewing"
+        },
+        {
+          "type": "complete",
+          "status": "review_completed",
+          "findings": 0,
+          "reviewedFiles": [
+            "Tests/TokenGraphTests/RefreshTests.swift",
+            "Tests/TokenGraphTests/TemporalQualityTests.swift"
+          ],
+          "outcome": "completed_with_warnings",
+          "message": "Review completed with unverified findings"
+        }
+      ],
+      "origin": "Reconstructed from exact tool events; not captured raw stdout; stderr unavailable",
+      "sha256": "cd8915994910e04709254c801f61417117c3e384dafed76c97603cbf8d77ee8e",
+      "outcome": "completed_with_warnings",
+      "findings": 0,
+      "exit_code": 0
+    },
+    "report": "# Revisao CodeRabbit da qualidade temporal\n\nRepositorio: /Users/menon/git/tokengrafos\nBranch: dev\nBase: f3d9cdc90341512d19abf63dc000c4d7f36fbf45\nCLI: 0.8.2, autenticacao validada.\nEscopo: 10 arquivos, 203 insercoes e 8 remocoes.\n\n## Proveniencia\n\nOs comandos originais nao redirecionaram stdout ou stderr para arquivos. Estes NDJSON foram reconstruidos a partir dos eventos exatos retornados pelas ferramentas, preservando a ordem. Nao sao arquivos de stdout capturados diretamente. Stderr separado nao foi capturado. Nenhum review foi repetido para gerar estas evidencias.\n\nFontes: exec inicial chunk a6185b, sessao 15024; continuacao a0ae70; conclusao cb9247, exit 0.\nTestes: exec inicial chunk a83277, sessao 53836; conclusao 8aa6f8, exit 0.\nHashes pre-review: chunk 4ddb2e.\nHashes pos-review: chunk 942af4.\nConsulta findings: chunk 23d736, exit 0.\nMetricas: chunk ad7b75.\n\n## Intento 1: fontes\n\nComando:\ncoderabbit review --agent --uncommitted --fresh --base-commit f3d9cdc90341512d19abf63dc000c4d7f36fbf45 --dir /Users/menon/git/tokengrafos/Sources\n\nStatus entregue: 8 fontes exatos revisados; findings=0, outcome=completed, exit 0.\n\n## Intento 2: testes\n\nComando:\ncoderabbit review --agent --uncommitted --fresh --include-untracked --base-commit f3d9cdc90341512d19abf63dc000c4d7f36fbf45 --dir /Users/menon/git/tokengrafos/Tests/TokenGraphTests\n\nStatus parcial: RefreshTests.swift e TemporalQualityTests.swift revisados; findings=0, outcome=completed_with_warnings, exit 0.\nMensagem exata: Review completed with unverified findings.\n\nConsulta posterior:\ncoderabbit review findings --dir /Users/menon/git/tokengrafos/Tests/TokenGraphTests\n\nResultado exato:\nNo stored review findings found for this scope.\nReview directory: /Users/menon/git/tokengrafos/Tests/TokenGraphTests\nCurrent branch: dev\nBase branch: github/dev\nRun 'coderabbit review' first, or pass --dir to inspect a scoped review directory.\n\n## Imutabilidade e limites\n\nOs SHA-256 dos 10 arquivos permaneceram identicos entre o congelamento e a conclusao. O manifesto contem esses hashes comuns, com caminhos relativos ao repositorio.\n\nNao houve finding NDJSON nem detalhamento do warning dos testes. Nao houve fallback manual, edicao do repo, commit, push, branch, worktree ou PR. O escopo reviewedFiles excluiu .mimosa, DB, prefs e configuracoes.\n\nProxima atividade: incorporar estas evidencias ao relatorio principal e manter a ressalva de revisao parcial dos testes.\n",
+    "hashmanifest": "2a0ebe52216cf7ea26a40b9dd4f554e0e65a12a65e016777be6537e5f5aabdae  Sources/TokenGraph/ChartExportBatch.swift\ne0156aea3102e6cea801d947bdf2c62e6934d91d92bfd8ab5157f36e93222f29  Sources/TokenGraph/PanelCard.swift\n3fe50ec9b92a72d347fbc6fbccf1f578d080ac31b64d60991e83f454ce23266a  Sources/TokenGraphCore/TokenEvent.swift\ne66c73533da4826251937541c12ff518ad05a2f853f6c88d6fde8fda05940e24  Sources/TokenGraphCore/UsageStore.swift\n1ab3e4f5e26cedae25703fcab025643b3bb98921a644fc95bb7d9336ca94db0e  Sources/TokenGraphCore/UsageStoreAggregation.swift\n69ed17b9ffce02cf58ffa23a1c57ae6ce872c757626e5c26e705369c1ae9d866  Sources/TokenGraphCore/UsageStoreDiskRefresh.swift\n757f5fd2486bf84edec34eee71d52ec984da022ba63187c99086147b18f716e1  Sources/TokenGraphCore/UsageStoreRefresh.swift\ne905dd20404479da741fd388b7fd060aaaba76c056d95b8cf62531295cf21dc8  Sources/TokenGraphCore/UsageStoreSnapshot.swift\necb8fc2b693947acd0d7920332f55f2449b0dc4e9ed4f816b1b06186691f6cb2  Tests/TokenGraphTests/TemporalQualityTests.swift\nfdf5e1d7cf19e09713b95c0dea35eb1e3b4a8d5088bab23066da33cc3fd9e2c3  Tests/TokenGraphTests/RefreshTests.swift\n"
+  },
+  "external": {
+    "manifest": {
+      "packet": "focused-pass7.txt",
+      "packet_sha256": "c6dad3ab2a2211a2421e0e5c25e29c7da26f22c6bdb01900054c8fdf9eec4adc",
+      "packet_bytes": 34928,
+      "source_freeze": "f3d9cdc90341512d19abf63dc000c4d7f36fbf45",
+      "files": [
+        {
+          "file": "Sources/TokenGraph/ChartExportBatch.swift",
+          "sha256": "2a0ebe52216cf7ea26a40b9dd4f554e0e65a12a65e016777be6537e5f5aabdae"
+        },
+        {
+          "file": "Sources/TokenGraph/PanelCard.swift",
+          "sha256": "e0156aea3102e6cea801d947bdf2c62e6934d91d92bfd8ab5157f36e93222f29"
+        },
+        {
+          "file": "Sources/TokenGraphCore/TokenEvent.swift",
+          "sha256": "3fe50ec9b92a72d347fbc6fbccf1f578d080ac31b64d60991e83f454ce23266a"
+        },
+        {
+          "file": "Sources/TokenGraphCore/UsageRefresh.swift",
+          "sha256": "3621ac449ab80385282d4d7062cffd1cf0ce920d2ff909a9d0849ad03af93f15"
+        },
+        {
+          "file": "Sources/TokenGraphCore/UsageStore.swift",
+          "sha256": "e66c73533da4826251937541c12ff518ad05a2f853f6c88d6fde8fda05940e24"
+        },
+        {
+          "file": "Sources/TokenGraphCore/UsageStoreAggregation.swift",
+          "sha256": "1ab3e4f5e26cedae25703fcab025643b3bb98921a644fc95bb7d9336ca94db0e"
+        },
+        {
+          "file": "Sources/TokenGraphCore/UsageStoreDiskRefresh.swift",
+          "sha256": "69ed17b9ffce02cf58ffa23a1c57ae6ce872c757626e5c26e705369c1ae9d866"
+        },
+        {
+          "file": "Sources/TokenGraphCore/UsageStoreRefresh.swift",
+          "sha256": "757f5fd2486bf84edec34eee71d52ec984da022ba63187c99086147b18f716e1"
+        },
+        {
+          "file": "Sources/TokenGraphCore/UsageStoreRefreshDisplay.swift",
+          "sha256": "87999ccc4442434cc3d73c1013bf01b3424d385cca874627707da04833b773d8"
+        },
+        {
+          "file": "Sources/TokenGraphCore/UsageStoreSnapshot.swift",
+          "sha256": "e905dd20404479da741fd388b7fd060aaaba76c056d95b8cf62531295cf21dc8"
+        },
+        {
+          "file": "Tests/TokenGraphTests/RefreshTests.swift",
+          "sha256": "fdf5e1d7cf19e09713b95c0dea35eb1e3b4a8d5088bab23066da33cc3fd9e2c3"
+        },
+        {
+          "file": "Tests/TokenGraphTests/TemporalQualityTests.swift",
+          "sha256": "ecb8fc2b693947acd0d7920332f55f2449b0dc4e9ed4f816b1b06186691f6cb2"
+        }
+      ]
+    },
+    "validator_findings": 0,
+    "reviews": [
+      {
+        "metadata": {
+          "pass": 7,
+          "cli": "Pi",
+          "version": "1.0.2",
+          "requested_provider": "opencode-go",
+          "requested_model": "glm-5.3",
+          "thinking": "high",
+          "packet_sent": true,
+          "packet_sha256": "c6dad3ab2a2211a2421e0e5c25e29c7da26f22c6bdb01900054c8fdf9eec4adc",
+          "system_sha256": "2d99b5449f90fb2e9ce2987bc94e31f12c987a76fbb966f177fd0b68c72523f4",
+          "command": [
+            "pi",
+            "--offline",
+            "--no-extensions",
+            "--no-skills",
+            "--no-prompt-templates",
+            "--no-themes",
+            "--no-context-files",
+            "--no-approve",
+            "--no-mcp",
+            "--no-tools",
+            "--no-session",
+            "--model",
+            "opencode-go/glm-5.3",
+            "--thinking",
+            "high",
+            "--system-prompt",
+            "Independent static code reviewer. Supplied delta only; no tools/files/web/prior verdict/model changes. Max 5 concrete defects/450 words. Verify timestamp quality display and importer warning separation, filters/cache and PNG captions. Finish PASS/FAIL/INCONCLUSIVO; reader declared precision is not full accuracy certification.\n",
+            "--mode",
+            "json",
+            "-p"
+          ],
+          "cwd": "/tmp/tg-172-audit/focused-p7-pi-glm-5.3-cwd",
+          "timeout_seconds": 600,
+          "actual_models": [
+            {
+              "provider": "opencode-go",
+              "model": "glm-5.3"
+            }
+          ],
+          "stops": [
+            "stop"
+          ],
+          "tool_events": 0,
+          "retry_events": 0,
+          "model_change_events": 0,
+          "abort_reason": null,
+          "usage": [
+            {
+              "input": 8618,
+              "output": 9675,
+              "cacheRead": 10,
+              "cacheWrite": 0,
+              "reasoning": 0,
+              "totalTokens": 18303,
+              "cost": {
+                "input": 0.0120652,
+                "output": 0.042570000000000004,
+                "cacheRead": 2.6e-06,
+                "cacheWrite": 0,
+                "total": 0.0546378
+              }
+            }
+          ],
+          "thinking_levels": [
+            "high"
+          ],
+          "actual_start_models": [
+            {
+              "provider": "opencode-go",
+              "model": "glm-5.3"
+            }
+          ],
+          "source_freeze": "f3d9cdc90341512d19abf63dc000c4d7f36fbf45",
+          "limits": [
+            "Focused strategy replaces previous broad contract review; no prior verdict supplied",
+            "Actual model is CLI reported, not independent proxy/backend attestation",
+            "Internal transport retries not certified absent; visible retry/error aborts"
+          ],
+          "exit_code": 0,
+          "duration_seconds": 185.413,
+          "completed": true,
+          "stderr_lines": 71,
+          "stderr_warning_categories": {
+            "unsupported_catalog_patterns": 71,
+            "authentication_related": 0,
+            "private_path_mentions": 0
+          },
+          "raw_sha256": "3c94576c523199d5ef0b659d1470502e60fa7ac082c519c10afa58d674db86cd",
+          "response_sha256": "b4655bc2bbb3dd745bdcb8ed5738d63d7fad89f293f995fed5ff895807984c6d",
+          "stderr_sha256": "aef34c3f80ed237f048a14b50693d7374119259bee84ac28e7cb2313f0b38963",
+          "response_bytes": 3444
+        },
+        "response": "## Static Delta Review — Temporal Quality Disclosure\n\n**Scope verification against criteria:**\n\n- **Precision warning coverage**: `hasIndividualTimestamp` requires `metadata?.timePrecision == \"event\"`; nil, storage/session/day/container/segment/prompt and unknown values (e.g. `\"future\"`) all yield warnings. The doc comment correctly frames this as reader declaration, not accuracy certification. Matches contract.\n- **Warning separation**: `makeStatuses` defaults `includeTemporalWarnings: false`; the stored-snapshot backfill (UsageStoreSnapshot:60–63) and the importer pipeline (`applyLoadedEvents` builds statuses directly from loader output) stay clean. `makeDisplayStatuses` is the only caller passing `true`. Tests assert `snapshot.statuses?.warning == nil` while display warns — separation holds; no import can fail on quality grounds.\n- **Cache-status hiding**: fixed on both paths. `includeDisplayHistory` now synthesizes display statuses when `refresh.history == nil` (previously fell through to `uniqueByTool()` on stored statuses, which would have hidden temporal warnings); the `readSnapshot` catch branch now returns display statuses built from `snapshot.events` while events fallback in `UsageStoreRefreshDisplay:46–47` preserves prior data. Covered by `cacheComStatusAntigoNaoMarcaFalhaNemPerdeAviso` for both history-missing and history-failing.\n- **Memoization**: key includes range, tool set and `modelsOnly`; `aggKey` registers observation access on `events`/`settings`; `clearAggregationCaches` covers the new cache and is triggered by `events` didSet, tool/model setting changes, and undo mutations (test exercises Undo, gateway opt-in, disabled models).\n- **Chart parity**: `modelsOnly` uses `disabledRawModelSet`, matching `modelEvents`; non-model charts count all models, matching tools-chart contract. Skills excluded via `isSkills`. Caption appears on both export surfaces (ChartExportItemView and the periodoCaption/exportChart footer) plus the panel grid card.\n- No event mutation, total change, migration, schema or deletion introduced.\n\n**Findings (2, low severity):**\n\n1. **RefreshTests assertion semantics changed** — Trigger: `store.customTo = now + 60` block. Function: original compared `filtered` vs `afterPeriod` buffer identity across the period change; replacement checks content equality plus post-change read stability. Impact: if the original encoded an invalidation guarantee for explicit period overrides, it is no longer asserted; not tied to any production change in this delta and not verifiable from the packet. Test-only risk.\n2. **`includeDisplayHistory` early block ignores `reuseDisplay`** — Trigger: `history == nil` cache refresh. Function: display statuses are always recomputed from snapshot events + source merge instead of reusing in-memory statuses. Impact: deterministic recompute from identical inputs; source merge preserves pipeline failure warnings, so no observable regression — informational only.\n\n**Packet limits**: delta + captured excerpts only; `plottedTools` body beyond line 143 and `customTo`/`customFrom` invalidation wiring are not visible, so caption/visible-limit parity and period-override cache staleness could not be independently confirmed — neither is contradicted by supplied code.\n\n**Verdict: PASS** — all stated criteria are satisfied by the supplied code; findings are low-severity/test-scope and do not affect the disclosure contract.\n",
+        "verdict": "PASS"
+      },
+      {
+        "metadata": {
+          "pass": 7,
+          "cli": "Pi",
+          "version": "1.0.2",
+          "requested_provider": "opencode-go",
+          "requested_model": "kimi-k3",
+          "thinking": "high",
+          "packet_sent": true,
+          "packet_sha256": "c6dad3ab2a2211a2421e0e5c25e29c7da26f22c6bdb01900054c8fdf9eec4adc",
+          "system_sha256": "2d99b5449f90fb2e9ce2987bc94e31f12c987a76fbb966f177fd0b68c72523f4",
+          "command": [
+            "pi",
+            "--offline",
+            "--no-extensions",
+            "--no-skills",
+            "--no-prompt-templates",
+            "--no-themes",
+            "--no-context-files",
+            "--no-approve",
+            "--no-mcp",
+            "--no-tools",
+            "--no-session",
+            "--model",
+            "opencode-go/kimi-k3",
+            "--thinking",
+            "high",
+            "--system-prompt",
+            "Independent static code reviewer. Supplied delta only; no tools/files/web/prior verdict/model changes. Max 5 concrete defects/450 words. Verify timestamp quality display and importer warning separation, filters/cache and PNG captions. Finish PASS/FAIL/INCONCLUSIVO; reader declared precision is not full accuracy certification.\n",
+            "--mode",
+            "json",
+            "-p"
+          ],
+          "cwd": "/tmp/tg-172-audit/focused-p7-pi-kimi-k3-cwd",
+          "timeout_seconds": 600,
+          "actual_models": [
+            {
+              "provider": "opencode-go",
+              "model": "kimi-k3"
+            }
+          ],
+          "stops": [
+            "stop"
+          ],
+          "tool_events": 0,
+          "retry_events": 0,
+          "model_change_events": 0,
+          "abort_reason": null,
+          "usage": [
+            {
+              "input": 8769,
+              "output": 7821,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "reasoning": 7096,
+              "totalTokens": 16590,
+              "cost": {
+                "input": 0.026307,
+                "output": 0.117315,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0.143622
+              }
+            }
+          ],
+          "thinking_levels": [
+            "max"
+          ],
+          "actual_start_models": [
+            {
+              "provider": "opencode-go",
+              "model": "kimi-k3"
+            }
+          ],
+          "source_freeze": "f3d9cdc90341512d19abf63dc000c4d7f36fbf45",
+          "limits": [
+            "Focused strategy replaces previous broad contract review; no prior verdict supplied",
+            "Actual model is CLI reported, not independent proxy/backend attestation",
+            "Internal transport retries not certified absent; visible retry/error aborts"
+          ],
+          "exit_code": 0,
+          "duration_seconds": 240.552,
+          "completed": true,
+          "stderr_lines": 71,
+          "stderr_warning_categories": {
+            "unsupported_catalog_patterns": 71,
+            "authentication_related": 0,
+            "private_path_mentions": 0
+          },
+          "raw_sha256": "6916cca0ea67d9de5b420768b8130c8b5cd99d5abeeb3ff302bb6949d0ba6c3d",
+          "response_sha256": "f8302ce6b6abf4ed960327525a3c5d3fe9d90116d1838b2cb26e0d260e74e3d1",
+          "stderr_sha256": "aef34c3f80ed237f048a14b50693d7374119259bee84ac28e7cb2313f0b38963",
+          "response_bytes": 3424
+        },
+        "response": "## Static Delta Review — Temporal Quality Disclosure\n\n**Scope verified statically** (supplied diff + captured excerpts only; local suite not attestable).\n\n### Positive confirmations\n- **Precision gate**: `TokenEvent.hasIndividualTimestamp` warns on nil and any non-`\"event\"` precision; doc comment correctly frames `\"event\"` as reader-declared, not certified. Test iterates nil/storage/session/day/container/segment/prompt/unknown → all warn.\n- **Pipeline/display separation**: `makeStatuses` defaults `includeTemporalWarnings: false`; only `makeDisplayStatuses` opts in. `applyLoadedEvents` (UsageRefresh.swift:239) treats `status.warning != nil` as read failure — pipeline statuses stay clean, so imports cannot fail or be preserved-as-failed due to quality warnings. Tests assert `snapshot.failedTools.isEmpty` and stored `statuses.warning == nil`.\n- **Cache/History fallback**: `readSnapshot` catch path and `includeDisplayHistory` prefill (`refresh.history == nil`) both recompute display statuses from `snapshot.events`; fallback events preserved (RefreshDisplay.swift:46–48). Cached legacy statuses cannot hide quality warnings.\n- **Cache invalidation**: `temporalCoverageCache` cleared in `clearAggregationCaches()`; triggered by events didSet, disabledTools/enabledTools, disabledModels (Undo routes through settings didSet). Test covers tool toggle, Undo, model disable, gateway opt-in, events replacement.\n- **Selection semantics**: caption counts over `activeEvents` with range+plottedTools, before any visible-limit cut; skills excluded via `isSkills`; model-disabled filter only when `panel.kind.usesModels`, matching modelEvents contract. Both PNG paths covered (ChartExportItemView + PanelCard export block 233–237).\n\n### Findings (none blocking; visibility limits)\n\n1. **Unverifiable — `includeDisplayHistory` success branch** (UsageStoreDiskRefresh.swift, truncated): cannot confirm the history-success path overwrites the new prefill (built from `snapshot.events`) with statuses derived from history-transformed display events. If it didn't, warning counts would describe archived events when history reshapes them. Shape suggests overwrite; impact if wrong: miscounted warnings on that path only.\n\n2. **Unverifiable — PanelCard line 126–130 container**: enclosing view not shown. If that footer participates in the single-panel PNG render *in addition* to the 233 block, the caption would duplicate in the image. The exportChart comment (272–276) suggests a separate export builder; impact cosmetic.\n\n3. **Unverifiable — kind taxonomy**: `ChartPanel.Kind.isSkills`/`usesModels`, `plottedTools`, `disabledRawModelSet` bodies not supplied; skill exclusion and model-only filtering verified only at call sites, not against chart contracts.\n\n4. **Test-quality (minor)**: RefreshTests pointer-identity assertion now compares two reads of `store.activeEvents` (`afterPeriod` aliases it); it detects recompute only via buffer reallocation and no longer anchors to the pre-change `filtered` array. Behavioral invalidation is nonetheless covered by TemporalQualityTests.\n\n### Verdict: **PASS**\n\nNo defect found in supplied code against the stated criteria: warnings span Indicators (display statuses), on-panel captions, and both PNG paths; no archived-event, total, or schema mutation; importer failure semantics untouched. Residual risk confined to the three packet-truncation limits above.\n",
+        "verdict": "PASS"
+      }
+    ],
+    "file_hashes_equal_current_and_installed": true,
+    "triage": [
+      "Buffer identity expectation superseded by explicit gateway cache invalidation in 0.171",
+      "No-history status reconstruction does not read producers and runs off GUI thread",
+      "History-success path overwrites displayStatuses; native single PNG confirms one caption",
+      "Chart taxonomy/selection/disabled models locally read; external packet partial context"
+    ],
+    "limits": [
+      "Actual provider/model is CLI reported; backend/retention/invisible retries not attested",
+      "No personal DB/preferences/ledgers/runtime logs sent",
+      "Four previous inconclusive verdicts remain inconclusive"
+    ]
+  },
+  "native_sql": {
+    "class": "EXECUTED_READONLY_TRANSACTION",
+    "captured_at": "2026-10-06T18:28:54.000554+00:00",
+    "version": "0.172.0",
+    "build": 219,
+    "source_commit": "941c426",
+    "temporal_counts": [
+      {
+        "view": "restored",
+        "range": [
+          1790706113.532372,
+          1791310913.532372
+        ],
+        "ax": 384,
+        "sql": 384,
+        "equal": true,
+        "by_tool_precision": [
+          [
+            "claude",
+            "segment",
+            184
+          ],
+          [
+            "devin",
+            "unknown",
+            175
+          ],
+          [
+            "grok",
+            "prompt",
+            2
+          ],
+          [
+            "hermes",
+            "session",
+            18
+          ],
+          [
+            "qwen",
+            "session",
+            5
+          ]
+        ]
+      },
+      {
+        "view": "24h-settled",
+        "range": [
+          1791224832.11093,
+          1791311232.11093
+        ],
+        "ax": 97,
+        "sql": 97,
+        "equal": true,
+        "by_tool_precision": [
+          [
+            "claude",
+            "segment",
+            92
+          ],
+          [
+            "grok",
+            "prompt",
+            1
+          ],
+          [
+            "hermes",
+            "session",
+            2
+          ],
+          [
+            "qwen",
+            "session",
+            2
+          ]
+        ]
+      }
+    ],
+    "all_counts_equal": true,
+    "uncertain_devin": {
+      "count": 175,
+      "total": 21840364,
+      "sha256": "cad9408b94c9f1b1698f1bcfb1a040751fcf9203a4712755176ee5a2a3c0c44f"
+    },
+    "uncertain_equal_before_after": true,
+    "archive": {
+      "schema": 2,
+      "snapshot_version": 18,
+      "expected_active": 64835,
+      "actual_active": 64835,
+      "failed_tools": [],
+      "quick_check": "ok"
+    },
+    "settings": {
+      "bytes_equal": false,
+      "semantic_equal": true,
+      "changed_top_keys": []
+    },
+    "limits": [
+      "Only precision disclosure verified, no individual timestamp recertification",
+      "Raw historical count shown in Indicators is all-time, panel count is selected period"
+    ]
+  },
+  "build_proof": {
+    "architecture": "arm64",
+    "signature_deep_strict": true,
+    "source_and_installed_sha256": "eda37b76587d2bf665f03839773f67fc1c076833e9c060a587be574296e3f008",
+    "plist_version": "0.172.0",
+    "plist_build": "219",
+    "plist_git_commit": "941c426",
+    "release_seconds": 32.94,
+    "packager_exit_code": 0,
+    "packager_smoke": false,
+    "native_launch_export_about_close": true,
+    "runtime_sample": {
+      "elapsed": "08:01",
+      "cpu_percent": 0.0,
+      "rss_kib": 671344,
+      "stderr_bytes": 0
+    },
+    "controlled_performance_comparison": false
+  },
+  "images": {
+    "versioned": [
+      "docs/EVIDENCIA_ABOUT_0.172.png",
+      "docs/EVIDENCIA_TEMPORAL_0.172.png"
+    ],
+    "local_only": [
+      {
+        "path": "/tmp/tg-172-native-export.png",
+        "bytes": 209893,
+        "sha256": "398acc51a0d003dc9ee1058268410623993cdfde52438e544290069b4877b233"
+      },
+      {
+        "path": "/tmp/tg-172-native-panel.png",
+        "bytes": 949284,
+        "sha256": "55e6312d27a6106c6b759c65293d9d8acdbadcbc163e2a447d465a516b6ca22f"
+      },
+      {
+        "path": "/tmp/tg-172-panel-500.png",
+        "bytes": 50684,
+        "sha256": "f503dfdea944195e3032bfa605e343a230238eabd079bb663438f9e8c9682b05"
+      },
+      {
+        "path": "/tmp/tg-172-panel-1100.png",
+        "bytes": 73322,
+        "sha256": "ce19ea4cfe11e78e1fee6b0081ce9e2082917b70d5294a4fbf0877de6b03bad5"
+      },
+      {
+        "path": "/tmp/tg-172-batch-stackedTools.png",
+        "bytes": 39386,
+        "sha256": "72e58d58c605d3b7f6a6a7ee3b2becc922f1669b0581628c2441911cd5e140c9"
+      },
+      {
+        "path": "/tmp/tg-172-batch-stackedModels.png",
+        "bytes": 37754,
+        "sha256": "c7d69d1de2cd81a87d23c8c43e4a8a35d1305e809fe53cd61415095b267d0326"
+      },
+      {
+        "path": "/tmp/tg-172-native-restored.ax.txt",
+        "bytes": 13275,
+        "sha256": "5bb4166984835797a4afb1b224c4168d6adad37eb826f0f7f4456b162c3ade56"
+      },
+      {
+        "path": "/tmp/tg-172-native-24h-settled.ax.txt",
+        "bytes": 12944,
+        "sha256": "c4d462c3a5011b4b0dd64d9aeac564edb562de36e9f309daabaf64628ecf2bf7"
+      },
+      {
+        "path": "/tmp/tg-172-native-indicators.ax.txt",
+        "bytes": 3995,
+        "sha256": "58c512e8225b9a902ea487cd99a9451232a5ee389f56ae45bd78f0ca6e88b410"
+      },
+      {
+        "path": "/tmp/tg-172-native-read-warning.ax.txt",
+        "bytes": 4685,
+        "sha256": "a47f817605c4e7ffe67eec8ac51ab828fa814cbb943f621e07c4e1fd7269504a"
+      },
+      {
+        "path": "/tmp/tg-172-about.ax.txt",
+        "bytes": 585,
+        "sha256": "6ed75bbc8348f565ef0508211d736fe04cda1101d49113d385fc416d54d53bae"
+      }
+    ],
+    "limits": [
+      "500-point synthetic card clipped controls/text; not narrow-window validation",
+      "Native screenshot/export contains personal aggregates and stays local",
+      "ImageRenderer unsupported controls in synthetic PanelCard render"
+    ]
+  },
+  "not_executed": [
+    "full_suite",
+    "heavy_scanners",
+    "new_SIGKILL",
+    "150_DB_inventory",
+    "power_hardware",
+    "hours_profile",
+    "other_platforms"
+  ],
+  "next": "Primary evidence for individual timestamp/identity and client-gateway layer policy"
+}

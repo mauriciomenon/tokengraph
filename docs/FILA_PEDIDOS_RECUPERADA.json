@@ -2765,6 +2765,13 @@
       "round_evidence": "15 pares unicos de vetor/ordem/duracao, rota Pi->gateway; IDs nao compartilhados. OpenCodex desabilitado atualmente, sem dupla soma GUI destes pares. Politica de camada/proveniencia requer prova e escolha explicita; nao aposentar por vetor.",
       "current_proof": "Relatorio anterior gateway desabilitado era incorreto. 7fc4333 torna default opt-in coerente nos totais; escolha explicita ainda pode misturar camadas. Sem IDs compartilhados nao aposentar por vetor.",
       "round_evidence_retified_in_0_171": true
+    },
+    {
+      "id": "P22",
+      "priority": "P3",
+      "description": "Titulo Falha na leitura tambem apresenta ressalvas de conciliacao legada; texto preserva limite e failedTools vazio",
+      "status": "pendente_rotulo",
+      "evidence": "GUI219 Indicadores; nao e falha nova de importacao."
     }
   ],
   "ambiguities": [
@@ -3788,8 +3795,8 @@
     "missing": [],
     "all_covered": true
   },
-  "updated_at": "2026-10-06T17:57:51.829226+00:00",
-  "round": "0.171",
+  "updated_at": "2026-10-06T18:32:30.429358+00:00",
+  "round": "0.172",
   "activity_queue": [
     {
       "id": "S1",
@@ -3832,6 +3839,12 @@
       "description": "Selecao explicita do gateway e coerencia paineis/Indicadores/modelos",
       "status": "entregue_escopo_testado",
       "evidence": "7fc4333;53testes7suites;CodeRabbit0issues;GLM/KimiPASS;build218GUI/SQL."
+    },
+    {
+      "id": "S8",
+      "description": "Qualidade temporal visivel, sem alterar dados historicos ou sinalizar falha de importacao",
+      "status": "entregue_escopo_testado",
+      "evidence": "941c426, build219, VALIDACAO_0.172.md/EVIDENCIAS_0.172.json; CodeRabbit fontes limpas/testes parcial;GLM/KimiPASS."
     }
   ],
   "current_findings": [
@@ -3939,6 +3952,14 @@
       "status": "corrigido_codigo_build_GUI_SQL",
       "commit": "7fc4333",
       "evidence": "Default opt-in; explicit/disabled/Undo/caches coerentes; inventario e SQLite preservados. Dados de clientes/gateway explicitos ainda exigem politica de camada."
+    },
+    {
+      "id": "F14",
+      "priority": "P1",
+      "description": "Precisao temporal historica/agregada descartada dos graficos e status de exibicao",
+      "status": "corrigido_codigo_build_GUI_SQL",
+      "commit": "941c426",
+      "evidence": "71 testes/quatro suites; caption compartilhada painel/dois PNGs; GUI semana384/dia97/Undo iguais ao SQL; importacao nova nao bloqueada por qualidade;175 Devin intactos."
     }
   ],
   "ongoing_diagnostics": [
@@ -3971,6 +3992,23 @@
       "accumulated_final_opinions": 12,
       "accumulated_pass": 8,
       "accumulated_inconclusive": 4
+    },
+    "temporal_followup": {
+      "round": "0.172",
+      "reviews": 2,
+      "pass": 2,
+      "inconclusive": 0,
+      "scope": "Frozen temporal quality source/test delta",
+      "packet_sha256": "c6dad3ab2a2211a2421e0e5c25e29c7da26f22c6bdb01900054c8fdf9eec4adc",
+      "current_series_totals": {
+        "total": 14,
+        "pass": 10,
+        "inconclusive": 4
+      },
+      "original_inconclusives_unchanged": true,
+      "coderabbit_sources": "completed zero findings",
+      "coderabbit_tests": "completed_with_warnings zero findings, partial",
+      "evidence": "docs/EVIDENCIAS_0.172.json"
     }
   },
   "native_followup": {
@@ -3978,6 +4016,108 @@
     "source_commit": "7fc4333",
     "build": 218,
     "settings_choices_restored": true,
-    "historical_limits_preserved": true
+    "historical_limits_preserved": true,
+    "temporal_0_172": {
+      "class": "EXECUTED_READONLY_TRANSACTION",
+      "captured_at": "2026-10-06T18:28:54.000554+00:00",
+      "version": "0.172.0",
+      "build": 219,
+      "source_commit": "941c426",
+      "temporal_counts": [
+        {
+          "view": "restored",
+          "range": [
+            1790706113.532372,
+            1791310913.532372
+          ],
+          "ax": 384,
+          "sql": 384,
+          "equal": true,
+          "by_tool_precision": [
+            [
+              "claude",
+              "segment",
+              184
+            ],
+            [
+              "devin",
+              "unknown",
+              175
+            ],
+            [
+              "grok",
+              "prompt",
+              2
+            ],
+            [
+              "hermes",
+              "session",
+              18
+            ],
+            [
+              "qwen",
+              "session",
+              5
+            ]
+          ]
+        },
+        {
+          "view": "24h-settled",
+          "range": [
+            1791224832.11093,
+            1791311232.11093
+          ],
+          "ax": 97,
+          "sql": 97,
+          "equal": true,
+          "by_tool_precision": [
+            [
+              "claude",
+              "segment",
+              92
+            ],
+            [
+              "grok",
+              "prompt",
+              1
+            ],
+            [
+              "hermes",
+              "session",
+              2
+            ],
+            [
+              "qwen",
+              "session",
+              2
+            ]
+          ]
+        }
+      ],
+      "all_counts_equal": true,
+      "uncertain_devin": {
+        "count": 175,
+        "total": 21840364,
+        "sha256": "cad9408b94c9f1b1698f1bcfb1a040751fcf9203a4712755176ee5a2a3c0c44f"
+      },
+      "uncertain_equal_before_after": true,
+      "archive": {
+        "schema": 2,
+        "snapshot_version": 18,
+        "expected_active": 64835,
+        "actual_active": 64835,
+        "failed_tools": [],
+        "quick_check": "ok"
+      },
+      "settings": {
+        "bytes_equal": false,
+        "semantic_equal": true,
+        "changed_top_keys": []
+      },
+      "limits": [
+        "Only precision disclosure verified, no individual timestamp recertification",
+        "Raw historical count shown in Indicators is all-time, panel count is selected period"
+      ]
+    }
   }
 }
