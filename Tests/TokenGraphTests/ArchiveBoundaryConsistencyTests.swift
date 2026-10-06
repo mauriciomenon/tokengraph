@@ -103,8 +103,10 @@ struct ArchiveBoundaryConsistencyTests {
                 INSERT INTO usage_events(event_key,fingerprint,event_date,reference_date,tool,model,
                   input_tokens,output_tokens,cache_tokens,total_tokens,active_generation,active_order)
                 SELECT 'extra','extra',event_date,reference_date,tool,model,input_tokens,output_tokens,
-                  cache_tokens,total_tokens,active_generation,1 FROM usage_events LIMIT 1;
+                  cache_tokens,total_tokens,'historical-overflow',1 FROM usage_events LIMIT 1;
                 """)
+            let current = try #require(try UsageArchive.load(at: archive))
+            #expect(current.activeEventCount == 1 && current.events.count == 1)
             #expect(throws: UsageArchive.Failure.self) { try UsageArchive.validate(at: archive) }
             #expect(throws: UsageArchive.Failure.self) { try UsageArchive.backup(from: archive, to: backup) }
             let loaded = try #require(try UsageArchive.load(at: backup))
