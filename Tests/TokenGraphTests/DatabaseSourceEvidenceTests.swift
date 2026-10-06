@@ -27,6 +27,9 @@ struct DatabaseSourceEvidenceTests {
             #expect(event.metadata?.eventDateField == "ended_at")
             #expect(event.metadata?.cost == "0.4")
             #expect(event.metadata?.currency == "USD")
+            #expect(event.metadata?.sessionModel == "selecionado")
+            #expect(event.metadata?.effectiveModel == "efetivo")
+            #expect(event.metadata?.requestedModel == nil)
             let times = try object(event.metadata?.sourceTimestampsJSON)
             #expect(times["started_at"] as? String == "1700000000.0")
             #expect(times["ended_at"] as? String == "1700100000.0")
@@ -36,10 +39,14 @@ struct DatabaseSourceEvidenceTests {
             #expect(raw["api_call_count"] as? String == "3")
             #expect(raw["billing_provider"] as? String == "provedor")
             #expect(raw["pricing_version"] as? String == "modelo")
+            let context = try #require(raw["recordMetadata"] as? [String: Any])
+            #expect(context["session_model"] as? String == "selecionado")
+            #expect(context["session_pricing_version"] as? String == "sessao")
             let archive = root.appendingPathComponent("usage.sqlite3")
             try UsageArchive.save(UsageSnapshot(savedAt: Date(), stamps: [:], events: events), at: archive)
             let persisted = try UsageArchive.events(at: archive).first?.metadata?.sourceUsageJSON
             #expect(persisted == event.metadata?.sourceUsageJSON)
+            #expect(try UsageArchive.events(at: archive).first?.metadata?.sessionModel == "selecionado")
         }
     }
 

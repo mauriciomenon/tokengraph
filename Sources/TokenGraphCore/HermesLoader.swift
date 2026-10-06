@@ -160,7 +160,9 @@ enum HermesLoader {
         let input = try DatabaseUsage.sum([values[0], cache])
         let total = try DatabaseUsage.sum([input, values[1]])
         guard total > 0 else { return nil }
-        let context = row.merging(session.filter { ["started_at", "ended_at"].contains($0.key) }) { left, _ in left }
+        var context = row.merging(session.filter { ["started_at", "ended_at"].contains($0.key) }) { left, _ in left }
+        context["session_model"] = session["model"]
+        context["session_pricing_version"] = session["pricing_version"]
         var metadata = try UsageMetadataCapture.capture(
             usage: row.filter {
                 $0.key.contains("tokens") || $0.key.contains("cost")
@@ -171,6 +173,7 @@ enum HermesLoader {
             model: model, origin: row["session_id"] == nil ? "selected" : "reported", source: source,
             precision: "session", dateField: DatabaseUsage.date(session["ended_at"]) != nil ? "ended_at" : "started_at")
         metadata.sessionID = session["id"]
+        metadata.sessionModel = JSONValue.string(session["model"])
         metadata.cacheReadTokens = values[2]
         metadata.cacheWriteTokens = values[3]
         if let start = DatabaseUsage.date(session["started_at"]), let end = DatabaseUsage.date(session["ended_at"]),

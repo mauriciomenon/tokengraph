@@ -202,6 +202,7 @@ enum UsageMetadataCapture {
             "provider_metadata_json", "cost", "actual_cost_usd", "estimated_cost_usd", "first_seen", "last_seen",
             "api_call_count", "pricing_version", "billing_route", "session_model", "generation_model", "time_updated",
             "billing_provider", "billing_mode", "cost_status", "cost_source", "task", "ended_at",
+            "session_pricing_version",
             "tierOutcome", "configuredServiceTier", "reasoningWireField", "reasoningWireValue", "spends",
             "cacheProvenance", "transportPhase", "terminalSource", "apiBlockIndex", "stop_reason", "uuid"
         ]
