@@ -1,0 +1,800 @@
+{
+  "status": "entregue_no_escopo_com_limites_historicos",
+  "request": "Corrigir perda A/B com mesmo consumo e horario, validar migracao e caches integrais",
+  "production_commit": "5d2e535801bf0867d8a8da612e7a6fa650608848",
+  "packaged_commit": "44a49c45fe9d3e816af9d19d278f6f1be5976dca",
+  "test_coverage_commit": "929ae516a7f163c4b05398487c1cceffea51a664",
+  "push": false,
+  "personal_data_egress": false,
+  "full_suite_or_heavy_scanners": false,
+  "schema_version": 2,
+  "snapshot_version": 18,
+  "local_tests": {
+    "red": {
+      "functional_issues": 28,
+      "scope": "historical direct only; migration and replay already passed before fix",
+      "log": {
+        "path": "/tmp/tg-session-collision-red.log",
+        "bytes": 58359,
+        "sha256": "d2c793d692d0178633cec7efe1ecd15af87c351365388a898d1c4d8793671fc9"
+      }
+    },
+    "green_initial": {
+      "tests": 116,
+      "suites": 8,
+      "seconds": 1.063,
+      "log": {
+        "path": "/tmp/tg-session-collision-green.log",
+        "bytes": 28813,
+        "sha256": "380240a86a421348a6ae8a8e6ac88c958f260c26838f55a29eea0a9d9ffa15ec"
+      }
+    },
+    "green_extended": {
+      "tests": 202,
+      "suites": 21,
+      "seconds": 3.031,
+      "filter": "Archive|Legacy|RefreshTests|RequestedModelRetentionTests|UsageCache|ImportMetadataTests",
+      "log": {
+        "path": "/tmp/tg-session-collision-final-green.log",
+        "bytes": 86398,
+        "sha256": "1704bd9c323eac7b3963731d43425e079f1b731d36d84f23b49ee3c9942a5960"
+      }
+    },
+    "green_review_fixture": {
+      "functions": 2,
+      "cases": 6,
+      "suites": 1,
+      "seconds": 0.548,
+      "change": "fixed savedAt A20/B10 and reversed captures to cover sequential oldest first",
+      "log": {
+        "path": "/tmp/tg-session-collision-review-green.log",
+        "bytes": 2100,
+        "sha256": "cb1801a4fd4b6a75bf710a69e146a32abd4fab02456f7e87b37b4c300675e7f6"
+      }
+    }
+  },
+  "external_reviews": {
+    "path": "/var/folders/hm/b_kdv5s947l3t3hncb4cf6v40000gn/T/tg-session-collision-omp-xcocsozy/coordinator-summary.json",
+    "bytes": 7653,
+    "sha256": "851c1f203f5e199b465b7a1d3ac19695d2f13c477cf3858870080dc3b098f631",
+    "content": {
+      "schemaVersion": 1,
+      "frozenCommit": "5d2e535801bf0867d8a8da612e7a6fa650608848",
+      "packet": {
+        "commit": "5d2e535801bf0867d8a8da612e7a6fa650608848",
+        "files": [
+          {
+            "file": "Sources/TokenGraphCore/UsageArchiveWriter.swift",
+            "bytes": 6111,
+            "sha256": "1737d685aebe3515464620fc045d677daa4798aa3ace05f008b945aef6519cf8"
+          },
+          {
+            "file": "Sources/TokenGraphCore/UsageArchiveWriterAnonymousPlanning.swift",
+            "bytes": 8809,
+            "sha256": "f5a85db0d2a829e94debc37b832f6aa3400f9b0c9e7c17c814d1d9f00a02fff7"
+          },
+          {
+            "file": "Sources/TokenGraphCore/UsageArchiveWriterEvents.swift",
+            "bytes": 8280,
+            "sha256": "589708a936730e8f6871c5c0916462f07b26d4d82960b7908738b8120fda9944"
+          },
+          {
+            "file": "Sources/TokenGraphCore/UsageArchiveWriterSQL.swift",
+            "bytes": 8347,
+            "sha256": "9a4d92c1be89c822c03f8f0e4d408a17ea9fea0d34ebe2b350aecbb287197c99"
+          },
+          {
+            "file": "Sources/TokenGraphCore/UsageArchiveWriterState.swift",
+            "bytes": 4467,
+            "sha256": "4c9192bb8a33ff3b8938c8c04601b9f1fbe4d9825ec3d44bdacd9dd063344244"
+          },
+          {
+            "file": "Sources/TokenGraphCore/UsageArchiveLegacy.swift",
+            "bytes": 6518,
+            "sha256": "8f9185e1ed49b12a1dcf7c6db2235c81448e1d055d19d7ce54920ffa0ab5886a"
+          },
+          {
+            "file": "Sources/TokenGraphCore/UsageArchiveWrite.swift",
+            "bytes": 3398,
+            "sha256": "e8abb2e4ac195c668b7f626312ef2860da8d333c0ba1a24729d3a038be2def37"
+          },
+          {
+            "file": "Tests/TokenGraphTests/LegacySessionCollisionTests.swift",
+            "bytes": 6488,
+            "sha256": "ad98d23919ceda0cfdb103ffebcb586f3ed03d4ee2bde8e324c30b7a86d4f6b9"
+          }
+        ],
+        "packetBytes": 59388,
+        "packetSHA256": "4e1a7d726f92041fab20b9aca84247b78ea9bb6545ce8a8acbaa97e5b1689b1a",
+        "personalData": false,
+        "path": "/var/folders/hm/b_kdv5s947l3t3hncb4cf6v40000gn/T/tg-session-collision-packet-nzf10xge/packet.txt",
+        "egressValidation": {
+          "files": 1,
+          "findings": 0,
+          "exitCode": 0
+        },
+        "personalDataSent": false
+      },
+      "localValidationReportedByRoot": {
+        "redIssues": 28,
+        "redScope": "historical direct saves only",
+        "greenTests": 202,
+        "greenSuites": 21,
+        "greenSeconds": 3.031
+      },
+      "reviews": [
+        {
+          "cli": "Pi",
+          "directory": "/var/folders/hm/b_kdv5s947l3t3hncb4cf6v40000gn/T/tg-session-collision-pi-onx2yon9",
+          "requestedModel": "opencode-go/glm-5.3",
+          "actualProvider": "opencode-go",
+          "actualModel": "glm-5.3",
+          "thinking": "high",
+          "exitCode": 0,
+          "stopReason": "stop",
+          "error": null,
+          "seconds": 117.28,
+          "toolEvents": 0,
+          "modelChangeEvents": 0,
+          "fallbackEvents": 0,
+          "hashes": {
+            "review.jsonl": "c47cf6854518acc2df78b9bb84041610639433b4c5f82ad4a5672519c535a8d4",
+            "review.stderr": "d9967f6b12a107f68ae11a920650ef651e0ae453ae5a2c4cf7a6ac281e56c87a",
+            "verdict.txt": "1d1974bbc2a6a0e931f0112261e0c61c976b4793bf12233f305d02dd3f273cea"
+          },
+          "contractVerdicts": {
+            "historicalDirect": "PASS",
+            "migrationReplay": "PASS limited to supplied delta; omitted orchestration dependencies not independently verified",
+            "atomicityCancellationPerformance": "PASS static scope"
+          },
+          "reproducibleFindings": 0,
+          "words": 341,
+          "wordLimit": 350,
+          "wordLimitMet": true,
+          "asciiOnlyMet": true,
+          "formatLimit": null,
+          "runtimeWarnings": {
+            "catalogModelPatternNoMatches": 67,
+            "selectedModelUnavailable": false,
+            "credentialsOrPrivatePathsReported": false
+          },
+          "timeoutSeconds": 600,
+          "stdinPacket": true,
+          "sessionPersistence": false,
+          "toolsEnabled": false,
+          "globalConfigurationChanged": false,
+          "usage": {
+            "input": 14153,
+            "output": 6150,
+            "cacheRead": 455,
+            "cacheWrite": 0,
+            "reasoning": 0,
+            "totalTokens": 20758,
+            "cost": {
+              "input": 0.0198142,
+              "output": 0.02706,
+              "cacheRead": 0.0001183,
+              "cacheWrite": 0,
+              "total": 0.046992500000000006
+            }
+          },
+          "isolationFlags": [
+            "--no-extensions",
+            "--no-skills",
+            "--no-prompt-templates",
+            "--no-themes",
+            "--no-context-files",
+            "--no-approve",
+            "--no-tools",
+            "--no-session"
+          ],
+          "environment": {
+            "PI_OFFLINE": "1",
+            "PI_TELEMETRY": "0"
+          }
+        },
+        {
+          "cli": "OMP",
+          "directory": "/var/folders/hm/b_kdv5s947l3t3hncb4cf6v40000gn/T/tg-session-collision-omp-xcocsozy",
+          "requestedModel": "opencode-go/kimi-k3",
+          "actualProvider": "opencode-go",
+          "actualModel": "kimi-k3",
+          "thinking": "high",
+          "exitCode": 0,
+          "stopReason": "stop",
+          "error": null,
+          "seconds": 96.14,
+          "toolEvents": 0,
+          "modelChangeEvents": 0,
+          "fallbackEvents": 0,
+          "hashes": {
+            "review.jsonl": "54a437316cb2e918b97fd0df8e17eb78ec2e2a974c07836ee7787eea5d3fa415",
+            "review.stderr": "193ff15e76db2fd519e24743942a349605977310e60b1788fee3d11581098266",
+            "verdict.txt": "697c15312ac71e5f5bc9636a7cb167da23d3ae6e4d276f313e41d7c7395d208b"
+          },
+          "contractVerdicts": {
+            "historicalDirect": "PASS",
+            "migrationReplay": "PASS limited to supplied delta; omitted orchestration dependencies not independently verified",
+            "atomicityCancellationPerformance": "PASS static scope"
+          },
+          "reproducibleFindings": 0,
+          "words": 341,
+          "wordLimit": 350,
+          "wordLimitMet": true,
+          "asciiOnlyMet": false,
+          "formatLimit": "Format adherence does not establish general correctness. Excess words/Unicode retained transparently.",
+          "runtimeWarnings": {
+            "catalogModelPatternNoMatches": 0,
+            "selectedModelUnavailable": false,
+            "credentialsOrPrivatePathsReported": false
+          },
+          "timeoutSeconds": 600,
+          "stdinPacket": true,
+          "sessionPersistence": false,
+          "toolsEnabled": false,
+          "globalConfigurationChanged": false,
+          "usage": {
+            "input": 24834,
+            "output": 3619,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 28453,
+            "reasoningTokens": 2738,
+            "cost": {
+              "input": 0.074502,
+              "output": 0.054285,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0.12878699999999998
+            }
+          },
+          "isolationFlags": [
+            "--no-tools",
+            "--no-session",
+            "--no-skills",
+            "--no-rules",
+            "--no-extensions",
+            "--no-lsp",
+            "--no-pty",
+            "--no-prewalk",
+            "--no-title",
+            "--hide-thinking"
+          ],
+          "temporaryOverlay": {
+            "path": "/var/folders/hm/b_kdv5s947l3t3hncb4cf6v40000gn/T/tg-session-collision-omp-xcocsozy/isolation.yml",
+            "retryEnabled": false,
+            "modelFallback": false,
+            "usageAwareFallback": false,
+            "waitForUsageReset": false,
+            "fallbackChains": {},
+            "planDefaultOnStartup": false
+          }
+        }
+      ],
+      "assessment": {
+        "newConfirmedFindings": 0,
+        "fullRepositoryCertification": false,
+        "personalSQLiteCertification": false,
+        "migrationOrchestrationNotInPacket": true,
+        "actualModelEvidence": "CLI assistant events, not cryptographic backend attestation",
+        "pendingProcesses": 0,
+        "thirdFamilyReviewHandledByRoot": true
+      },
+      "operations": {
+        "sourceEdits": false,
+        "personalDBAccess": false,
+        "authCopied": false,
+        "gitMutations": false,
+        "globalConfigEdits": false
+      }
+    }
+  },
+  "coderabbit": {
+    "scope": "bc7ae22..5d2e535 Sources3/Tests1",
+    "sources": {
+      "exit": 0,
+      "outcome": "completed_with_warnings",
+      "published_issues": 1,
+      "triage": "shared predicate unnecessary; current derives from single planning condition",
+      "log": {
+        "path": "/tmp/coderabbit-bc7ae22-5d2e535-sources-final.ndjson",
+        "bytes": 1593,
+        "sha256": "1d7b0f9c8e98978e856402262798b45f3af21d95a0972a7cb21f6a9f558fb253"
+      }
+    },
+    "tests": {
+      "exit": 0,
+      "outcome": "completed",
+      "published_issues": 1,
+      "triage": "oldest-first sequential fixture corrected in929ae51 and six cases PASS",
+      "log": {
+        "path": "/tmp/coderabbit-bc7ae22-5d2e535-tests-final.ndjson",
+        "bytes": 1430,
+        "sha256": "ff07c200b74f793c2e22289950cc695581cf5107fe0031222f707fa4e78188ef"
+      }
+    },
+    "quota_failures": [
+      {
+        "path": "/tmp/coderabbit-bc7ae22-5d2e535-sources.ndjson",
+        "bytes": 1086,
+        "sha256": "2708066462315a813e6e5e7a7e9a4418d138ec5ce9e6fc71998ad9bbc925bd4c"
+      },
+      {
+        "path": "/tmp/coderabbit-bc7ae22-5d2e535-sources-retry.ndjson",
+        "bytes": 1087,
+        "sha256": "0e890f512adc4010514c5c53bd1d3117f6ae990bcc93d90104e6d9b63419f599"
+      }
+    ],
+    "clean_sources_approval": false,
+    "rerun_after_fixture_only_change": false
+  },
+  "local_data_proofs": [
+    {
+      "path": "/tmp/tg-full-legacy-content-check.json",
+      "bytes": 4162,
+      "sha256": "22baad8eec6452e0c4e66ab50bd95ef5902c59792c0fd096a1ac786bfc828b37",
+      "content": {
+        "status": "PASS",
+        "table": "usage_legacy_snapshots",
+        "column": "content",
+        "comparison": "Bytes originais integrais, chave path+stamp, hash SHA256 em leitura readonly transacional por blocos1MiB. Diferente dos descritores usage_legacy_imports.snapshot.",
+        "all_originals_identical": true,
+        "sources": {
+          "baseline": {
+            "blobs": [
+              {
+                "key_sha256": "f1860b56476247ad6907929012cebb06908412ec2d51b811bdce49d0511f5762",
+                "bytes": 61526237,
+                "content_sha256": "a880149ab55bfcf4767a32a65834a7196c6bf846105fee01cbc8b6788871e31b"
+              },
+              {
+                "key_sha256": "2643d0b125e0e055b875fca5528ebafd95238409297889e3d117d866eed2afdb",
+                "bytes": 4976525,
+                "content_sha256": "0165b94606f46c3d03b652d2669fe4f14b74d1dde4d473086a1a703af61a232f"
+              },
+              {
+                "key_sha256": "2e65f2b9eb52dbfadf6194f5093e175e4d53e2765b9fa0f14775df9e8e7da3f6",
+                "bytes": 61526237,
+                "content_sha256": "a880149ab55bfcf4767a32a65834a7196c6bf846105fee01cbc8b6788871e31b"
+              },
+              {
+                "key_sha256": "22473dfd425c678b6100c9ed5e0af24259548e0fc0a0189958e0e32400d4e6fc",
+                "bytes": 4976525,
+                "content_sha256": "0165b94606f46c3d03b652d2669fe4f14b74d1dde4d473086a1a703af61a232f"
+              },
+              {
+                "key_sha256": "0f8d3fbe8af763902d51cf46c0e0265de13bd153ae681b1ba37ab7b6878ca797",
+                "bytes": 22048471,
+                "content_sha256": "5b4bb842d0cf239170b9a64954ec7b3394db0e38ae49b39beeb5debcf43876a8"
+              }
+            ],
+            "count": 5,
+            "total_bytes": 155053995
+          },
+          "primary": {
+            "blobs": [
+              {
+                "key_sha256": "f1860b56476247ad6907929012cebb06908412ec2d51b811bdce49d0511f5762",
+                "bytes": 61526237,
+                "content_sha256": "a880149ab55bfcf4767a32a65834a7196c6bf846105fee01cbc8b6788871e31b"
+              },
+              {
+                "key_sha256": "2643d0b125e0e055b875fca5528ebafd95238409297889e3d117d866eed2afdb",
+                "bytes": 4976525,
+                "content_sha256": "0165b94606f46c3d03b652d2669fe4f14b74d1dde4d473086a1a703af61a232f"
+              },
+              {
+                "key_sha256": "2e65f2b9eb52dbfadf6194f5093e175e4d53e2765b9fa0f14775df9e8e7da3f6",
+                "bytes": 61526237,
+                "content_sha256": "a880149ab55bfcf4767a32a65834a7196c6bf846105fee01cbc8b6788871e31b"
+              },
+              {
+                "key_sha256": "22473dfd425c678b6100c9ed5e0af24259548e0fc0a0189958e0e32400d4e6fc",
+                "bytes": 4976525,
+                "content_sha256": "0165b94606f46c3d03b652d2669fe4f14b74d1dde4d473086a1a703af61a232f"
+              },
+              {
+                "key_sha256": "0f8d3fbe8af763902d51cf46c0e0265de13bd153ae681b1ba37ab7b6878ca797",
+                "bytes": 22048471,
+                "content_sha256": "5b4bb842d0cf239170b9a64954ec7b3394db0e38ae49b39beeb5debcf43876a8"
+              }
+            ],
+            "count": 5,
+            "total_bytes": 155053995
+          },
+          "backup": {
+            "blobs": [
+              {
+                "key_sha256": "f1860b56476247ad6907929012cebb06908412ec2d51b811bdce49d0511f5762",
+                "bytes": 61526237,
+                "content_sha256": "a880149ab55bfcf4767a32a65834a7196c6bf846105fee01cbc8b6788871e31b"
+              },
+              {
+                "key_sha256": "2643d0b125e0e055b875fca5528ebafd95238409297889e3d117d866eed2afdb",
+                "bytes": 4976525,
+                "content_sha256": "0165b94606f46c3d03b652d2669fe4f14b74d1dde4d473086a1a703af61a232f"
+              },
+              {
+                "key_sha256": "2e65f2b9eb52dbfadf6194f5093e175e4d53e2765b9fa0f14775df9e8e7da3f6",
+                "bytes": 61526237,
+                "content_sha256": "a880149ab55bfcf4767a32a65834a7196c6bf846105fee01cbc8b6788871e31b"
+              },
+              {
+                "key_sha256": "22473dfd425c678b6100c9ed5e0af24259548e0fc0a0189958e0e32400d4e6fc",
+                "bytes": 4976525,
+                "content_sha256": "0165b94606f46c3d03b652d2669fe4f14b74d1dde4d473086a1a703af61a232f"
+              },
+              {
+                "key_sha256": "0f8d3fbe8af763902d51cf46c0e0265de13bd153ae681b1ba37ab7b6878ca797",
+                "bytes": 22048471,
+                "content_sha256": "5b4bb842d0cf239170b9a64954ec7b3394db0e38ae49b39beeb5debcf43876a8"
+              }
+            ],
+            "count": 5,
+            "total_bytes": 155053995
+          }
+        }
+      }
+    },
+    {
+      "path": "/tmp/tg-211-final-readonly-validation.json",
+      "bytes": 4375,
+      "sha256": "2c2241ef174f9def98bad9123814a29adc07552889e3aff826f6e44c7d015819",
+      "content": {
+        "status": "PASS",
+        "source_commit": "44a49c45fe9d3e816af9d19d278f6f1be5976dca",
+        "checks": {
+          "zero_removed_physical_keys": true,
+          "all_legacy_rows_all_columns_unchanged": true,
+          "all_uncertain_devin_rows_all_columns_unchanged": true,
+          "original_content_identical_baselines": true,
+          "original_content_matches_previously_certified_full_content": true,
+          "zero_metadata_field_removals": true,
+          "old_storage_dates_match_old_producer": true,
+          "new_storage_dates_match_new_producer": true,
+          "all_additions_proved_against_source": true,
+          "settings_identical_bytes": true,
+          "integrity_ok": true,
+          "no_repair_pending_or_failed": true
+        },
+        "columns_compared": {
+          "all": 40,
+          "physical": 20
+        },
+        "physical_keys": {
+          "before": 711158,
+          "after": 711607,
+          "removed": 0,
+          "added": 449
+        },
+        "content_mutations": {
+          "active_order_rows": 53051,
+          "metadata_rows": 1353,
+          "response_identity_date_model_tokens_changed": 0,
+          "technical_fields_removed": 0,
+          "changed_nested_fields": {
+            "devin:rawUsageJSON.recordMetadata.created_at": 1353,
+            "devin:sourceUsageJSON.recordMetadata.created_at": 1353,
+            "devin:sourceTimestampsJSON.created_at": 1353,
+            "ADDED:devin:rawUsageJSON.nodeMetadata.num_tokens_preceding": 1,
+            "ADDED:devin:rawUsageJSON.nodeMetadata.summarized_from": 1
+          },
+          "added_top_level_fields": {
+            "ADDED.supersededLegacyFingerprints": 33,
+            "ADDED.supersededSourceEventIDs": 33
+          },
+          "storage_dates_old_and_new_match_corresponding_producer_snapshots": true,
+          "historical_previous_storage_date_in_current_metadata_retained": false,
+          "historical_previous_storage_date_preserved_in_readonly_baseline": true
+        },
+        "source_additions": {
+          "codex": {
+            "events": 344,
+            "total": 43166076,
+            "files": 4,
+            "all_source_fields_exact": true
+          },
+          "devin": {
+            "events": 105,
+            "total": 14021597,
+            "all_source_fields_exact": true
+          }
+        },
+        "original_binary_blobs": {
+          "table": "usage_legacy_snapshots",
+          "column": "content",
+          "count": 5,
+          "bytes": 155053995,
+          "hashes": [
+            {
+              "bytes": 61526237,
+              "content_sha256": "a880149ab55bfcf4767a32a65834a7196c6bf846105fee01cbc8b6788871e31b",
+              "key_sha256": "5b39377b6eb53d4ca9f7b559d578908454693a001efe62b1ea72b01d461ad618"
+            },
+            {
+              "bytes": 4976525,
+              "content_sha256": "0165b94606f46c3d03b652d2669fe4f14b74d1dde4d473086a1a703af61a232f",
+              "key_sha256": "55a6b21f8fc04ebcdd85543a70914711490a191a513191166e78c0e2a9d8438b"
+            },
+            {
+              "bytes": 61526237,
+              "content_sha256": "a880149ab55bfcf4767a32a65834a7196c6bf846105fee01cbc8b6788871e31b",
+              "key_sha256": "bdfcff62da9799e2e8ae27131f6e39df5fac446bab820d56f799528ecc6bc339"
+            },
+            {
+              "bytes": 4976525,
+              "content_sha256": "0165b94606f46c3d03b652d2669fe4f14b74d1dde4d473086a1a703af61a232f",
+              "key_sha256": "479b1fb88fb9dd1d7c039d39fc9386c49df2ac409db5190e0d42e09c34498047"
+            },
+            {
+              "bytes": 22048471,
+              "content_sha256": "5b4bb842d0cf239170b9a64954ec7b3394db0e38ae49b39beeb5debcf43876a8",
+              "key_sha256": "0fda5357df2fcaced7d7acb143ebeb7d4a5f67847de83f8c2501763d0791c1cc"
+            }
+          ],
+          "method": "readonly transaction, blobopen readonly, SHA256 chunks1MiB"
+        },
+        "backup_policy_limit": "Backup daily remains entirely unchanged, has older descriptor without Devin readerVersion; does not equal refreshed primary by design.",
+        "performance_limit": "Read-only validation and snapshot copy only. GUI memory/profile and prolonged performance are parent scope, not certified by this checker.",
+        "execution": {
+          "main_checker_seconds": 38.917912540986435,
+          "no_repo_edits": true,
+          "no_personal_database_writes": true,
+          "no_external_egress": true,
+          "no_swift_tests_or_scanners": true
+        },
+        "artifacts": [
+          "/tmp/tg-211-check.json",
+          "/tmp/tg-211-json-metadata-delta.json",
+          "/tmp/tg-211-devin-existing-metadata-proof.json",
+          "/tmp/tg-211-codex-delta-check.json",
+          "/tmp/tg-211-devin-delta-check.json",
+          "/tmp/tg-211-artifact-hashes.json"
+        ],
+        "commands": [
+          "python3 /tmp/tg-211-check.py",
+          "python3 /tmp/tg-211-codex-delta-check.py",
+          "python3 /tmp/tg-211-devin-delta-check.py",
+          "python3 /tmp/tg-211-devin-existing-metadata-proof.py"
+        ]
+      }
+    },
+    {
+      "path": "/tmp/tg-211-json-metadata-delta.json",
+      "bytes": 452,
+      "sha256": "d21fedb28603b11730122bf93e040d9d00289e32fbf13ecd96f4b5b11261b2aa",
+      "content": {
+        "changed_metadata_by_tool": {
+          "devin": 1353
+        },
+        "canonical_json_equal": {},
+        "inner_changed_fields": {
+          "devin:rawUsageJSON.recordMetadata.created_at": 1353,
+          "devin:sourceUsageJSON.recordMetadata.created_at": 1353,
+          "devin:sourceTimestampsJSON.created_at": 1353,
+          "ADDED:devin:rawUsageJSON.nodeMetadata.num_tokens_preceding": 1,
+          "ADDED:devin:rawUsageJSON.nodeMetadata.summarized_from": 1
+        },
+        "inner_removed_fields": {}
+      }
+    },
+    {
+      "path": "/tmp/tg-211-devin-existing-metadata-proof.json",
+      "bytes": 1256,
+      "sha256": "3f17c35b6193ffb1e4eac70501220666b5e93608e62548272fbd796869c85929",
+      "content": {
+        "changed_existing_devin_metadata_rows": 1353,
+        "source_copy_timestamp_options": 1353,
+        "checks": {
+          "before:rawUsageJSON:records": 1353,
+          "before:sourceUsageJSON:records": 1353,
+          "after:rawUsageJSON:records": 1353,
+          "after:sourceUsageJSON:records": 1353
+        },
+        "errors": {
+          "before:rawUsageJSON:record_date_absent_from_current_source_nodes": 1353,
+          "before:sourceUsageJSON:record_date_absent_from_current_source_nodes": 1353,
+          "before:source_timestamp_absent_from_current_source_nodes": 1353
+        },
+        "historical_storage_date_matches_previous210_source_snapshot": 1353,
+        "previous_source_snapshot_path": "/var/folders/hm/b_kdv5s947l3t3hncb4cf6v40000gn/T/tg-independent-f4e7r3z_/local-source-audit-z704kem2/latest210-source.sqlite3",
+        "duration_seconds": 8.134766792005394,
+        "interpretation": "After values match producer storage-node dates in the consistent current source snapshot. Earlier storage dates may be superseded in producer nodes; event_date remains response date and unchanged. Before timestamp absence from current source is reported separately and does not imply response date/counters lost. Earlier storage timestamps are preserved only in the before211 archive snapshot, not as another current metadata field."
+      }
+    },
+    {
+      "path": "/tmp/tg-211-devin-delta-check.json",
+      "bytes": 427,
+      "sha256": "5c9a6d6a9a8678c5b8edb39929e94cf876dc4b492a22f2d5c5e5d2531a28993e",
+      "content": {
+        "new_archive_identities": 105,
+        "matched_source_identities": 105,
+        "source_unique_identities": 17122,
+        "conflicting_source_copies": 0,
+        "errors": {},
+        "total": 14021597,
+        "duration_seconds": 2.5319371660007164,
+        "scope": "105 new physical keys, model/date/four counters/request/session/sessionModel/origin and raw technical response/node/source metrics matched against consistent source SQLite backup API snapshot"
+      }
+    },
+    {
+      "path": "/tmp/tg-211-artifact-hashes.json",
+      "bytes": 1343,
+      "sha256": "8a3dbc5788f89a97ce4943bf6813ed122e96194a32a1679c81c48328bfb92983",
+      "content": {
+        "/tmp/tg-211-check.py": {
+          "bytes": 8346,
+          "sha256": "a60b279871fa60a12444cf202c78ecfc95f39c774b17a461476886f026c19b60"
+        },
+        "/tmp/tg-211-codex-delta-check.py": {
+          "bytes": 11536,
+          "sha256": "594544a3a2b67b456755921e9da2c20986cdcdd3c33c9d08b17b52683f259834"
+        },
+        "/tmp/tg-211-devin-delta-check.py": {
+          "bytes": 2554,
+          "sha256": "8e95aa72c9f9ceb0b5e64ecc1cab0bbe3731a59d97dac118a35ca67987d5074a"
+        },
+        "/tmp/tg-211-devin-existing-metadata-proof.py": {
+          "bytes": 3867,
+          "sha256": "1e709a6e5e314c3f351377a27629aec446db165b22d40c7b646213fb0baca02d"
+        },
+        "/tmp/tg-before211-primary.sqlite3": {
+          "bytes": 1092222976,
+          "sha256": "458034b7024f5f5ecc543161a72d6dd7725413c8b63c0d405f06bb5cd9958930"
+        },
+        "/tmp/tg-before211-backup.sqlite3": {
+          "bytes": 1073811456,
+          "sha256": "a64f2adf4815fd0dc0fe8f5f6a6f042c3751bb0f78763e7df4c7d8d769b90ef6"
+        },
+        "/tmp/tg-after211-primary.sqlite3": {
+          "bytes": 1094270976,
+          "sha256": "f8e3f7493397b474e33019d93ac37e37d6a14f2b860370d996508df480766c30"
+        },
+        "/tmp/tg-after211-backup.sqlite3": {
+          "bytes": 1073811456,
+          "sha256": "a64f2adf4815fd0dc0fe8f5f6a6f042c3751bb0f78763e7df4c7d8d769b90ef6"
+        },
+        "/tmp/tg-after211-devin-source.sqlite3": {
+          "bytes": 2095702016,
+          "sha256": "9e822f9b011687d73ab5cdd25fce513859ccd3ff3e9a8a8535b88e8422115a7f"
+        }
+      }
+    }
+  ],
+  "codex_new_events": {
+    "path": "/tmp/tg-211-codex-delta-check.json",
+    "bytes": 3374,
+    "sha256": "47133c2cf1eef919c570c875c90112164ca3b03eb7593b2389200943b8bc4169",
+    "summary": {
+      "new_archive_identities": 344,
+      "matched_source_identities": 344,
+      "new_identity_kinds": {
+        "codex-response": 188,
+        "codex-legacy": 156
+      },
+      "total": 43166076,
+      "errors": {},
+      "file_count": 4,
+      "all_files_stable": true,
+      "duplicates_ignored": 0,
+      "duration_seconds": 0.35816541701206006,
+      "legacy_id_float_rounding_matches": 41,
+      "legacy_identity_proof": "Original session plus timestamp plus occurrence. Timestamp comparison allows 1 microsecond for Swift Date vs Python epoch rounding; stored identities are never changed.",
+      "limitation": "One prefix scan per JSONL; conversation bodies are neither retained nor exported. Legacy vectors derive cumulative differences with overlap removed for explicit response records; later source appends may change residuals after the archive cut."
+    },
+    "source_file_proofs": [
+      {
+        "path_sha256": "608c0392b6a3cd6be406fe92d86189eef90c98c066085cce3a0b084910f973fd",
+        "wanted": 151,
+        "bytes_read": 114925504,
+        "size_before": 114925504,
+        "size_after": 114925504,
+        "mtime_before_ns": 1791259162952094422,
+        "mtime_after_ns": 1791259162952094422,
+        "inode_before": 262667610,
+        "inode_after": 262667610,
+        "stable_stamp": true,
+        "sha256_prefix": "2b9a265367dc804627fa194efc526399a86e9da499f80de4fd67a2cb45d96d77",
+        "lines": 22656,
+        "usage_lines": 5431,
+        "incomplete_tail": 0,
+        "session_matches_rollout_filename": true
+      },
+      {
+        "path_sha256": "0aec8d78cae614f0acb1d2ef5222ee69478b57dcf1c528a1df354b0fd76f6454",
+        "wanted": 61,
+        "bytes_read": 4524838,
+        "size_before": 4524838,
+        "size_after": 4524838,
+        "mtime_before_ns": 1791259178650900596,
+        "mtime_after_ns": 1791259178650900596,
+        "inode_before": 265640469,
+        "inode_after": 265640469,
+        "stable_stamp": true,
+        "sha256_prefix": "f2caa7384f5e9251674cc44d76f030d06824eff377a2aff71b0cbf865a2fb234",
+        "lines": 1187,
+        "usage_lines": 278,
+        "incomplete_tail": 0,
+        "session_matches_rollout_filename": true
+      },
+      {
+        "path_sha256": "dd466666e5211c500f68081ac4a129029783b8ac9f0ba80a9a8795910eb85178",
+        "wanted": 48,
+        "bytes_read": 6374919,
+        "size_before": 6374919,
+        "size_after": 6374919,
+        "mtime_before_ns": 1791259143786411714,
+        "mtime_after_ns": 1791259143786411714,
+        "inode_before": 265997522,
+        "inode_after": 265997522,
+        "stable_stamp": true,
+        "sha256_prefix": "00df7991cfbb9326c3a67d460485a3e3ad7f67f6769c237bd315205990266c9a",
+        "lines": 1531,
+        "usage_lines": 447,
+        "incomplete_tail": 0,
+        "session_matches_rollout_filename": false
+      },
+      {
+        "path_sha256": "ae8e45d6651a98f2a4159980d880707262700c8147f13ca3795b77c2bc1fd4ad",
+        "wanted": 84,
+        "bytes_read": 7482780,
+        "size_before": 7482780,
+        "size_after": 7482780,
+        "mtime_before_ns": 1791259179632926846,
+        "mtime_after_ns": 1791259179632926846,
+        "inode_before": 265997620,
+        "inode_after": 265997620,
+        "stable_stamp": true,
+        "sha256_prefix": "1f9e1ecf0710290d837040571c51192e4c891425e7a82bfe17bc8f232be46331",
+        "lines": 1728,
+        "usage_lines": 466,
+        "incomplete_tail": 0,
+        "session_matches_rollout_filename": false
+      }
+    ]
+  },
+  "delivery": {
+    "path": "/tmp/tg-168-delivery-check.json",
+    "bytes": 731,
+    "sha256": "534bf75c590923fa5014fc6ae88cc2de3355db345d1f03c3cda4c170e9eff90b",
+    "content": {
+      "installed_app": "/Applications/TokenGraph.app",
+      "version": "0.168.0",
+      "build": "211",
+      "source": "44a49c4",
+      "binary_sha256": "df71eb710d47dfe436fd675cf06fbf37aaea280b7eb85ec64b38d463ca190b9f",
+      "package_binary_sha256": "df71eb710d47dfe436fd675cf06fbf37aaea280b7eb85ec64b38d463ca190b9f",
+      "codesign_exit": 0,
+      "codesign_output": "",
+      "architecture": "/Applications/TokenGraph.app/Contents/MacOS/TokenGraph: Mach-O 64-bit executable arm64",
+      "backup_app": "/tmp/TokenGraph-210-before211.zip",
+      "backup_app_exists": true,
+      "gui_proof": "/tmp/tg-168-gui-proof.json",
+      "smoke": "abertura real da copia instalada, About0.168 eFechar confirmados; smoke automatico nao executado",
+      "source_after_packaging_diff": ""
+    }
+  },
+  "gui": {
+    "path": "/tmp/tg-168-gui-proof.json",
+    "bytes": 68877,
+    "sha256": "049be3722ed6898e377d0f4a801c00394f3374d6409861e11c8c3ea054f2a419"
+  },
+  "limitations": [
+    "175 uncertain Devin historical records preserved, not newly certified",
+    "Auxiliary producer storage timestamps mirror current source; previous values retained in readonly baseline, not current metadata version journal",
+    "Daily backup remains previous cut, not simultaneous mirror",
+    "No new full-suite/scanners/SIGKILL/power-failure/other-platform certification",
+    "GUI prolonged memory/performance not certified",
+    "External migration verdict limited to supplied delta; local replay executed"
+  ],
+  "external_family_accounting": {
+    "current_actual_model_families": 2,
+    "models": [
+      "glm-5.3",
+      "kimi-k3"
+    ],
+    "coderabbit": "Plugin; provider/model identity unavailable; not counted as another external model family",
+    "previous_round_third_family": "Cursor/Grok documented in docs/EVIDENCIAS_0.167.json",
+    "manifest_thirdFamilyReviewHandledByRoot": "Coordination flag only; does not prove CodeRabbit backend identity"
+  }
+}

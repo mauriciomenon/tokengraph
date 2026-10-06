@@ -1954,5 +1954,19 @@
     "consolidated_artifacts_rehashed": [
       "post210-check.json"
     ]
+  },
+  "audit_correction_0_168": {
+    "previous_check": "legacy_blobs comparava usage_legacy_imports.snapshot, descritores sem eventos; nao prova os caches integrais. Artefatos anteriores permanecem com seus resultados originais.",
+    "later_full_content_check": {
+      "table": "usage_legacy_snapshots",
+      "column": "content",
+      "count": 5,
+      "total_bytes": 155053995,
+      "status": "PASS",
+      "path": "/tmp/tg-full-legacy-content-check.json",
+      "sha256": "22baad8eec6452e0c4e66ab50bd95ef5902c59792c0fd096a1ac786bfc828b37",
+      "scope": "baseline anterior ao build210 vs primario vs backup; conferencia posterior da rodada0.168"
+    },
+    "followup": "docs/EVIDENCIAS_0.168.json"
   }
 }

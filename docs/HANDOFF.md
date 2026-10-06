@@ -2,7 +2,16 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
-## Confronto de fontes e controles 0.167 - estado atual
+## Identidades historicas e caches integrais 0.168 - estado atual
+
+- App 0.168.0/build 211 instalado em /Applications/TokenGraph.app, fonte 44a49c4, arm64; assinatura deep/strict e copia SHA-256 df71eb710d47dfe436fd675cf06fbf37aaea280b7eb85ec64b38d463ca190b9f conferidas. About/versao/X/Fechar e preferencias preservadas. Commits somente locais, sem push.
+- Perda confirmada na gravacao historica direta sem legacyImport: sessoes A/B com fingerprint igual viravam TOTAL 10. Planejamento agora inclui historicos com anonimos; fallback ordinal removido. Duas linhas/TOTAL 20, replay/ordem e descritor corrente conservados. Migracao pelo leitor e BLOB-only ja passavam antes do patch; nao confundir os caminhos. Schema 2/snapshot 18/reader 3, sem novo replay integral.
+- Retificacao 0.167: legacy_blobs comparava descritores sem eventos. Prova integral atual em usage_legacy_snapshots.content: cinco BLOBs/155.053.995 bytes SHA iguais entre baseline/primario/backup e antes/depois 211.
+- Conferencia pessoal: 711.158 chaves anteriores conservadas, 40 colunas comparadas; 369.088 legados e 175 Devin incertos identicos. 449 adicoes provadas: 344 Codex/43.166.076 tokens e 105 Devin/14.021.597 tokens; outros 17 agregados intactos. 1.353 horarios auxiliares mudaram no produtor, comprovados nos snapshots antigo/novo; horario da resposta/modelo/contadores intactos, nenhum campo tecnico removido. O espelho atual acompanha esse valor auxiliar novo; anterior permanece no baseline readonly.
+- 202 testes/21 suites PASS; fixture ampliada antigo primeiro passou em duas funcoes/seis casos. Pi/GLM e OMP/Kimi PASS nos contratos do pacote; migracao externa limitada ao delta, replay completo validado localmente. CodeRabbit Sources completed_with_warnings/uma sugestao trivial nao aplicada; Tests completed/uma sugestao corrigida. Nao declarar zero issues.
+- Relatorio docs/VALIDACAO_0.168.md e evidencias docs/EVIDENCIAS_0.168.json. Os 175 incertos/perfil prolongado continuam parciais; backup diario, importacao depende do processo, nenhum daemon. Proxima atividade: perfil Release controlado e novas provas para o historico incerto. Secoes seguintes historicas.
+
+## Confronto de fontes e controles 0.167 - historico
 
 - App 0.167.0/build 210 instalado em /Applications/TokenGraph.app, origem 922967b, arm64; assinatura deep/strict e copia conferidas. SHA-256 7ca5a0ec06446567ca9d0e43e4a3b574ebe12db14824e9e71c6eb889f891c1d8. About/versao/X observados; Fechar confirmado. Preferencias semanticamente iguais ao baseline: sete dias, modelos 8/ferramentas 6. Commits somente locais, sem push.
 - Leitor Devin 3: modelo comprovado por resposta/dimensao; papel auxiliar conserva contexto da sessao separado. Evidencias tecnicas originais conservadas; solicitado recuperado de prova explicita. Auxiliares legados conciliados somente por escopo unico, vetor e gerador comprovados. Horario corrigido nao permite promover vetor divergente; historico ambiguo conserva identidades/consumo e informa incerteza. Schema 2/snapshot 18 e cinco BLOBs legados conservados; persistencia ativa SQLite.

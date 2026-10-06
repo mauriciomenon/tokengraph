@@ -1,6 +1,14 @@
 # Pendencias de recuperacao
 
-## Confronto de fontes e controles 0.167 - estado atual
+## Identidades historicas e caches integrais 0.168 - estado atual
+
+- Correcao entregue build 211/fonte 44a49c4; 202 testes/21 suites e seis casos apos revisao PASS. Duas sessoes historicas diretas agora TOTAL 20, sem chave ordinal sem contexto; migracao/replay ja preservavam esse caso e permanecem validados. Relatorio docs/VALIDACAO_0.168.md e evidencias docs/EVIDENCIAS_0.168.json. Nenhum defeito funcional confirmado desta rodada aberto.
+- Prova anterior de BLOBs retificada: descrevia usage_legacy_imports.snapshot. Cinco conteudos integrais usage_legacy_snapshots.content/155.053.995 bytes agora conferidos SHA antes/depois e baseline/primario/backup. Todas as 711.158 chaves antigas/40 colunas comparadas, sem exclusao; 449 adicoes provadas. Os 1.353 created_at auxiliares acompanharam a propria fonte; datas de resposta/modelos/consumo intactos. Nao tratar metadata JSON inteiro como imutavel nem esse auxiliar como horario da resposta.
+- P1 historico: 175 Devin/21.840.364 tokens sem prova propria permanecem inteiros e nao reatestados. Outras fontes nao recebem certificacao universal por esta conferencia.
+- P2 desempenho: GUI amostras RSS 3.737.136 KiB e 1.729.456 KiB/CPU 0,0%; perfil prolongado ainda pendente. Backup diario inalterado, sem daemon nem novo SIGKILL/energia/ambientes nesta rodada.
+- Revisao externa concluida Pi/GLM 117,28 s e OMP/Kimi 96,14 s, sem ferramentas/fallback; PASS limitado aos contratos fornecidos. CodeRabbit publicou duas sugestoes triviais: helper sem defeito concreto nao adicionado; fixture antigo primeiro corrigida/testada. Sources permanece completed_with_warnings, nao aprovacao limpa. Proxima atividade: perfil controlado Release e fontes novas para historico incerto.
+
+## Confronto de fontes e controles 0.167 - historico
 
 - Correcoes confirmadas entregues no build 210/origem 922967b; relatorio docs/VALIDACAO_0.167.md e evidencias docs/EVIDENCIAS_0.167.json. 294 testes focados/17 suites, lint e GUI conferidos. Pi/GLM e OMP/Kimi deram PASS nos tres contratos finais; CodeRabbit delta final concluiu sem issues. Pareceres estaticos nao certificam integralmente produtores ou dados pessoais.
 - P1 evidencia historica: 175 registros Devin/21.840.364 tokens sem identidade/horario proprio recuperavel conservados. Outros produtores/agregados nao receberam nova certificacao integral por minuto; fonte ausente nao pode ser reconstruida por inferencia. Obter novos contratos e evidencias para representacoes diferentes.

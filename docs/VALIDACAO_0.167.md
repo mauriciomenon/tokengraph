@@ -2,6 +2,10 @@
 
 Solicitacao: usar modelos externos reais e ferramentas diferentes, confrontar dados e corrigir falhas de selecao, periodo, atribuicao e persistencia. Estado: correcoes confirmadas entregues no app instalado; confrontos locais, testes focados e pareceres finais concluidos no escopo descrito. Historico incerto e perfil prolongado permanecem parciais.
 
+## Retificacao da prova dos caches
+
+Na validacao 0.167, o campo legacy_blobs dos checks comparava usage_legacy_imports.snapshot: descritores sem eventos. Esse resultado prova a preservacao dos descritores, mas nao dos caches integrais. As mencoes a cinco BLOBs intactos abaixo devem ser lidas com essa limitacao. A conferencia integral foi executada posteriormente na rodada 0.168: usage_legacy_snapshots.content, cinco caches/155.053.995 bytes, SHA-256 por chave e tamanho iguais entre baseline anterior ao build 210, primario e backup. Evidencia e repeticao apos instalar 0.168 em docs/EVIDENCIAS_0.168.json; nao atribuir essa conferencia a rodada anterior.
+
 ## Estado por pedido
 
 | Pedido | Estado |
