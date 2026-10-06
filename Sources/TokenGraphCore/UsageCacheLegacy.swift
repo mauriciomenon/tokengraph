@@ -12,7 +12,7 @@ extension UsageCache {
     }
 
     static func importLegacyCaches(at archiveURL: URL, sources: [URL]) throws -> Bool {
-        var changed = false
+        var changed = try UsageArchive.repairLegacyCoverage(at: archiveURL)
         for pending in try UsageArchive.legacyAnonymousScopeRepairs(at: archiveURL) {
             try Task.checkCancellation()
             let content = try UsageArchive.legacyContent(at: archiveURL, source: pending.url, stamp: pending.stamp)

@@ -8,6 +8,8 @@ extension UsageArchiveWriter {
     }
     func appendEvents() throws {
         try planAnonymousEvents()
+        var duplicateEvent: OpaquePointer?
+        defer { sqlite3_finalize(duplicateEvent) }
         for (order, event) in snapshot.events.enumerated() {
             try Task.checkCancellation()
             guard ContinuousClock.now < deadline else {
@@ -19,15 +21,8 @@ extension UsageArchiveWriter {
             let planned = anonymousPlan.removeValue(forKey: order)
             let fingerprint = try planned?.fingerprint ?? UsageIdentity.fingerprint(event, normalizedModel: normalized)
             let identifiedKey = event.sourceEventID.map { "\(event.tool.rawValue):id:\($0)" }
-            if let key = identifiedKey, let earlier = identities[key] {
-                guard earlier == fingerprint else {
-                    throw UsageArchive.Failure.duplicateIdentity(event.tool)
-                }
-                try UsageArchive.enrichUnknown(
-                    database, statement: enrich, event: event,
-                    identity: EventIdentity(key: key, fingerprint: fingerprint), encoder: encoder)
-                duplicateIdentities = true
-                continue
+            if let key = identifiedKey, let earlier = identities[key], earlier != fingerprint {
+                throw UsageArchive.Failure.duplicateIdentity(event.tool)
             }
             if let legacyImport, let identifiedKey,
                 try UsageArchive.preserveLegacyConflict(
@@ -35,6 +30,14 @@ extension UsageArchiveWriter {
                     identity: EventIdentity(key: identifiedKey, fingerprint: fingerprint), event: event,
                     encoder: encoder) {
                 identities[identifiedKey] = fingerprint
+                continue
+            }
+            if let key = identifiedKey, identities[key] != nil {
+                try validateDuplicate(event, key: key, statement: &duplicateEvent)
+                try UsageArchive.enrichUnknown(
+                    database, statement: enrich, event: event,
+                    identity: EventIdentity(key: key, fingerprint: fingerprint), encoder: encoder)
+                duplicateIdentities = true
                 continue
             }
             guard let key = identifiedKey ?? planned?.key else { throw UsageArchive.Failure.invalidEvent }
@@ -54,6 +57,28 @@ extension UsageArchiveWriter {
             try recordEventRelations(event, identity: EventIdentity(key: key, fingerprint: fingerprint))
         }
     }
+
+    func validateDuplicate(_ event: TokenEvent, key: String, statement: inout OpaquePointer?) throws {
+        if statement == nil {
+            statement = try UsageArchive.prepare(database,
+                "SELECT \(UsageArchive.eventColumns) FROM usage_events WHERE event_key=?")
+        }
+        guard let statement else { throw UsageArchive.Failure.invalidEvent }
+        UsageArchive.reset(statement)
+        UsageArchive.bindText(statement, 1, key)
+        guard sqlite3_step(statement) == SQLITE_ROW else {
+            try Task.checkCancellation()
+            throw UsageArchive.databaseError(database)
+        }
+        var previous = try UsageArchive.readEvent(statement, decoder: decoder)
+        UsageArchive.reset(statement)
+        // O fingerprint ja confirmou aliases normalizados do mesmo modelo.
+        previous.model = event.model
+        do { try UsageIdentity.validateCopies(previous, event) } catch {
+            throw UsageArchive.Failure.duplicateIdentity(event.tool)
+        }
+    }
+
     func validate(_ event: TokenEvent) throws {
         try UsageEventValidation.validate(event)
     }

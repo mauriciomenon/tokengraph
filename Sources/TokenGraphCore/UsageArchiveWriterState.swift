@@ -37,17 +37,7 @@ extension UsageArchiveWriter {
 
     func validateTotals() throws {
         // Agregacoes da interface usam Int; detectar overflow antes do commit.
-        let totals = try UsageArchive.prepare(
-            database,
-            """
-            SELECT SUM(input_tokens),SUM(output_tokens),SUM(cache_tokens),SUM(total_tokens)
-            FROM usage_events WHERE superseded_by IS NULL
-            """)
-        defer { sqlite3_finalize(totals) }
-        guard sqlite3_step(totals) == SQLITE_ROW else { throw UsageArchive.databaseError(database) }
-        guard ContinuousClock.now < deadline else {
-            throw UsageArchive.Failure.sqlite("Tempo limite ao gravar historico")
-        }
+        try UsageArchive.validateTotals(database, deadline: deadline)
     }
 
     func recordLegacyImport() throws {

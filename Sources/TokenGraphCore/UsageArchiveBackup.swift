@@ -65,6 +65,7 @@ extension UsageArchive {
             _ = try readEvents(
                 database, sql: "SELECT \(eventColumns) FROM usage_events", deadline: deadline,
                 retainEvents: false)
+            try validateTotals(database, deadline: deadline)
         }
         if coordinated {
             try withDatabase(url, writing: false, body: checkBody)
@@ -73,4 +74,20 @@ extension UsageArchive {
         }
     }
 
+    static func validateTotals(_ database: OpaquePointer, deadline: ContinuousClock.Instant) throws {
+        try Task.checkCancellation()
+        let totals = try prepare(database, """
+            SELECT SUM(input_tokens),SUM(output_tokens),SUM(cache_tokens),SUM(total_tokens)
+            FROM usage_events WHERE superseded_by IS NULL
+            """)
+        defer { sqlite3_finalize(totals) }
+        guard sqlite3_step(totals) == SQLITE_ROW else {
+            try Task.checkCancellation()
+            throw databaseError(database)
+        }
+        try Task.checkCancellation()
+        guard ContinuousClock.now < deadline else {
+            throw Failure.sqlite("Tempo limite ao validar totais do historico")
+        }
+    }
 }

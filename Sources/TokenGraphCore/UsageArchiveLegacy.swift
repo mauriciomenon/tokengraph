@@ -2,20 +2,79 @@ import Foundation
 import SQLite3
 
 extension UsageArchive {
+    static let legacyCoverageConflictSQL = """
+        EXISTS(SELECT 1 FROM json_each(old.metadata_json) AS previous
+          WHERE previous.key IN ('sessionID','threadID','turnID','requestID',
+            'reasoningTokens','cacheReadTokens','cacheWriteTokens')
+            AND previous.type!='null' AND json_extract(target.metadata_json,'$.' || previous.key) IS NOT NULL
+            AND previous.value IS NOT json_extract(target.metadata_json,'$.' || previous.key))
+        OR (old.provider IS NOT NULL AND target.provider IS NOT NULL AND old.provider IS NOT target.provider)
+        OR (old.qualified_model IS NOT NULL AND target.qualified_model IS NOT NULL
+          AND old.qualified_model IS NOT target.qualified_model)
+        OR (old.model_fallback IS NOT NULL AND target.model_fallback IS NOT NULL
+          AND old.model_fallback IS NOT target.model_fallback)
+        """
+
     static let anonymousLegacyCandidateSQL = """
-        SELECT event_key,json_extract(metadata_json,'$.sourcePath'),legacy_scope
+        SELECT event_key,json_extract(old.metadata_json,'$.sourcePath'),legacy_scope
         FROM usage_events AS old INDEXED BY usage_live_legacy_fingerprint
-        WHERE old.fingerprint=? AND old.tool=? AND old.source_event_id IS NULL
+        JOIN (SELECT ?11 AS metadata_json,?12 AS provider,?13 AS qualified_model,?14 AS model_fallback) AS target
+        WHERE old.fingerprint=?1 AND old.tool=?2 AND old.source_event_id IS NULL
           AND old.legacy_import IS NOT NULL AND old.superseded_by IS NULL
           AND NOT EXISTS(SELECT 1 FROM current_keys WHERE current_keys.event_key=old.event_key)
-          AND (? IS NULL OR json_extract(old.metadata_json,'$.sourcePath') IS NULL
-            OR json_extract(old.metadata_json,'$.sourcePath') IS ?
-            OR (? IS NOT NULL AND old.legacy_scope IS ?))
+          AND (?3 IS NULL OR json_extract(old.metadata_json,'$.sourcePath') IS NULL
+            OR json_extract(old.metadata_json,'$.sourcePath') IS ?4
+            OR (?5 IS NOT NULL AND old.legacy_scope IS ?6))
           AND NOT EXISTS(SELECT 1 FROM usage_events AS matched
-            WHERE matched.legacy_import IS NOT NULL AND matched.superseded_by IN (?,?))
-        ORDER BY CASE WHEN ? IS NOT NULL AND json_extract(metadata_json,'$.sourcePath') IS ?
+            WHERE matched.legacy_import IS NOT NULL AND matched.superseded_by IN (?7,?8))
+          AND NOT (\(legacyCoverageConflictSQL))
+        ORDER BY CASE WHEN ?9 IS NOT NULL AND json_extract(old.metadata_json,'$.sourcePath') IS ?10
           THEN 0 ELSE 1 END,active_order,event_key LIMIT 1
         """
+
+    static let legacyCoverageRepairCandidatesSQL = """
+        SELECT old.event_key FROM usage_events AS old INDEXED BY usage_retired_markers
+        JOIN usage_events AS target
+          ON target.event_key=substr(old.superseded_by,length('legacy-covered-event:')+1)
+        WHERE old.superseded_by GLOB 'legacy-covered-event:*'
+          AND old.legacy_import IS NOT NULL AND old.source_event_id IS NULL
+          AND target.source_event_id IS NOT NULL AND old.tool=target.tool
+          AND old.fingerprint=target.fingerprint AND old.event_date=target.event_date
+          AND old.input_tokens=target.input_tokens AND old.output_tokens=target.output_tokens
+          AND old.cache_tokens=target.cache_tokens AND old.total_tokens=target.total_tokens
+          AND (\(legacyCoverageConflictSQL))
+        """
+
+    static func repairLegacyCoverage(at url: URL) throws -> Bool {
+        guard FileManager.default.fileExists(atPath: url.path) else { return false }
+        return try withDatabase(url, writing: true) { database, deadline in
+            try Task.checkCancellation()
+            let candidate = try prepare(database, legacyCoverageRepairCandidatesSQL + " LIMIT 1")
+            let result = sqlite3_step(candidate)
+            sqlite3_finalize(candidate)
+            guard result == SQLITE_ROW || result == SQLITE_DONE else {
+                try Task.checkCancellation()
+                throw databaseError(database)
+            }
+            if result == SQLITE_DONE { return false }
+            try execute(database, "BEGIN IMMEDIATE")
+            var committed = false
+            defer { if !committed { rollback(database) } }
+            try execute(database, """
+                UPDATE usage_events SET superseded_by=NULL
+                WHERE event_key IN (\(legacyCoverageRepairCandidatesSQL))
+                """)
+            let changed = sqlite3_changes(database) > 0
+            try validateTotals(database, deadline: deadline)
+            try Task.checkCancellation()
+            try execute(database, "COMMIT")
+            committed = true
+            if changed {
+                AppLog.cache.warning("Cobertura legada com contexto divergente corrigida; registros preservados")
+            }
+            return changed
+        }
+    }
 
     static func coverAnonymousLegacy(
         _ database: OpaquePointer, candidate: OpaquePointer, retire: OpaquePointer,
@@ -33,6 +92,14 @@ extension UsageArchive {
             covered, unverified, path, path
         ].enumerated() {
             bindText(candidate, Int32(index + 1), value)
+        }
+        bindText(candidate, 11, try event.metadata.map { try jsonString($0, encoder: JSONEncoder()) })
+        bindText(candidate, 12, event.provider)
+        bindText(candidate, 13, event.qualifiedModel)
+        if let fallback = event.modelFallback {
+            sqlite3_bind_int(candidate, 14, fallback ? 1 : 0)
+        } else {
+            sqlite3_bind_null(candidate, 14)
         }
         let result = sqlite3_step(candidate)
         if result == SQLITE_DONE { return }
