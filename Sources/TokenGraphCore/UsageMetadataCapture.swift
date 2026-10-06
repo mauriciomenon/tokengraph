@@ -9,19 +9,23 @@ enum UsageMetadataCapture {
     ]
     static func preservingMetadata(_ old: UsageMetadata?, current: UsageMetadata?) throws -> UsageMetadata? {
         guard let old, let current else { return current ?? old }
-        let encoder = JSONEncoder()
-        var merged = try JSONSerialization.jsonObject(with: encoder.encode(old)) as? [String: Any] ?? [:]
-        let newer = try JSONSerialization.jsonObject(with: encoder.encode(current)) as? [String: Any] ?? [:]
-        merged.merge(newer) { _, new in new }
-        merged["requestedModel"] = preservedRequestedModel(old, current: current)
-        if old.rawUsageJSON != current.rawUsageJSON,
-           let olderRaw = old.rawUsageJSON.flatMap({ JSONValue.parse(Data($0.utf8)) }).flatMap(JSONValue.object),
-           let newerRaw = current.rawUsageJSON.flatMap({ JSONValue.parse(Data($0.utf8)) }).flatMap(JSONValue.object) {
-            let raw = mergingRaw(olderRaw, newerRaw)
-            merged["rawUsageJSON"] = String(
-                data: try JSONSerialization.data(withJSONObject: raw, options: [.sortedKeys]), encoding: .utf8)
+        return try autoreleasepool {
+            let encoder = JSONEncoder()
+            var merged = try JSONSerialization.jsonObject(with: encoder.encode(old)) as? [String: Any] ?? [:]
+            let newer = try JSONSerialization.jsonObject(with: encoder.encode(current)) as? [String: Any] ?? [:]
+            merged.merge(newer) { _, new in new }
+            merged["requestedModel"] = preservedRequestedModel(old, current: current)
+            if old.rawUsageJSON != current.rawUsageJSON,
+               let olderRaw = old.rawUsageJSON.flatMap({ JSONValue.parse(Data($0.utf8)) })
+                .flatMap(JSONValue.object),
+               let newerRaw = current.rawUsageJSON.flatMap({ JSONValue.parse(Data($0.utf8)) })
+                .flatMap(JSONValue.object) {
+                let raw = mergingRaw(olderRaw, newerRaw)
+                merged["rawUsageJSON"] = String(
+                    data: try JSONSerialization.data(withJSONObject: raw, options: [.sortedKeys]), encoding: .utf8)
+            }
+            return try JSONDecoder().decode(UsageMetadata.self, from: JSONSerialization.data(withJSONObject: merged))
         }
-        return try JSONDecoder().decode(UsageMetadata.self, from: JSONSerialization.data(withJSONObject: merged))
     }
 
     static func preservedRequestedModel(_ old: UsageMetadata, current: UsageMetadata) -> String? {
@@ -73,29 +77,31 @@ enum UsageMetadataCapture {
         usage: [String: Any], record: [String: Any] = [:], model: String = "",
         origin: String = "reported", source: URL? = nil, precision: String = "event", dateField: String? = nil
     ) throws -> UsageMetadata {
-        var result = try tokenMetadata(usage)
-        captureLabels(&result, record: record, model: model, origin: origin)
-        result.sourcePath = source?.path
-        result.timePrecision = precision
-        result.eventDateField = dateField
-        var timestamps = record.filter { timestampKeys.contains($0.key) }
-        if let message = JSONValue.object(record["message"]) {
-            let nested = message.filter { timestampKeys.contains($0.key) }
-            if !nested.isEmpty { timestamps["message"] = nested }
-        }
-        if !timestamps.isEmpty {
-            let capturedDates = sanitized(timestamps)
-            guard JSONSerialization.isValidJSONObject(capturedDates) else {
-                throw LoaderError.message("Horarios da fonte contem tipo nao representavel em JSON.")
+        return try autoreleasepool {
+            var result = try tokenMetadata(usage)
+            captureLabels(&result, record: record, model: model, origin: origin)
+            result.sourcePath = source?.path
+            result.timePrecision = precision
+            result.eventDateField = dateField
+            var timestamps = record.filter { timestampKeys.contains($0.key) }
+            if let message = JSONValue.object(record["message"]) {
+                let nested = message.filter { timestampKeys.contains($0.key) }
+                if !nested.isEmpty { timestamps["message"] = nested }
             }
-            result.sourceTimestampsJSON = String(
-                data: try JSONSerialization.data(withJSONObject: capturedDates, options: [.sortedKeys]),
-                encoding: .utf8)
+            if !timestamps.isEmpty {
+                let capturedDates = sanitized(timestamps)
+                guard JSONSerialization.isValidJSONObject(capturedDates) else {
+                    throw LoaderError.message("Horarios da fonte contem tipo nao representavel em JSON.")
+                }
+                result.sourceTimestampsJSON = String(
+                    data: try JSONSerialization.data(withJSONObject: capturedDates, options: [.sortedKeys]),
+                    encoding: .utf8)
+            }
+            try captureBilling(&result, usage: usage, record: record)
+            result.rawUsageJSON = try rawUsage(usage, record: record)
+            result.sourceUsageJSON = result.rawUsageJSON
+            return result
         }
-        try captureBilling(&result, usage: usage, record: record)
-        result.rawUsageJSON = try rawUsage(usage, record: record)
-        result.sourceUsageJSON = result.rawUsageJSON
-        return result
     }
 
     private static func tokenMetadata(_ usage: [String: Any]) throws -> UsageMetadata {
