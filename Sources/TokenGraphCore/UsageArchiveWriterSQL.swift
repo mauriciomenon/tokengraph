@@ -3,34 +3,51 @@ import Foundation
 extension UsageArchiveWriter {
     static let nativeCandidateSQL = """
         SELECT \(UsageArchive.eventColumns),event_key,active_order FROM usage_events
-        WHERE tool=? AND fingerprint=? AND source_event_id IS NULL
-          AND superseded_by IS NULL AND (? OR legacy_import IS NULL)
+        WHERE tool=?1 AND fingerprint=?2 AND source_event_id IS NULL
+          AND (superseded_by IS NULL OR (tool='cursor'
+            AND superseded_by GLOB 'unverified-cursor-export:*'
+            AND json_extract(?9,'$.sourcePath')='\(CursorLoader.exportSourcePath)'
+            AND json_extract(?9,'$.eventDateField')='Date'
+            AND json_extract(?9,'$.timePrecision')='event'
+            AND json_valid(json_extract(?9,'$.sourceUsageJSON'))
+            AND json_type(json_extract(?9,'$.sourceUsageJSON'),'$.Date')='text'))
+          AND (?3 OR legacy_import IS NULL)
           AND NOT EXISTS(SELECT 1 FROM current_keys WHERE current_keys.event_key=usage_events.event_key)
           AND NOT EXISTS(SELECT 1 FROM usage_events AS identified
-            WHERE identified.event_key=?)
-          AND (active_order,event_key)>(?,?)
+            WHERE identified.event_key=?4)
+          AND (active_order,event_key)>(?5,?6)
           AND NOT EXISTS(SELECT 1 FROM json_each(usage_events.metadata_json) AS previous
             WHERE previous.key IN ('sourcePath','sessionID','threadID','turnID','requestID')
-              AND previous.type!='null' AND json_extract(?,'$.' || previous.key) IS NOT NULL
-              AND previous.value IS NOT json_extract(?,'$.' || previous.key))
+              AND previous.type!='null' AND json_extract(?7,'$.' || previous.key) IS NOT NULL
+              AND previous.value IS NOT json_extract(?8,'$.' || previous.key))
         ORDER BY active_order,event_key LIMIT 1
         """
 
     static let mergedMetadata = """
         CASE WHEN excluded.metadata_json IS NULL THEN usage_events.metadata_json
+        WHEN usage_events.metadata_json IS excluded.metadata_json THEN usage_events.metadata_json
         WHEN json_extract(usage_events.metadata_json,'$.rawUsageJSON')
           IS json_extract(excluded.metadata_json,'$.rawUsageJSON')
         THEN json_patch(COALESCE(usage_events.metadata_json,'{}'),excluded.metadata_json)
         WHEN json_valid(json_extract(usage_events.metadata_json,'$.rawUsageJSON'))
           AND json_valid(json_extract(excluded.metadata_json,'$.rawUsageJSON'))
         THEN json_set(json_patch(COALESCE(usage_events.metadata_json,'{}'),excluded.metadata_json),
-            '$.rawUsageJSON',json_patch(json_extract(usage_events.metadata_json,'$.rawUsageJSON'),
+            '$.rawUsageJSON',tg_raw_usage_merge(json_extract(usage_events.metadata_json,'$.rawUsageJSON'),
             json_extract(excluded.metadata_json,'$.rawUsageJSON')) || '')
         ELSE json_patch(COALESCE(usage_events.metadata_json,'{}'),excluded.metadata_json) END
         """
 
     var insertionSQL: String {
         let clearLegacy = modernRepresentation ? "NULL" : "usage_events.legacy_import"
+        let restoreCursor = """
+            (\(latest && legacyImport == nil ? 1 : 0)=1 AND excluded.tool='cursor'
+              AND usage_events.superseded_by GLOB 'unverified-cursor-export:*'
+              AND json_extract(excluded.metadata_json,'$.sourcePath')='\(CursorLoader.exportSourcePath)'
+              AND json_extract(excluded.metadata_json,'$.eventDateField')='Date'
+              AND json_extract(excluded.metadata_json,'$.timePrecision')='event'
+              AND json_valid(json_extract(excluded.metadata_json,'$.sourceUsageJSON'))
+              AND json_type(json_extract(excluded.metadata_json,'$.sourceUsageJSON'),'$.Date')='text')
+            """
         return """
             INSERT INTO usage_events(event_key,fingerprint,event_date,tool,model,input_tokens,output_tokens,
               cache_tokens,total_tokens,provider,qualified_model,model_fallback,source_event_id,
@@ -50,6 +67,7 @@ extension UsageArchiveWriter {
               active_generation=excluded.active_generation,active_order=excluded.active_order,
               superseded_by=CASE WHEN (\(modernRepresentation ? 1 : 0)=1 AND usage_events.legacy_import IS NOT NULL)
                 OR json_extract(excluded.metadata_json,'$.reconciledResidual')=1
+                OR \(restoreCursor)
                 THEN NULL ELSE usage_events.superseded_by END
             WHERE ? AND (usage_events.fingerprint != excluded.fingerprint
               OR usage_events.model IS NOT excluded.model
@@ -63,8 +81,10 @@ extension UsageArchiveWriter {
               OR usage_events.active_generation != excluded.active_generation
               OR usage_events.active_order != excluded.active_order
               OR (\(modernRepresentation ? 1 : 0)=1 AND usage_events.legacy_import IS NOT NULL)
+              OR \(restoreCursor)
               OR (json_extract(excluded.metadata_json,'$.reconciledResidual')=1
                 AND usage_events.superseded_by IS NOT NULL))
+            RETURNING \(UsageArchive.eventColumns)
             """
     }
 }

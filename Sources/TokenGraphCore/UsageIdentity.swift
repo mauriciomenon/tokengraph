@@ -5,6 +5,37 @@ import Foundation
 enum UsageIdentity {
     private static let hexDigits = Array("0123456789abcdef".utf8)
 
+    static func validateCopies(_ previous: TokenEvent, _ current: TokenEvent) throws {
+        let preciseDates = previous.metadata?.timePrecision == "event" && current.metadata?.timePrecision == "event"
+        let scopes = [
+            (previous.metadata?.sessionID, current.metadata?.sessionID),
+            (previous.metadata?.threadID, current.metadata?.threadID),
+            (previous.metadata?.turnID, current.metadata?.turnID)
+        ]
+        let sameScope = [.codex, .claude].contains(current.tool) || scopes.allSatisfy {
+            $0.0 == nil || $0.1 == nil || $0.0 == $0.1
+        }
+        let details = [
+            (previous.metadata?.reasoningTokens, current.metadata?.reasoningTokens),
+            (previous.metadata?.cacheReadTokens, current.metadata?.cacheReadTokens),
+            (previous.metadata?.cacheWriteTokens, current.metadata?.cacheWriteTokens)
+        ]
+        let sameDetails = details.allSatisfy { $0.0 == nil || $0.1 == nil || $0.0 == $0.1 }
+        let request = (previous.metadata?.requestID, current.metadata?.requestID)
+        let sameRequest = request.0 == nil || request.1 == nil || request.0 == request.1
+        guard previous.tool == current.tool, previous.input == current.input, previous.output == current.output,
+              previous.cache == current.cache, previous.total == current.total,
+              previous.model.isEmpty || current.model.isEmpty || previous.model == current.model,
+              previous.provider == nil || current.provider == nil || previous.provider == current.provider,
+              previous.qualifiedModel == nil || current.qualifiedModel == nil
+                || previous.qualifiedModel == current.qualifiedModel,
+              previous.modelFallback == nil || current.modelFallback == nil
+                || previous.modelFallback == current.modelFallback,
+              !preciseDates || previous.date == current.date, sameScope, sameDetails, sameRequest else {
+            throw LoaderError.message("Data, modelo, escopo ou consumo divergente para a mesma identidade de origem.")
+        }
+    }
+
     static func hasMessageIdentity(_ event: TokenEvent) -> Bool {
         guard let session = event.metadata?.sessionID, !session.isEmpty, let identity = event.sourceEventID else {
             return false

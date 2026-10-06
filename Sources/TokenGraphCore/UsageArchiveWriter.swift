@@ -97,10 +97,11 @@ final class UsageArchiveWriter {
                 WHEN json_valid(json_extract(metadata_json,'$.rawUsageJSON'))
                   AND json_valid(json_extract(?,'$.rawUsageJSON'))
                 THEN json_set(json_patch(?,COALESCE(metadata_json,'{}')),'$.rawUsageJSON',
-                  json_patch(json_extract(?,'$.rawUsageJSON'),
+                  tg_raw_usage_merge(json_extract(?,'$.rawUsageJSON'),
                 json_extract(metadata_json,'$.rawUsageJSON')) || '')
                 ELSE json_patch(?,COALESCE(metadata_json,'{}')) END
             WHERE event_key=? AND fingerprint=?
+            RETURNING \(UsageArchive.eventColumns)
             """)
         insert = try prepareOwned(insertionSQL)
         current = latest ? try prepareOwned("INSERT OR IGNORE INTO current_keys VALUES(?,?)") : nil

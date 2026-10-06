@@ -31,7 +31,7 @@ enum QwenLoader {
         var events: [TokenEvent] = []
         var usageSessions = Set<String>()
         var incompleteSessions = Set<String>()
-        var seen = Set<SurfaceRecordID>()
+        var seen: [SurfaceRecordID: TokenEvent] = [:]
         let usageRoot = root.appendingPathComponent("usage")
         let files = try FileWalker.filesChecked(in: usageRoot, extensions: ["jsonl"])
         for file in files.sorted(by: { $0.path < $1.path }) {
@@ -55,8 +55,10 @@ enum QwenLoader {
                 event?.sourceEventID = "\(session):\(id)"
                 event?.metadata?.sourcePath = file.path
                 usageSessions.insert(session)
-                if let event, seen.insert(SurfaceRecordID(session: session, record: id)).inserted {
-                    events.append(event)
+                guard let event else { return }
+                let key = SurfaceRecordID(session: session, record: id)
+                if let earlier = seen[key] { try UsageIdentity.validateCopies(earlier, event) } else {
+                    seen[key] = event; events.append(event)
                 }
             }
         }
@@ -92,7 +94,7 @@ enum QwenLoader {
     /// cobertas pelos registros de API ficam de fora (a API e por resposta e
     /// prevalece).
     private static func readChats(
-        _ root: URL, usageSessions: Set<String>, seen: inout Set<SurfaceRecordID>, events: inout [TokenEvent]
+        _ root: URL, usageSessions: Set<String>, seen: inout [SurfaceRecordID: TokenEvent], events: inout [TokenEvent]
     ) throws {
         seen.removeAll(keepingCapacity: true)
         let projects = root.appendingPathComponent("projects")
@@ -107,7 +109,10 @@ enum QwenLoader {
                 else { return }
                 event.sourceEventID = "chat:\(session):\(id)"
                 event.metadata?.sourcePath = file.path
-                if seen.insert(SurfaceRecordID(session: session, record: id)).inserted { events.append(event) }
+                let key = SurfaceRecordID(session: session, record: id)
+                if let earlier = seen[key] { try UsageIdentity.validateCopies(earlier, event) } else {
+                    seen[key] = event; events.append(event)
+                }
             }
         }
     }

@@ -3,6 +3,50 @@ import Testing
 @testable import TokenGraphCore
 
 extension CodexLoaderTests {
+    @Test(arguments: ["data", "modelo"], [false, true])
+    func identidadeRepetidaRejeitaDataOuModeloDivergente(campo: String, arquivosSeparados: Bool) throws {
+        try withFiles { files in
+            let context = #"{"type":"turn_context","payload":{"model":"primeiro"}}"# + "\n"
+            let first = context + response("r1", input: 10)
+            let second = campo == "data" ? context + response("r1", input: 10, minute: 1)
+                : #"{"type":"turn_context","payload":{"model":"segundo"}}"# + "\n" + response("r1", input: 10)
+            try (arquivosSeparados ? first : first + second)
+                .write(to: files[0], atomically: true, encoding: .utf8)
+            if arquivosSeparados {
+                try second.write(to: files[1], atomically: true, encoding: .utf8)
+                #expect(throws: (any Error).self) {
+                    try CodexLoader.loadFiles(Array(files.prefix(2)), previous: nil, stamps: stamps(files))
+                }
+            } else {
+                #expect(throws: (any Error).self) { try CodexLoader.events(in: files[0]) }
+            }
+        }
+    }
+
+    @Test func preservaContextoTecnicoSemMisturarTurnosOuSomarAcumulado() throws {
+        try withFiles { files in
+            let context = #"{"type":"turn_context","payload":{"model":"selecionado","effort":"high","#
+                + #""root_turn_id":"raiz","turn_id":"turno","cwd":"segredo-local"}}"# + "\n"
+            let next = #"{"type":"turn_context","payload":{"model":"seguinte"}}"# + "\n"
+            try (context + response("r1", input: 10, cumulative: 1000) + next
+                 + response("r2", input: 20)).write(to: files[0], atomically: true, encoding: .utf8)
+            let events = try CodexLoader.events(in: files[0])
+            #expect(events.map(\.total) == [12, 22])
+            let raw = try #require(events.first?.metadata?.rawUsageJSON)
+            let object = try #require(JSONValue.object(JSONValue.parse(Data(raw.utf8))))
+            let record = try #require(JSONValue.object(object["recordMetadata"]))
+            #expect(record["effort"] as? String == "high")
+            #expect(record["root_turn_id"] as? String == "raiz")
+            #expect(record["timestamp"] as? String == "2026-09-01T12:00:00Z")
+            #expect(JSONValue.object(record["thread_token_usage"])?["total_tokens"] as? Int == 1000)
+            #expect(events.first?.metadata?.turnID == "turno")
+            #expect(!raw.contains("segredo-local"))
+            let later = try #require(events.last?.metadata?.rawUsageJSON)
+            #expect(!later.contains("high"))
+            #expect(!later.contains("raiz"))
+        }
+    }
+
     private func response(_ id: String, input: Int, output: Int = 2, cached: Int = 3,
                           cumulative: Int? = nil, minute: Int = 0) -> String {
         let total = input + output

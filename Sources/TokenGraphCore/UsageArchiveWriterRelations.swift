@@ -28,7 +28,7 @@ extension UsageArchiveWriter {
             reactivate = try UsageArchive.prepare(
                 database,
                 """
-                UPDATE usage_events SET superseded_by=NULL
+                UPDATE usage_events INDEXED BY usage_retired_markers SET superseded_by=NULL
                 WHERE superseded_by=(SELECT replaced.event_key FROM usage_events AS replaced
                   WHERE replaced.tool=? AND replaced.source_event_id=? AND replaced.event_key!=?
                     AND NOT EXISTS(SELECT 1 FROM current_keys

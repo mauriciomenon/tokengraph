@@ -10,7 +10,7 @@ enum OpenCodexLoader {
     ) throws -> [TokenEvent] {
         guard FileManager.default.fileExists(atPath: file.path) else { return [] }
         var events: [TokenEvent] = []
-        var seen: [String: [Int]] = [:]
+        var seen: [String: TokenEvent] = [:]
         var unreported = 0
         var divergentDetails = 0
         try FileWalker.forEachJSONL(in: file) { line in
@@ -27,14 +27,11 @@ enum OpenCodexLoader {
             let request = try request(object, id: id, file: file)
             if request.divergent { divergentDetails += 1 }
             guard let event = request.event else { return }
-            let counters = [event.input, event.output, event.cache, event.total]
             if let earlier = seen[id] {
-                guard earlier == counters else {
-                    throw LoaderError.message("OpenCodex: request repetido com consumo divergente.")
-                }
+                try UsageIdentity.validateCopies(earlier, event)
                 return
             }
-            seen[id] = counters
+            seen[id] = event
             events.append(event)
         }
         if unreported > 0 {
@@ -79,7 +76,8 @@ enum OpenCodexLoader {
             input: input, output: output, cache: cache, total: total,
             provider: JSONValue.string(object["provider"]), sourceEventID: id,
             metadata: try UsageMetadataCapture.capture(
-                usage: usage, record: object, model: JSONValue.string(object["model"]) ?? "", source: file)
+                usage: usage, record: object, model: JSONValue.string(object["model"]) ?? "", source: file,
+                dateField: "timestamp")
         )
         return RequestResult(event: event, divergent: divergent)
     }

@@ -85,6 +85,8 @@ extension DevinLoaderTests {
             first.sourceEventID = "s:1"
             first.metadata?.cost = "0.12"
             first.metadata?.durationMilliseconds = 123
+            first.metadata?.eventDateField = nil
+            first.metadata?.sourceTimestampsJSON = nil
             first.metadata?.rawUsageJSON = "{\"context\":{\"future\":7},\"custom\":true}"
             var copied = first
             copied.sourceEventID = "s:2"
@@ -93,6 +95,8 @@ extension DevinLoaderTests {
             var second = incoming[1]
             second.date = first.date
             second.sourceEventID = "s:3"
+            second.metadata?.eventDateField = nil
+            second.metadata?.sourceTimestampsJSON = nil
             let historical = [first, copied, anonymous, anonymous, second]
             try UsageArchive.save(UsageSnapshot(savedAt: Date(), stamps: [:], events: historical), at: archive)
             for stage in 1...6 {
@@ -152,6 +156,8 @@ extension DevinLoaderTests {
             var other = first
             other.sourceEventID = "s:message:other"
             other.date = first.date.addingTimeInterval(60)
+            other.metadata?.eventDateField = nil
+            other.metadata?.sourceTimestampsJSON = nil
             try UsageArchive.save(UsageSnapshot(savedAt: Date(), stamps: [:], events: [first, other]), at: archive)
             for _ in 1...6 {
                 let historical = try UsageArchive.events(at: archive, tools: [.devin])

@@ -58,12 +58,7 @@ extension UsageArchiveWriter {
         }
     }
     func validate(_ event: TokenEvent) throws {
-        guard event.input >= 0, event.output >= 0, event.cache >= 0, event.total >= 0,
-            event.date.timeIntervalSince1970.isFinite,
-            event.date >= Date.distantPast, event.date <= Date.distantFuture
-        else {
-            throw UsageArchive.Failure.invalidEvent
-        }
+        try UsageEventValidation.validate(event)
     }
 
     func promoteIdentity(_ event: TokenEvent, identity: EventIdentity) throws -> TokenEvent? {
@@ -116,7 +111,7 @@ extension UsageArchiveWriter {
         UsageArchive.bindText(
             insert, 19, event.tool == .codex ? UsageIdentity.rolloutID(event.metadata?.sourcePath) : nil)
         sqlite3_bind_int(insert, 20, latest ? 1 : 0)
-        try UsageArchive.stepDone(database, insert)
+        try UsageArchive.stepValidatedEvent(database, insert, decoder: decoder)
     }
 
     func recordEventRelations(_ event: TokenEvent, identity: EventIdentity) throws {

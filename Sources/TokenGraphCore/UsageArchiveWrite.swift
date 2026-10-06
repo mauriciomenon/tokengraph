@@ -19,7 +19,7 @@ extension UsageArchive {
         for index in 4...10 { bindText(statement, Int32(index), metadata) }
         bindText(statement, 11, identity.key)
         bindText(statement, 12, identity.fingerprint)
-        try stepDone(database, statement)
+        try stepValidatedEvent(database, statement, decoder: JSONDecoder())
     }
 
     static func save(
@@ -47,6 +47,7 @@ extension UsageArchive {
                 database: database, deadline: deadline, snapshot: snapshot, options: options)
             try writer.prepareStatements()
             try writer.appendEvents()
+            try writer.retireUnverifiedCursorRows()
             try writer.retireLegacyEvents()
             try writer.replaceSourceIdentities()
             try writer.replaceLegacyFingerprints()

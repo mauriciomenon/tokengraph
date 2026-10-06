@@ -38,7 +38,7 @@ enum CodexLoader {
     ) throws -> LoadResult {
         var events: [TokenEvent] = []
         var ranges: [String: Range<Int>] = [:]
-        var responses: [String: CodexUsage] = [:]
+        var responses: [String: TokenEvent] = [:]
         var modernFiles: Set<String> = []
         let previousModernFiles = previous?.codexModernFiles ?? []
         let currentFiles = Set(files.map(\.path))
@@ -69,13 +69,10 @@ enum CodexLoader {
                     continue
                 }
                 if id.hasPrefix("codex-response:") { modernFiles.insert(file.path) }
-                let usage = CodexUsage(event: event)
                 if let existing = responses[id] {
-                    guard existing == usage else {
-                        throw LoaderError.message("Copias Codex da mesma resposta divergem no consumo.")
-                    }
+                    try UsageIdentity.validateCopies(existing, event)
                 } else {
-                    responses[id] = usage
+                    responses[id] = event
                     events.append(event)
                 }
             }

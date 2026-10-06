@@ -87,7 +87,7 @@ enum MimoLoader {
                     metadata: try UsageMetadataCapture.capture(
                         usage: row["raw_usage"].flatMap { JSONValue.parse(Data($0.utf8)) }.flatMap(JSONValue.object)
                             ?? [:],
-                        record: row, model: model, origin: "selected", source: source)
+                        record: row, model: model, origin: "selected", source: source, dateField: "created_at")
                 ))
         }
         let detail =

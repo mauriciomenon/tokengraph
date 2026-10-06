@@ -1,12 +1,20 @@
 import Foundation
 
 enum UsageMetadataCapture {
+    private static let timestampKeys: Set<String> = [
+        "timestamp", "created_at", "createdAt", "updated_at", "started_at", "completed_at",
+        "response_created_at", "started_generation_at", "time", "ended_at", "first_seen", "last_seen",
+        "startedAt", "date", "Date", "datetime", "time_updated"
+    ]
     static func preservingMetadata(_ old: UsageMetadata?, current: UsageMetadata?) throws -> UsageMetadata? {
         guard let old, let current else { return current ?? old }
         let encoder = JSONEncoder()
         var merged = try JSONSerialization.jsonObject(with: encoder.encode(old)) as? [String: Any] ?? [:]
         let newer = try JSONSerialization.jsonObject(with: encoder.encode(current)) as? [String: Any] ?? [:]
         merged.merge(newer) { _, new in new }
+        if current.sessionModel != nil, current.requestedModel == nil {
+            merged.removeValue(forKey: "requestedModel")
+        }
         if old.rawUsageJSON != current.rawUsageJSON,
            let olderRaw = old.rawUsageJSON.flatMap({ JSONValue.parse(Data($0.utf8)) }).flatMap(JSONValue.object),
            let newerRaw = current.rawUsageJSON.flatMap({ JSONValue.parse(Data($0.utf8)) }).flatMap(JSONValue.object) {
@@ -17,7 +25,7 @@ enum UsageMetadataCapture {
         return try JSONDecoder().decode(UsageMetadata.self, from: JSONSerialization.data(withJSONObject: merged))
     }
 
-    private static func mergingRaw(_ old: [String: Any], _ current: [String: Any]) -> [String: Any] {
+    static func mergingRaw(_ old: [String: Any], _ current: [String: Any]) -> [String: Any] {
         old.merging(current) { previous, newer in
             if let left = previous as? [String: Any], let right = newer as? [String: Any] {
                 return mergingRaw(left, right)
@@ -39,14 +47,30 @@ enum UsageMetadataCapture {
 
     static func capture(
         usage: [String: Any], record: [String: Any] = [:], model: String = "",
-        origin: String = "reported", source: URL? = nil, precision: String = "event"
+        origin: String = "reported", source: URL? = nil, precision: String = "event", dateField: String? = nil
     ) throws -> UsageMetadata {
         var result = try tokenMetadata(usage)
         captureLabels(&result, record: record, model: model, origin: origin)
         result.sourcePath = source?.path
         result.timePrecision = precision
+        result.eventDateField = dateField
+        var timestamps = record.filter { timestampKeys.contains($0.key) }
+        if let message = JSONValue.object(record["message"]) {
+            let nested = message.filter { timestampKeys.contains($0.key) }
+            if !nested.isEmpty { timestamps["message"] = nested }
+        }
+        if !timestamps.isEmpty {
+            let capturedDates = sanitized(timestamps)
+            guard JSONSerialization.isValidJSONObject(capturedDates) else {
+                throw LoaderError.message("Horarios da fonte contem tipo nao representavel em JSON.")
+            }
+            result.sourceTimestampsJSON = String(
+                data: try JSONSerialization.data(withJSONObject: capturedDates, options: [.sortedKeys]),
+                encoding: .utf8)
+        }
         try captureBilling(&result, usage: usage, record: record)
         result.rawUsageJSON = try rawUsage(usage, record: record)
+        result.sourceUsageJSON = result.rawUsageJSON
         return result
     }
 
@@ -74,6 +98,7 @@ enum UsageMetadataCapture {
             try count([
                 "cache_read_input_tokens", "cache_read_tokens", "cacheRead", "cacheReadTokens", "cacheReadInputTokens",
                 "cachedInputTokens", "cached_input_tokens", "cachedReadTokens", "cached", "cachedTokens",
+                "cached_tokens",
                 "cachedContentTokenCount"
             ]) ?? cache["read"].map { try DatabaseUsage.count($0) }
             ?? input["cached_tokens"].map { try DatabaseUsage.count($0) }
@@ -102,13 +127,16 @@ enum UsageMetadataCapture {
             record, keys: ["thread_id", "threadId", "threadID", "conversationId", "conversation_id"])
         result.turnID = JSONValue.firstString(record, keys: ["turn_id", "turnId", "turnID", "prompt_id"])
         result.requestID = JSONValue.firstString(record, keys: ["request_id", "requestId", "requestID", "response_id"])
+        result.reasoningEffort = JSONValue.firstString(
+            record, keys: ["effectiveEffort", "reasoningEffort", "reasoning_effort", "effort",
+                          "requestedEffort", "perTurnEffort", "variant"])
     }
 
     private static func captureBilling(
         _ result: inout UsageMetadata, usage: [String: Any], record: [String: Any]
     ) throws {
         if let value = record["durationMilliseconds"] ?? record["durationMs"] ?? record["duration_ms"] ?? usage[
-            "durationMilliseconds"] ?? usage["duration_ms"] {
+            "durationMilliseconds"] ?? usage["duration_ms"] ?? usage["total_time_ms"] ?? record["apiDurationMs"] {
             let duration: Double?
             if let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() {
                 duration = number.doubleValue
@@ -128,41 +156,61 @@ enum UsageMetadataCapture {
             end >= start {
             result.durationMilliseconds = end.timeIntervalSince(start) * 1000
         }
-        let cost = record["cost"] ?? usage["cost"] ?? usage["total_cost"]
+        let genericCost = record["cost"] ?? usage["cost"] ?? usage["total_cost"]
+        let cost = genericCost ?? usage["actual_cost_usd"]
+        if genericCost == nil, usage["actual_cost_usd"] != nil { result.currency = "USD" }
         result.cost = JSONValue.string(cost) ?? (cost as? NSNumber)?.stringValue
         result.currency =
             JSONValue.firstString(record, keys: ["currency", "cost_currency"])
-            ?? JSONValue.firstString(usage, keys: ["currency", "cost_currency"])
+            ?? JSONValue.firstString(usage, keys: ["currency", "cost_currency"]) ?? result.currency
         if result.cost == nil, let nanoAIU = usage["total_nano_aiu"] {
             result.cost = JSONValue.string(nanoAIU) ?? (nanoAIU as? NSNumber)?.stringValue
             result.currency = "nano-AIU"
         }
     }
 
-    private static func rawUsage(_ usage: [String: Any], record: [String: Any]) throws -> String {
-        // Somente o objeto de uso: textos, mensagens e credenciais nao entram no espelho.
-        func sanitize(_ value: Any) -> Any {
-            if let object = value as? [String: Any] {
-                return object.filter {
-                    !["content", "text", "prompt", "messages", "api_key", "token", "authorization"].contains(
-                        $0.key.lowercased())
-                }
-                .mapValues(sanitize)
-            }
-            if let values = value as? [Any] { return values.map(sanitize) }
-            return value
+    private static func sanitized(_ value: Any) -> Any {
+        if let date = value as? Date {
+            let timestamp = date.timeIntervalSince1970
+            return timestamp.isFinite ? timestamp : String(timestamp)
         }
+        if let object = value as? [String: Any] {
+            return object.filter {
+                let key = $0.key.lowercased().filter { $0.isLetter || $0.isNumber }
+                return !["content", "text", "prompt", "messages", "apikey", "token", "authorization", "accesstoken",
+                         "refreshtoken", "password", "passwd", "secret", "secrets", "credentials", "cookie", "cookies",
+                         "customername", "email", "phone"].contains(key)
+            }.mapValues(sanitized)
+        }
+        if let values = value as? [Any] { return values.map(sanitized) }
+        return value
+    }
+
+    private static func rawUsage(_ usage: [String: Any], record: [String: Any]) throws -> String {
+        // Somente uso e contexto tecnico aprovado, sem textos ou credenciais.
         var captured = usage
         let contextKeys: Set<String> = [
             "requestedEffort", "effectiveEffort", "reasoningEffort", "effort", "requestedModel", "requested_model",
             "model_requested", "resolvedModel", "servedModel", "wireModel", "durationMs", "firstOutputMs", "status",
             "usageStatus", "request_multiplier", "requestedServiceTier", "responseServiceTier", "assistant_message_id",
-            "assistantMessageId", "message_id", "created_at", "response_created_at", "started_generation_at"
+            "assistantMessageId", "message_id", "source_id", "created_at", "response_created_at",
+            "started_generation_at", "reasoning_effort", "last_token_usage", "total_token_usage",
+            "timestamp", "time", "started_at", "completed_at", "perTurnEffort", "thinkingDurationMs", "root_turn_id",
+            "thread_token_usage", "turn_token_usage", "model_context_window", "logical_request_id", "attempt_index",
+            "variant", "provider_total_tokens", "provider_id", "turn_id", "duration_ms", "raw_usage_json",
+            "provider_metadata_json", "cost", "actual_cost_usd", "estimated_cost_usd", "first_seen", "last_seen",
+            "api_call_count", "pricing_version", "billing_route", "session_model", "generation_model", "time_updated",
+            "billing_provider", "billing_mode", "cost_status", "cost_source", "task", "ended_at",
+            "tierOutcome", "configuredServiceTier", "reasoningWireField", "reasoningWireValue", "spends",
+            "cacheProvenance", "transportPhase", "terminalSource", "apiBlockIndex", "stop_reason", "uuid"
         ]
         let context = record.filter { contextKeys.contains($0.key) }
         if !context.isEmpty { captured["recordMetadata"] = context }
-        let sanitized = sanitize(captured)
-        let raw = try JSONSerialization.data(withJSONObject: sanitized, options: [.sortedKeys])
+        let capturedValue = sanitized(captured)
+        guard JSONSerialization.isValidJSONObject(capturedValue) else {
+            throw LoaderError.message("Objeto de uso contem tipo nao representavel em JSON.")
+        }
+        let raw = try JSONSerialization.data(withJSONObject: capturedValue, options: [.sortedKeys])
         guard raw.count <= 64 * 1024 else {
             throw LoaderError.message("Metadados de consumo excedem o limite de 64 KiB.")
         }

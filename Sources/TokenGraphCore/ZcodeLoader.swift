@@ -90,10 +90,7 @@ enum ZcodeLoader {
         try SQLite.forEachRow(
             snapshot,
             sql: """
-                SELECT id, session_id, assistant_message_id, model_id, started_at, completed_at,
-                       input_tokens, output_tokens, cache_read_input_tokens, cache_creation_input_tokens,
-                       computed_total_tokens
-                FROM model_usage ORDER BY id
+                SELECT * FROM model_usage ORDER BY id
                 """
         ) { row in
             let explicitTotal = try row["computed_total_tokens"].map { try DatabaseUsage.count($0) }
@@ -120,12 +117,40 @@ enum ZcodeLoader {
                     event: TokenEvent(
                         date: date, tool: .zcode, model: row["model_id"] ?? "",
                         input: input, output: output, cache: cache, total: total,
+                        provider: row["provider_id"],
                         sourceEventID: "request:\(id)",
-                        metadata: try UsageMetadataCapture.capture(
-                            usage: row.filter { $0.key.contains("tokens") }, record: row, model: row["model_id"] ?? "",
-                            source: snapshot))))
+                        metadata: try ledgerMetadata(row, requestID: id, source: snapshot))))
             if let message = JSONValue.string(row["assistant_message_id"]) { messageIDs.insert(message) }
         }
+    }
+
+    private static let ledgerTechnicalKeys: Set<String> = [
+        "id", "logical_request_id", "attempt_index", "session_id", "turn_id", "trace_id", "span_id",
+        "assistant_message_id", "parent_user_message_id", "query_source", "provider_id", "model_id",
+        "variant", "agent", "mode", "task_type", "status", "started_at", "first_token_at", "completed_at",
+        "duration_ms", "time_to_first_token_ms", "finish_reason", "tool_call_count", "input_tokens",
+        "output_tokens", "reasoning_tokens", "cache_creation_input_tokens", "cache_read_input_tokens",
+        "provider_total_tokens", "computed_total_tokens", "retry_count", "retryable", "cancelled_by_user",
+        "context_exceeded", "error_type", "error_code"
+    ]
+
+    private static func ledgerMetadata(
+        _ row: [String: String], requestID: String, source: URL
+    ) throws -> UsageMetadata {
+        var record: [String: Any] = row.filter { ledgerTechnicalKeys.contains($0.key) }
+        record["request_id"] = requestID
+        var usage: [String: Any] = record.filter { $0.key.contains("tokens") }
+        usage["ledgerMetadata"] = record
+        for key in ["raw_usage_json", "provider_metadata_json"] {
+            guard let value = row[key] else { continue }
+            guard let object = JSONValue.object(JSONValue.parse(Data(value.utf8))) else {
+                throw LoaderError.message("Zcode: JSON tecnico do ledger invalido: \(key).")
+            }
+            usage[key] = object
+        }
+        return try UsageMetadataCapture.capture(
+            usage: usage, record: record, model: row["model_id"] ?? "", source: source,
+            dateField: DatabaseUsage.date(row["completed_at"]) == nil ? "started_at" : "completed_at")
     }
 
     private static func readMessages(
@@ -167,7 +192,8 @@ enum ZcodeLoader {
                         sourceEventID: id,
                         metadata: try UsageMetadataCapture.capture(
                             usage: usage, record: object.merging(["session_id": session]) { lhs, _ in lhs },
-                            model: JSONValue.string(object["modelID"]) ?? "", source: snapshot))))
+                            model: JSONValue.string(object["modelID"]) ?? "", source: snapshot,
+                            dateField: JSONValue.date(time["completed"]) == nil ? "time.created" : "time.completed"))))
             messageIDs.insert(id)
         }
     }
@@ -197,8 +223,13 @@ enum ZcodeLoader {
         guard let date = JSONValue.date(object["timestamp"]), date.timeIntervalSince1970 > 0 else {
             throw LoaderError.message("Zcode: transcript com consumo sem data valida.")
         }
+        var record = payload
+        record["timestamp"] = object["timestamp"]
+        record["sessionId"] = object["sessionId"]
+        record["source_id"] = object["id"]
         return TokenEvent(
             date: date, tool: .zcode, model: currentModel, input: input, output: output, cache: cache, total: total,
-            metadata: try UsageMetadataCapture.capture(usage: usage, record: payload, model: currentModel))
+            metadata: try UsageMetadataCapture.capture(
+                usage: usage, record: record, model: currentModel, dateField: "timestamp"))
     }
 }

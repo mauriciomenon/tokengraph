@@ -66,6 +66,43 @@ extension UsageArchive {
             CREATE INDEX IF NOT EXISTS usage_retired_markers ON usage_events(superseded_by)
               WHERE superseded_by IS NOT NULL;
             """)
+        try prepareMetadataColumns(database)
+    }
+
+    static func prepareMetadataColumns(_ database: OpaquePointer) throws {
+        let definitions: [(String, (String, String))] = [
+            ("reasoning_tokens", ("INTEGER", "reasoningTokens")),
+            ("reasoning_effort", ("TEXT", "reasoningEffort")),
+            ("cache_read_tokens", ("INTEGER", "cacheReadTokens")),
+            ("cache_write_tokens", ("INTEGER", "cacheWriteTokens")),
+            ("requested_model", ("TEXT", "requestedModel")),
+            ("session_model", ("TEXT", "sessionModel")),
+            ("effective_model", ("TEXT", "effectiveModel")),
+            ("model_origin", ("TEXT", "modelOrigin")),
+            ("session_id", ("TEXT", "sessionID")), ("thread_id", ("TEXT", "threadID")),
+            ("turn_id", ("TEXT", "turnID")), ("request_id", ("TEXT", "requestID")),
+            ("source_path", ("TEXT", "sourcePath")), ("time_precision", ("TEXT", "timePrecision")),
+            ("event_date_field", ("TEXT", "eventDateField")),
+            ("source_timestamps_json", ("TEXT", "sourceTimestampsJSON")),
+            ("source_usage_json", ("TEXT", "sourceUsageJSON")),
+            ("duration_milliseconds", ("REAL", "durationMilliseconds")),
+            ("cost", ("TEXT", "cost")), ("currency", ("TEXT", "currency"))
+        ]
+        let present = try columns(database, table: "usage_events")
+        let missing = definitions.filter { !present.contains($0.0) }
+        guard !missing.isEmpty else { return }
+        try execute(database, "BEGIN IMMEDIATE")
+        var committed = false
+        defer { if !committed { rollback(database) } }
+        for (column, definition) in missing {
+            let (type, property) = definition
+            try execute(database, """
+                ALTER TABLE usage_events ADD COLUMN \(column) \(type)
+                  GENERATED ALWAYS AS (json_extract(metadata_json,'$.\(property)')) VIRTUAL
+                """)
+        }
+        try execute(database, "COMMIT")
+        committed = true
     }
 
     static func createSchema(_ database: OpaquePointer) throws {

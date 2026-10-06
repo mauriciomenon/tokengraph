@@ -7,7 +7,7 @@ enum ClaudeLoader {
             FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/claude/projects")
         ]
     ) throws -> [TokenEvent] {
-        var events: [TokenEvent] = []
+        var records: [ClaudeResponseCopies.Record] = []
         for root in roots where FileManager.default.fileExists(atPath: root.path) {
             for file in try FileWalker.filesChecked(in: root, extensions: ["jsonl"]) {
                 try FileWalker.forEachJSONL(in: file) { line in
@@ -28,24 +28,23 @@ enum ClaudeLoader {
                     guard let date = JSONValue.date(object["timestamp"]) else {
                         throw LoaderError.message("Claude: consumo sem data valida.")
                     }
-                    events.append(
-                        TokenEvent(
-                            date: date,
-                            tool: .claude,
-                            model: JSONValue.string(message["model"]) ?? "",
-                            input: input,
-                            output: output,
-                            cache: try DatabaseUsage.sum([cacheRead, cacheWrite]),
-                            total: total, sourceEventID: JSONValue.string(message["id"]),
-                            metadata: try UsageMetadataCapture.capture(
-                                usage: usage, record: object.merging(message) { _, rhs in rhs },
-                                model: JSONValue.string(message["model"]) ?? "", source: file)
-                        )
+                    let event = TokenEvent(
+                        date: date,
+                        tool: .claude,
+                        model: JSONValue.string(message["model"]) ?? "",
+                        input: input,
+                        output: output,
+                        cache: try DatabaseUsage.sum([cacheRead, cacheWrite]),
+                        total: total, sourceEventID: JSONValue.string(message["id"]),
+                        metadata: try UsageMetadataCapture.capture(
+                            usage: usage, record: message.merging(object) { _, rhs in rhs },
+                            model: JSONValue.string(message["model"]) ?? "", source: file, dateField: "timestamp")
                     )
+                    records.append(try ClaudeResponseCopies.Record(event: event, usage: usage, object: object))
                 }
             }
         }
-        return try ExtraJSONLLoader.uniqueEvents(events)
+        return try ClaudeResponseCopies.events(records)
     }
 }
 
@@ -87,8 +86,8 @@ enum PiLoader {
                         provider: JSONValue.string(message["provider"]) ?? JSONValue.string(object["provider"]),
                         sourceEventID: JSONValue.string(object["id"]) ?? JSONValue.string(message["id"]),
                         metadata: try UsageMetadataCapture.capture(
-                            usage: usage, record: object.merging(message) { _, rhs in rhs },
-                            model: JSONValue.string(message["model"]) ?? "", source: file)
+                            usage: usage, record: message.merging(object) { _, rhs in rhs },
+                            model: JSONValue.string(message["model"]) ?? "", source: file, dateField: "timestamp")
                     )
                 )
             }
@@ -102,7 +101,7 @@ enum GeminiLoader {
         throws -> [TokenEvent] {
         guard FileManager.default.fileExists(atPath: root.path) else { return [] }
         var events: [TokenEvent] = []
-        var seen = Set<String>()
+        var seen: [String: TokenEvent] = [:]
         for file in try FileWalker.filesChecked(in: root, extensions: ["json"]) {
             guard UsageSources.accepts(file, tool: .gemini, in: root) else { continue }
             guard let object = JSONValue.object(try JSONSerialization.jsonObject(with: Data(contentsOf: file))) else {
@@ -117,7 +116,10 @@ enum GeminiLoader {
                 event.sourceEventID = JSONValue.string(message["id"]).map { "\(sessionId):\($0)" }
                 event.metadata?.sessionID = JSONValue.string(object["sessionId"])
                 event.metadata?.sourcePath = file.path
-                if seen.insert(key).inserted {
+                if let previous = seen[key] {
+                    try UsageIdentity.validateCopies(previous, event)
+                } else {
+                    seen[key] = event
                     events.append(event)
                 }
             }
@@ -145,7 +147,8 @@ enum GeminiLoader {
             date: date, tool: .gemini, model: JSONValue.string(message["model"]) ?? "",
             input: input, output: output, cache: cache, total: total,
             metadata: try UsageMetadataCapture.capture(
-                usage: tokens, record: message, model: JSONValue.string(message["model"]) ?? ""))
+                usage: tokens, record: message, model: JSONValue.string(message["model"]) ?? "",
+                dateField: "timestamp"))
     }
 }
 

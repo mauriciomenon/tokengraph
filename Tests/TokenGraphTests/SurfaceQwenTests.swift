@@ -3,6 +3,29 @@ import Testing
 @testable import TokenGraphCore
 
 extension SurfaceLoaderTests {
+    @Test(arguments: ["data", "modelo", "tokens"], [false, true])
+    func qwenCopiasDivergentesInterrompemImportacao(campo: String, chat: Bool) throws {
+        try withRoot { root in
+            let first = chat ? qwenChat("sessao", id: "id") : qwenUsage("sessao", id: "id")
+            var second = first
+            switch campo {
+            case "data": second["timestamp"] = "2026-09-01T12:01:00Z"
+            case "modelo": second["model"] = "modelo-diferente"
+            default:
+                if chat {
+                    var usage = try #require(second["usageMetadata"] as? [String: Any])
+                    usage["promptTokenCount"] = 101
+                    second["usageMetadata"] = usage
+                } else { second["inputTokens"] = 101 }
+            }
+            let path = chat ? "projects/p/chats" : "usage"
+            let prefix = chat ? "chat" : "token-usage"
+            try write([first], to: root.appendingPathComponent("\(path)/\(prefix)-a.jsonl"))
+            try write([second], to: root.appendingPathComponent("\(path)/\(prefix)-b.jsonl"))
+            #expect(throws: (any Error).self) { try QwenLoader.load(root: root) }
+        }
+    }
+
     private func qwenUsage(_ session: String, id: String, model: String = "modelo-api") -> [String: Any] {
         ["schemaVersion": 1, "id": id, "sessionId": session, "timestamp": stamp,
          "model": model, "inputTokens": 100, "outputTokens": 20, "cachedTokens": 40,

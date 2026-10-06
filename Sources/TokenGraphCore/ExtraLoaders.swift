@@ -87,11 +87,7 @@ enum ExtraJSONLLoader {
         for event in events {
             guard let id = event.sourceEventID else { result.append(event); continue }
             if let previous = identities[id] {
-                guard previous.input == event.input, previous.output == event.output, previous.cache == event.cache,
-                    previous.total == event.total, previous.model == event.model, previous.provider == event.provider
-                else {
-                    throw LoaderError.message("Consumo divergente para a mesma identidade de origem.")
-                }
+                try UsageIdentity.validateCopies(previous, event)
             } else {
                 identities[id] = event; result.append(event)
             }

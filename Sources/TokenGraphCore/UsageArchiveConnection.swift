@@ -90,7 +90,10 @@ extension UsageArchive {
                 sqlite3_busy_handler(database, nil, nil)
             }
             let version = try checkedSchema(database, at: url, writing: writing, existed: existed)
-            if writing { try prepareSchema(database, version: version) }
+            if writing {
+                try registerRawUsageMerge(database)
+                try prepareSchema(database, version: version)
+            }
             return try body(database, limit.pointee)
         }
     }

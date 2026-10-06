@@ -21,7 +21,9 @@ enum HermesLoader {
         }
         let names = [
             "id", "model", "started_at", "ended_at", "input_tokens", "output_tokens", "cache_read_tokens",
-            "cache_write_tokens", "reasoning_tokens", "cost", "currency"
+            "cache_write_tokens", "reasoning_tokens", "cost", "currency", "api_call_count",
+            "estimated_cost_usd", "actual_cost_usd", "cost_status", "cost_source", "pricing_version",
+            "billing_provider", "billing_base_url", "billing_mode"
         ]
         let selection = names.map { columns.contains($0) ? $0 : "NULL AS \($0)" }.joined(separator: ",")
         let sessions = try SQLite.query(snapshot, sql: "SELECT \(selection) FROM sessions")
@@ -40,7 +42,7 @@ enum HermesLoader {
                 "session_id", "model", "task", "input_tokens", "output_tokens", "cache_read_tokens",
                 "cache_write_tokens", "reasoning_tokens", "cost", "currency", "billing_provider",
                 "billing_base_url", "billing_mode", "estimated_cost_usd", "actual_cost_usd", "cost_status",
-                "cost_source"
+                "cost_source", "api_call_count", "first_seen", "last_seen", "pricing_version"
             ]
             let select = fields.map { modelColumns.contains($0) ? $0 : "NULL AS \($0)" }.joined(separator: ",")
             for row in try SQLite.query(snapshot, sql: "SELECT \(select) FROM session_model_usage") {
@@ -158,11 +160,16 @@ enum HermesLoader {
         let input = try DatabaseUsage.sum([values[0], cache])
         let total = try DatabaseUsage.sum([input, values[1]])
         guard total > 0 else { return nil }
+        let context = row.merging(session.filter { ["started_at", "ended_at"].contains($0.key) }) { left, _ in left }
         var metadata = try UsageMetadataCapture.capture(
-            usage: row.filter { $0.key.contains("tokens") || $0.key.contains("cost") || $0.key == "currency" },
-            record: row,
+            usage: row.filter {
+                $0.key.contains("tokens") || $0.key.contains("cost")
+                    || ["currency", "api_call_count", "task", "pricing_version", "billing_provider",
+                        "billing_base_url", "billing_mode"].contains($0.key)
+            },
+            record: context,
             model: model, origin: row["session_id"] == nil ? "selected" : "reported", source: source,
-            precision: "session")
+            precision: "session", dateField: DatabaseUsage.date(session["ended_at"]) != nil ? "ended_at" : "started_at")
         metadata.sessionID = session["id"]
         metadata.cacheReadTokens = values[2]
         metadata.cacheWriteTokens = values[3]

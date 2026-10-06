@@ -24,7 +24,7 @@ enum UsageArchive {
     static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
     static let eventColumns = """
         reference_date,tool,model,input_tokens,output_tokens,cache_tokens,total_tokens,
-        provider,qualified_model,model_fallback,source_event_id,metadata_json
+        provider,qualified_model,model_fallback,source_event_id,metadata_json,event_date
         """
 
     static func isCorruption(_ error: Error) -> Bool {

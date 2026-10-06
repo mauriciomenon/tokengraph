@@ -21,6 +21,12 @@ enum TokenExtractor {
         inputKeys + outputKeys + labelledTotalKeys + [
             "cache_read_input_tokens", "cache_creation_input_tokens", "cacheRead", "cacheWrite"
         ]
+    private static let inlineUsageKeys = Set(rawTokenKeys + cacheKeys + totalKeys + [
+        "cache_read_tokens", "cache_creation_tokens", "input_tokens_details", "prompt_tokens_details",
+        "output_tokens_details", "completion_tokens_details", "cache", "cost", "currency", "duration_ms",
+        "reasoning_tokens", "reasoningTokens", "reasoningOutputTokens", "reasoning_output_tokens",
+        "reasoning", "thoughts", "thoughtsTokens", "thoughtsTokenCount", "thoughts_token_count"
+    ])
     private static let dateKeys = [
         "timestamp", "time", "created_at", "createdAt", "updated_at", "started_at",
         "startedAt", "date", "datetime"
@@ -65,8 +71,8 @@ enum TokenExtractor {
         let cache = counts.cache
         let total = counts.total
         guard total > 0 else { return nil }
-        let ownDate = date(from: object)
-        guard let date = ownDate ?? JSONValue.date(fallbackDate) else {
+        let ownDate = dateEvidence(from: object)
+        guard let date = ownDate?.date ?? JSONValue.date(fallbackDate) else {
             onUndated?()
             throw LoaderError.message("Consumo de tokens sem data valida.")
         }
@@ -91,9 +97,7 @@ enum TokenExtractor {
             || JSONValue.object(object["response"]) != nil
         let origin = ownModel.isEmpty ? fallbackModelOrigin : (reported ? "reported" : "declared")
         return TokenEvent(
-            date: date,
-            tool: tool,
-            model: model,
+            date: date, tool: tool, model: model,
             input: input,
             output: output,
             cache: cache,
@@ -104,8 +108,9 @@ enum TokenExtractor {
             sourceEventID: JSONValue.firstString(
                 object, keys: ["response_id", "requestId", "request_id", "id", "uuid"]),
             metadata: try UsageMetadataCapture.capture(
-                usage: nestedUsage ?? usage.filter { rawTokenKeys.contains($0.key) || totalKeys.contains($0.key) },
-                record: object, model: model, origin: origin, precision: ownDate == nil ? "container" : "event")
+                usage: nestedUsage ?? usage.filter { inlineUsageKeys.contains($0.key) },
+                record: object, model: model, origin: origin, precision: ownDate == nil ? "container" : "event",
+                dateField: ownDate?.field)
         )
     }
 
@@ -190,12 +195,16 @@ enum TokenExtractor {
     }
 
     static func date(from object: [String: Any]) -> Date? {
-        for container in [object, JSONValue.object(object["message"]) ?? [:]] {
+        dateEvidence(from: object)?.date
+    }
+
+    private static func dateEvidence(from object: [String: Any]) -> (field: String, date: Date)? {
+        for (prefix, container) in [("", object), ("message.", JSONValue.object(object["message"]) ?? [:])] {
             for key in dateKeys {
-                if let date = JSONValue.date(container[key]) { return date }
+                if let date = JSONValue.date(container[key]) { return (prefix + key, date) }
             }
         }
-        return JSONValue.date(JSONValue.object(object["time"])?["created"])
+        return JSONValue.date(JSONValue.object(object["time"])?["created"]).map { ("time.created", $0) }
     }
 
     static func model(from object: [String: Any]) -> String? {

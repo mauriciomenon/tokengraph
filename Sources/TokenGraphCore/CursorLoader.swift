@@ -1,6 +1,7 @@
 import Foundation
 
 enum CursorLoader {
+    static let exportSourcePath = "https://cursor.com/api/dashboard/export-usage-events-csv?strategy=tokens"
     struct Export {
         var events: [TokenEvent]
         var missingTokens: Int
@@ -36,7 +37,7 @@ enum CursorLoader {
 
     static func fetchCSV(token: String, sessions suppliedSessions: [URLSession]? = nil) throws -> Export {
         try Task.checkCancellation()
-        let url = URL(string: "https://cursor.com/api/dashboard/export-usage-events-csv?strategy=tokens")!
+        let url = URL(string: exportSourcePath)!
         var attempts: [[String: String]] = []
         if let subject = jwtSubject(token) {
             attempts.append(["Cookie": "WorkosCursorSessionToken=\(subject)::\(token)"])
@@ -199,8 +200,12 @@ enum CursorLoader {
         guard total > 0 else { return nil }
         let fields = Dictionary(uniqueKeysWithValues: zip(columns.headers, row))
         var metadata = try UsageMetadataCapture.capture(
-            usage: fields.filter { $0.key.contains("Tokens") || $0.key.contains("Cache") || $0.key == "Cost" },
-            record: fields, model: row[columns.model])
+            usage: fields.filter {
+                $0.key.contains("Tokens") || $0.key.contains("Cache")
+                    || ["Cost", "Date", "Kind", "Cloud Agent ID", "Automation ID", "Max Mode"].contains($0.key)
+            },
+            record: fields, model: row[columns.model], dateField: "Date")
+        metadata.sourcePath = exportSourcePath
         metadata.cacheReadTokens = try tokens(columns.cache)
         metadata.cost = fields["Cost"]
         return TokenEvent(

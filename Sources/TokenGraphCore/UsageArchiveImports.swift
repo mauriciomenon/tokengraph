@@ -44,6 +44,14 @@ extension UsageArchive {
                 1 FROM usage_events WHERE superseded_by GLOB 'unverified-legacy-*')
                 """
             )
+            queries.append(
+                """
+                SELECT 'Cursor: representacoes historicas sem identidade, ausentes no export atual \
+                para o mesmo horario/modelo, preservadas fora dos totais; consumo adicional nao \
+                conciliado. Nao sao duplicatas confirmadas.' WHERE EXISTS(SELECT 1 FROM usage_events \
+                WHERE superseded_by GLOB 'unverified-cursor-export:*')
+                """
+            )
             if try columns(database, table: "usage_legacy_conflicts").contains("diagnostic") {
                 queries.append("SELECT diagnostic FROM usage_legacy_conflicts")
             }

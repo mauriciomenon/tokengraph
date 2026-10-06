@@ -10,19 +10,25 @@ struct CodexSession {
     var events: [TokenEvent] = []
     var previous: CodexUsage?
     var currentModel = ""
-    var responses: [String: CodexUsage] = [:]
+    var responses: [String: TokenEvent] = [:]
     var pending: [PendingResponse] = []
     var lastLegacy: (index: Int, cumulative: CodexUsage)?
     var observedCumulative: CodexUsage?
     var sessionID: String?
     var selectedModel: String?
+    var selectedContext: [String: Any] = [:]
     let sourcePath: String
     var legacyOccurrences: [Double: Int] = [:]
 
     mutating func append(_ object: [String: Any]) throws {
         let type = JSONValue.string(object["type"])
-        let payload = JSONValue.object(object["payload"]) ?? [:]
+        var payload = JSONValue.object(object["payload"]) ?? [:]
+        payload["timestamp"] = object["timestamp"]
         if type == "session_meta" { sessionID = JSONValue.string(payload["id"]) }
+        if type == "turn_context" {
+            let keys: Set<String> = ["effort", "reasoning_effort", "root_turn_id", "turn_id", "model_context_window"]
+            selectedContext = payload.filter { keys.contains($0.key) }
+        }
         if let model = CodexLoader.extractModel(from: payload) {
             currentModel = model
             if type == "turn_context" { selectedModel = model }
@@ -63,18 +69,21 @@ struct CodexSession {
             JSONValue.object(payload["thread_token_usage"]),
             preserveZero: true)
         guard let usage, usage.total > 0 else { return }
+        var responseMetadata = try metadata(
+            rawUsage, payload: payload, reported: CodexLoader.extractModel(from: payload))
+        var event = TokenEvent(
+            date: date, tool: .codex, model: currentModel,
+            input: usage.input, output: usage.output,
+            cache: usage.cached, total: usage.total, sourceEventID: "codex-response:\(id)",
+            metadata: responseMetadata)
         if let existing = responses[id] {
-            guard existing == usage else {
-                throw LoaderError.message("Resposta Codex repetida diverge no consumo.")
-            }
+            try UsageIdentity.validateCopies(existing, event)
             return
         }
-        responses[id] = usage
+        responses[id] = event
         if let cumulative {
             observe(cumulative)
         }
-        var responseMetadata = try metadata(
-            rawUsage, payload: payload, reported: CodexLoader.extractModel(from: payload))
         if let cumulative, let legacy = lastLegacy, legacy.cumulative == cumulative,
             CodexUsage(event: events[legacy.index]).contains(usage) {
             responseMetadata.supersededLegacyFingerprints = [try UsageIdentity.fingerprint(events[legacy.index])]
@@ -89,12 +98,8 @@ struct CodexSession {
         } else {
             pending.append(PendingResponse(id: id, usage: usage, cumulative: cumulative))
         }
-        events.append(
-            TokenEvent(
-                date: date, tool: .codex, model: currentModel,
-                input: usage.input, output: usage.output,
-                cache: usage.cached, total: usage.total, sourceEventID: "codex-response:\(id)",
-                metadata: responseMetadata))
+        event.metadata = responseMetadata
+        events.append(event)
     }
 
     mutating func appendLegacy(_ payload: [String: Any], date: Date) throws {
@@ -189,9 +194,16 @@ struct CodexSession {
     }
 
     private func metadata(_ usage: [String: Any], payload: [String: Any], reported: String?) throws -> UsageMetadata {
+        var record = selectedContext.merging(payload) { _, current in current }
+        if let info = JSONValue.object(payload["info"]) {
+            for key in ["last_token_usage", "total_token_usage", "model_context_window"] {
+                if let value = info[key] { record[key] = value }
+            }
+        }
         var metadata = try UsageMetadataCapture.capture(
-            usage: usage, record: payload,
-            model: reported ?? selectedModel ?? currentModel, origin: reported == nil ? "selected" : "reported")
+            usage: usage, record: record,
+            model: reported ?? selectedModel ?? currentModel, origin: reported == nil ? "selected" : "reported",
+            dateField: "timestamp")
         metadata.sessionID = metadata.sessionID ?? sessionID
         metadata.requestedModel = metadata.requestedModel ?? selectedModel
         return metadata

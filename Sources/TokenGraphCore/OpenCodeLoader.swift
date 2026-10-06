@@ -85,7 +85,7 @@ enum OpenCodeLoader {
             if sessionColumns.isSuperset(of: ["id", "tokens_input", "tokens_output", "time_updated"]) {
                 let fields = [
                     "id", "model", "time_updated", "tokens_input", "tokens_output", "tokens_reasoning",
-                    "tokens_cache_read", "tokens_cache_write"
+                    "tokens_cache_read", "tokens_cache_write", "cost"
                 ]
                 let select = fields.map { sessionColumns.contains($0) ? $0 : "NULL AS \($0)" }.joined(
                     separator: ",")
@@ -214,8 +214,9 @@ enum OpenCodeLoader {
             row: [String: String], measured: [TokenEvent], id: String, originalFingerprint: String
         ) throws -> UsageMetadata {
             var metadata = try UsageMetadataCapture.capture(
-                usage: row.filter { $0.key.hasPrefix("tokens_") }, record: row, model: row["model"] ?? "",
-                precision: "session")
+                usage: row.filter { $0.key.hasPrefix("tokens_") || $0.key == "cost" },
+                record: row, model: row["model"] ?? "",
+                precision: "session", dateField: "time_updated")
             if !measured.isEmpty { metadata.supersededLegacyFingerprints = [originalFingerprint] }
             metadata.reconciledResidual = !measured.isEmpty
             metadata.sessionID = id
@@ -257,7 +258,8 @@ enum OpenCodeLoader {
             sourceEventID: JSONValue.string(object["id"]),
             metadata: try UsageMetadataCapture.capture(
                 usage: tokens, record: object,
-                model: JSONValue.string(object["modelID"]) ?? JSONValue.string(object["model"]) ?? ""))
+                model: JSONValue.string(object["modelID"]) ?? JSONValue.string(object["model"]) ?? "",
+                dateField: "time.created"))
     }
 
     // getUsage separa reasoning de output; OUT completo recompoe ambos sem clamp.

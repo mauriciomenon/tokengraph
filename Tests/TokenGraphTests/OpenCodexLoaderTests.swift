@@ -18,6 +18,7 @@ struct OpenCodexLoaderTests {
         var output = 30
         var cached = 10
         var reasoning = 0
+        var model = "glm-5.3"
 
         var json: String {
             let usage = status == "reported"
@@ -25,7 +26,7 @@ struct OpenCodexLoaderTests {
                     + "\"cachedInputTokens\":\(cached),\"reasoningOutputTokens\":\(reasoning)}"
                 : "\"usage\":null"
             return "{\"requestId\":\"\(id)\",\"timestamp\":\(stamp),"
-                + "\"provider\":\"zai\",\"model\":\"glm-5.3\",\"totalTokens\":\(total),"
+                + "\"provider\":\"zai\",\"model\":\"\(model)\",\"totalTokens\":\(total),"
                 + "\"usageStatus\":\"\(status)\"," + usage + "}"
         }
     }
@@ -50,7 +51,7 @@ struct OpenCodexLoaderTests {
         falho.status = "failed"
         var duplicado = Registro()
         duplicado.id = "r1"
-        duplicado.stamp = 1_787_273_450_000
+        duplicado.stamp = pesado.stamp
         duplicado.total = pesado.total
         duplicado.input = pesado.input
         duplicado.output = pesado.output
@@ -68,8 +69,25 @@ struct OpenCodexLoaderTests {
         #expect(first.output == 282)
         #expect(first.cache == 704)
         #expect(first.date == Date(timeIntervalSince1970: 1_787_273_420.0))
+        #expect(first.metadata?.eventDateField == "timestamp")
         let second = events[1]
         #expect(second.input == 60)
         #expect(second.output == 30)
+    }
+
+    @Test(arguments: ["data", "modelo", "tokens"])
+    func requestRepetidoDivergenteInterrompeImportacao(campo: String) throws {
+        try SurfaceLoaderTests().withRoot { root in
+            let first = Registro()
+            var second = first
+            switch campo {
+            case "data": second.stamp += 60_000
+            case "modelo": second.model = "modelo-diferente"
+            default: second.input += 1
+            }
+            let file = root.appendingPathComponent("usage.jsonl")
+            try (first.json + "\n" + second.json).write(to: file, atomically: true, encoding: .utf8)
+            #expect(throws: (any Error).self) { try OpenCodexLoader.load(file: file) }
+        }
     }
 }

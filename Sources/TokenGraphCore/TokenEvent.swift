@@ -2,9 +2,11 @@ import Foundation
 
 public struct UsageMetadata: Sendable, Hashable, Codable {
     public var reasoningTokens: Int?
+    public var reasoningEffort: String?
     public var cacheReadTokens: Int?
     public var cacheWriteTokens: Int?
     public var requestedModel: String?
+    public var sessionModel: String?
     public var effectiveModel: String?
     public var modelOrigin: String?
     public var sessionID: String?
@@ -13,10 +15,13 @@ public struct UsageMetadata: Sendable, Hashable, Codable {
     public var requestID: String?
     public var sourcePath: String?
     public var timePrecision: String?
+    public var eventDateField: String?
+    public var sourceTimestampsJSON: String?
     public var durationMilliseconds: Double?
     public var cost: String?
     public var currency: String?
     public var rawUsageJSON: String?
+    public var sourceUsageJSON: String?
     public var supersededSourceEventIDs: [String]?
     public var supersededLegacyFingerprints: [String]?
     public var supersededLegacySourcePaths: [String]?

@@ -98,15 +98,16 @@ enum DevinLoader {
             if let generation, auxiliaryGenerators.contains(generation) { auxiliary += 1 }
             let usage = row["raw_usage"].flatMap { JSONValue.parse(Data($0.utf8)) }.flatMap(JSONValue.object) ?? [:]
             let model = effectiveModel(generation: generation, session: row["session_model"])
+            let reported = generation.map { !$0.isEmpty && !auxiliaryGenerators.contains($0) } ?? false
             var metadata = try UsageMetadataCapture.capture(
                 usage: usage, record: row, model: model,
-                origin: generation == nil || auxiliaryGenerators.contains(generation ?? "") ? "selected" : "reported",
-                source: source, precision: responseDate == nil ? "storage" : "event")
-            metadata.requestedModel = row["session_model"]
+                origin: reported ? "reported" : "session",
+                source: source, precision: responseDate == nil ? "storage" : "event",
+                dateField: responseDate == nil ? "created_at" : "response_created_at")
+            metadata.sessionModel = row["session_model"]
             events.append(
                 TokenEvent(
-                    date: date, tool: .devin,
-                    model: effectiveModel(generation: generation, session: row["session_model"]),
+                    date: date, tool: .devin, model: model,
                     input: fullInput, output: output, cache: cache, total: total,
                     sourceEventID: JSONValue.string(row["message_id"]).map {
                         "\(row["session_id"] ?? ""):message:\($0)"

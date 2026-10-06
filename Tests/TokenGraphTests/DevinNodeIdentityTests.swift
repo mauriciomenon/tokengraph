@@ -100,7 +100,10 @@ struct DevinNodeIdentityTests {
                 switch field {
                 case "request": historical[index].metadata?.requestID = "request:other"
                 case "session": historical[index].metadata?.sessionID = "other"
-                case "date": historical[index].date = historical[index].date.addingTimeInterval(1)
+                case "date":
+                    historical[index].date = historical[index].date.addingTimeInterval(1)
+                    historical[index].metadata?.eventDateField = nil
+                    historical[index].metadata?.sourceTimestampsJSON = nil
                 default: historical[index].metadata?.sourcePath = "/fixture/other.sqlite"
                 }
             }

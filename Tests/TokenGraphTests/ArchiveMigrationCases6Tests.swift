@@ -86,7 +86,7 @@ extension ArchiveMigrationTests {
     @Test func validacaoSemReterEventosContinuaRecusandoMetadataCorrompida() throws {
         try fixture { _, archive, _ in
             try UsageArchive.save(snapshot([event("id")], saved: 20), at: archive)
-            try sql(archive, "UPDATE usage_events SET metadata_json='{invalid}'")
+            try sql(archive, "UPDATE usage_events SET metadata_json='{\"reasoningTokens\":\"invalido\"}'")
             #expect(throws: DecodingError.self) { try UsageArchive.validate(at: archive) }
         }
     }

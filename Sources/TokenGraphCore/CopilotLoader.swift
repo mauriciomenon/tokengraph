@@ -124,7 +124,7 @@ enum CopilotLoader {
                 event.sourceEventID = "call:\(session):\(id)"
                 event.metadata = try UsageMetadataCapture.capture(
                     usage: row.filter { !["id", "session_id", "model", "created_at"].contains($0.key) }, record: row,
-                    model: event.model)
+                    model: event.model, dateField: "created_at")
                 event.metadata?.sessionID = session
                 event.metadata?.sourcePath = database.sourceURL.path
                 let key = "call:\(session):\(id)"
@@ -166,7 +166,8 @@ enum CopilotLoader {
                 event.sourceEventID = "legacy:\(session)"
                 event.metadata = try UsageMetadataCapture.capture(
                     usage: row.filter { $0.key.hasPrefix("total_") }, record: row, model: event.model,
-                    precision: "session")
+                    precision: "session",
+                    dateField: JSONValue.date(row["created_at"]) == nil ? "updated_at" : "created_at")
                 event.metadata?.sessionID = session
                 event.metadata?.sourcePath = database.sourceURL.path
                 event.metadata?.reasoningTokens = try row["total_reasoning_tokens"].map { try counter($0) }

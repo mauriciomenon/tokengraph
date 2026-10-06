@@ -116,17 +116,26 @@ extension UsageArchive {
         }
         let date = Date(timeIntervalSinceReferenceDate: timestamp)
         guard date >= Date.distantPast, date <= Date.distantFuture else { throw Failure.invalidEvent }
+        let unixType = sqlite3_column_type(statement, 12)
+        guard unixType == SQLITE_FLOAT || unixType == SQLITE_INTEGER else { throw Failure.invalidEvent }
+        let unixTimestamp = sqlite3_column_double(statement, 12)
+        let tolerance = max(0.000002, max(timestamp.ulp, unixTimestamp.ulp))
+        guard unixTimestamp.isFinite, abs(unixTimestamp - date.timeIntervalSince1970) <= tolerance else {
+            throw Failure.invalidEvent
+        }
         let metadata = try text(statement, 11).map {
             try decoder.decode(UsageMetadata.self, from: Data($0.utf8))
         }
         let fallback =
             sqlite3_column_type(statement, 9) == SQLITE_NULL
             ? nil : sqlite3_column_int(statement, 9) != 0
-        return TokenEvent(
+        let event = TokenEvent(
             date: date, tool: tool, model: model,
             input: input, output: output, cache: cache, total: total, provider: text(statement, 7),
             qualifiedModel: text(statement, 8), modelFallback: fallback,
             sourceEventID: text(statement, 10), metadata: metadata)
+        try UsageEventValidation.validate(event)
+        return event
     }
     static func validateEventColumns(_ statement: OpaquePointer) throws {
         guard (3...6).allSatisfy({ sqlite3_column_type(statement, Int32($0)) == SQLITE_INTEGER }) else {

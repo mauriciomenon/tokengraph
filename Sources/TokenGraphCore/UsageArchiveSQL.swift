@@ -4,7 +4,13 @@ import SQLite3
 
 extension UsageArchive {
     static func jsonString<Value: Encodable>(_ value: Value, encoder: JSONEncoder) throws -> String {
-        guard let string = String(bytes: try encoder.encode(value), encoding: .utf8) else {
+        var data = try encoder.encode(value)
+        if let metadata = value as? UsageMetadata, metadata.sessionModel != nil, metadata.requestedModel == nil {
+            var object = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+            object["requestedModel"] = NSNull()
+            data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+        }
+        guard let string = String(bytes: data, encoding: .utf8) else {
             throw Failure.invalidEvent
         }
         return string
@@ -46,7 +52,7 @@ extension UsageArchive {
     }
 
     static func columns(_ database: OpaquePointer, table: String) throws -> Set<String> {
-        let statement = try prepare(database, "PRAGMA table_info(\(table))")
+        let statement = try prepare(database, "PRAGMA table_xinfo(\(table))")
         defer { sqlite3_finalize(statement) }
         var names: Set<String> = []
         while true {
@@ -70,6 +76,20 @@ extension UsageArchive {
             try Task.checkCancellation()
             throw databaseError(database)
         }
+    }
+
+    static func stepValidatedEvent(
+        _ database: OpaquePointer, _ statement: OpaquePointer, decoder: JSONDecoder
+    ) throws {
+        defer { sqlite3_reset(statement) }
+        let result = sqlite3_step(statement)
+        if result == SQLITE_DONE { return }
+        guard result == SQLITE_ROW else {
+            try Task.checkCancellation()
+            throw databaseError(database)
+        }
+        _ = try readEvent(statement, decoder: decoder)
+        try stepDone(database, statement)
     }
 
     static func execute(_ database: OpaquePointer, _ sql: String) throws {

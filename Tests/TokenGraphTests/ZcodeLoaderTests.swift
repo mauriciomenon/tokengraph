@@ -4,7 +4,7 @@ import Testing
 @testable import TokenGraphCore
 
 struct ZcodeLoaderTests {
-    private func fixture(_ body: (URL, URL) throws -> Void) throws {
+    func fixture(_ body: (URL, URL) throws -> Void) throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("zcode-tests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer {
@@ -15,7 +15,7 @@ struct ZcodeLoaderTests {
         try body(root.appendingPathComponent("db.sqlite"), root.appendingPathComponent("agents"))
     }
 
-    private func database(_ url: URL, sql: String) throws {
+    func database(_ url: URL, sql: String) throws {
         var connection: OpaquePointer?
         let result = sqlite3_open(url.path, &connection)
         defer { sqlite3_close(connection) }
@@ -25,7 +25,7 @@ struct ZcodeLoaderTests {
         }
     }
 
-    private var schema: String {
+    var schema: String {
         """
         CREATE TABLE message(id TEXT PRIMARY KEY, session_id TEXT, data TEXT);
         CREATE TABLE model_usage(id TEXT PRIMARY KEY, session_id TEXT, assistant_message_id TEXT,

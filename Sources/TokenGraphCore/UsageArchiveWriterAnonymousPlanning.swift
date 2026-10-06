@@ -73,12 +73,13 @@ extension UsageArchiveWriter {
         let metadata = try event.metadata.map { try UsageArchive.jsonString($0, encoder: encoder) }
         UsageArchive.bindText(nativeCandidate, 7, metadata)
         UsageArchive.bindText(nativeCandidate, 8, metadata)
+        UsageArchive.bindText(nativeCandidate, 9, metadata)
         let result = sqlite3_step(nativeCandidate)
         if result == SQLITE_DONE { return nil }
         guard result == SQLITE_ROW else { throw UsageArchive.databaseError(database) }
-        guard let key = UsageArchive.text(nativeCandidate, 12) else { throw UsageArchive.Failure.invalidEvent }
+        guard let key = UsageArchive.text(nativeCandidate, 13) else { throw UsageArchive.Failure.invalidEvent }
         let previous = try UsageArchive.readEvent(nativeCandidate, decoder: decoder)
-        let position = AnonymousPosition(order: sqlite3_column_int64(nativeCandidate, 13), key: key)
+        let position = AnonymousPosition(order: sqlite3_column_int64(nativeCandidate, 14), key: key)
         return AnonymousCandidate(
             identity: EventIdentity(key: key, fingerprint: fingerprint), event: previous, position: position)
     }

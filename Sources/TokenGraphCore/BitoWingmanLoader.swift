@@ -44,7 +44,7 @@ enum BitoWingmanLoader {
                             usage: row.filter {
                                 $0.key.contains("tokens") || $0.key.contains("cost") || $0.key.contains("duration")
                                     || $0.key.contains("latency") || $0.key == "currency"
-                            }, record: row, model: model, source: database))
+                            }, record: row, model: model, source: database, dateField: "timestamp"))
                 )
             }
             return (events, "Uso por requisicao reportado pelo Bito Wingman (llm_request_tracking).")
