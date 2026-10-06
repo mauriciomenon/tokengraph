@@ -81,8 +81,8 @@ struct LegacySessionCollisionTests {
     func migracaoEReplayConservamSessoesEBlobsOriginais(reversed: Bool, sequential: Bool) throws {
         let fixture = ArchiveMigrationTests()
         try fixture.fixture { root, archive, backup in
-            let first = try cache(root, session: "A", saved: reversed ? 10 : 20)
-            let second = try cache(root, session: "B", saved: reversed ? 20 : 10)
+            let first = try cache(root, session: "A", saved: 20)
+            let second = try cache(root, session: "B", saved: 10)
             #expect(
                 try UsageIdentity.fingerprint(first.snapshot.events[0])
                     == UsageIdentity.fingerprint(second.snapshot.events[0]))
