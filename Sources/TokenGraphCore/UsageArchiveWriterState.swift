@@ -16,6 +16,7 @@ extension UsageArchiveWriter {
             try UsageArchive.stepDone(database, deactivate)
             var descriptorSnapshot = snapshot
             descriptorSnapshot.events = []
+            descriptorSnapshot.activeEventCount = try UsageArchive.eventCount(database, generation: generation)
             if duplicateIdentities { descriptorSnapshot.fileRanges = nil }
             let descriptorData = try encoder.encode(descriptorSnapshot)
             let state = try UsageArchive.prepare(

@@ -42,6 +42,8 @@ struct UsageSnapshot: Codable, Sendable {
     var fileRanges: [String: Range<Int>]?
     var codexModernFiles: Set<String>?
     var devinReaderVersion: Int? = DevinLoader.readerVersion
+    // Manifesto do descritor SQLite; ausente nos caches anteriores.
+    var activeEventCount: Int?
 
     var hasValidFileRanges: Bool {
         guard let fileRanges else { return true }

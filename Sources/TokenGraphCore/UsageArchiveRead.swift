@@ -15,6 +15,9 @@ extension UsageArchive {
                 sql: """
                     SELECT \(eventColumns) FROM usage_events WHERE active_generation=? ORDER BY active_order
                     """, bind: descriptor.1, deadline: deadline)
+            if let expected = snapshot.activeEventCount, expected != snapshot.events.count {
+                throw Failure.corrupt("Contagem do snapshot diverge do descritor")
+            }
             return snapshot
         }
     }
@@ -70,7 +73,22 @@ extension UsageArchive {
         guard (4...UsageSnapshot.currentVersion).contains(version) else {
             throw Failure.schema(Int32(clamping: version))
         }
-        return try JSONDecoder().decode(UsageSnapshot.self, from: data)
+        let snapshot = try JSONDecoder().decode(UsageSnapshot.self, from: data)
+        if let count = snapshot.activeEventCount, count < 0 {
+            throw Failure.corrupt("Contagem negativa no descritor")
+        }
+        return snapshot
+    }
+
+    static func eventCount(_ database: OpaquePointer, generation: String) throws -> Int {
+        let statement = try prepare(database, "SELECT COUNT(*) FROM usage_events WHERE active_generation=?")
+        defer { sqlite3_finalize(statement) }
+        bindText(statement, 1, generation)
+        guard sqlite3_step(statement) == SQLITE_ROW else {
+            try Task.checkCancellation()
+            throw databaseError(database)
+        }
+        return Int(sqlite3_column_int64(statement, 0))
     }
 
     static func readEvents(

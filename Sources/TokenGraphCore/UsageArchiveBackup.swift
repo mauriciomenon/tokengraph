@@ -52,6 +52,8 @@ extension UsageArchive {
             throw Failure.sqlite("Backup historico ausente")
         }
         let checkBody: (OpaquePointer, ContinuousClock.Instant) throws -> Void = { database, deadline in
+            try execute(database, "BEGIN")
+            defer { rollback(database) }
             let check = try prepare(database, "PRAGMA quick_check")
             defer { sqlite3_finalize(check) }
             guard sqlite3_step(check) == SQLITE_ROW else { throw databaseError(database) }
@@ -61,7 +63,11 @@ extension UsageArchive {
             guard let descriptor = try descriptor(database) else {
                 throw Failure.corrupt("Descritor historico ausente")
             }
-            _ = try decodeDescriptor(descriptor.0)
+            let snapshot = try decodeDescriptor(descriptor.0)
+            if let expected = snapshot.activeEventCount,
+                expected != (try eventCount(database, generation: descriptor.1)) {
+                throw Failure.corrupt("Contagem do snapshot diverge do descritor")
+            }
             _ = try readEvents(
                 database, sql: "SELECT \(eventColumns) FROM usage_events", deadline: deadline,
                 retainEvents: false)
