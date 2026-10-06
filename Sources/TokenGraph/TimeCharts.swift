@@ -186,7 +186,7 @@ struct SeriesChart: View {
             AxisMarks(position: .leading) { value in
                 AxisGridLine()
                 AxisTick()
-                AxisValueLabel { peopleAxisText(value) }
+                AxisValueLabel(anchor: .trailing) { peopleAxisText(value) }
             }
         }
         .chartLegend(
@@ -294,7 +294,7 @@ struct CumulativeChart: View {
             AxisMarks(position: .leading) { value in
                 AxisGridLine()
                 AxisTick()
-                AxisValueLabel { peopleAxisText(value) }
+                AxisValueLabel(anchor: .trailing) { peopleAxisText(value) }
             }
         }
         .chartPlotStyle { plot in

@@ -103,7 +103,7 @@ struct StackedToolChart: View {
             AxisMarks(position: .leading) { value in
                 AxisGridLine()
                 AxisTick()
-                AxisValueLabel { peopleAxisText(value) }
+                AxisValueLabel(anchor: .trailing) { peopleAxisText(value) }
             }
         }
         .chartLegend(

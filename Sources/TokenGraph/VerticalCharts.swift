@@ -93,12 +93,12 @@ struct VerticalModelBarChart: View {
                         AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
                             .foregroundStyle(.secondary.opacity(0.35))
                         AxisTick().foregroundStyle(.secondary.opacity(0.6))
-                        AxisValueLabel { peopleAxisText(value) }
+                        AxisValueLabel(anchor: .trailing) { peopleAxisText(value) }
                     }
                 }
                 .chartXAxis {
                     AxisMarks { _ in
-                        AxisValueLabel()
+                        AxisValueLabel(anchor: .top)
                     }
                 }
                 .chartPlotStyle { plot in
@@ -277,12 +277,12 @@ struct VerticalToolBarChart: View {
                         AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
                             .foregroundStyle(.secondary.opacity(0.35))
                         AxisTick().foregroundStyle(.secondary.opacity(0.6))
-                        AxisValueLabel { peopleAxisText(value) }
+                        AxisValueLabel(anchor: .trailing) { peopleAxisText(value) }
                     }
                 }
                 .chartXAxis {
                     AxisMarks { _ in
-                        AxisValueLabel()
+                        AxisValueLabel(anchor: .top)
                     }
                 }
                 .chartPlotStyle { plot in
