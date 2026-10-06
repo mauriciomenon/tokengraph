@@ -34,7 +34,7 @@ extension UsageArchiveWriter {
     }
 
     func planAnonymousEvents() throws {
-        guard latest || legacyImport != nil, let current else { return }
+        guard let current else { return }
         let blocked = try blockedAnonymousKeys()
         var positions: [AnonymousScope: AnonymousPosition] = [:]
         var owners: [String: Int] = [:]

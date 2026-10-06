@@ -37,10 +37,7 @@ extension UsageArchiveWriter {
                 identities[identifiedKey] = fingerprint
                 continue
             }
-            let ordinal = occurrences[fingerprint, default: 0]
-            occurrences[fingerprint] = ordinal + 1
-            let anonymousKey = "\(event.tool.rawValue):hash:\(fingerprint):\(ordinal)"
-            let key = planned?.key ?? identifiedKey ?? anonymousKey
+            guard let key = identifiedKey ?? planned?.key else { throw UsageArchive.Failure.invalidEvent }
             let promoted: TokenEvent?
             if identifiedKey != nil {
                 identities[key] = fingerprint

@@ -20,7 +20,6 @@ final class UsageArchiveWriter {
     var coverLegacy: OpaquePointer?
     var retireAnonymousLegacy: OpaquePointer?
     var supersede: OpaquePointer!
-    var occurrences: [String: Int] = [:]
     var anonymousPlan: [Int: EventIdentity] = [:]
     var normalizedModels: [String: String] = [:]
     var identities: [String: String] = [:]
@@ -105,7 +104,7 @@ final class UsageArchiveWriter {
             RETURNING \(UsageArchive.eventColumns)
             """)
         insert = try prepareOwned(insertionSQL)
-        let planAnonymous = latest || legacyImport != nil
+        let planAnonymous = latest || legacyImport != nil || snapshot.events.contains { $0.sourceEventID == nil }
         current = planAnonymous ? try prepareOwned("INSERT INTO current_keys VALUES(?,?) ON CONFLICT DO UPDATE "
                 + "SET reconciled_residual=excluded.reconciled_residual WHERE "
                 + "current_keys.reconciled_residual IS NOT excluded.reconciled_residual") : nil
