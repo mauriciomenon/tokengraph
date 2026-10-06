@@ -1,12 +1,21 @@
 # Pendencias de recuperacao
 
+## Perfil GUI Release 0.168 - continuacao atual
+
+- Perfil real de 693,417 s/692 amostras, duas recargas no app instalado build 211/fonte 44a49c4. Footprint pico 4,042/4,390 GiB; recuperacao final 1,767/1,620 GiB; CPU repouso/recuperacao aproximadamente 0,10% de um nucleo. Sem crescimento progressivo entre esses dois finais; degrau frente ao basal 0,936 GiB e causa continuam abertos. RSS e footprint distintos. Fontes vivas e readiness AX observada nao provam latencia exata ou ausencia prolongada de vazamento.
+- Cinco BLOBs originais/155.053.995 bytes examinados readonly: 346 representacoes candidatas das 175 linhas possuem somente sete campos basicos, nenhuma omissao metadata/ID pelo decoder confirmada. Correspondencia individual e reatesto continuam inconclusivos, sem alterar consumo ou inventar identidade.
+- Pi/GLM e OMP/Kimi concluiram exit 0/stop, contratos de medicao e limites PASS, causa INCONCLUSIVA. Erros numericos/inferencia dos pareceres rejeitados contra a evidencia local. Conferencia offline e GUI executadas; nenhum patch, novo build, suite completa ou scanner pesado nesta continuacao.
+- Relatorio docs/PERFIL_GUI_0.168.md e evidencia duravel docs/EVIDENCIAS_PERFIL_GUI_0.168.json. Commits somente locais. P2 proximo: alocacoes/workload congelado para localizar pico/fragmentacao; P1: nova prova individual para historico incerto. Perfil de horas, energia e outras plataformas permanecem sem certificacao.
+
+- P3 rotulagem: tooltip Visivel de PanelControls.swift:66-67/97-98 omite os fixados extras; contrato atual e prefixo N mais fixados. Diferenca observada 6/8 versus 8/12 e compativel com pinos persistidos, sem defeito funcional de filtro demonstrado. Ajustar texto em slice GUI, conservando semantica.
+
 ## Identidades historicas e caches integrais 0.168 - estado atual
 
 - Correcao entregue build 211/fonte 44a49c4; 202 testes/21 suites e seis casos apos revisao PASS. Duas sessoes historicas diretas agora TOTAL 20, sem chave ordinal sem contexto; migracao/replay ja preservavam esse caso e permanecem validados. Relatorio docs/VALIDACAO_0.168.md e evidencias docs/EVIDENCIAS_0.168.json. Nenhum defeito funcional confirmado desta rodada aberto.
 - Prova anterior de BLOBs retificada: descrevia usage_legacy_imports.snapshot. Cinco conteudos integrais usage_legacy_snapshots.content/155.053.995 bytes agora conferidos SHA antes/depois e baseline/primario/backup. Todas as 711.158 chaves antigas/40 colunas comparadas, sem exclusao; 449 adicoes provadas. Os 1.353 created_at auxiliares acompanharam a propria fonte; datas de resposta/modelos/consumo intactos. Nao tratar metadata JSON inteiro como imutavel nem esse auxiliar como horario da resposta.
 - P1 historico: 175 Devin/21.840.364 tokens sem prova propria permanecem inteiros e nao reatestados. Outras fontes nao recebem certificacao universal por esta conferencia.
-- P2 desempenho: GUI amostras RSS 3.737.136 KiB e 1.729.456 KiB/CPU 0,0%; perfil prolongado ainda pendente. Backup diario inalterado, sem daemon nem novo SIGKILL/energia/ambientes nesta rodada.
-- Revisao externa concluida Pi/GLM 117,28 s e OMP/Kimi 96,14 s, sem ferramentas/fallback; PASS limitado aos contratos fornecidos. CodeRabbit publicou duas sugestoes triviais: helper sem defeito concreto nao adicionado; fixture antigo primeiro corrigida/testada. Sources permanece completed_with_warnings, nao aprovacao limpa. Proxima atividade: perfil controlado Release e fontes novas para historico incerto.
+- P2 desempenho: amostras isoladas anteriores complementadas pelo perfil curto acima; pico/fragmentacao e perfil de horas continuam pendentes. Backup diario inalterado, sem daemon nem novo SIGKILL/energia/ambientes nesta rodada.
+- Revisao externa concluida Pi/GLM 117,28 s e OMP/Kimi 96,14 s, sem ferramentas/fallback; PASS limitado aos contratos fornecidos. CodeRabbit publicou duas sugestoes triviais: helper sem defeito concreto nao adicionado; fixture antigo primeiro corrigida/testada. Sources permanece completed_with_warnings, nao aprovacao limpa. Perfil curto executado na continuacao acima; proxima atividade: alocacoes com workload congelado e fontes novas para historico incerto.
 
 ## Confronto de fontes e controles 0.167 - historico
 

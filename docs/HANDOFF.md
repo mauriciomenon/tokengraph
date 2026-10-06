@@ -2,6 +2,13 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+## Perfil GUI Release 0.168 - continuacao atual
+
+- Perfil real de 693,417 s/692 amostras, duas recargas no app instalado build 211/fonte 44a49c4. Footprint pico 4,042/4,390 GiB; recuperacao final 1,767/1,620 GiB; CPU repouso/recuperacao aproximadamente 0,10% de um nucleo. Sem crescimento progressivo entre esses dois finais; degrau frente ao basal 0,936 GiB e causa continuam abertos. RSS e footprint distintos. Fontes vivas e readiness AX observada nao provam latencia exata ou ausencia prolongada de vazamento.
+- Cinco BLOBs originais/155.053.995 bytes examinados readonly: 346 representacoes candidatas das 175 linhas possuem somente sete campos basicos, nenhuma omissao metadata/ID pelo decoder confirmada. Correspondencia individual e reatesto continuam inconclusivos, sem alterar consumo ou inventar identidade.
+- Pi/GLM e OMP/Kimi concluiram exit 0/stop, contratos de medicao e limites PASS, causa INCONCLUSIVA. Erros numericos/inferencia dos pareceres rejeitados contra a evidencia local. Conferencia offline e GUI executadas; nenhum patch, novo build, suite completa ou scanner pesado nesta continuacao.
+- Relatorio docs/PERFIL_GUI_0.168.md e evidencia duravel docs/EVIDENCIAS_PERFIL_GUI_0.168.json. Commits somente locais. P2 proximo: alocacoes/workload congelado para localizar pico/fragmentacao; P1: nova prova individual para historico incerto. Perfil de horas, energia e outras plataformas permanecem sem certificacao.
+
 ## Identidades historicas e caches integrais 0.168 - estado atual
 
 - App 0.168.0/build 211 instalado em /Applications/TokenGraph.app, fonte 44a49c4, arm64; assinatura deep/strict e copia SHA-256 df71eb710d47dfe436fd675cf06fbf37aaea280b7eb85ec64b38d463ca190b9f conferidas. About/versao/X/Fechar e preferencias preservadas. Commits somente locais, sem push.
@@ -9,7 +16,7 @@ Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo m
 - Retificacao 0.167: legacy_blobs comparava descritores sem eventos. Prova integral atual em usage_legacy_snapshots.content: cinco BLOBs/155.053.995 bytes SHA iguais entre baseline/primario/backup e antes/depois 211.
 - Conferencia pessoal: 711.158 chaves anteriores conservadas, 40 colunas comparadas; 369.088 legados e 175 Devin incertos identicos. 449 adicoes provadas: 344 Codex/43.166.076 tokens e 105 Devin/14.021.597 tokens; outros 17 agregados intactos. 1.353 horarios auxiliares mudaram no produtor, comprovados nos snapshots antigo/novo; horario da resposta/modelo/contadores intactos, nenhum campo tecnico removido. O espelho atual acompanha esse valor auxiliar novo; anterior permanece no baseline readonly.
 - 202 testes/21 suites PASS; fixture ampliada antigo primeiro passou em duas funcoes/seis casos. Pi/GLM e OMP/Kimi PASS nos contratos do pacote; migracao externa limitada ao delta, replay completo validado localmente. CodeRabbit Sources completed_with_warnings/uma sugestao trivial nao aplicada; Tests completed/uma sugestao corrigida. Nao declarar zero issues.
-- Relatorio docs/VALIDACAO_0.168.md e evidencias docs/EVIDENCIAS_0.168.json. Os 175 incertos/perfil prolongado continuam parciais; backup diario, importacao depende do processo, nenhum daemon. Proxima atividade: perfil Release controlado e novas provas para o historico incerto. Secoes seguintes historicas.
+- Relatorio docs/VALIDACAO_0.168.md e evidencias docs/EVIDENCIAS_0.168.json. Os 175 incertos/perfil prolongado continuam parciais; backup diario, importacao depende do processo, nenhum daemon. Perfil curto e investigacao dos originais concluidos na continuacao acima; estabilidade prolongada e novas provas de identidade continuam pendentes. Secoes seguintes historicas.
 
 ## Confronto de fontes e controles 0.167 - historico
 
