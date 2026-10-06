@@ -6,6 +6,40 @@ import Testing
 /// oculta o modelo (e suas variantes) nos graficos de modelo e nos insights
 /// do heatmap, sem apaga-lo da lista; o undo traz de volta.
 struct SeletorModelosTests {
+    @Test @MainActor func corteUmPorCentoUsaTotalMesmoComModeloDesligado() {
+        let store = UsageStore(settings: AppSettings(), installedTools: [.codex, .claude])
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let end = start.addingTimeInterval(3600)
+        store.applyPreset(.custom)
+        store.setCustomPeriodFrom(start)
+        store.setCustomPeriodTo(end)
+        store.events = [
+            TokenEvent(date: start, tool: .codex, model: "major", input: 989, output: 0, total: 989),
+            TokenEvent(date: end, tool: .codex, model: "edge", input: 10, output: 0, total: 10),
+            TokenEvent(date: end, tool: .codex, model: "minor", input: 1, output: 0, total: 1),
+            TokenEvent(date: end, tool: .claude, model: "other-tool", input: 1_000_000, output: 0,
+                       total: 1_000_000),
+            TokenEvent(date: start.addingTimeInterval(-1), tool: .codex, model: "outside", input: 1_000_000,
+                       output: 0, total: 1_000_000)
+        ]
+        let range = store.range
+        #expect(store.modelBars(range: range, tools: [.codex], limit: 12).map(\.name) == ["major", "edge"])
+        store.setModelEnabled("major", enabled: false)
+        #expect(store.totals(range: range, tools: [.codex]).total == 1000)
+        #expect(store.modelBars(range: range, tools: [.codex], limit: 12).map(\.name) == ["edge"])
+        #expect(Set(store.modelBuckets(range: range, tools: [.codex], limit: 12).map(\.model)) == ["edge"])
+        #expect(Set(store.denseModelBuckets(range: range, tools: [.codex], limit: 12).map(\.model)) == ["edge"])
+        #expect(store.allModelStats(range: range, tools: [.codex]).map(\.name) == ["edge", "minor"])
+        #expect(store.modelBars(range: range, tools: [.codex], limit: 12, pinned: ["major", "minor"])
+            .map(\.name) == ["edge", "minor"])
+        #expect(store.modelBars(range: range, tools: [.codex], limit: 0, pinned: ["minor"]).map(\.name) == ["minor"])
+        store.undo()
+        #expect(store.modelBars(range: range, tools: [.codex], limit: 12).map(\.name) == ["major", "edge"])
+        #expect(store.modelBars(range: end...end, tools: [.codex], limit: 12).map(\.name) == ["edge", "minor"])
+        store.setToolEnabled(.claude, enabled: false)
+        #expect(store.modelBars(range: range, tools: [.codex, .claude], limit: 12).map(\.name) == ["major", "edge"])
+    }
+
     @MainActor
     private func makeGeminiStore(disabled: [String] = []) -> UsageStore {
         var settings = AppSettings()

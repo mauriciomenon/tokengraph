@@ -242,7 +242,8 @@ extension Aggregation {
         range: ClosedRange<Date>,
         tools: Set<ToolID>,
         limit: Int = 12,
-        pinned: Set<String> = []
+        pinned: Set<String> = [],
+        periodTotal: Int? = nil
     ) -> [ModelStat] {
         var totals: [String: Int] = [:]
         var grand = 0
@@ -253,7 +254,7 @@ extension Aggregation {
             guard !name.isEmpty else { continue }
             totals[name, default: 0] += event.total
         }
-        return panelModelNames(totals: totals, grand: grand, limit: limit, pinned: pinned)
+        return panelModelNames(totals: totals, grand: periodTotal ?? grand, limit: limit, pinned: pinned)
             .map { ModelStat(name: $0, tokens: totals[$0] ?? 0) }
     }
 

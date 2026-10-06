@@ -173,7 +173,8 @@ extension UsageStore {
         let key = aggKey("models", range, tools, "\(limit)|" + pinned.cacheToken)
         if let cached = modelsCache[key] { return cached }
         let value = Aggregation.modelBars(
-            events: modelEvents, range: range, tools: tools, limit: limit, pinned: pinned
+            events: modelEvents, range: range, tools: tools, limit: limit, pinned: pinned,
+            periodTotal: totals(range: range, tools: tools).total
         )
         modelsCache[key] = value
         return value
