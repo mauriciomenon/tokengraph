@@ -90,12 +90,6 @@ extension UsageCache {
         return unique
     }
 
-    static func prepareLegacyMigration(_ original: UsageSnapshot) -> UsageSnapshot {
-        var snapshot = original
-        normalizeLegacySnapshot(&snapshot)
-        return snapshot
-    }
-
     static func normalizeLegacySnapshot(_ snapshot: inout UsageSnapshot) {
         guard snapshot.version < 13 else { return }
         if snapshot.hasValidFileRanges, let ranges = snapshot.fileRanges {

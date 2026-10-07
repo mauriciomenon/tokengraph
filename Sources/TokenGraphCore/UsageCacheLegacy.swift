@@ -122,12 +122,21 @@ extension UsageCache {
         return (original, originalData)
     }
 
+    /// Cache anterior ao snapshot 16 conta o Devin por copias de no. Sem
+    /// respostas Devin proprias no historico nao ha com o que comparar: as
+    /// linhas anonimas ficam preservadas fora dos totais (no banco migrado em
+    /// ordem, essas mesmas linhas foram aposentadas por sobreposicao).
+    static func devinNodeCopies(_ snapshot: UsageSnapshot, version: Int, archiveURL: URL) throws -> Set<String> {
+        guard version < 16, try !UsageArchive.hasCurrentEvents(at: archiveURL, tool: .devin) else { return [] }
+        return Set(try snapshot.events.filter { $0.tool == .devin && $0.sourceEventID == nil }
+            .map { try UsageIdentity.fingerprint($0) })
+    }
+
     static func importLegacyCandidate(
         _ candidate: LegacyCandidate, at archiveURL: URL, content: Data? = nil, replay: Bool = false
     ) throws -> Bool {
-        guard var input = try readLegacyCandidate(candidate, at: archiveURL, content: content, replay: replay) else {
-            return false
-        }
+        guard var input = try readLegacyCandidate(candidate, at: archiveURL, content: content, replay: replay)
+        else { return false }
         let original = LegacyMigrationInput(input.snapshot)
         normalizeLegacySnapshot(&input.snapshot)
         var reference = LegacyMigrationReference(archiveURL: archiveURL)
@@ -144,17 +153,9 @@ extension UsageCache {
             }
         }
         // A v13 corrigiu a contabilizacao; revisoes do leitor nao mudam esse limite.
-        var overlaps = original.version < 13
-            ? try reference.uncertainOverlaps(original: original, migrated: input.snapshot) : []
-        // Cache anterior ao snapshot 16 conta o Devin por copias de no. Sem
-        // respostas Devin proprias no historico nao ha com o que comparar: as
-        // linhas anonimas ficam preservadas fora dos totais (no banco migrado
-        // em ordem, essas mesmas linhas foram aposentadas por sobreposicao).
-        if original.version < 16, try !UsageArchive.hasCurrentEvents(at: archiveURL, tool: .devin) {
-            for event in input.snapshot.events where event.tool == .devin && event.sourceEventID == nil {
-                overlaps.insert(try UsageIdentity.fingerprint(event))
-            }
-        }
+        let overlaps = (original.version < 13
+            ? try reference.uncertainOverlaps(original: original, migrated: input.snapshot) : [])
+            .union(try devinNodeCopies(input.snapshot, version: original.version, archiveURL: archiveURL))
         let warning =
             coverage.unverified.isEmpty && overlaps.isEmpty
             ? nil

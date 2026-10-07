@@ -239,7 +239,7 @@ struct UsageArchiveTests {
             let snapshot = UsageSnapshot(
                 version: 12, savedAt: Date(timeIntervalSince1970: 10), stamps: [:],
                 events: [codex, old], fileRanges: ["/source/codex.jsonl": 0..<1])
-            let migrated = UsageCache.prepareLegacyMigration(snapshot)
+            let migrated = normalized(snapshot)
             #expect(snapshot.events[1].input == 130)
             #expect(migrated.events[0].metadata?.sourcePath == "/source/codex.jsonl")
             #expect(migrated.events[1].input == 100)
@@ -381,4 +381,10 @@ extension UsageArchiveTests {
             #expect(throws: UsageArchive.Failure.self) { try UsageArchive.load(at: url) }
         }
     }
+}
+
+private func normalized(_ snapshot: UsageSnapshot) -> UsageSnapshot {
+    var copy = snapshot
+    UsageCache.normalizeLegacySnapshot(&copy)
+    return copy
 }

@@ -71,9 +71,6 @@ public struct TokenEvent: Sendable, Hashable, Codable {
         set { metadataStorage = newValue.map(MetadataStorage.value) }
     }
 
-    /// Declaracao do leitor; ausencia de metadata nao comprova horario individual.
-    public var hasIndividualTimestamp: Bool { metadata?.timePrecision == "event" }
-
     private enum CodingKeys: String, CodingKey {
         case date, tool, model, input, output, cache, total
         case provider, qualifiedModel, modelFallback, sourceEventID

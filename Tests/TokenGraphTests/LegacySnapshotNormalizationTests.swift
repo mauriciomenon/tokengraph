@@ -22,7 +22,8 @@ extension LegacyCacheFailureTests {
             let original = UsageSnapshot(
                 version: 12, savedAt: Date(timeIntervalSince1970: 50), stamps: [:],
                 events: [unrelated, anonymous, identified, later])
-            let expected = UsageCache.prepareLegacyMigration(original)
+            var expected = original
+            UsageCache.normalizeLegacySnapshot(&expected)
             let summary = LegacyMigrationInput(original)
             var migrated = original
             UsageCache.normalizeLegacySnapshot(&migrated)
