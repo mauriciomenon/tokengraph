@@ -11,6 +11,7 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 - "Visível: N" mostra quantos itens o gráfico desenha quando o corte de 1% ou os fixados mudam o número.
 - Trocar o tipo do painel solta os fixados que o novo tipo não usa; "Esconder zerados" some dos painéis de modelo.
 - Registro grande demais de uma fonte não derruba mais a leitura da ferramenta.
+- Histórico recriado do zero não conta mais duas vezes as cópias antigas do Devin; reimportar o mesmo cache antigo não reativa registros sem prova.
 
 ### Adicionado
 
