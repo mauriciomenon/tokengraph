@@ -47,9 +47,6 @@ public enum Palette {
         0xEA580C, 0xDC2626, 0xB45309, 0x7C3AED, 0x9333EA, 0x64748B
     ]
 
-    /// Distancia minima em RGB entre vizinhos de exibicao.
-    private static let neighborDistance: Double = 72
-
     /// Cor natural do modelo: slot da tabela de 12 matizes pelo hash do nome.
     private static func modelHex(for model: String) -> UInt32 {
         hashedModelHex(model)

@@ -29,14 +29,4 @@ extension SkillUsageLoader {
         return normalizados.map { SkillStat(name: $0.key, calls: $0.value) }
             .sorted { $0.calls > $1.calls || ($0.calls == $1.calls && $0.name < $1.name) }
     }
-
-    public static func cachedEvents() -> [SkillEvent]? {
-        do {
-            let cache = try loadCache(from: cacheURL)
-            return cache.events.isEmpty ? nil : cache.events
-        } catch {
-            AppLog.loader.error("skills em cache indisponiveis: \(error.localizedDescription, privacy: .public)")
-            return nil
-        }
-    }
 }

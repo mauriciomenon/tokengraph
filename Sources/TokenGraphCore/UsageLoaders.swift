@@ -8,17 +8,6 @@ struct UsageLoadResult: Sendable {
 }
 
 enum UsageLoaders {
-    static func loadAll() -> (events: [TokenEvent], statuses: [ToolStatus]) {
-        var events: [TokenEvent] = []
-        var statuses: [ToolStatus] = []
-        for tool in ToolID.allCases {
-            let result = load(tool)
-            events.append(contentsOf: result.events)
-            statuses.append(result.status)
-        }
-        return (events, statuses)
-    }
-
     static func load(
         _ tool: ToolID, previous: UsageSnapshot? = nil,
         stamps: [String: FileStamp] = [:], force: Bool = true, customRoots: [URL] = [],

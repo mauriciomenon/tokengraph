@@ -129,10 +129,6 @@ extension Aggregation {
             .map { $0 }
     }
 
-    private static func topModel(in events: [TokenEvent]) -> ModelStat? {
-        topModels(in: events, limit: 1).first
-    }
-
     static func cachedNormalizedModel(_ event: TokenEvent, cache: inout [String: String]) -> String {
         let contextual = event.model.lowercased().contains("deepseek")
         let key = contextual ? [event.model, event.provider ?? "", event.qualifiedModel ?? "",
