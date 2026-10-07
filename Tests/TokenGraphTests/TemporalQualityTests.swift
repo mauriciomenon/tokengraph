@@ -2,91 +2,24 @@ import Foundation
 import Testing
 @testable import TokenGraphCore
 
+/// A precisao temporal fica nos metadados (SQLite) e nao gera aviso na interface.
 struct TemporalQualityTests {
     private let date = Date(timeIntervalSince1970: 1_800_000_000)
 
-    @Test func historicoSemProvaMantemAvisoMesmoSemLeitorRecente() throws {
-        let event = TokenEvent(date: date, tool: .devin, input: 7, output: 0, total: 7)
-        let status = try #require(UsageStore.makeStatuses(from: [event]).first { $0.tool == .devin })
-        #expect(status.warning == nil)
-        #expect(status.eventCount == 1)
-        #expect(status.total == 7)
-        let cached = try #require(UsageStore.makeDisplayStatuses(from: [event], source: [])
+    @Test func statusDeExibicaoConservaAvisoDaFonteSemAvisoTemporal() throws {
+        let event = measured(precision: "storage")
+        let semFonte = try #require(UsageStore.makeDisplayStatuses(from: [event], source: [])
             .first { $0.tool == .devin })
-        #expect(cached.warning?.contains("horario individual") == true)
+        #expect(semFonte.warning == nil)
+        #expect(semFonte.eventCount == 1)
+        #expect(semFonte.total == 7)
+
         let source = ToolStatus(tool: .devin, available: true, eventCount: 0,
                                 warning: "Falha de leitura", detail: "Fonte indisponivel")
         let display = try #require(UsageStore.makeDisplayStatuses(from: [event], source: [source])
             .first { $0.tool == .devin })
-        #expect(display.warning?.contains("horario individual") == true)
-        #expect(display.warning?.contains("Falha de leitura") == true)
-        #expect(display.detail == source.detail)
-    }
-
-    @Test func precisaoDaFonteNaoConfundeAgregadoComChamada() throws {
-        for precision in [nil, "storage", "session", "day", "container", "segment", "prompt", "future", "event"] {
-            let event = measured(precision: precision)
-            let status = try #require(UsageStore.makeDisplayStatuses(from: [event], source: [])
-                .first { $0.tool == .devin })
-            #expect((status.warning != nil) == (precision != "event"))
-            #expect(status.total == 7)
-        }
-        let empty = UsageStore.makeDisplayStatuses(from: [], source: [])
-        #expect(empty.allSatisfy { $0.warning == nil })
-    }
-
-    @Test @MainActor func avisoSeguePeriodoFerramentasModelosUndoEEventos() {
-        let store = UsageStore(settings: AppSettings(), installedTools: [.devin, .codex, .opencodex])
-        let range = date.addingTimeInterval(-60)...date
-        store.events = [measured(precision: "storage"), measured(precision: "event")]
-        #expect(store.temporalWarning(range: range, tools: [.devin])?.contains("1 registro") == true)
-        #expect(store.temporalCoverageCache.count == 1)
-        #expect(store.temporalWarning(range: range, tools: [.devin]) != nil)
-        #expect(store.temporalCoverageCache.count == 1)
-        #expect(store.temporalWarning(range: range, tools: [.codex]) == nil)
-        #expect(store.temporalWarning(range: date.addingTimeInterval(1)...date.addingTimeInterval(60),
-                                      tools: [.devin]) == nil)
-        store.setToolEnabled(.devin, enabled: false)
-        #expect(store.temporalWarning(range: range, tools: [.devin]) == nil)
-        store.undo()
-        #expect(store.temporalWarning(range: range, tools: [.devin]) != nil)
-        store.setModelEnabled("synthetic", enabled: false)
-        #expect(store.temporalWarning(range: range, tools: [.devin], modelsOnly: true) == nil)
-        #expect(store.temporalWarning(range: range, tools: [.devin]) != nil)
-        store.undo()
-        #expect(store.temporalWarning(range: range, tools: [.devin], modelsOnly: true) != nil)
-        var gateway = measured(precision: nil)
-        gateway.tool = .opencodex
-        store.events = [gateway]
-        #expect(store.temporalWarning(range: range, tools: [.opencodex]) == nil)
-        store.setToolEnabled(.opencodex, enabled: true)
-        #expect(store.temporalWarning(range: range, tools: [.opencodex]) != nil)
-        store.events = [measured(precision: "event")]
-        #expect(store.temporalWarning(range: range, tools: [.devin]) == nil)
-    }
-
-    @Test(arguments: [false, true]) @MainActor
-    func cacheComStatusAntigoNaoMarcaFalhaNemPerdeAviso(historyFails: Bool) async throws {
-        let fixtures = RefreshTests()
-        var cached = fixtures.snapshot()
-        cached.events = [measured(precision: "storage")]
-        cached.fileRanges = [:]
-        cached.statuses = [ToolStatus(tool: .devin, available: true, eventCount: 1, total: 7)]
-        let previous = cached
-        var storage = fixtures.refreshIO()
-        storage.loadCache = { previous }
-        if historyFails { storage.history = { _ in throw LoaderError.message("Historico indisponivel") } }
-        let store = UsageStore(settings: AppSettings(), installedTools: [])
-        store.refreshIO = storage
-        await store.bootstrap()
-        #expect(store.events == previous.events)
-        #expect(store.statuses.first { $0.tool == .devin }?.warning?.contains("horario individual") == true)
-        #expect(store.diskSnapshot?.failedTools.isEmpty == true)
-        #expect(store.diskSnapshot?.statuses?.first { $0.tool == .devin }?.warning == nil)
-        #expect((store.lastError != nil) == historyFails)
-        await store.refreshFromDisk(force: false)
-        #expect(store.statuses.first { $0.tool == .devin }?.warning?.contains("horario individual") == true)
-        #expect(store.diskSnapshot?.failedTools.isEmpty == true)
+        #expect(display.warning == "Falha de leitura")
+        #expect(display.detail == "Fonte indisponivel")
     }
 
     @Test func espelhoReabertoConservaPrecisaoEConsumo() throws {
@@ -98,13 +31,10 @@ struct TemporalQualityTests {
         try UsageArchive.save(UsageSnapshot(savedAt: date, stamps: [:], events: original), at: archive)
         let restored = try UsageArchive.events(at: archive)
         #expect(restored == original.sorted { ($0.sourceEventID ?? "") < ($1.sourceEventID ?? "") })
-        let status = try #require(UsageStore.makeDisplayStatuses(from: restored, source: [])
-            .first { $0.tool == .devin })
-        #expect(status.warning?.contains("2 registro") == true)
-        #expect(status.total == 21)
+        #expect(restored.map(\.metadata?.timePrecision).sorted { ($0 ?? "") < ($1 ?? "") } == [nil, "event", "storage"])
     }
 
-    @Test func qualidadeTemporalNaoImpedeImportacaoDeNovoConsumo() {
+    @Test func precisaoAgregadaNaoImpedeImportacao() {
         let event = measured(precision: "session")
         var storage = RefreshTests().refreshIO()
         storage.load = { tool, _, _, _, _ in
@@ -116,9 +46,6 @@ struct TemporalQualityTests {
                                       refreshRemote: false, now: date, io: storage)
         #expect(result.snapshot.events == [event])
         #expect(result.snapshot.failedTools.isEmpty)
-        #expect(result.snapshot.statuses?.first { $0.tool == .devin }?.warning == nil)
-        #expect(UsageStore.makeDisplayStatuses(from: result.snapshot.events, source: result.snapshot.statuses ?? [])
-            .first { $0.tool == .devin }?.warning != nil)
     }
 
     private func measured(precision: String?) -> TokenEvent {

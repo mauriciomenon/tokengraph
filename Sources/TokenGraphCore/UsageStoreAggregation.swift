@@ -9,7 +9,6 @@ extension UsageStore {
         modelsCache.removeAll()
         visibleToolsCache.removeAll()
         modelTotalCache.removeAll()
-        temporalCoverageCache.removeAll()
         modelBucketsCache.removeAll()
         heatmapCache.removeAll()
         insightsCache.removeAll()
@@ -90,23 +89,6 @@ extension UsageStore {
         let value = Aggregation.totals(events: activeEvents, range: range, tools: tools)
         totalsCache[key] = value
         return value
-    }
-
-    /// Mesma selecao do painel, antes do corte Visivel; skills possuem outra fonte.
-    public func temporalWarning(
-        range: ClosedRange<Date>, tools: Set<ToolID>, modelsOnly: Bool = false
-    ) -> String? {
-        let key = aggKey("temporalCoverage", range, tools, "\(modelsOnly)")
-        if let count = temporalCoverageCache[key] { return TokenEvent.temporalWarning(count: count) }
-        let disabled = modelsOnly ? disabledModelSet : []
-        var cache: [String: String] = [:]
-        let count = activeEvents.lazy.filter {
-            range.contains($0.date) && tools.contains($0.tool)
-                && !disabled.contains(Aggregation.cachedNormalizedModel($0, cache: &cache))
-                && !$0.hasIndividualTimestamp
-        }.count
-        temporalCoverageCache[key] = count
-        return TokenEvent.temporalWarning(count: count)
     }
 
     public func totalsByTool(range: ClosedRange<Date>) -> [ToolID: TokenTotals] {

@@ -74,13 +74,6 @@ public struct TokenEvent: Sendable, Hashable, Codable {
     /// Declaracao do leitor; ausencia de metadata nao comprova horario individual.
     public var hasIndividualTimestamp: Bool { metadata?.timePrecision == "event" }
 
-    public static func temporalWarning(count: Int) -> String? {
-        guard count > 0 else { return nil }
-        return "Aviso temporal: \(count) registro(s) sem horario individual comprovado. "
-            + "Datas agregadas, de gravacao ou sem precisao declarada podem concentrar consumo "
-            + "e alterar o recorte do periodo."
-    }
-
     private enum CodingKeys: String, CodingKey {
         case date, tool, model, input, output, cache, total
         case provider, qualifiedModel, modelFallback, sourceEventID

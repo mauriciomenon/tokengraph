@@ -172,7 +172,6 @@ public final class UsageStore {
     @ObservationIgnored var modelsCache: [String: [ModelStat]] = [:]
     @ObservationIgnored var visibleToolsCache: [String: [ToolID]] = [:]
     @ObservationIgnored var modelTotalCache: [String: Int] = [:]
-    @ObservationIgnored var temporalCoverageCache: [String: Int] = [:]
     @ObservationIgnored var modelBucketsCache: [String: [ModelPoint]] = [:]
     @ObservationIgnored var heatmapCache: [String: HeatmapResult] = [:]
     @ObservationIgnored var insightsCache: [String: HeatmapInsights] = [:]
