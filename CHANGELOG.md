@@ -3,7 +3,7 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
-## [Unreleased]
+## [0.178.0] - 2026-10-07
 
 ### Alterado
 
