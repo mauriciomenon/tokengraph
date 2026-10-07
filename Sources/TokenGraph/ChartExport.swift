@@ -29,12 +29,16 @@ enum ChartExport {
         panel.nameFieldStringValue = ExportNaming.fileName(name)
         panel.canCreateDirectories = true
         if panel.runModal() == .OK, let url = panel.url {
-            guard let tiff = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff),
-                let data = bitmap.representation(using: .png, properties: [:])
-            else {
-                return
+            do {
+                guard let tiff = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff),
+                    let data = bitmap.representation(using: .png, properties: [:])
+                else {
+                    throw CocoaError(.fileWriteUnknown)
+                }
+                try data.write(to: url)
+            } catch {
+                NSAlert(error: error).runModal()
             }
-            try? data.write(to: url)
         }
     }
 }

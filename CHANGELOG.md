@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [Unreleased]
+
+### Corrigido
+
+- Exportar PNG de um painel mostra o erro quando o arquivo nao pode ser gravado, em vez de nao fazer nada.
+
 ## [0.177.0] - 2026-10-06
 
 Resume as rodadas 0.161 a 0.177.
