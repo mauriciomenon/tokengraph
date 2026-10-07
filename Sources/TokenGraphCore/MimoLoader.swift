@@ -12,7 +12,7 @@ enum MimoLoader {
         guard FileManager.default.fileExists(atPath: database.path) else { return ([], "Banco MiMoCode ausente.") }
         // Banco vivo em WAL: leitura direta primeiro e, em falha, copia
         // consistente (mesma politica do Devin).
-        return try SQLite.withSnapshot(of: database, timeout: .seconds(30)) { snapshot in
+        return try SQLite.withSnapshot(of: database) { snapshot in
             let partColumns = Set(
                 try SQLite.query(snapshot, sql: "PRAGMA table_info(part)").compactMap { $0["name"] })
             let messageColumns = Set(

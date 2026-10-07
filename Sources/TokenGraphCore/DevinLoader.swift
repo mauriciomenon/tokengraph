@@ -13,9 +13,8 @@ enum DevinLoader {
     ) throws -> (events: [TokenEvent], detail: String) {
         guard FileManager.default.fileExists(atPath: database.path) else { return ([], "Banco Devin ausente.") }
         // Banco grande e frequentemente vivo: leitura direta primeiro e, em
-        // falha, copia consistente. O prazo cresce com o banco: 2,4 GB levavam
-        // ~30 s sozinhos e estouravam o prazo fixo durante a recarga completa.
-        return try SQLite.withSnapshot(of: database, timeout: readTimeout(for: database)) { snapshot in
+        // falha, copia consistente, com prazo proporcional ao tamanho.
+        return try SQLite.withSnapshot(of: database) { snapshot in
             var loaded = try events(from: readRows(snapshot), source: database)
             loaded.events = try reconcileMessages(loaded.events, historicalEvents: historicalEvents)
             try validateIdentityPromotion(events: loaded.events, historicalEvents: historicalEvents)
@@ -38,12 +37,6 @@ enum DevinLoader {
             }
             return loaded
         }
-    }
-
-    /// 30 s mais 1 s a cada 10 MB do banco.
-    static func readTimeout(for database: URL) -> Duration {
-        let bytes = (try? database.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-        return .seconds(30) + .seconds(bytes / 10_000_000)
     }
 
     private static func readRows(_ snapshot: SQLite.ReadSession) throws -> [[String: String]] {

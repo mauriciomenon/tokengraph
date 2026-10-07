@@ -34,7 +34,7 @@ enum CopilotLoader {
         var seen: [String: TokenEvent] = [:]
         var warnings: [String] = []
         for file in files where file.pathExtension == "db" {
-            try SQLite.withSnapshot(of: file, timeout: .seconds(30)) { snapshot in
+            try SQLite.withSnapshot(of: file) { snapshot in
                 let modernColumns = Set(
                     try SQLite.query(snapshot, sql: "PRAGMA table_info(assistant_usage_events)")
                         .compactMap { $0["name"] })

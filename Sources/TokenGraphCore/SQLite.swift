@@ -76,7 +76,7 @@ enum SQLite {
     }
 
     static func forEachRow(
-        _ path: URL, sql: String, bind: [String] = [], timeout: Duration = .seconds(5),
+        _ path: URL, sql: String, bind: [String] = [], timeout: Duration? = nil,
         _ body: ([String: String]) throws -> Void
     ) throws {
         try withSnapshot(of: path, timeout: timeout) { session in
@@ -122,7 +122,7 @@ enum SQLite {
         }
     }
 
-    static func query(_ path: URL, sql: String, bind: [String] = [], timeout: Duration = .seconds(5))
+    static func query(_ path: URL, sql: String, bind: [String] = [], timeout: Duration? = nil)
         throws -> [[String: String]] {
         var rows: [[String: String]] = []
         try forEachRow(path, sql: sql, bind: bind, timeout: timeout) { rows.append($0) }
@@ -135,11 +135,20 @@ enum SQLite {
         return rows
     }
 
+    /// Piso de prazo pelo tamanho do banco: 30 s mais 1 s a cada 10 MB. Fontes
+    /// crescem sem aviso; o prazo fixo de 30 s fez o Devin (2,4 GB) parar de
+    /// atualizar sem que nada mudasse no codigo.
+    static func readTimeout(for path: URL) -> Duration {
+        let bytes = (try? path.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        return .seconds(30) + .seconds(bytes / 10_000_000)
+    }
+
+    /// `timeout` nil usa `readTimeout(for:)`.
     static func withSnapshot<T>(
-        of path: URL, timeout: Duration = .seconds(5),
+        of path: URL, timeout: Duration? = nil,
         _ body: (ReadSession) throws -> T
     ) throws -> T {
-        let deadline = ContinuousClock.now.advanced(by: timeout)
+        let deadline = ContinuousClock.now.advanced(by: timeout ?? readTimeout(for: path))
         let session: ReadSession
         var snapshot: URL?
         do {

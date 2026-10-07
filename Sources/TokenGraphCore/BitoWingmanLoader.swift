@@ -13,7 +13,7 @@ enum BitoWingmanLoader {
         guard FileManager.default.fileExists(atPath: database.path) else {
             return ([], "Banco do Bito Wingman ausente.")
         }
-        return try SQLite.withSnapshot(of: database, timeout: .seconds(30)) { snapshot in
+        return try SQLite.withSnapshot(of: database) { snapshot in
             let rows = try SQLite.query(
                 snapshot,
                 sql: """

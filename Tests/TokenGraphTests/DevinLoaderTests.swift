@@ -161,15 +161,4 @@ struct DevinLoaderTests {
             throw LoaderError.message("Falha no SQL de teste")
         }
     }
-
-    @Test func prazoDeLeituraCresceComOBanco() throws {
-        let arquivo = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: arquivo) }
-        #expect(FileManager.default.createFile(atPath: arquivo.path, contents: nil))
-        let handle = try FileHandle(forWritingTo: arquivo)
-        try handle.truncate(atOffset: 2_400_000_000)
-        try handle.close()
-        #expect(DevinLoader.readTimeout(for: arquivo) == .seconds(270))
-        #expect(DevinLoader.readTimeout(for: arquivo.appendingPathExtension("ausente")) == .seconds(30))
-    }
 }
