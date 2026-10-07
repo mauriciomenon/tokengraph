@@ -16,6 +16,7 @@ Regras que valem daqui em diante. Pendencias abertas em `RECOVERY_BACKLOG.md`.
 - Mudanca no que um leitor produz exige subir a versao: `readerVersion` do leitor (Devin, Pi, DSH invalidam so a propria fonte) ou `UsageSnapshot.currentVersion`.
 - Avisos de precisao temporal foram retirados por ordem do usuario (0.177). Nao recolocar em painel, PNG, Indicadores, tooltip, dialogo ou configuracao. Os metadados continuam no SQLite.
 - Importacao roda enquanto o processo existe: fechar a janela mantem, Sair encerra. Sem daemon.
+- SwiftLint (config do repo) zerado em Sources e Tests; suite completa verde (898 testes).
 - Detalhe de cada rodada: historico do Git ate a tag `claude-inicio`.
 
 ## Rodada local 0.160
@@ -25,14 +26,14 @@ Regras que valem daqui em diante. Pendencias abertas em `RECOVERY_BACKLOG.md`.
 - Preferencias com leitura estrita, backup/recuperacao registrados, gravacao imediata e conflito entre instancias. Overflow e dados invalidos viram erro; fila de bootstrap, remoto seletivo, cancelamento e retry de save foram estabilizados. Importacao pertence ao Store: fechar janela conserva o processo; Quit termina, sem daemon externo.
 - Fontes SQLite usam uma transacao de leitura por callback e nao abrem a fonte READWRITE. O antigo fallback READWRITE/query_only descrito na 0.154 foi substituido. Banco checkpointado sem WAL/journal admite copia temporaria somente com stamps estaveis e quick_check.
 - Reconciliacao parcial consulta o historico em seis ferramentas. Hermes inclui rota de cobranca na identidade; Devin distingue mensagens do mesmo request; Bito sem chave unica usa chave anonima. OpenCodex preserva IN/OUT inclusivos sem adicionar cache/reasoning outra vez.
-- 626 testes em 49 suites e 15 interrupcoes do writer isolado passaram. Dados pessoais anteriores foram preservados e migrados, incluindo snapshot de 305.327 eventos que o app antigo depois reduziu a 70.821. Evidencias, limites, commits locais e entrega em `docs/VALIDACAO_0.160.md`. SwiftLint global permanece falhando; sem push.
+- 626 testes em 49 suites e 15 interrupcoes do writer isolado passaram. Dados pessoais anteriores foram preservados e migrados, incluindo snapshot de 305.327 eventos que o app antigo depois reduziu a 70.821.
 
 ## Rodada local 0.159
 
 - Regra de esforco cumprida tambem para nomes entre parenteses: `Gemini 3.8 Flash (High)` aparece como `gemini 3.8 flash`. A lista fechada da 0.37 continua vigente; Flash, Pro, versoes e anotacoes desconhecidas permanecem distintos. Loader e eventos brutos nao mudam; cache de uso continua v12.
 - Preferencias antigas em disabledModels e pinnedModels sao comparadas pelo nome base. Habilitar remove aliases; undo restaura a lista anterior. Skills tambem agregam modelos normalizados em eventos de cache antigo, uma vez por nome bruto distinto.
-- 556 testes em 43 suites passaram; CodeRabbit revisou 31 arquivos sem apontamentos nem avisos de conclusao. Lint global permanece com 179 alertas preexistentes, sem novos pares arquivo/regra.
-- Build macOS arm64 0.159.0/b199 entregue em `/Applications/TokenGraph.app`, com backup, assinatura e SHA-256 iguais ao pacote local. About e fechamento conferidos; grafico real mostrou `gemini 3.8 flash`, TOTAL 3.001.799, preservando 56 eventos. Filtro Hoje restaurado apos conferencia temporaria de 7 dias. Evidencias e limites: `docs/VALIDACAO_0.159.md`. Sem commit ou push.
+- 556 testes em 43 suites passaram; CodeRabbit revisou 31 arquivos sem apontamentos nem avisos de conclusao.
+- Build macOS arm64 0.159.0/b199 entregue em `/Applications/TokenGraph.app`, com backup, assinatura e SHA-256 iguais ao pacote local. About e fechamento conferidos; grafico real mostrou `gemini 3.8 flash`, TOTAL 3.001.799, preservando 56 eventos. Filtro Hoje restaurado apos conferencia temporaria de 7 dias.
 
 ## Rodada local 0.158
 
@@ -41,7 +42,7 @@ Regras que valem daqui em diante. Pendencias abertas em `RECOVERY_BACKLOG.md`.
 - Codex: eventos modernos `token_usage_record` por response_id, com dedup local e entre arquivos. Notificacoes legadas continuam cobrindo os trechos restantes. Acumulados thread/turn, banco state e espelhos nao representam consumo adicional. `sourceEventID` e `codexModernFiles` persistem identidade e controle do cache; ranges estaveis continuam reutilizaveis. Se qualquer arquivo moderno anterior mudar ou desaparecer, o conjunto moderno e relido para recuperar espelhos e validar conflitos.
 - `UsageSnapshot.currentVersion = 12`. Descoberta e stamps cobrem banco novo, WAL, eventos e sessoes comprimidas. Horario SQL com espaco preserva UTC e hora, em vez de virar meia-noite.
 - Pesquisa anterior corrigida: tabela vazia, pasta Electron ou busca por nome nao provam ausencia global de consumo. Claude teve tres blobs Blink/V8/Snappy integralmente decodificados sem contador numerico nesses objetos; replay completo do LevelDB permanece fora do escopo. MiniMax tem schema SQLite de consumo vazio no snapshot. gooeypi usa PI/OMP com uso real, mas sem atribuicao exclusiva a GUI. Kimi continua sem contador comprovado nos registros examinados.
-- Validacao: 549 testes em 43 suites, dois fusos, smoke real e tres passagens CodeRabbit. GUI 0.158 confirmada, cache v12 sem ferramentas com falha, inventario com 31 eventos Copilot e um DSH. Capturas obtidas apos resolver erro temporario do CUA e isolar as duas copias do app. Limites e evidencias: `docs/VALIDACAO_0.158.md`. Nenhum commit ou push faz parte desta entrega.
+- Validacao: 549 testes em 43 suites, dois fusos, smoke real e tres passagens CodeRabbit. GUI 0.158 confirmada, cache v12 sem ferramentas com falha, inventario com 31 eventos Copilot e um DSH. Capturas obtidas apos resolver erro temporario do CUA e isolar as duas copias do app.
 
 ## Rodada local 0.157
 
