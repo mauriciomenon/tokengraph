@@ -144,8 +144,17 @@ extension UsageCache {
             }
         }
         // A v13 corrigiu a contabilizacao; revisoes do leitor nao mudam esse limite.
-        let overlaps = original.version < 13
+        var overlaps = original.version < 13
             ? try reference.uncertainOverlaps(original: original, migrated: input.snapshot) : []
+        // Cache anterior ao snapshot 16 conta o Devin por copias de no. Sem
+        // respostas Devin proprias no historico nao ha com o que comparar: as
+        // linhas anonimas ficam preservadas fora dos totais (no banco migrado
+        // em ordem, essas mesmas linhas foram aposentadas por sobreposicao).
+        if original.version < 16, try !UsageArchive.hasCurrentEvents(at: archiveURL, tool: .devin) {
+            for event in input.snapshot.events where event.tool == .devin && event.sourceEventID == nil {
+                overlaps.insert(try UsageIdentity.fingerprint(event))
+            }
+        }
         let warning =
             coverage.unverified.isEmpty && overlaps.isEmpty
             ? nil

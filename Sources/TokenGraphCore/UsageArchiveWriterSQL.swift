@@ -47,6 +47,14 @@ extension UsageArchiveWriter {
         ORDER BY active_order,event_key LIMIT 1
         """
 
+    /// Outra importacao legada da mesma linha (o app gravava o cache em dois
+    /// lugares) nao traz prova nova: nao reativa linha aposentada por
+    /// sobreposicao nao comprovada. Leitura das fontes atuais ainda pode.
+    static let reimportedUncertain = """
+        (excluded.legacy_import IS NOT NULL
+          AND usage_events.superseded_by GLOB 'unverified-legacy-overlap:*')
+        """
+
     static let mergedMetadata = """
         CASE WHEN excluded.tool IN ('pi','dsh') AND json_extract(excluded.metadata_json,'$.modelOrigin')='selected'
           AND json_extract(excluded.metadata_json,'$.effectiveModel') IS NULL
@@ -105,10 +113,12 @@ extension UsageArchiveWriter {
               qualified_model=COALESCE(excluded.qualified_model,usage_events.qualified_model),
               model_fallback=COALESCE(excluded.model_fallback,usage_events.model_fallback),
               metadata_json=(\(Self.mergedMetadata)),
-              legacy_import=\(clearLegacy),
+              legacy_import=CASE WHEN \(Self.reimportedUncertain) THEN usage_events.legacy_import
+                ELSE \(clearLegacy) END,
               legacy_scope=COALESCE(excluded.legacy_scope,usage_events.legacy_scope),
               active_generation=excluded.active_generation,active_order=excluded.active_order,
-              superseded_by=CASE WHEN (\(modernRepresentation ? 1 : 0)=1 AND usage_events.legacy_import IS NOT NULL)
+              superseded_by=CASE WHEN (\(modernRepresentation ? 1 : 0)=1 AND usage_events.legacy_import IS NOT NULL
+                  AND NOT \(Self.reimportedUncertain))
                 OR json_extract(excluded.metadata_json,'$.reconciledResidual')=1
                 OR \(restoreCursor)
                 THEN NULL ELSE usage_events.superseded_by END

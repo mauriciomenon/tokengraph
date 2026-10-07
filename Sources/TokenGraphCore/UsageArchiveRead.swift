@@ -3,6 +3,19 @@ import Foundation
 import SQLite3
 
 extension UsageArchive {
+    /// Linhas ativas da ferramenta lidas das fontes atuais (fora de importacao legada).
+    static func hasCurrentEvents(at url: URL, tool: ToolID) throws -> Bool {
+        guard FileManager.default.fileExists(atPath: url.path) else { return false }
+        return try withDatabase(url, writing: false) { database, _ in
+            let statement = try prepare(database, """
+                SELECT 1 FROM usage_events WHERE tool=?1 AND legacy_import IS NULL AND superseded_by IS NULL LIMIT 1
+                """)
+            defer { sqlite3_finalize(statement) }
+            bindText(statement, 1, tool.rawValue)
+            return sqlite3_step(statement) == SQLITE_ROW
+        }
+    }
+
     static func load(at url: URL) throws -> UsageSnapshot? {
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
         return try withDatabase(url, writing: false) { database, deadline in
