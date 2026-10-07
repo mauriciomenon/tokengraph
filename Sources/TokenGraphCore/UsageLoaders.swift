@@ -13,24 +13,43 @@ enum UsageLoaders {
         stamps: [String: FileStamp] = [:], force: Bool = true, customRoots: [URL] = [],
         historicalEvents: [TokenEvent] = []
     ) -> UsageLoadResult {
+        let context = LoadContext(
+            previous: previous, stamps: stamps, force: force,
+            customRoots: customRoots, historicalEvents: historicalEvents)
         do {
-            let loaded = try collect(
-                tool: tool,
-                context: LoadContext(
-                    previous: previous, stamps: stamps, force: force,
-                    customRoots: customRoots, historicalEvents: historicalEvents))
-            return UsageLoadResult(
-                events: loaded.events,
-                status: try summarize(tool, events: loaded.events, detail: loaded.detail),
-                fileRanges: loaded.fileRanges,
-                codexModernFiles: loaded.codexModernFiles
-            )
+            return try withTimeoutRetry(tool.rawValue) { try attempt(tool, context: context) }
         } catch {
-            return UsageLoadResult(
-                events: [],
-                status: ToolStatus(tool: tool, available: false, eventCount: 0, warning: error.localizedDescription)
-            )
+            return failure(tool, error)
         }
+    }
+
+    static let timeoutRetryScale = 4
+
+    /// Fonte que cresceu ou esta ocupada: tempo limite ganha uma segunda
+    /// tentativa com prazos `timeoutRetryScale` vezes maiores antes de falhar.
+    static func withTimeoutRetry<T>(_ name: String, _ body: () throws -> T) throws -> T {
+        do {
+            return try body()
+        } catch where SQLite.isTimeout(error) {
+            AppLog.loader.notice("\(name, privacy: .public): tempo limite, nova tentativa com prazo maior")
+            return try SQLite.$timeoutScale.withValue(timeoutRetryScale) { try body() }
+        }
+    }
+
+    private static func attempt(_ tool: ToolID, context: LoadContext) throws -> UsageLoadResult {
+        let loaded = try collect(tool: tool, context: context)
+        return UsageLoadResult(
+            events: loaded.events,
+            status: try summarize(tool, events: loaded.events, detail: loaded.detail),
+            fileRanges: loaded.fileRanges,
+            codexModernFiles: loaded.codexModernFiles
+        )
+    }
+
+    private static func failure(_ tool: ToolID, _ error: Error) -> UsageLoadResult {
+        UsageLoadResult(
+            events: [],
+            status: ToolStatus(tool: tool, available: false, eventCount: 0, warning: error.localizedDescription))
     }
 
     /// Resultado intermediario da coleta por ferramenta.

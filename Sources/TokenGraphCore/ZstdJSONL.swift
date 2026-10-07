@@ -15,7 +15,7 @@ enum ZstdJSONL {
         guard ZSTD_isError(configuracao) == 0 else { throw LoaderError.message("Zstandard: janela invalida.") }
         let arquivoAberto = try FileHandle(forReadingFrom: arquivo)
         defer { fechar(arquivoAberto, arquivo) }
-        let prazo = ContinuousClock.now.advanced(by: timeout)
+        let prazo = ContinuousClock.now.advanced(by: timeout * SQLite.timeoutScale)
         var linhas = FileWalker.JSONLReader(file: arquivo, maxBytes: maxBytes, skipRecord: skipRecord)
         var estado = 1
         var leu = false
@@ -29,8 +29,7 @@ enum ZstdJSONL {
                     repeat {
                         try Task.checkCancellation()
                         guard ContinuousClock.now < prazo else {
-                            throw LoaderError.message(
-                                "Zstandard: timeout ao descomprimir \(arquivo.lastPathComponent).")
+                            throw SQLiteError.timeout(arquivo.lastPathComponent)
                         }
                         let tamanho = try saida.withUnsafeMutableBytes { destino in
                             var output = ZSTD_outBuffer(dst: destino.baseAddress, size: destino.count, pos: 0)

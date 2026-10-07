@@ -140,7 +140,19 @@ enum SQLite {
     /// atualizar sem que nada mudasse no codigo.
     static func readTimeout(for path: URL) -> Duration {
         let bytes = (try? path.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-        return .seconds(30) + .seconds(bytes / 10_000_000)
+        return (.seconds(30) + .seconds(bytes / 10_000_000)) * timeoutScale
+    }
+
+    /// Fator dos prazos padrao. A segunda tentativa de uma fonte que estourou
+    /// o prazo roda com fator maior (`UsageLoaders.load`).
+    @TaskLocal static var timeoutScale = 1
+
+    static func isTimeout(_ error: Error) -> Bool {
+        if case SQLiteError.timeout = error { return true }
+        if let fallback = error as? SnapshotFallbackError {
+            return isTimeout(fallback.primary) || isTimeout(fallback.fallback)
+        }
+        return false
     }
 
     /// `timeout` nil usa `readTimeout(for:)`.
