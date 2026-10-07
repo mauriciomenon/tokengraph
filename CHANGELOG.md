@@ -3,6 +3,32 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.177.0] - 2026-10-06
+
+Resume as rodadas 0.161 a 0.177.
+
+### Adicionado
+
+- Botao X e Esc fecham a janela Sobre.
+- DeepSeek separa V4.0 Flash, V4.1 Flash e V4.0 Pro por nome, rota e data.
+- Historico SQLite guarda modelo solicitado, configurado e retornado como campos distintos, e os parametros das requisicoes DSH.
+
+### Alterado
+
+- OpenCodex so entra nos totais quando selecionado explicitamente, para nao somar o mesmo consumo do cliente e do gateway.
+- Mudar o periodo global preserva a selecao explicita de ferramentas dos paineis.
+
+### Corrigido
+
+- Devin usa o horario proprio de cada resposta, nao o de materializacao do node.
+- Sessoes distintas com mesmo horario e consumo nao viram um registro so ao gravar o historico.
+- Barras em escala log, colisao de rotulos nos eixos verticais e legenda do PNG.
+- Corte de modelos calculado sobre o total do periodo.
+
+### Removido
+
+- Avisos de precisao temporal nos paineis, PNGs e Indicadores.
+
 ## [0.160.0] - 2026-10-05
 
 ### Adicionado
