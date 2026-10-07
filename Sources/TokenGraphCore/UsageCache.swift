@@ -124,28 +124,7 @@ enum UsageCache {
 
     static func save(_ snapshot: UsageSnapshot, destinations: [URL]? = nil) throws {
         if destinations == nil {
-            _ = try UsageArchive.resumeRecovery(at: AppPaths.archiveFile)
-            if !FileManager.default.fileExists(atPath: AppPaths.archiveFile.path),
-                FileManager.default.fileExists(atPath: AppPaths.archiveBackup.path) {
-                try UsageArchive.recover(from: AppPaths.archiveBackup, to: AppPaths.archiveFile)
-            }
-            let migrated = try importLegacyCaches(at: AppPaths.archiveFile, sources: AppPaths.cacheSources)
-            try UsageArchive.save(snapshot, at: AppPaths.archiveFile)
-            do {
-                let backup = AppPaths.archiveBackup
-                let attributes: [FileAttributeKey: Any]
-                do {
-                    attributes = try FileManager.default.attributesOfItem(atPath: backup.path)
-                } catch CocoaError.fileReadNoSuchFile { attributes = [:] }
-                let saved = attributes[.modificationDate] as? Date
-                let failed = try UsageArchive.hasLegacyFailure(path: backup.path, at: AppPaths.archiveFile)
-                if migrated || failed || saved == nil || Date().timeIntervalSince(saved!) >= 86_400 {
-                    try UsageArchive.backup(from: AppPaths.archiveFile, to: backup)
-                    try UsageArchive.clearLegacyFailure(path: backup.path, at: AppPaths.archiveFile)
-                }
-            } catch {
-                throw BackupFailure(detail: error.localizedDescription)
-            }
+            try saveArchive(snapshot)
             return
         }
         let encoder = PropertyListEncoder()
@@ -166,6 +145,35 @@ enum UsageCache {
             }
         }
         if let failure { throw failure }
+    }
+
+    /// Importa caches antigos pendentes e grava no historico SQLite, com backup.
+    /// Caminhos parametrizados para validar em copia do banco.
+    static func saveArchive(
+        _ snapshot: UsageSnapshot, archiveURL: URL = AppPaths.archiveFile,
+        backupURL: URL = AppPaths.archiveBackup, sources: [URL] = AppPaths.cacheSources
+    ) throws {
+        _ = try UsageArchive.resumeRecovery(at: archiveURL)
+        if !FileManager.default.fileExists(atPath: archiveURL.path),
+            FileManager.default.fileExists(atPath: backupURL.path) {
+            try UsageArchive.recover(from: backupURL, to: archiveURL)
+        }
+        let migrated = try importLegacyCaches(at: archiveURL, sources: sources)
+        try UsageArchive.save(snapshot, at: archiveURL)
+        do {
+            let attributes: [FileAttributeKey: Any]
+            do {
+                attributes = try FileManager.default.attributesOfItem(atPath: backupURL.path)
+            } catch CocoaError.fileReadNoSuchFile { attributes = [:] }
+            let saved = attributes[.modificationDate] as? Date
+            let failed = try UsageArchive.hasLegacyFailure(path: backupURL.path, at: archiveURL)
+            if migrated || failed || saved == nil || Date().timeIntervalSince(saved!) >= 86_400 {
+                try UsageArchive.backup(from: archiveURL, to: backupURL)
+                try UsageArchive.clearLegacyFailure(path: backupURL.path, at: archiveURL)
+            }
+        } catch {
+            throw BackupFailure(detail: error.localizedDescription)
+        }
     }
 
     static func sizeOnDisk(paths: [URL]? = nil) -> Int64 {
