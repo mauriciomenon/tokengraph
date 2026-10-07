@@ -61,7 +61,7 @@ enum UsageSources {
     }
 
     private static let extensionRegistry: [ToolID: Set<String>] = [
-        .claude: ["jsonl"], .codex: ["jsonl"], .piCLI: ["jsonl"], .qwen: ["jsonl"], .grok: ["jsonl"],
+        .claude: ["jsonl"], .codex: ["jsonl", "zst"], .piCLI: ["jsonl"], .qwen: ["jsonl"], .grok: ["jsonl"],
         .gemini: ["json"], .agy: ["db"], .copilot: ["db", "jsonl"], .dsh: ["json", "jsonl", "zstd"],
         .zcode: ["jsonl", "sqlite"], .opencodex: ["jsonl"], .hermes: ["db"], .opencode: ["db", "json"],
         .devin: ["db", "vscdb"], .mimo: ["db"], .bito: ["db"], .cursor: ["vscdb"]
@@ -99,7 +99,10 @@ enum UsageSources {
                     || relative.count == 3 && relative.first == "session-state")
         case .agy, .dsh, .hermes, .zcode, .opencodex, .devin, .mimo, .cursor:
             return acceptsDatabase(file, tool: tool, relative: relative, ext: ext)
-        case .claude, .codex, .piCLI:
+        case .codex:
+            // O Codex comprime sessoes antigas em `.jsonl.zst`.
+            return ext != "zst" || file.deletingPathExtension().pathExtension == "jsonl"
+        case .claude, .piCLI:
             return true
         default:
             return ExtraJSONLLoader.isUsageFile(file, in: root)

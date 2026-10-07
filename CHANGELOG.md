@@ -11,6 +11,7 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ### Corrigido
 
+- Codex: a primeira abertura relê as sessoes uma vez e grava no historico os detalhes que faltavam nas linhas antigas (raciocinio, sessao, turno, uso original). Totais nao mudam. Fazer isso antes de apagar `~/.codex/sessions`.
 - Exportar PNG de um painel mostra o erro quando o arquivo nao pode ser gravado, em vez de nao fazer nada.
 
 ## [0.177.0] - 2026-10-06

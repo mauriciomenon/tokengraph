@@ -91,6 +91,7 @@ enum UsageCache {
             && snapshot.devinReaderVersion == DevinLoader.readerVersion
             && snapshot.piReaderVersion == PiLoader.readerVersion
             && snapshot.dshReaderVersion == DSHLoader.readerVersion
+            && snapshot.codexReaderVersion == CodexLoader.readerVersion
             && snapshot.stamps == stamps
             && (!requiresFreshCursor || cursorIsFresh(snapshot, now: now))
     }
@@ -112,6 +113,7 @@ enum UsageCache {
         if tool == .devin, snapshot.devinReaderVersion != DevinLoader.readerVersion { return false }
         if tool == .piCLI, snapshot.piReaderVersion != PiLoader.readerVersion { return false }
         if tool == .dsh, snapshot.dshReaderVersion != DSHLoader.readerVersion { return false }
+        if tool == .codex, snapshot.codexReaderVersion != CodexLoader.readerVersion { return false }
         if tool == .cursor && !cursorIsFresh(snapshot, now: now) { return false }
         let roots = UsageSources.stampRoots(for: tool, custom: customRoots).map(\.path)
         func belongs(_ path: String) -> Bool {

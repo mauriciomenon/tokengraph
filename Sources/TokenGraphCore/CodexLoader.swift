@@ -1,6 +1,10 @@
 import Foundation
 
 enum CodexLoader {
+    /// 1: releitura completa para gravar metadados (reasoning, sessao, turno,
+    /// uso bruto) nas linhas importadas antes da captura existir.
+    static let readerVersion = 1
+
     struct LoadResult {
         var events: [TokenEvent]
         var fileRanges: [String: Range<Int>]
@@ -22,7 +26,8 @@ enum CodexLoader {
             } catch CocoaError.fileReadNoSuchFile {
                 return []
             }
-            return try FileWalker.filesChecked(in: root, extensions: ["jsonl"])
+            return try FileWalker.filesChecked(in: root, extensions: ["jsonl", "zst"])
+                .filter { $0.pathExtension == "jsonl" || $0.deletingPathExtension().pathExtension == "jsonl" }
         }
         let uniqueFiles = Dictionary(
             files.map { ($0.standardizedFileURL.resolvingSymlinksInPath().path, $0) },
@@ -64,32 +69,85 @@ enum CodexLoader {
                 }
             }
             for event in loaded {
-                guard let id = event.sourceEventID else {
-                    events.append(event)
-                    continue
-                }
-                if id.hasPrefix("codex-response:") { modernFiles.insert(file.path) }
-                if let existing = responses[id] {
-                    try UsageIdentity.validateCopies(existing, event)
-                } else {
-                    responses[id] = event
-                    events.append(event)
-                }
+                if event.sourceEventID?.hasPrefix("codex-response:") == true { modernFiles.insert(file.path) }
+                try appendDeduplicated(event, to: &events, responses: &responses)
             }
             ranges[file.path] = start..<events.count
         }
         return LoadResult(events: events, fileRanges: ranges, modernFiles: modernFiles)
     }
 
+    /// Mesma identidade em dois arquivos vira um evento so; copia divergente
+    /// de sessao bifurcada recebe identidade propria; outra divergencia falha
+    /// citando os arquivos.
+    private static func appendDeduplicated(
+        _ event: TokenEvent, to events: inout [TokenEvent], responses: inout [String: TokenEvent]
+    ) throws {
+        var event = event
+        guard var id = event.sourceEventID else {
+            events.append(event)
+            return
+        }
+        if let existing = responses[id], let forked = forkedIdentity(id, of: event, colliding: existing),
+           responses[forked] == nil {
+            id = forked
+            event.sourceEventID = forked
+        }
+        guard let existing = responses[id] else {
+            responses[id] = event
+            events.append(event)
+            return
+        }
+        do {
+            try UsageIdentity.validateCopies(existing, event)
+        } catch {
+            let arquivos = [existing, event].map {
+                URL(fileURLWithPath: $0.metadata?.sourcePath ?? "?").lastPathComponent
+            }
+            throw LoaderError.message("\(error.localizedDescription) \(id) em \(arquivos.joined(separator: " e "))")
+        }
+    }
+
+    /// Sessao bifurcada repete o `session_meta` da sessao de origem, e o
+    /// evento legado herda o id dela. Se outro arquivo ja tem essa identidade
+    /// com consumo diferente, sao chamadas distintas: o evento passa a usar o
+    /// id da propria sessao (fim do nome do arquivo). Identidades ja gravadas
+    /// nao mudam; so a colisao recebe chave nova.
+    static func forkedIdentity(_ id: String, of event: TokenEvent, colliding existing: TokenEvent) -> String? {
+        let parts = id.split(separator: ":", omittingEmptySubsequences: false)
+        guard parts.count == 4, parts[0] == "codex-legacy",
+              let path = event.metadata?.sourcePath, path != existing.metadata?.sourcePath else { return nil }
+        do {
+            try UsageIdentity.validateCopies(existing, event)
+            return nil
+        } catch {
+            var name = URL(fileURLWithPath: path).lastPathComponent
+            for suffix in [".zst", ".jsonl"] where name.hasSuffix(suffix) { name.removeLast(suffix.count) }
+            let own = String(name.suffix(36))
+            guard UUID(uuidString: own) != nil, own != parts[1] else { return nil }
+            return "codex-legacy:\(own):\(parts[2]):\(parts[3])"
+        }
+    }
+
     static func events(in file: URL) throws -> [TokenEvent] {
         var session = CodexSession(sourcePath: file.path)
-        try FileWalker.forEachJSONL(in: file, skipping: isNonUsageRecord) { line in
+        let parse: (String) throws -> Void = { line in
             guard let object = JSONValue.object(try JSONSerialization.jsonObject(with: Data(line.utf8))) else { return }
             try session.append(object)
         }
+        if file.pathExtension == "zst" {
+            // Sessao comprimida pode passar de 1 GB descomprimida.
+            try ZstdJSONL.forEachLine(in: file, timeout: .seconds(600), skipping: isNonUsageRecord, parse)
+        } else {
+            try FileWalker.forEachJSONL(in: file, skipping: isNonUsageRecord, parse)
+        }
+        // O Codex comprime a sessao no lugar (`x.jsonl` vira `x.jsonl.zst`). O
+        // caminho registrado e o da sessao, sem `.zst`, para casar com as linhas
+        // ja gravadas quando o arquivo ainda era texto.
+        let sessionPath = file.pathExtension == "zst" ? file.deletingPathExtension().path : file.path
         return session.finish().map { event in
             var event = event
-            event.metadata?.sourcePath = file.path
+            event.metadata?.sourcePath = sessionPath
             return event
         }
     }

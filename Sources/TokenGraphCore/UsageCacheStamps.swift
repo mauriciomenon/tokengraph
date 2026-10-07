@@ -84,7 +84,7 @@ extension UsageCache {
         // Raiz-arquivo e fonte canonica declarada: stampavel pela extensao,
         // sem depender do catalogo de accepts da ferramenta. Foi exatamente um
         // arquivo de banco fora do catalogo que congelou o Devin em 0.30-0.35.
-        let stampableExtensions: Set<String> = ["json", "jsonl", "db", "sqlite", "vscdb", "zstd"]
+        let stampableExtensions: Set<String> = ["json", "jsonl", "db", "sqlite", "vscdb", "zstd", "zst"]
         for tool in ToolID.allCases {
             for root in roots(tool) where FileManager.default.fileExists(atPath: root.path) {
                 var isDir: ObjCBool = false

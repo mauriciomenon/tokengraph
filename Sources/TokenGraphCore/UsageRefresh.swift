@@ -213,7 +213,8 @@ private struct RefreshState {
             force || (tool == .cursor && refreshRemote)
             || (tool == .codex
                 && (invalidIndex || cache?.fileRanges == nil
-                    || cache?.failedTools.contains(ToolID.codex.rawValue) == true))
+                    || cache?.failedTools.contains(ToolID.codex.rawValue) == true
+                    || cache?.codexReaderVersion != CodexLoader.readerVersion))
         let reuse =
             !toolForce
             && cache.map {
