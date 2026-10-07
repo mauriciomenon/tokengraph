@@ -127,7 +127,7 @@ extension UsageArchive {
     static let sourceFieldColumns: [DerivedColumn] = [
         ("context_window", "INTEGER", ["recordMetadata.model_context_window", "recordMetadata.context_window"]),
         ("finish_reason", "TEXT", ["recordMetadata.finish_reason", "recordMetadata.stop_reason",
-                                   "responseMetadata.finish_reason"]),
+                                   "recordMetadata.stopReason", "responseMetadata.finish_reason"]),
         ("response_id", "TEXT", ["recordMetadata.response_id", "recordMetadata.responseId"]),
         ("message_id", "TEXT", ["recordMetadata.message_id", "recordMetadata.assistant_message_id"]),
         ("parent_id", "TEXT", ["recordMetadata.parentId", "recordMetadata.parent_id"]),
@@ -137,7 +137,17 @@ extension UsageArchive {
         ("provider_reported", "TEXT", ["recordMetadata.provider", "recordMetadata.provider_id"]),
         ("ttft_ms", "REAL", ["ttft_ms"]),
         ("tokens_per_second", "REAL", ["tokens_per_sec"]),
-        ("max_mode", "TEXT", ["\"Max Mode\""])
+        ("max_mode", "TEXT", ["\"Max Mode\""]),
+        ("project_path", "TEXT", ["recordMetadata.cwd"]),
+        ("git_branch", "TEXT", ["recordMetadata.gitBranch", "recordMetadata.git.branch"]),
+        ("git_commit", "TEXT", ["recordMetadata.git.commit_hash"]),
+        ("git_repository", "TEXT", ["recordMetadata.git.repository_url"]),
+        ("client_version", "TEXT", ["recordMetadata.version", "recordMetadata.cli_version"]),
+        ("client_entrypoint", "TEXT", ["recordMetadata.entrypoint", "recordMetadata.originator"]),
+        ("is_sidechain", "INTEGER", ["recordMetadata.isSidechain"]),
+        ("service_tier", "TEXT", ["service_tier", "recordMetadata.responseServiceTier"]),
+        ("inference_geo", "TEXT", ["inference_geo"]),
+        ("api_error_status", "INTEGER", ["recordMetadata.apiErrorStatus"])
     ].map { column, type, paths in
         let source = "json_extract(metadata_json,'$.sourceUsageJSON')"
         let options = paths.map { "json_extract(\(source),'$.\($0)')" }

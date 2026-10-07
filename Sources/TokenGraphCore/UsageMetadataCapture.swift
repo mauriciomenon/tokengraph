@@ -160,7 +160,7 @@ enum UsageMetadataCapture {
         result.requestID = JSONValue.firstString(record, keys: ["request_id", "requestId", "requestID", "response_id"])
         result.reasoningEffort = JSONValue.firstString(
             record, keys: ["effectiveEffort", "reasoningEffort", "reasoning_effort", "effort",
-                          "requestedEffort", "perTurnEffort", "variant"])
+                          "requestedEffort", "perTurnEffort", "variant", "thinkingLevel"])
     }
 
     private static func captureBilling(
@@ -240,7 +240,11 @@ enum UsageMetadataCapture {
             "model", "modelId", "model_id", "modelVersion", "model_version", "model_revision",
             "provider", "api", "system_fingerprint", "finish_reason", "response_id",
             "maxTokens", "contextWindow", "adapterDefaults", "request_header_time", "request_header_seq",
-            "request_context_time", "request_context_seq", "turn", "step"
+            "request_context_time", "request_context_seq", "turn", "step",
+            // Contexto do cliente e do projeto (sem texto de conversa).
+            "cwd", "gitBranch", "git", "version", "cli_version", "entrypoint", "originator", "model_provider",
+            "isSidechain", "userType", "advisorModel", "quotaLimits", "stopReason", "rawStopReason", "thinkingLevel",
+            "apiErrorStatus", "isApiErrorMessage", "requestId"
         ]
         let context = record.filter { contextKeys.contains($0.key) }
         if !context.isEmpty { captured["recordMetadata"] = context }

@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [Unreleased]
+
+### Adicionado
+
+- O histórico guarda o contexto de cada chamada: pasta do projeto, branch, commit e repositório git, versão e origem do cliente, tier de serviço, região de inferência, motivo de parada e erro da API, com colunas de nome fixo (`project_path`, `git_branch`, `git_commit`, `git_repository`, `client_version`, `client_entrypoint`, `service_tier`, `inference_geo`, `finish_reason`, `api_error_status`, `is_sidechain`). A primeira abertura relê todas as fontes uma vez para preencher.
+
 ## [0.179.0] - 2026-10-07
 
 ### Adicionado

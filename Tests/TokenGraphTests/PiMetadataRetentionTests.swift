@@ -203,4 +203,24 @@ struct PiMetadataRetentionTests {
             #expect(calls.withLock { $0 } == [.piCLI, .piCLI])
         }
     }
+
+    @Test func projetoDoHeaderMotivoDeParadaENivelDeRaciocinio() throws {
+        try fixture.fixture { root in
+            var resposta = message("a")
+            var corpo = try #require(JSONValue.object(resposta["message"]))
+            corpo["stopReason"] = "stop"
+            corpo["thinkingLevel"] = "high"
+            resposta["message"] = corpo
+            try fixture.write([["type": "session", "id": "s", "cwd": "/projeto", "version": 3], resposta],
+                              to: root.appendingPathComponent("a.jsonl"))
+            let evento = try #require(try PiLoader.load(root: root).first)
+            #expect(evento.metadata?.reasoningEffort == "high")
+            let bruto = try #require(evento.metadata?.sourceUsageJSON)
+            let raiz = try #require(JSONValue.object(JSONValue.parse(Data(bruto.utf8))))
+            let registro = try #require(JSONValue.object(raiz["recordMetadata"]))
+            #expect(JSONValue.string(registro["cwd"]) == "/projeto")
+            #expect(JSONValue.string(registro["stopReason"]) == "stop")
+            #expect(registro["version"] == nil)
+        }
+    }
 }

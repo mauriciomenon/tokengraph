@@ -80,4 +80,41 @@ struct ArchiveProvenanceColumnsTests {
         #expect(rows.map { $0["ttft_ms"].flatMap(Double.init) } == [nil, nil, 120])
         #expect(rows.map { $0["tokens_per_second"].flatMap(Double.init) } == [nil, nil, 41.5])
     }
+
+    @Test func contextoDoClienteEDoProjetoViraColuna() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("tg-columns-\(UUID())")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let archive = root.appendingPathComponent("usage.sqlite3")
+        func evento(_ id: String, usage: [String: Any], record: [String: Any]) throws -> TokenEvent {
+            var event = TokenEvent(date: Date(timeIntervalSince1970: 1_790_000_000), tool: .claude, model: "m",
+                                   input: 10, output: 2, total: 12, sourceEventID: id)
+            event.metadata = try UsageMetadataCapture.capture(usage: usage, record: record, model: "m")
+            return event
+        }
+        let claude = try evento("a", usage: ["input_tokens": 10, "service_tier": "standard", "inference_geo": "us"],
+                                record: ["cwd": "/proj", "gitBranch": "dev", "version": "3.1.0",
+                                         "entrypoint": "cli", "isSidechain": false, "apiErrorStatus": 529,
+                                         "message": ["content": "texto privado"]])
+        let codex = try evento("b", usage: ["input_tokens": 10],
+                               record: ["cwd": "/outro", "cli_version": "0.99", "originator": "codex_cli_rs",
+                                        "git": ["branch": "main", "commit_hash": "abc", "repository_url": "git@x:y"]])
+        try UsageArchive.save(UsageSnapshot(savedAt: Date(), stamps: [:], events: [claude, codex]), at: archive)
+        let rows = try SQLite.query(archive, sql: """
+            SELECT project_path,git_branch,git_commit,git_repository,client_version,client_entrypoint,
+              is_sidechain,service_tier,inference_geo,api_error_status,metadata_json
+            FROM usage_events ORDER BY source_event_id
+            """)
+        #expect(rows.map { $0["project_path"] } == ["/proj", "/outro"])
+        #expect(rows.map { $0["git_branch"] } == ["dev", "main"])
+        #expect(rows.map { $0["git_commit"] } == [nil, "abc"])
+        #expect(rows.map { $0["git_repository"] } == [nil, "git@x:y"])
+        #expect(rows.map { $0["client_version"] } == ["3.1.0", "0.99"])
+        #expect(rows.map { $0["client_entrypoint"] } == ["cli", "codex_cli_rs"])
+        #expect(rows.map { $0["is_sidechain"] } == ["0", nil])
+        #expect(rows.map { $0["service_tier"] } == ["standard", nil])
+        #expect(rows.map { $0["inference_geo"] } == ["us", nil])
+        #expect(rows.map { $0["api_error_status"] } == ["529", nil])
+        #expect(rows.allSatisfy { $0["metadata_json"]?.contains("texto privado") == false })
+    }
 }

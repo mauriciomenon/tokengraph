@@ -58,12 +58,14 @@ enum PiLoader {
         var events: [TokenEvent] = []
         for file in try FileWalker.filesChecked(in: root, extensions: ["jsonl"]) {
             var sessionID: String?
+            var sessionCWD: String?
             try FileWalker.forEachJSONL(in: file) { line in
                 guard let object = JSONValue.object(try JSONSerialization.jsonObject(with: Data(line.utf8))) else {
                     return
                 }
                 if JSONValue.string(object["type"]) == "session" {
                     sessionID = JSONValue.string(object["id"])
+                    sessionCWD = JSONValue.string(object["cwd"])
                     return
                 }
                 guard JSONValue.string(object["type"]) == "message" else { return }
@@ -81,9 +83,7 @@ enum PiLoader {
                 guard let date = JSONValue.date(object["timestamp"]) ?? JSONValue.date(message["timestamp"]) else {
                     throw LoaderError.message("Pi: consumo sem data valida.")
                 }
-                var record = message.merging(object) { _, rhs in rhs }
-                if JSONValue.firstString(record, keys: ["session_id", "sessionId", "sessionID"]) == nil,
-                    let sessionID { record["sessionId"] = sessionID }
+                let record = piRecord(message: message, object: object, sessionID: sessionID, cwd: sessionCWD)
                 events.append(
                     TokenEvent(
                         date: date,
@@ -104,6 +104,17 @@ enum PiLoader {
             }
         }
         return try ExtraJSONLLoader.uniqueEvents(events)
+    }
+
+    /// Mensagem com o envelope; sessao e projeto do header quando a mensagem nao traz.
+    private static func piRecord(
+        message: [String: Any], object: [String: Any], sessionID: String?, cwd: String?
+    ) -> [String: Any] {
+        var record = message.merging(object) { _, rhs in rhs }
+        if JSONValue.firstString(record, keys: ["session_id", "sessionId", "sessionID"]) == nil,
+            let sessionID { record["sessionId"] = sessionID }
+        if record["cwd"] == nil, let cwd { record["cwd"] = cwd }
+        return record
     }
 }
 

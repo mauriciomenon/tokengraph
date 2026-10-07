@@ -17,6 +17,7 @@ struct CodexSession {
     var sessionID: String?
     var selectedModel: String?
     var selectedContext: [String: Any] = [:]
+    var sessionContext: [String: Any] = [:]
     let sourcePath: String
     var legacyOccurrences: [Double: Int] = [:]
 
@@ -24,7 +25,15 @@ struct CodexSession {
         let type = JSONValue.string(object["type"])
         var payload = JSONValue.object(object["payload"]) ?? [:]
         payload["timestamp"] = object["timestamp"]
-        if type == "session_meta" { sessionID = JSONValue.string(payload["id"]) }
+        if type == "session_meta" {
+            sessionID = JSONValue.string(payload["id"])
+            // Projeto, git e cliente da sessao acompanham cada evento. Sessao
+            // bifurcada repete o meta da origem depois do proprio: vale o primeiro.
+            if sessionContext.isEmpty {
+                let keys: Set<String> = ["cwd", "git", "cli_version", "originator", "model_provider"]
+                sessionContext = payload.filter { keys.contains($0.key) }
+            }
+        }
         if type == "turn_context" {
             let keys: Set<String> = ["effort", "reasoning_effort", "root_turn_id", "turn_id", "model_context_window"]
             selectedContext = payload.filter { keys.contains($0.key) }
@@ -194,7 +203,8 @@ struct CodexSession {
     }
 
     private func metadata(_ usage: [String: Any], payload: [String: Any], reported: String?) throws -> UsageMetadata {
-        var record = selectedContext.merging(payload) { _, current in current }
+        var record = sessionContext.merging(selectedContext) { _, turn in turn }
+            .merging(payload) { _, current in current }
         if let info = JSONValue.object(payload["info"]) {
             for key in ["last_token_usage", "total_token_usage", "model_context_window"] {
                 if let value = info[key] { record[key] = value }

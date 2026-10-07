@@ -35,6 +35,26 @@ struct CodexForkedSessionTests {
             "codex-legacy:\(pai):1788138856.271:0", "codex-legacy:\(filho):1788138856.271:0"])
     }
 
+    @Test func contextoDaSessaoAcompanhaCadaEventoEVaiOPrimeiroMeta() throws {
+        let pasta = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: pasta, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: pasta) }
+        let metaFilho = #"{"timestamp":"2026-08-31T01:01:52Z","type":"session_meta","payload":{"id":"\#(filho)","#
+            + #""cwd":"/filho","cli_version":"0.99","originator":"codex_cli_rs","git":{"branch":"dev"}}}"#
+        let metaPai = #"{"timestamp":"2026-08-31T00:57:11Z","type":"session_meta","payload":{"id":"\#(pai)","#
+            + #""cwd":"/pai","git":{"branch":"main"}}}"#
+        try gravar(pasta, "rollout-b-\(filho).jsonl", [metaFilho, metaPai, contagem(70)])
+
+        let evento = try #require(try CodexLoader.load(previous: nil, stamps: [:], force: true, roots: [pasta])
+            .events.first)
+        let bruto = try #require(evento.metadata?.sourceUsageJSON)
+        let raiz = try #require(JSONValue.object(JSONValue.parse(Data(bruto.utf8))))
+        let registro = try #require(JSONValue.object(raiz["recordMetadata"]))
+        #expect(JSONValue.string(registro["cwd"]) == "/filho")
+        #expect(JSONValue.string(registro["cli_version"]) == "0.99")
+        #expect(JSONValue.string(JSONValue.object(registro["git"])?["branch"]) == "dev")
+    }
+
     @Test func copiaIdenticaEmOutroArquivoContinuaUmaChamada() throws {
         let pasta = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: pasta, withIntermediateDirectories: true)

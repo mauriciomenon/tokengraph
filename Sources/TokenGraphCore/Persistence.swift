@@ -31,7 +31,8 @@ struct UsageSnapshot: Codable, Sendable {
     /// 16: respostas Devin por message_id e horario proprio, sem copias de nodes; precisao herdada explicita.
     /// 17: mensagens MiniMax com identidade de sessao e reconciliacao das copias de snapshots.
     /// 18: proveniencia de horarios, uso bruto da fonte e detalhes tecnicos para validacao do espelho SQLite.
-    static let currentVersion = 18
+    /// 19: contexto do cliente e do projeto (cwd, git, versao, origem) no registro original.
+    static let currentVersion = 19
     var version: Int = UsageSnapshot.currentVersion
     var savedAt: Date
     var stamps: [String: FileStamp]
