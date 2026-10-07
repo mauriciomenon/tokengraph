@@ -3,6 +3,17 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [Unreleased]
+
+### Adicionado
+
+- Registro de erros: o título TokenGraph na barra fica entre duas bolas; a da esquerda fica vermelha quando alguma leitura falhou. O clique mostra os erros atuais e o histórico (até 300), em linguagem simples, com o detalhe técnico recolhido. Só erros, nenhum aviso.
+- Skills também ficam guardadas no histórico SQLite e entram no backup dele.
+
+### Corrigido
+
+- Fonte que estoura o tempo de leitura ganha uma segunda tentativa com prazo maior antes de contar como falha. Os prazos crescem com o tamanho de cada banco.
+
 ## [0.178.0] - 2026-10-07
 
 ### Alterado

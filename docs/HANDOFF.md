@@ -16,6 +16,8 @@ Regras que valem daqui em diante. Pendencias abertas em `RECOVERY_BACKLOG.md`.
 - Mudanca no que um leitor produz exige subir a versao: `readerVersion` do leitor (Devin, Pi, DSH invalidam so a propria fonte) ou `UsageSnapshot.currentVersion`.
 - Avisos de precisao temporal foram retirados por ordem do usuario (0.177). Nao recolocar em painel, PNG, Indicadores, tooltip, dialogo ou configuracao. Os metadados continuam no SQLite.
 - Importacao roda enquanto o processo existe: fechar a janela mantem, Sair encerra. Sem daemon.
+- Erros de leitura aparecem no titulo da barra (bola vermelha a esquerda de TokenGraph; clique abre o registro circular de ate 300 erros, `~/Library/Application Support/TokenGraph/erros.json`). So erros, em linguagem de gente; aviso temporal continua proibido. Tempo limite tem segunda tentativa automatica antes de virar erro.
+- Backups internos do projeto ficam em `.build/backup/` (ignorado pelo Git), com timestamp ISO no nome. Nunca apagar dados fora do repositorio.
 - Antes de apagar fontes para liberar disco: abrir uma vez um build a partir de `5b0745b` e esperar a recarga terminar (a primeira rele o Codex inteiro, ~8 min) e conferir que nenhuma ferramenta ficou com falha. Depois disso o consumo e os metadados ficam no SQLite. Ficam fora dele: skills (`~/.tokengraph/skill-usage-cache.json`, retido mesmo sem fonte) e Cursor (vem da API). O backup `~/.tokengraph/usage-backup.sqlite3` so e renovado a cada 24 h.
 - SwiftLint (config do repo) zerado em Sources e Tests; suite completa verde (906 testes).
 - Detalhe de cada rodada: historico do Git ate a tag `claude-inicio`.

@@ -1,0 +1,99 @@
+import SwiftUI
+import TokenGraphCore
+
+/// Titulo da barra: TokenGraph centralizado entre duas bolas do mesmo tamanho.
+/// A da esquerda fica vermelha so quando ha erro ativo; a da direita reserva o
+/// espaco para o titulo continuar no centro. O clique abre o registro de erros.
+struct TitleStatusView: View {
+    let store: UsageStore
+    @State private var showingLog = false
+
+    var body: some View {
+        Button {
+            showingLog.toggle()
+        } label: {
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(store.activeErrors.isEmpty ? Color.clear : Color.red)
+                    .frame(width: 9, height: 9)
+                Text("TokenGraph")
+                    .font(.headline)
+                Circle()
+                    .fill(Color.clear)
+                    .frame(width: 9, height: 9)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(store.activeErrors.isEmpty ? "Registro de erros" : "Erro na leitura de dados: clique para ver")
+        .accessibilityLabel(store.activeErrors.isEmpty
+            ? "TokenGraph, registro de erros" : "TokenGraph, \(store.activeErrors.count) erro(s) ativo(s)")
+        .popover(isPresented: $showingLog, arrowEdge: .bottom) {
+            ErrorLogView(store: store)
+        }
+    }
+}
+
+struct ErrorLogView: View {
+    let store: UsageStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Registro de erros").font(.headline)
+            if store.activeErrors.isEmpty && store.errorLog.entries.isEmpty {
+                Text("Nenhum erro registrado.").foregroundStyle(.secondary)
+            }
+            if !store.activeErrors.isEmpty {
+                Text("Agora").font(.subheadline.weight(.semibold))
+                ForEach(store.activeErrors) { ErrorRow(entry: $0) }
+            }
+            if !store.errorLog.entries.isEmpty {
+                Divider()
+                Text("Histórico").font(.subheadline.weight(.semibold))
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 8) {
+                        ForEach(store.errorLog.entries.reversed()) { ErrorRow(entry: $0) }
+                    }
+                }
+                .frame(maxHeight: 320)
+            }
+        }
+        .padding(14)
+        .frame(width: 440)
+    }
+}
+
+private struct ErrorRow: View {
+    let entry: ErrorLogEntry
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text(entry.source).font(.callout.weight(.semibold))
+                Spacer()
+                Text(entry.date.formatted(date: .abbreviated, time: .shortened))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Text(entry.message).fixedSize(horizontal: false, vertical: true)
+            DisclosureGroup("Detalhe técnico") {
+                Text(entry.detail)
+                    .font(.caption.monospaced())
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// O titulo do sistema repetiria "TokenGraph" ao lado do titulo centralizado.
+struct HideSystemTitle: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 15.0, *) {
+            content.toolbar(removing: .title)
+        } else {
+            content
+        }
+    }
+}

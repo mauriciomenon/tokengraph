@@ -53,6 +53,11 @@ public final class UsageStore {
     public var loadedFromCache = false
     public var lastDiskRead: Date?
     public var lastError: String?
+    /// Registro circular dos erros e os erros ativos da ultima recarga.
+    public internal(set) var errorLog = ErrorLog()
+    public internal(set) var activeErrors: [ErrorLogEntry] = []
+    /// Nil em testes: o registro nao toca o disco do usuario.
+    @ObservationIgnored var errorLogURL: URL?
     @ObservationIgnored var settingsReadError: String?
     @ObservationIgnored var settingsWriteError: String?
     @ObservationIgnored var lastPersistedSettings: AppSettings?
@@ -143,6 +148,10 @@ public final class UsageStore {
             }
         }
         lastPersistedSettings = self.settings
+        if persistSettings {
+            errorLogURL = AppPaths.errorLogFile
+            loadErrorLog()
+        }
         restorePersistedLayout()
         if settingsReadError == nil { migrateNoPinkColors() }
         diskTools = installedTools ?? []

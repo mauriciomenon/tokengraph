@@ -19,6 +19,7 @@ extension UsageStore {
         // recarregados de fato; recarga leve com cache reutilizado ja atualiza
         // a UI pelos observables, e manter o redrawToken preserva foco e scroll.
         let dataReloaded = updateRefreshDisplay(outcome, retrySave: retrySave)
+        updateErrors(outcome)
         loadedFromCache = outcome.fromCache
         lastDiskRead = outcome.snapshot.savedAt
         seedPanelsIfNeeded()

@@ -39,7 +39,11 @@ public struct ContentView: View {
         }
         .background(store.settings.theme.background)
         .preferredColorScheme(store.settings.theme.colorScheme)
+        .modifier(HideSystemTitle())
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                TitleStatusView(store: store)
+            }
             ToolbarItem(placement: .navigation) {
                 Button {
                     store.undo()

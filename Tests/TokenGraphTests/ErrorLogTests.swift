@@ -1,0 +1,65 @@
+import Foundation
+import os
+import Testing
+@testable import TokenGraphCore
+
+/// Registro circular de erros: so erros, em linguagem de gente, sem repetir
+/// o mesmo erro a cada recarga.
+struct ErrorLogTests {
+    private func entrada(_ origem: String, _ detalhe: String) -> ErrorLogEntry {
+        ErrorLogEntry(date: Date(timeIntervalSince1970: 0), source: origem, message: "m", detail: detalhe)
+    }
+
+    @Test func erroAtivoNaoRepeteEVoltaAoReaparecer() {
+        var log = ErrorLog()
+        let devin = entrada("Devin", "Tempo limite")
+        log.record([devin], previouslyActive: [])
+        log.record([devin], previouslyActive: [devin])
+        #expect(log.entries.count == 1)
+        log.record([], previouslyActive: [devin])
+        log.record([devin], previouslyActive: [])
+        #expect(log.entries.count == 2)
+    }
+
+    @Test func capacidadeDescartaOsMaisAntigos() {
+        var log = ErrorLog()
+        for indice in 0..<(ErrorLog.capacity + 5) {
+            log.record([entrada("x", "\(indice)")], previouslyActive: [])
+        }
+        #expect(log.entries.count == ErrorLog.capacity)
+        #expect(log.entries.first?.detail == "5")
+        #expect(log.entries.last?.detail == "\(ErrorLog.capacity + 4)")
+    }
+
+    @Test func mensagemEmLinguagemDeGente() {
+        let tempo = ErrorLog.message(
+            tool: "Devin", warning: "Dados anteriores preservados: Tempo limite excedido ao ler sessions.db")
+        #expect(tempo.hasPrefix("Não deu para ler os dados do Devin a tempo"))
+        #expect(!tempo.contains("sessions.db"))
+        let gravando = ErrorLog.message(tool: "Codex", warning: "Sessao Codex mudou durante a leitura: a.jsonl")
+        #expect(gravando.hasPrefix("O Codex estava gravando"))
+        #expect(ErrorLog.message(tool: "Bito", warning: "schema") ==
+            "Não foi possível ler os dados do Bito. Os números anteriores continuam no gráfico.")
+    }
+
+    @Test @MainActor func recargaComFalhaAcendeERecuperacaoApaga() async {
+        let falhar = OSAllocatedUnfairLock(initialState: true)
+        var leitura = RefreshTests().refreshIO()
+        leitura.load = { tool, _, _, _, _ in
+            let warning = tool == .devin && falhar.withLock { $0 } ? "Tempo limite excedido ao ler sessions.db" : nil
+            return UsageLoadResult(events: [], status: ToolStatus(tool: tool, available: false, eventCount: 0,
+                                                                 warning: warning))
+        }
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.refreshIO = leitura
+        await store.refreshFromDisk(force: true)
+        #expect(store.activeErrors.map(\.source) == ["Devin"])
+        #expect(store.activeErrors.first?.message.contains("Devin") == true)
+        await store.refreshFromDisk(force: true)
+        #expect(store.errorLog.entries.count == 1)
+        falhar.withLock { $0 = false }
+        await store.refreshFromDisk(force: true)
+        #expect(store.activeErrors.isEmpty)
+        #expect(store.errorLog.entries.count == 1)
+    }
+}
