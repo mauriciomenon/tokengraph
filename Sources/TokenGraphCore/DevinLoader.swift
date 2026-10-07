@@ -51,6 +51,11 @@ enum DevinLoader {
         }
         let identityColumn =
             ["id", "node_id"].first(where: messageColumns.contains).map { "m.\($0)" } ?? "NULL"
+        // Contexto da sessao, quando o schema traz: pasta, modo do agente e backend.
+        let sessionContext = [("working_directory", "cwd"), ("agent_mode", "agent_mode"),
+                              ("backend_type", "backend_type")]
+            .map { column, alias in sessionColumns.contains(column) ? "s.\(column) AS \(alias)," : "" }
+            .joined(separator: " ")
         let nodeMetadata = messageColumns.contains("metadata")
             ? "CASE WHEN json_valid(m.metadata) THEN json_remove(m.metadata,'$.extensions') END" : "NULL"
         return try SQLite.query(
@@ -77,7 +82,7 @@ enum DevinLoader {
                   THEN json_quote(json_extract(m.chat_message, '$.metadata.num_tokens')) END AS num_tokens,
                 CASE WHEN json_type(m.chat_message, '$.metadata.telemetry') IS NOT NULL
                   THEN json_quote(json_extract(m.chat_message, '$.metadata.telemetry')) END AS telemetry,
-                \(nodeMetadata) AS node_metadata,
+                \(nodeMetadata) AS node_metadata, \(sessionContext)
                 s.model AS session_model
                 FROM message_nodes m LEFT JOIN sessions s ON s.id = m.session_id
                 WHERE json_valid(m.chat_message)

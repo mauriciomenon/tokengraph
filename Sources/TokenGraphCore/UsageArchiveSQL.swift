@@ -58,6 +58,17 @@ extension UsageArchive {
         }
     }
 
+    /// SQL de criacao guardado pelo SQLite, com as colunas acrescentadas por ALTER.
+    static func tableDefinition(_ database: OpaquePointer, table: String) throws -> String {
+        let statement = try prepare(database, "SELECT sql FROM sqlite_master WHERE type='table' AND name=?1")
+        defer { sqlite3_finalize(statement) }
+        bindText(statement, 1, table)
+        guard sqlite3_step(statement) == SQLITE_ROW, let sql = text(statement, 0) else {
+            throw databaseError(database)
+        }
+        return sql
+    }
+
     static func prepare(_ database: OpaquePointer, _ sql: String) throws -> OpaquePointer {
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK, let statement else {

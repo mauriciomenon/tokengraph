@@ -101,11 +101,18 @@ extension UsageArchive {
                           expression: "json_extract(metadata_json,'$.\(definition.1)')")
         } + sourceFieldColumns
         let missing = columnsToAdd.filter { !present.contains($0.name) }
-        guard !missing.isEmpty else { return }
+        // Coluna virtual nao guarda dado: expressao alterada (apelido novo)
+        // e recriada; sem isso o banco antigo ficaria com a definicao velha.
+        let tableSQL = try tableDefinition(database, table: "usage_events")
+        let stale = sourceFieldColumns.filter { present.contains($0.name) && !tableSQL.contains($0.expression) }
+        guard !missing.isEmpty || !stale.isEmpty else { return }
         try execute(database, "BEGIN IMMEDIATE")
         var committed = false
         defer { if !committed { rollback(database) } }
-        for column in missing {
+        for column in stale {
+            try execute(database, "ALTER TABLE usage_events DROP COLUMN \(column.name)")
+        }
+        for column in missing + stale {
             try execute(database, """
                 ALTER TABLE usage_events ADD COLUMN \(column.name) \(column.type)
                   GENERATED ALWAYS AS (\(column.expression)) VIRTUAL
@@ -127,18 +134,20 @@ extension UsageArchive {
     static let sourceFieldColumns: [DerivedColumn] = [
         ("context_window", "INTEGER", ["recordMetadata.model_context_window", "recordMetadata.context_window"]),
         ("finish_reason", "TEXT", ["recordMetadata.finish_reason", "recordMetadata.stop_reason",
-                                   "recordMetadata.stopReason", "responseMetadata.finish_reason"]),
+                                   "recordMetadata.stopReason", "recordMetadata.finish",
+                                   "responseMetadata.finish_reason"]),
         ("response_id", "TEXT", ["recordMetadata.response_id", "recordMetadata.responseId"]),
         ("message_id", "TEXT", ["recordMetadata.message_id", "recordMetadata.assistant_message_id"]),
-        ("parent_id", "TEXT", ["recordMetadata.parentId", "recordMetadata.parent_id"]),
+        ("parent_id", "TEXT", ["recordMetadata.parentId", "recordMetadata.parent_id", "recordMetadata.parentID"]),
         ("root_turn_id", "TEXT", ["recordMetadata.root_turn_id"]),
         ("attempt_index", "INTEGER", ["recordMetadata.attempt_index"]),
         ("api_kind", "TEXT", ["recordMetadata.api"]),
-        ("provider_reported", "TEXT", ["recordMetadata.provider", "recordMetadata.provider_id"]),
+        ("provider_reported", "TEXT", ["recordMetadata.provider", "recordMetadata.provider_id",
+                                       "recordMetadata.providerID"]),
         ("ttft_ms", "REAL", ["ttft_ms"]),
         ("tokens_per_second", "REAL", ["tokens_per_sec"]),
         ("max_mode", "TEXT", ["\"Max Mode\""]),
-        ("project_path", "TEXT", ["recordMetadata.cwd"]),
+        ("project_path", "TEXT", ["recordMetadata.cwd", "recordMetadata.path.cwd"]),
         ("git_branch", "TEXT", ["recordMetadata.gitBranch", "recordMetadata.git.branch"]),
         ("git_commit", "TEXT", ["recordMetadata.git.commit_hash"]),
         ("git_repository", "TEXT", ["recordMetadata.git.repository_url"]),
@@ -147,7 +156,8 @@ extension UsageArchive {
         ("is_sidechain", "INTEGER", ["recordMetadata.isSidechain"]),
         ("service_tier", "TEXT", ["service_tier", "recordMetadata.responseServiceTier"]),
         ("inference_geo", "TEXT", ["inference_geo"]),
-        ("api_error_status", "INTEGER", ["recordMetadata.apiErrorStatus"])
+        ("api_error_status", "INTEGER", ["recordMetadata.apiErrorStatus"]),
+        ("agent_mode", "TEXT", ["recordMetadata.agent_mode", "recordMetadata.agent", "recordMetadata.mode"])
     ].map { column, type, paths in
         let source = "json_extract(metadata_json,'$.sourceUsageJSON')"
         let options = paths.map { "json_extract(\(source),'$.\($0)')" }

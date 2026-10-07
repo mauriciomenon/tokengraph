@@ -244,6 +244,7 @@ enum UsageMetadataCapture {
             // Contexto do cliente e do projeto (sem texto de conversa).
             "cwd", "gitBranch", "git", "version", "cli_version", "entrypoint", "originator", "model_provider",
             "isSidechain", "userType", "advisorModel", "quotaLimits", "stopReason", "rawStopReason", "thinkingLevel",
+            "agent_mode", "backend_type", "agent", "mode", "path", "finish", "providerID", "parentID",
             "apiErrorStatus", "isApiErrorMessage", "requestId"
         ]
         let context = record.filter { contextKeys.contains($0.key) }

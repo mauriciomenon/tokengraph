@@ -1,4 +1,5 @@
 import Foundation
+import SQLite3
 import Testing
 
 @testable import TokenGraphCore
@@ -116,5 +117,36 @@ struct ArchiveProvenanceColumnsTests {
         #expect(rows.map { $0["inference_geo"] } == ["us", nil])
         #expect(rows.map { $0["api_error_status"] } == ["529", nil])
         #expect(rows.allSatisfy { $0["metadata_json"]?.contains("texto privado") == false })
+    }
+
+    @Test func colunaComExpressaoAntigaERecriadaEOpenCodeEntraNosNomesPadrao() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("tg-columns-\(UUID())")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let archive = root.appendingPathComponent("usage.sqlite3")
+        var event = TokenEvent(date: Date(timeIntervalSince1970: 1_790_000_000), tool: .opencode, model: "m",
+                               input: 10, output: 2, total: 12, sourceEventID: "o1")
+        event.metadata = try UsageMetadataCapture.capture(
+            usage: ["input": 10], record: ["path": ["cwd": "/proj", "root": "/proj"], "mode": "build",
+                                           "finish": "stop", "providerID": "anthropic", "parentID": "p0"],
+            model: "m")
+        try UsageArchive.save(UsageSnapshot(savedAt: Date(), stamps: [:], events: [event]), at: archive)
+        // Banco de versao anterior: finish_reason com definicao velha.
+        var database: OpaquePointer?
+        #expect(sqlite3_open(archive.path, &database) == SQLITE_OK)
+        #expect(sqlite3_exec(database, """
+            ALTER TABLE usage_events DROP COLUMN finish_reason;
+            ALTER TABLE usage_events ADD COLUMN finish_reason TEXT GENERATED ALWAYS AS (NULL) VIRTUAL;
+            """, nil, nil, nil) == SQLITE_OK)
+        sqlite3_close(database)
+        try UsageArchive.save(UsageSnapshot(savedAt: Date(), stamps: [:], events: [event]), at: archive)
+        let row = try #require(try SQLite.query(archive, sql: """
+            SELECT project_path,agent_mode,finish_reason,provider_reported,parent_id FROM usage_events
+            """).first)
+        #expect(row["project_path"] == "/proj")
+        #expect(row["agent_mode"] == "build")
+        #expect(row["finish_reason"] == "stop")
+        #expect(row["provider_reported"] == "anthropic")
+        #expect(row["parent_id"] == "p0")
     }
 }
