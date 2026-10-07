@@ -8,6 +8,10 @@ build/
 xcuserdata/
 .cursor/
 .clawpatch/
+.mimosa/
+.v2c/
+.video_agent/
+.clawness/
 
 # Instrucoes e configuracao locais de assistentes e editores
 /AGENTS.md
