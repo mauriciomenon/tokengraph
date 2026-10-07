@@ -1,12 +1,13 @@
 import Foundation
 
 enum DeepSeekModelResolution {
-    static let ruleVersion = 1
+    /// 2: alias generico decidido so pela data de corte (sem "nao comprovada").
+    static let ruleVersion = 2
     static let documentation = "https://api-docs.deepseek.com/updates/"
-    // A publicacao informa o dia da troca, sem comprovar a hora do roteamento.
-    static let transitionStart = 1_788_998_400.0 // 2026-09-10 UTC
-    static let transitionEnd = 1_789_084_800.0 // 2026-09-11 UTC
-    static let verifiedUntil = 1_791_331_200.0 // 2026-10-07 UTC
+    /// Dia em que a API passou a servir V4.1 Flash nos aliases. A publicacao
+    /// da o dia, nao a hora: o corte e o inicio do dia em UTC. Historico em
+    /// docs/MODELOS.md.
+    static let flashV41Cutoff = 1_788_998_400.0 // 2026-09-10T00:00:00Z
 
     static func resolve(_ event: TokenEvent) -> ModelResolution? {
         let raw = leaf(event.model)
@@ -27,31 +28,15 @@ enum DeepSeekModelResolution {
            versioned(raw) == nil || versioned(raw) == name {
             return resolution(name, "qualified-build", "qualifiedModel: \(event.qualifiedModel ?? qualified)")
         }
-        let native = route == "deepseek"
-        let legacyFlash = ["deepseek-v4-flash", "deepseek-v4-flash-vision-exp"]
-        let time = event.date.timeIntervalSince1970
-        if native, legacyFlash.contains(raw), time >= transitionStart, !event.hasIndividualTimestamp {
-            return resolution("deepseek-flash (versao nao comprovada)", "alias-time-unknown",
-                              "\(documentation) | Alias movel sem horario individual comprovado")
-        }
-        if native, raw == "deepseek-flash" || legacyFlash.contains(raw),
-           !isBuild(raw), event.hasIndividualTimestamp {
-            if time >= transitionEnd, time < verifiedUntil {
-                return resolution("deepseek-v4.1-flash", "official-api-alias",
-                                  "\(documentation) | deepseek | 2026-09-11 <= UTC < 2026-10-07")
-            }
-            if legacyFlash.contains(raw), time >= transitionStart, time < transitionEnd {
-                return resolution("deepseek-flash (transicao 4.0/4.1)", "transition-unknown",
-                                  "\(documentation) | 2026-09-10: hora da troca nao comprovada")
-            }
-            if raw == "deepseek-flash", time >= transitionStart, time < verifiedUntil {
-                return resolution("deepseek-v4.1-flash", "official-api-alias",
-                                  "\(documentation) | deepseek-flash introduzido como V4.1 em 2026-09-10")
-            }
-            if legacyFlash.contains(raw), time >= verifiedUntil {
-                return resolution("deepseek-flash (versao nao comprovada)", "alias-outside-evidence",
-                                  "Regra verificada ate 2026-10-06; alias original preservado")
-            }
+        // Aliases moveis: o generico `deepseek-flash` em qualquer rota e os
+        // legados `deepseek-v4-flash*` na API oficial. A versao sai da data do
+        // evento contra o corte; o `model` original fica gravado no SQLite.
+        let movingFlash = raw == "deepseek-flash"
+            || (route == "deepseek" && ["deepseek-v4-flash", "deepseek-v4-flash-vision-exp"].contains(raw))
+        if movingFlash {
+            let isV41 = event.date.timeIntervalSince1970 >= flashV41Cutoff
+            return resolution(isV41 ? "deepseek-v4.1-flash" : "deepseek-v4.0-flash", "official-api-alias",
+                              "\(documentation) | \(isV41 ? ">=" : "<") 2026-09-10T00:00:00Z | model: \(event.model)")
         }
         if let name = versioned(raw) {
             return resolution(name, "declared-version", "model: \(event.model)")
@@ -65,9 +50,13 @@ enum DeepSeekModelResolution {
         return String(normalized.split(separator: "/").last ?? Substring(normalized))
     }
 
-    static func displayName(_ name: String) -> String {
+    /// Com `date`, o alias generico `deepseek-flash` vira a versao do dia.
+    static func displayName(_ name: String, date: Date? = nil) -> String {
         let raw = leaf(name)
         if let name = versioned(raw) { return name }
+        if raw == "deepseek-flash", let date {
+            return date.timeIntervalSince1970 >= flashV41Cutoff ? "deepseek-v4.1-flash" : "deepseek-v4.0-flash"
+        }
         if raw == "deepseek-flash" || raw == "deepseek-pro" {
             return raw + " (versao nao comprovada)"
         }

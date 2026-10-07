@@ -5,6 +5,10 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+### Alterado
+
+- DeepSeek: o alias `deepseek-flash` (e `deepseek-v4-flash` na API oficial) vira V4.0 Flash antes de 10/09/2026 e V4.1 Flash a partir dessa data. Somem as series "versao nao comprovada" e "transicao". O nome original continua gravado no historico.
+
 ### Corrigido
 
 - Exportar PNG de um painel mostra o erro quando o arquivo nao pode ser gravado, em vez de nao fazer nada.

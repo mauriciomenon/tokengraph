@@ -36,27 +36,32 @@ struct DeepSeekModelTests {
     @Test func fronteirasEProNaoHerdamRedirectCancelado() throws {
         let cases: [(TokenEvent, String)] = [
             (try event("deepseek-v4-flash", date: "2026-09-09T23:59:59Z"), "deepseek-v4.0-flash"),
-            (try event("deepseek-v4-flash", date: "2026-09-10T00:00:00Z"),
-             "deepseek-flash (transicao 4.0/4.1)"),
-            (try event("deepseek-v4-flash", date: "2026-09-10T23:59:59Z"),
-             "deepseek-flash (transicao 4.0/4.1)"),
-            (try event("deepseek-v4-flash", date: "2026-09-11T00:00:00Z"), "deepseek-v4.1-flash"),
-            (try event("deepseek-v4-flash", date: "2026-10-07T00:00:00Z"),
-             "deepseek-flash (versao nao comprovada)"),
+            (try event("deepseek-v4-flash", date: "2026-09-10T00:00:00Z"), "deepseek-v4.1-flash"),
+            (try event("deepseek-v4-flash", date: "2026-09-10T23:59:59Z"), "deepseek-v4.1-flash"),
+            (try event("deepseek-v4-flash", date: "2027-01-01T00:00:00Z"), "deepseek-v4.1-flash"),
             (try event("deepseek-v4-pro"), "deepseek-v4.0-pro"),
             (try event("deepseek-v4.0-flash"), "deepseek-v4.0-flash"),
             (try event("deepseek-v4-flash", provider: "opencode-go"), "deepseek-v4.0-flash"),
-            (try event("deepseek-flash", provider: nil), "deepseek-flash (versao nao comprovada)"),
-            (try event("deepseek-v4-flash", precision: "session"), "deepseek-flash (versao nao comprovada)"),
+            (try event("deepseek-flash", provider: nil), "deepseek-v4.1-flash"),
+            (try event("deepseek-flash", date: "2026-09-09T23:59:59Z", provider: nil), "deepseek-v4.0-flash"),
+            (try event("deepseek-v4-flash", precision: "session"), "deepseek-v4.1-flash"),
             (try event("deepseek-v4.1-flash", provider: "nvidia",
                        qualified: "nvidia/deepseek-ai/deepseek-v4-flash-0731"), "deepseek-v4.1-flash"),
             (try event("deepseek-flash", effective: "deepseek-v4.1-flash"), "deepseek-v4.1-flash")
         ]
         for (event, expected) in cases { #expect(Aggregation.normalizedModel(event) == expected) }
-        #expect(DeepSeekModelResolution.transitionStart == JSONValue.date("2026-09-10T00:00:00Z")?
+        #expect(DeepSeekModelResolution.flashV41Cutoff == JSONValue.date("2026-09-10T00:00:00Z")?
             .timeIntervalSince1970)
-        #expect(DeepSeekModelResolution.verifiedUntil == JSONValue.date("2026-10-07T00:00:00Z")?
-            .timeIntervalSince1970)
+    }
+
+    @Test func skillsPorModeloResolvemAliasPelaData() throws {
+        let antes = SkillEvent(skill: "s", model: "deepseek-flash",
+                               date: try #require(JSONValue.date("2026-09-09T12:00:00Z")), tool: "omp")
+        let depois = SkillEvent(skill: "s", model: "deepseek-flash",
+                                date: try #require(JSONValue.date("2026-09-20T12:00:00Z")), tool: "omp")
+        let stats = SkillUsageLoader.statsByModel([antes, depois, depois])
+        #expect(stats.map(\.name) == ["deepseek-v4.1-flash", "deepseek-v4.0-flash"])
+        #expect(stats.map(\.calls) == [2, 1])
     }
 
     @Test @MainActor func selecaoEspecificaNaoOcultaOutraVersaoEUndoRestaura() throws {

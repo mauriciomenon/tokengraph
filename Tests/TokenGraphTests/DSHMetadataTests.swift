@@ -69,7 +69,7 @@ struct DSHMetadataTests {
                     #expect(event.metadata?.effectiveModel == nil && event.metadata?.modelOrigin == "selected")
                     #expect(event.metadata?.rawUsageJSON?.contains("legacy_counter") == true)
                     #expect(event.metadata?.sourceUsageJSON?.contains("future_counter") == true)
-                    #expect(DeepSeekModelResolution.resolve(event)?.basis == "unresolved-alias")
+                    #expect(DeepSeekModelResolution.resolve(event)?.basis == "official-api-alias")
                 }
             }
         }

@@ -16,15 +16,13 @@ extension SkillUsageLoader {
     }
 
     public static func statsByModel(_ events: [SkillEvent]) -> [SkillStat] {
-        var counts: [String: Int] = [:]
         // Sem modelo conhecido nao entra: rotulo vazio virava barra sem nome no
         // painel, ao contrario de toda agregacao de modelo do app.
-        for event in events where !event.model.isEmpty { counts[event.model, default: 0] += 1 }
         var normalizados: [String: Int] = [:]
-        for (modelo, chamadas) in counts {
-            let nome = Aggregation.displayModelName(modelo)
+        for event in events where !event.model.isEmpty {
+            let nome = DeepSeekModelResolution.displayName(event.model, date: event.date)
             guard !nome.isEmpty else { continue }
-            normalizados[nome, default: 0] += chamadas
+            normalizados[nome, default: 0] += 1
         }
         return normalizados.map { SkillStat(name: $0.key, calls: $0.value) }
             .sorted { $0.calls > $1.calls || ($0.calls == $1.calls && $0.name < $1.name) }

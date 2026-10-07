@@ -40,7 +40,8 @@ extension UsageStore {
             return range.contains($0.date)
                 && (tools == nil || selectedNames.contains(tool))
                 && !disabledTools.contains(tool)
-                && (disabledModels.isEmpty || !disabledModels.contains(Aggregation.displayModelName($0.model)))
+                && (disabledModels.isEmpty
+                    || !disabledModels.contains(DeepSeekModelResolution.displayName($0.model, date: $0.date)))
         }
         let value: [SkillUsageLoader.SkillStat]
         switch kind {
