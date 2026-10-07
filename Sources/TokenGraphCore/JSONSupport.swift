@@ -210,33 +210,49 @@ enum FileWalker {
                     "falha ao fechar \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
             }
         }
-        var reader = JSONLReader(file: file, maxBytes: maxBytes)
+        var reader = JSONLReader(file: file, maxBytes: maxBytes, skipRecord: skipRecord)
         while try autoreleasepool(invoking: {
             try Task.checkCancellation()
             guard let chunk = try handle.read(upToCount: 256 * 1024), !chunk.isEmpty else {
                 return false
             }
-            try chunk.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
-                var start = 0
-                for index in bytes.indices where bytes[index] == 0x0A {
-                    try reader.append(bytes, from: start, to: index, skipRecord: skipRecord)
-                    try reader.emitLine(body)
-                    start = index + 1
-                }
-                try reader.append(bytes, from: start, to: bytes.count, skipRecord: skipRecord)
-            }
+            try chunk.withUnsafeBytes { try reader.feed($0, body) }
             return true
         }) {}
-        if !reader.leftover.isEmpty { try reader.emitLine(body) }
+        try reader.finish(body)
     }
 
-    private struct JSONLReader {
+    /// Divide bytes em linhas JSONL: limite por linha, pulo pelo prefixo do
+    /// registro sem montar a linha inteira. Serve arquivo puro e Zstandard.
+    struct JSONLReader {
         let file: URL
         let maxBytes: Int
+        var skipRecord: ((Data) -> Bool)?
         var leftover = Data()
         var lineNumber = 1
         var skipping = false
         var prefixChecked = false
+
+        init(file: URL, maxBytes: Int, skipRecord: ((Data) -> Bool)? = nil) {
+            self.file = file
+            self.maxBytes = maxBytes
+            self.skipRecord = skipRecord
+        }
+
+        mutating func feed(_ bytes: UnsafeRawBufferPointer, _ body: (String) throws -> Void) throws {
+            var start = 0
+            for index in bytes.indices where bytes[index] == 0x0A {
+                try append(bytes, from: start, to: index, skipRecord: skipRecord)
+                try emitLine(body)
+                start = index + 1
+            }
+            try append(bytes, from: start, to: bytes.count, skipRecord: skipRecord)
+        }
+
+        mutating func finish(_ body: (String) throws -> Void) throws {
+            if !leftover.isEmpty { try emitLine(body) }
+        }
+
         mutating func append(
             _ bytes: UnsafeRawBufferPointer, from start: Int, to end: Int, skipRecord: ((Data) -> Bool)?
         ) throws {
