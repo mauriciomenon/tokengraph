@@ -35,21 +35,49 @@ struct ToolPinMenu: View {
                     }
                 }
             }
-            // Solta qualquer fixada, inclusive a que ficou sem consumo no
-            // periodo: sem isto, fixada fora do periodo ficaria presa no layout
-            // sem caminho de remocao.
-            if !panel.pinnedTools.isEmpty {
-                Divider()
-                ForEach(panel.pinnedTools.sorted { $0.title < $1.title }, id: \.rawValue) { tool in
-                    Button("Soltar \(tool.title)") {
-                        store.togglePinnedTool(tool, in: panel.id)
-                    }
-                }
-            }
+            PinReleaseSection(
+                entries: store.toolPinEntries(
+                    panel: panel, range: range, limit: VisibleLimits.tools(store.settings)),
+                title: { ToolID(rawValue: $0)?.title ?? $0 },
+                release: { raw in
+                    if let tool = ToolID(rawValue: raw) { store.togglePinnedTool(tool, in: panel.id) }
+                },
+                releaseAll: { store.clearPins(in: panel.id) })
         } label: {
             Label("Adicionar ferramenta", systemImage: "plus.circle")
         }
         .fixedSize()
         .help("Inclui no gráfico ferramentas que o número de itens exibidos esconde")
+    }
+}
+
+/// Secao "Soltar" dos menus de fixar: agrupa os fixados pelo efeito real no
+/// grafico e oferece soltar todos de uma vez.
+struct PinReleaseSection: View {
+    let entries: [PinEntry]
+    let title: (String) -> String
+    let release: (String) -> Void
+    let releaseAll: () -> Void
+
+    var body: some View {
+        if !entries.isEmpty {
+            Divider()
+            group("Fixados no gráfico", .needed, suffix: "")
+            group("Já aparecem sem fixar", .alreadyShown, suffix: " (sem efeito)")
+            group("Sem dados no período", .noData, suffix: " (sem dados)")
+            Divider()
+            Button("Soltar todos", action: releaseAll)
+        }
+    }
+
+    @ViewBuilder private func group(_ header: String, _ state: PinState, suffix: String) -> some View {
+        let names = entries.filter { $0.state == state }.map(\.name)
+        if !names.isEmpty {
+            Section(header) {
+                ForEach(names, id: \.self) { name in
+                    Button("Soltar \(title(name))\(suffix)") { release(name) }
+                }
+            }
+        }
     }
 }

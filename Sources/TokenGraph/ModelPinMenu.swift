@@ -41,17 +41,15 @@ struct ModelPinMenu: View {
                     }
                 }
             }
-            // Solta qualquer fixado, inclusive o que ficou sem evento no
-            // periodo: sem isto, fixado que sai do periodo ficaria preso no
-            // layout sem caminho de remocao.
-            if !pinned.isEmpty {
-                Divider()
-                ForEach(pinned.sorted(), id: \.self) { name in
-                    Button("Soltar \(name)") {
-                        store.togglePinnedModel(name, in: panel.id)
-                    }
-                }
-            }
+            // Fixados separados pelo efeito real: so quem aparece por estar
+            // fixado muda o grafico ao soltar. Os outros ficam listados para
+            // poderem ser soltos, com o motivo.
+            PinReleaseSection(
+                entries: store.modelPinEntries(
+                    panel: panel, range: range, limit: Self.limit(for: panel, settings: store.settings)),
+                title: { $0 },
+                release: { store.togglePinnedModel($0, in: panel.id) },
+                releaseAll: { store.clearPins(in: panel.id) })
         } label: {
             Label("Adicionar modelo", systemImage: "plus.circle")
         }

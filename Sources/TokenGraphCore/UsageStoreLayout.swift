@@ -128,6 +128,12 @@ extension UsageStore {
             ChartPanel.isAutoTitle(previousTitle, kind: previousKind) {
             panels[index].title = newKind.defaultPanelTitle
         }
+        // Fixados da familia que o novo tipo nao desenha ficariam presos no
+        // layout sem menu para soltar.
+        if keyPath == \ChartPanel.kind, let newKind = applied as? ChartKind {
+            if !newKind.usesModels { panels[index].pinnedModels = [] }
+            if !newKind.usesTools { panels[index].pinnedTools = [] }
+        }
         if keyPath == \ChartPanel.usesCustomScale || keyPath == \ChartPanel.scalePreset {
             slideCustomScalePanels(only: id, now: now)
         }

@@ -229,6 +229,9 @@ struct VisibleCountControl: View {
     /// quando o botao de exibir mais ja somou paginas, para o controle nao
     /// reportar 12 com 24 linhas na tela.
     var maximum: Int = VisibleCountControl.maxVisible
+    /// Itens desenhados de fato (corte de 1% e fixados mudam o numero). Nil
+    /// quando o painel desenha exatamente o ajuste.
+    var drawn: Int?
 
     /// Teto de itens exibidos nos graficos, igual para todo painel.
     static let maxVisible = VisibleLimits.maximum
@@ -249,6 +252,11 @@ struct VisibleCountControl: View {
             }
             .labelsHidden()
             .frame(width: 56)
+            if let drawn, drawn != count {
+                Text("\(drawn) no gráfico")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .help(help)
     }

@@ -244,8 +244,9 @@ private struct SidebarListFooter: View {
                     .foregroundStyle(.secondary)
                 Picker(
                     "Exibir",
+                    // Expandida, a lista mostra todos: o seletor acompanha.
                     selection: Binding(
-                        get: { exibido },
+                        get: { expansion == .compact ? exibido : min(total, maximum) },
                         set: {
                             visibleCount = $0; expansion = .compact
                         }

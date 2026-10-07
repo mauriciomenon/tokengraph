@@ -187,19 +187,6 @@ struct VerticalToolBarChart: View {
         var id: String { tool.rawValue }
     }
 
-    /// Numero exibido mais as ferramentas fixadas, na ordem de uso: o pino entra
-    /// mesmo fora do numero (sem isso o corte descartava justamente as fixadas).
-    private static func linhas(_ todas: [Row], limite: Int, fixadas: Set<ToolID>) -> [Row] {
-        var rows = Array(todas.prefix(limite))
-        for row in todas where fixadas.contains(row.tool) {
-            if !rows.contains(where: { $0.tool == row.tool }) { rows.append(row) }
-        }
-        return rows.sorted {
-            if $0.tokens != $1.tokens { return $0.tokens > $1.tokens }
-            return $0.tool.title < $1.tool.title
-        }
-    }
-
     var body: some View {
         let tools = Set(
             store.visibleTools(
@@ -227,10 +214,9 @@ struct VerticalToolBarChart: View {
                 if $0.tokens != $1.tokens { return $0.tokens > $1.tokens }
                 return $0.tool.title < $1.tool.title
             }
-        // Mesmo numero da lista de ferramentas da sidebar, com as FIXADAS
-        // preservadas fora do numero (o pino entra no grafico por definicao).
-        let rows = Self.linhas(
-            todas, limite: VisibleLimits.tools(store.settings), fixadas: panel.pinnedTools)
+        // `visibleTools` ja aplica o numero da sidebar e as fixadas; aqui so
+        // saem as zeradas, que nao tem coluna.
+        let rows = todas
         if rows.isEmpty {
             Text(
                 todas.isEmpty

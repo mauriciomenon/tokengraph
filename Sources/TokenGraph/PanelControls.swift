@@ -64,9 +64,12 @@ extension PanelCard {
                 help:
                     """
                     Limite da lista de modelos, de 0 a \(VisibleCountControl.maxVisible). \
-                    Modelos fixados podem aparecer alem desse limite. \
+                    Modelos abaixo de 1% do total do periodo nao aparecem, e os fixados aparecem \
+                    alem do limite; o numero ao lado mostra quantos o grafico desenha. \
                     E o mesmo ajuste da lista de modelos da sidebar.
-                    """
+                    """,
+                drawn: store.drawnModelCount(
+                    panel: panel, range: panelRange, limit: VisibleLimits.modelBars(store.settings))
             )
         case .modelLines, .stackedModels:
             // Estes dois desenham pelo ajuste "Modelos visiveis" (Settings), entao
@@ -81,10 +84,12 @@ extension PanelCard {
                 help: """
                     Limite da lista de modelos, de 5 a \
                     \(VisibleCountControl.maxVisible). E o mesmo ajuste de Modelos visiveis, \
-                    em Settings. Modelos fixados podem aparecer alem desse limite. \
-                    Modelos abaixo de 1% do total do periodo nao aparecem.
+                    em Settings. Modelos abaixo de 1% do total do periodo nao aparecem, e os \
+                    fixados aparecem alem do limite; o numero ao lado mostra quantos o grafico desenha.
                     """,
-                minimum: 5
+                minimum: 5,
+                drawn: store.drawnModelCount(
+                    panel: panel, range: panelRange, limit: VisibleLimits.modelSeries(store.settings))
             )
         case .line, .bar, .cumulative, .stackedTools, .toolsVertical:
             VisibleCountControl(
@@ -97,9 +102,11 @@ extension PanelCard {
                 help:
                     """
                     Limite da lista de ferramentas, de 0 a \(VisibleCountControl.maxVisible). \
-                    Ferramentas fixadas podem aparecer alem desse limite. \
-                    E o mesmo ajuste da lista de ferramentas da sidebar.
-                    """
+                    Ferramentas fixadas aparecem alem desse limite; o numero ao lado mostra \
+                    quantas o grafico desenha. E o mesmo ajuste da lista de ferramentas da sidebar.
+                    """,
+                drawn: store.visibleTools(
+                    range: panelRange, panel: panel, limit: VisibleLimits.tools(store.settings)).count
             )
         case .skillUsage, .skillByTool, .skillByModel:
             VisibleCountControl(
@@ -155,7 +162,8 @@ extension PanelCard {
                 Toggle("Log", isOn: edit(\.logScale))
                     .help("Escala logaritmica. Barras positivas agrupadas com base em 1.")
             }
-            if !panel.kind.isSkills {
+            // Ferramenta zerada nao entra em painel de modelo: o controle seria inerte.
+            if panel.kind.usesTools {
                 Toggle("Esconder zerados", isOn: edit(\.hideZeroTools))
             }
         }

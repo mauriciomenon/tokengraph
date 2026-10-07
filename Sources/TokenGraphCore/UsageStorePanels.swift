@@ -123,25 +123,40 @@ extension UsageStore {
         persistPanelLayout()
     }
 
+    /// Fixados resolvidos contra os mesmos eventos que o grafico desenha
+    /// (`modelEvents`): versao que so existe em ferramenta ou modelo desligado
+    /// nao aparece no menu como se estivesse no grafico.
     public func displayPinnedModels(in panel: ChartPanel) -> Set<String> {
         access(keyPath: \.events)
+        access(keyPath: \.settings)
         if let cached = pinnedModelsCache[panel.pinnedModels] { return cached }
-        let resolved = Aggregation.resolvedModelSelection(panel.pinnedModels, events: events)
+        let resolved = Aggregation.resolvedModelSelection(panel.pinnedModels, events: modelEvents)
         pinnedModelsCache[panel.pinnedModels] = resolved
         return resolved
     }
 
+    /// Alterna somente o modelo clicado. Fixado por alias antigo (que cobre
+    /// varias versoes) e trocado pelas outras versoes dele; os demais fixados
+    /// ficam como estavam.
     public func togglePinnedModel(_ model: String, in panelID: UUID) {
         guard let index = panels.firstIndex(where: { $0.id == panelID }),
             panels[index].kind.usesModels
         else { return }
         userChangedPanels = true
         pushUndo()
-        panels[index].pinnedModels = displayPinnedModels(in: panels[index])
-        let normalized = Aggregation.displayModelName(model)
-        if !panels[index].pinnedModels.insert(normalized).inserted {
-            panels[index].pinnedModels.remove(normalized)
+        let clicked = Aggregation.displayModelName(model)
+        var pins = panels[index].pinnedModels
+        let aliases = pins.filter {
+            $0 != clicked && Aggregation.resolvedModelSelection([$0], events: modelEvents).contains(clicked)
         }
+        if pins.remove(clicked) == nil, aliases.isEmpty {
+            pins.insert(clicked)
+        }
+        for alias in aliases {
+            pins.remove(alias)
+            pins.formUnion(Aggregation.resolvedModelSelection([alias], events: modelEvents).subtracting([clicked]))
+        }
+        panels[index].pinnedModels = pins
         persistPanelLayout()
     }
 

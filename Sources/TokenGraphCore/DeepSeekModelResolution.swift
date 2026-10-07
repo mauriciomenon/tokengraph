@@ -96,12 +96,15 @@ extension Aggregation {
         var resolved = Set(names.map(displayModelName))
         let raw = Set(names.map(normalizedModel).filter { $0.contains("deepseek") })
         guard !raw.isEmpty else { return resolved }
+        // Alias com eventos vale pelas versoes que de fato resolveu; sem eventos,
+        // fica o nome de exibicao para a preferencia nao sumir.
+        var matched: Set<String> = []
+        var produced: Set<String> = []
         for event in events where raw.contains(normalizedModel(event.model)) {
-            if ["deepseek-flash", "deepseek-pro"].contains(DeepSeekModelResolution.leaf(event.model)) {
-                resolved.remove(displayModelName(event.model))
-            }
-            resolved.insert(normalizedModel(event))
+            matched.insert(event.model)
+            produced.insert(normalizedModel(event))
         }
-        return resolved
+        resolved.subtract(Set(matched.map(displayModelName)).subtracting(produced))
+        return resolved.union(produced)
     }
 }
