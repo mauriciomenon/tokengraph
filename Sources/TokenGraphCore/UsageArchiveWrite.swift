@@ -40,7 +40,10 @@ extension UsageArchive {
             unverifiedLegacyScopes: unverifiedLegacyScopes, legacyWarning: legacyWarning,
             unverifiedLegacyFingerprints: unverifiedLegacyFingerprints, legacyContent: legacyContent,
             legacyReplay: legacyReplay)
-        try withDatabase(url, writing: true) { database, deadline in
+        // 60 s mais 1 ms por evento: a regravacao completa do historico Codex
+        // (~250 mil eventos) estourava o prazo fixo e nunca era gravada.
+        let timeout = Duration.seconds(60) + .milliseconds(snapshot.events.count)
+        try withDatabase(url, writing: true, timeout: timeout) { database, deadline in
             try execute(database, "BEGIN IMMEDIATE")
             var committed = false
             defer { if !committed { rollback(database) } }

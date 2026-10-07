@@ -38,7 +38,8 @@ extension UsageArchive {
     }
 
     static func withDatabase<T>(
-        _ url: URL, writing: Bool, body: (OpaquePointer, ContinuousClock.Instant) throws -> T
+        _ url: URL, writing: Bool, timeout: Duration? = nil,
+        body: (OpaquePointer, ContinuousClock.Instant) throws -> T
     ) throws -> T {
         if writing {
             try FileManager.default.createDirectory(
@@ -49,12 +50,13 @@ extension UsageArchive {
             guard !recoveryPending(at: url) else {
                 throw Failure.sqlite("Recuperacao pendente; leitura e gravacao aguardam retomada")
             }
-            return try withConnection(url, writing: writing, body: body)
+            return try withConnection(url, writing: writing, timeout: timeout, body: body)
         }
     }
 
     static func withConnection<T>(
-        _ url: URL, writing: Bool, body: (OpaquePointer, ContinuousClock.Instant) throws -> T
+        _ url: URL, writing: Bool, timeout: Duration? = nil,
+        body: (OpaquePointer, ContinuousClock.Instant) throws -> T
     ) throws -> T {
         let existed = FileManager.default.fileExists(atPath: url.path)
         var pointer: OpaquePointer?
@@ -67,7 +69,7 @@ extension UsageArchive {
             throw Failure.sqlite(detail)
         }
         defer { sqlite3_close(database) }
-        var deadline = ContinuousClock.now.advanced(by: .seconds(writing ? 60 : 30))
+        var deadline = ContinuousClock.now.advanced(by: timeout ?? .seconds(writing ? 60 : 30))
         return try withUnsafeMutablePointer(to: &deadline) { limit in
             sqlite3_progress_handler(
                 database, 1_000,
