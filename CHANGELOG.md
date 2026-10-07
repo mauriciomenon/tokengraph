@@ -3,9 +3,18 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
-## [Unreleased]
+## [0.180.0] - 2026-10-07
+
+### Corrigido
+
+- Menu de fixar: os fixados aparecem separados entre os que só estão no gráfico por estarem fixados, os que já apareceriam sem fixar e os sem dados no período. Novo "Soltar todos". Clicar num modelo solta ou fixa só ele.
+- "Visível: N" mostra quantos itens o gráfico desenha quando o corte de 1% ou os fixados mudam o número.
+- Trocar o tipo do painel solta os fixados que o novo tipo não usa; "Esconder zerados" some dos painéis de modelo.
+- Registro grande demais de uma fonte não derruba mais a leitura da ferramenta.
 
 ### Adicionado
+
+- Campos técnicos de OMP, OpenCodex, Grok, Qwen, Copilot e Hermes (tempo até o primeiro token, erros, tentativas, agente, sessão) no histórico.
 
 - O histórico guarda o contexto de cada chamada: pasta do projeto, branch, commit e repositório git, versão e origem do cliente, tier de serviço, região de inferência, motivo de parada e erro da API, com colunas de nome fixo (`project_path`, `git_branch`, `git_commit`, `git_repository`, `client_version`, `client_entrypoint`, `service_tier`, `inference_geo`, `finish_reason`, `api_error_status`, `is_sidechain`). A primeira abertura relê todas as fontes uma vez para preencher.
 
