@@ -220,4 +220,31 @@ extension Aggregation {
         let aligned = (hour / hours) * hours
         return calendar.date(byAdding: .hour, value: aligned, to: start) ?? date
     }
+
+    /// Centros dos rotulos do eixo X em coordenadas da view. `positions` vem de
+    /// `ChartProxy.position(forX:)`, relativo a area de plotagem, por isso soma
+    /// `plotMinX`. Cada centro fica dentro do plot (2 pt de margem) e rotulos que
+    /// colidiriam (menos de 4 pt entre si) caem; o ultimo sempre fica.
+    /// Devolve os indices mantidos com o centro de cada um.
+    public static func axisLabelCenters(
+        positions: [Double], widths: [Double], plotMinX: Double, plotMaxX: Double
+    ) -> [(index: Int, center: Double)] {
+        let gap = 4.0
+        let all = zip(positions, widths).enumerated().map { index, item in
+            let (position, width) = item
+            let center = min(max(plotMinX + position, plotMinX + width / 2 + 2), plotMaxX - width / 2 - 2)
+            return (index: index, center: center)
+        }
+        guard let first = all.first, let last = all.last, all.count > 1 else { return all }
+        func right(_ label: (index: Int, center: Double)) -> Double { label.center + widths[label.index] / 2 }
+        func left(_ label: (index: Int, center: Double)) -> Double { label.center - widths[label.index] / 2 }
+        guard right(first) + gap <= left(last) else { return [last] }
+        var kept = [first]
+        for label in all.dropFirst().dropLast()
+        where left(label) >= right(kept[kept.count - 1]) + gap && right(label) + gap <= left(last) {
+            kept.append(label)
+        }
+        kept.append(last)
+        return kept
+    }
 }

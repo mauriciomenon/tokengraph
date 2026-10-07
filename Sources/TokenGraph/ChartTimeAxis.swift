@@ -25,35 +25,24 @@ struct ChartTimeAxis: ViewModifier {
         var data: Date
         var texto: String
         var centro: CGFloat
-        var largura: CGFloat
     }
 
     private func rotulos(proxy: ChartProxy, plot: CGRect) -> [Rotulo] {
         let fonte = NSFont.monospacedDigitSystemFont(
             ofSize: NSFont.preferredFont(forTextStyle: .caption1).pointSize, weight: .regular)
-        let candidatos = ticks.compactMap { tick -> Rotulo? in
-            guard let posicao = proxy.position(forX: tick.data) else { return nil }
-            let largura = (tick.texto as NSString).size(withAttributes: [.font: fonte]).width
-            let centro = min(
-                max(plot.minX + posicao, plot.minX + largura / 2 + 2),
-                plot.maxX - largura / 2 - 2)
-            return Rotulo(data: tick.data, texto: tick.texto, centro: centro, largura: largura)
+        let visiveis = ticks.compactMap { tick in
+            proxy.position(forX: tick.data).map { (tick: tick, posicao: Double($0)) }
         }
-        guard let primeiro = candidatos.first, let ultimo = candidatos.last,
-            candidatos.count > 1
-        else { return candidatos }
-        guard primeiro.centro + primeiro.largura / 2 + 4 <= ultimo.centro - ultimo.largura / 2
-        else { return [ultimo] }
-        var resultado = [primeiro]
-        for candidato in candidatos.dropFirst().dropLast() {
-            let anterior = resultado[resultado.count - 1]
-            if candidato.centro - candidato.largura / 2 >= anterior.centro + anterior.largura / 2 + 4,
-                candidato.centro + candidato.largura / 2 + 4 <= ultimo.centro - ultimo.largura / 2 {
-                resultado.append(candidato)
-            }
+        let larguras = visiveis.map {
+            Double(($0.tick.texto as NSString).size(withAttributes: [.font: fonte]).width)
         }
-        resultado.append(ultimo)
-        return resultado
+        return Aggregation.axisLabelCenters(
+            positions: visiveis.map(\.posicao), widths: larguras,
+            plotMinX: plot.minX, plotMaxX: plot.maxX
+        ).map { item in
+            let tick = visiveis[item.index].tick
+            return Rotulo(data: tick.data, texto: tick.texto, centro: item.center)
+        }
     }
 
     private var ticks: [(data: Date, texto: String)] {
