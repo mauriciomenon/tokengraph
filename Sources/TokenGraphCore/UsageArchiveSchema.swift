@@ -96,20 +96,54 @@ extension UsageArchive {
             ("cost", ("TEXT", "cost")), ("currency", ("TEXT", "currency"))
         ]
         let present = try columns(database, table: "usage_events")
-        let missing = definitions.filter { !present.contains($0.0) }
+        let columnsToAdd = definitions.map { column, definition in
+            DerivedColumn(name: column, type: definition.0,
+                          expression: "json_extract(metadata_json,'$.\(definition.1)')")
+        } + sourceFieldColumns
+        let missing = columnsToAdd.filter { !present.contains($0.name) }
         guard !missing.isEmpty else { return }
         try execute(database, "BEGIN IMMEDIATE")
         var committed = false
         defer { if !committed { rollback(database) } }
-        for (column, definition) in missing {
-            let (type, property) = definition
+        for column in missing {
             try execute(database, """
-                ALTER TABLE usage_events ADD COLUMN \(column) \(type)
-                  GENERATED ALWAYS AS (json_extract(metadata_json,'$.\(property)')) VIRTUAL
+                ALTER TABLE usage_events ADD COLUMN \(column.name) \(column.type)
+                  GENERATED ALWAYS AS (\(column.expression)) VIRTUAL
                 """)
         }
         try execute(database, "COMMIT")
         committed = true
+    }
+
+    /// Campos com nome padronizado tirados do registro original de cada fonte
+    /// (`sourceUsageJSON`). Cada coluna junta os apelidos usados pelas
+    /// ferramentas; vale para o historico inteiro, sem reimportar.
+    struct DerivedColumn {
+        let name: String
+        let type: String
+        let expression: String
+    }
+
+    static let sourceFieldColumns: [DerivedColumn] = [
+        ("context_window", "INTEGER", ["recordMetadata.model_context_window", "recordMetadata.context_window"]),
+        ("finish_reason", "TEXT", ["recordMetadata.finish_reason", "recordMetadata.stop_reason",
+                                   "responseMetadata.finish_reason"]),
+        ("response_id", "TEXT", ["recordMetadata.response_id", "recordMetadata.responseId"]),
+        ("message_id", "TEXT", ["recordMetadata.message_id", "recordMetadata.assistant_message_id"]),
+        ("parent_id", "TEXT", ["recordMetadata.parentId", "recordMetadata.parent_id"]),
+        ("root_turn_id", "TEXT", ["recordMetadata.root_turn_id"]),
+        ("attempt_index", "INTEGER", ["recordMetadata.attempt_index"]),
+        ("api_kind", "TEXT", ["recordMetadata.api"]),
+        ("provider_reported", "TEXT", ["recordMetadata.provider", "recordMetadata.provider_id"]),
+        ("ttft_ms", "REAL", ["ttft_ms"]),
+        ("tokens_per_second", "REAL", ["tokens_per_sec"]),
+        ("max_mode", "TEXT", ["\"Max Mode\""])
+    ].map { column, type, paths in
+        let source = "json_extract(metadata_json,'$.sourceUsageJSON')"
+        let options = paths.map { "json_extract(\(source),'$.\($0)')" }
+        let value = options.count == 1 ? options[0] : "COALESCE(\(options.joined(separator: ",")))"
+        return DerivedColumn(name: column, type: type,
+                             expression: "CASE WHEN json_valid(\(source)) THEN \(value) END")
     }
 
     static func createSchema(_ database: OpaquePointer) throws {

@@ -36,9 +36,48 @@ struct ArchiveProvenanceColumnsTests {
             #expect(try UsageArchive.events(at: archive) == [event])
         }
         let columns = try SQLite.query(archive, sql: "PRAGMA table_xinfo(usage_events)")
-        #expect(columns.filter { $0["hidden"] == "2" }.count == 23)
+        #expect(columns.filter { $0["hidden"] == "2" }.count == 23 + UsageArchive.sourceFieldColumns.count)
         let backup = root.appendingPathComponent("backup.sqlite3")
         try UsageArchive.backup(from: archive, to: backup)
         #expect(try UsageArchive.events(at: backup) == [event])
+    }
+
+    @Test func camposPadronizadosVemDoRegistroOriginalDeCadaFonte() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("tg-columns-\(UUID())")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let archive = root.appendingPathComponent("usage.sqlite3")
+        func evento(_ id: String, usage: [String: Any], record: [String: Any]) throws -> TokenEvent {
+            var event = TokenEvent(date: Date(timeIntervalSince1970: 1_790_000_000), tool: .codex, model: "m",
+                                   input: 10, output: 2, total: 12, sourceEventID: id)
+            event.metadata = try UsageMetadataCapture.capture(usage: usage, record: record, model: "m")
+            return event
+        }
+        let codex = try evento("a", usage: ["input_tokens": 10],
+                               record: ["model_context_window": 400_000, "response_id": "resp_1",
+                                        "root_turn_id": "t0"])
+        let claude = try evento("b", usage: ["input_tokens": 10],
+                                record: ["stop_reason": "end_turn", "api": "anthropic-messages",
+                                         "parentId": "p1", "provider": "anthropic"])
+        let devin = try evento("c", usage: ["ttft_ms": 120, "tokens_per_sec": 41.5],
+                               record: ["finish_reason": "stop", "message_id": "m1", "attempt_index": 2])
+        try UsageArchive.save(UsageSnapshot(savedAt: Date(), stamps: [:], events: [codex, claude, devin]),
+                              at: archive)
+        let rows = try SQLite.query(archive, sql: """
+            SELECT source_event_id id,context_window,finish_reason,response_id,message_id,parent_id,
+              root_turn_id,attempt_index,api_kind,provider_reported,ttft_ms,tokens_per_second
+            FROM usage_events ORDER BY source_event_id
+            """)
+        #expect(rows.map { $0["context_window"] } == ["400000", nil, nil])
+        #expect(rows.map { $0["finish_reason"] } == [nil, "end_turn", "stop"])
+        #expect(rows.map { $0["response_id"] } == ["resp_1", nil, nil])
+        #expect(rows.map { $0["root_turn_id"] } == ["t0", nil, nil])
+        #expect(rows.map { $0["api_kind"] } == [nil, "anthropic-messages", nil])
+        #expect(rows.map { $0["provider_reported"] } == [nil, "anthropic", nil])
+        #expect(rows.map { $0["parent_id"] } == [nil, "p1", nil])
+        #expect(rows.map { $0["message_id"] } == [nil, nil, "m1"])
+        #expect(rows.map { $0["attempt_index"] } == [nil, nil, "2"])
+        #expect(rows.map { $0["ttft_ms"].flatMap(Double.init) } == [nil, nil, 120])
+        #expect(rows.map { $0["tokens_per_second"].flatMap(Double.init) } == [nil, nil, 41.5])
     }
 }
