@@ -38,6 +38,13 @@ extension UsageMetadataCapture {
         // Grok e Qwen
         "prompt_index", "synthetic_reason", "agentId", "agentName", "agentRound", "agentRunId",
         "contextWindowSize", "parentUuid", "provenance", "subtype",
+        // Copilot (assistant_usage_events)
+        "time_to_first_token_ms", "inter_token_latency_ms", "output_ttft_ms", "initiator", "api_endpoint",
+        "agent_id", "parent_tool_call_id", "content_filter_triggered", "total_nano_aiu", "copilot_usage_model",
+        "turn_index",
+        // Hermes (sessions)
+        "git_branch", "end_reason", "message_count", "tool_call_count", "parent_session_id", "profile_name",
+        "transport_profile",
         "apiErrorStatus", "isApiErrorMessage", "requestId"
     ]
 }

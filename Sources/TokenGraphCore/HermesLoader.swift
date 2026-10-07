@@ -3,6 +3,12 @@ import CryptoKit
 
 // Hermes armazena contadores acumulados, sem horarios de consumo por chamada.
 enum HermesLoader {
+    /// Contexto tecnico da sessao levado a cada evento (sem titulo nem prompt).
+    static let sessionContextColumns = [
+        "cwd", "git_branch", "end_reason", "message_count", "tool_call_count", "parent_session_id",
+        "profile_name", "transport_profile"
+    ]
+
     static func load(
         database: URL = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".hermes/state.db"),
@@ -24,7 +30,7 @@ enum HermesLoader {
             "cache_write_tokens", "reasoning_tokens", "cost", "currency", "api_call_count",
             "estimated_cost_usd", "actual_cost_usd", "cost_status", "cost_source", "pricing_version",
             "billing_provider", "billing_base_url", "billing_mode"
-        ]
+        ] + sessionContextColumns
         let selection = names.map { columns.contains($0) ? $0 : "NULL AS \($0)" }.joined(separator: ",")
         let sessions = try SQLite.query(snapshot, sql: "SELECT \(selection) FROM sessions")
         let modelRows = try readModelRows(snapshot)
@@ -160,7 +166,8 @@ enum HermesLoader {
         let input = try DatabaseUsage.sum([values[0], cache])
         let total = try DatabaseUsage.sum([input, values[1]])
         guard total > 0 else { return nil }
-        var context = row.merging(session.filter { ["started_at", "ended_at"].contains($0.key) }) { left, _ in left }
+        let fromSession = Set(["started_at", "ended_at"] + sessionContextColumns)
+        var context = row.merging(session.filter { fromSession.contains($0.key) }) { left, _ in left }
         context["session_model"] = session["model"]
         context["session_pricing_version"] = session["pricing_version"]
         var metadata = try UsageMetadataCapture.capture(
