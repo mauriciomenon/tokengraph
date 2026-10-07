@@ -220,40 +220,46 @@ enum UsageMetadataCapture {
     private static func rawUsage(_ usage: [String: Any], record: [String: Any]) throws -> String {
         // Somente uso e contexto tecnico aprovado, sem textos ou credenciais.
         var captured = usage
-        let contextKeys: Set<String> = [
-            "requestedEffort", "effectiveEffort", "reasoningEffort", "effort", "requestedModel", "requested_model",
-            "model_requested", "resolvedModel", "servedModel", "effectiveModel", "effective_model",
-            "model_effective", "wireModel", "durationMs", "firstOutputMs", "status",
-            "usageStatus", "request_multiplier", "requestedServiceTier", "responseServiceTier", "assistant_message_id",
-            "assistantMessageId", "message_id", "source_id", "created_at", "response_created_at",
-            "started_generation_at", "reasoning_effort", "last_token_usage", "total_token_usage",
-            "timestamp", "time", "started_at", "completed_at", "perTurnEffort", "thinkingDurationMs", "root_turn_id",
-            "thread_token_usage", "turn_token_usage", "model_context_window", "logical_request_id", "attempt_index",
-            "variant", "provider_total_tokens", "provider_id", "turn_id", "duration_ms", "raw_usage_json",
-            "provider_metadata_json", "cost", "actual_cost_usd", "estimated_cost_usd", "first_seen", "last_seen",
-            "api_call_count", "pricing_version", "billing_route", "session_model", "generation_model", "time_updated",
-            "billing_provider", "billing_mode", "cost_status", "cost_source", "task", "ended_at",
-            "session_pricing_version",
-            "tierOutcome", "configuredServiceTier", "reasoningWireField", "reasoningWireValue", "spends",
-            "cacheProvenance", "transportPhase", "terminalSource", "apiBlockIndex", "stop_reason", "uuid",
-            "responseId", "responseModel", "sessionId", "sessionID", "session_id", "parentId",
-            "model", "modelId", "model_id", "modelVersion", "model_version", "model_revision",
-            "provider", "api", "system_fingerprint", "finish_reason", "response_id",
-            "maxTokens", "contextWindow", "adapterDefaults", "request_header_time", "request_header_seq",
-            "request_context_time", "request_context_seq", "turn", "step",
-            // Contexto do cliente e do projeto (sem texto de conversa).
-            "cwd", "gitBranch", "git", "version", "cli_version", "entrypoint", "originator", "model_provider",
-            "isSidechain", "userType", "advisorModel", "quotaLimits", "stopReason", "rawStopReason", "thinkingLevel",
-            "agent_mode", "backend_type", "agent", "mode", "path", "finish", "providerID", "parentID",
-            "apiErrorStatus", "isApiErrorMessage", "requestId"
-        ]
-        let context = record.filter { contextKeys.contains($0.key) }
-        if !context.isEmpty { captured["recordMetadata"] = context }
-        let capturedValue = sanitized(captured)
-        guard JSONSerialization.isValidJSONObject(capturedValue) else {
-            throw LoaderError.message("Objeto de uso contem tipo nao representavel em JSON.")
+        var context = record.filter { contextKeys.contains($0.key) }
+        // Envelope com `message` (OMP, MiniMax e afins): os campos tecnicos da
+        // mensagem entram pela mesma lista; o do envelope vale se repetir.
+        if let message = JSONValue.object(record["message"]) {
+            for (key, value) in message where contextKeys.contains(key) && context[key] == nil {
+                context[key] = value
+            }
         }
-        let raw = try JSONSerialization.data(withJSONObject: capturedValue, options: [.sortedKeys])
+        if !context.isEmpty { captured["recordMetadata"] = context }
+        return try encodedWithinLimit(captured, context: context)
+    }
+
+    /// Uso cabe no limite; se o contexto passar, os campos de contexto maiores
+    /// saem primeiro e o registro fica marcado, em vez de a leitura da
+    /// ferramenta inteira falhar por um registro.
+    private static func encodedWithinLimit(_ captured: [String: Any], context: [String: Any]) throws -> String {
+        var captured = captured
+        var context = context
+        func encode() throws -> Data {
+            let value = sanitized(captured)
+            guard JSONSerialization.isValidJSONObject(value) else {
+                throw LoaderError.message("Objeto de uso contem tipo nao representavel em JSON.")
+            }
+            return try JSONSerialization.data(withJSONObject: value, options: [.sortedKeys])
+        }
+        var raw = try encode()
+        guard raw.count > rawUsageLimit else { return String(data: raw, encoding: .utf8)! }
+        let sizes = context.mapValues { value -> Int in
+            let wrapped = sanitized([value])
+            guard JSONSerialization.isValidJSONObject(wrapped),
+                  let data = try? JSONSerialization.data(withJSONObject: wrapped) else { return Int.max }
+            return data.count
+        }
+        let bySize = context.keys.sorted { (sizes[$0] ?? 0) > (sizes[$1] ?? 0) }
+        for key in bySize where raw.count > rawUsageLimit {
+            context[key] = nil
+            captured["recordMetadata"] = context
+            captured["recordMetadataTruncated"] = true
+            raw = try encode()
+        }
         guard raw.count <= rawUsageLimit else {
             throw LoaderError.message("Metadados de consumo excedem o limite de 64 KiB.")
         }

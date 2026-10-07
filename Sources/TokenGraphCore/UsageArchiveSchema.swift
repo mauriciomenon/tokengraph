@@ -132,7 +132,8 @@ extension UsageArchive {
     }
 
     static let sourceFieldColumns: [DerivedColumn] = [
-        ("context_window", "INTEGER", ["recordMetadata.model_context_window", "recordMetadata.context_window"]),
+        ("context_window", "INTEGER", ["recordMetadata.model_context_window", "recordMetadata.context_window",
+                                       "recordMetadata.contextWindowSize"]),
         ("finish_reason", "TEXT", ["recordMetadata.finish_reason", "recordMetadata.stop_reason",
                                    "recordMetadata.stopReason", "recordMetadata.finish",
                                    "responseMetadata.finish_reason"]),
@@ -144,7 +145,7 @@ extension UsageArchive {
         ("api_kind", "TEXT", ["recordMetadata.api"]),
         ("provider_reported", "TEXT", ["recordMetadata.provider", "recordMetadata.provider_id",
                                        "recordMetadata.providerID"]),
-        ("ttft_ms", "REAL", ["ttft_ms"]),
+        ("ttft_ms", "REAL", ["ttft_ms", "recordMetadata.ttft"]),
         ("tokens_per_second", "REAL", ["tokens_per_sec"]),
         ("max_mode", "TEXT", ["\"Max Mode\""]),
         ("project_path", "TEXT", ["recordMetadata.cwd", "recordMetadata.path.cwd"]),
@@ -156,7 +157,9 @@ extension UsageArchive {
         ("is_sidechain", "INTEGER", ["recordMetadata.isSidechain"]),
         ("service_tier", "TEXT", ["service_tier", "recordMetadata.responseServiceTier"]),
         ("inference_geo", "TEXT", ["inference_geo"]),
-        ("api_error_status", "INTEGER", ["recordMetadata.apiErrorStatus"]),
+        ("api_error_status", "INTEGER", ["recordMetadata.apiErrorStatus", "recordMetadata.errorStatus"]),
+        ("is_error", "INTEGER", ["recordMetadata.isError", "recordMetadata.isApiErrorMessage"]),
+        ("agent_name", "TEXT", ["recordMetadata.agentName"]),
         ("agent_mode", "TEXT", ["recordMetadata.agent_mode", "recordMetadata.agent", "recordMetadata.mode"])
     ].map { column, type, paths in
         let source = "json_extract(metadata_json,'$.sourceUsageJSON')"
