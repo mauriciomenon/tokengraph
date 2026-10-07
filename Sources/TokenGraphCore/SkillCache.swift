@@ -38,27 +38,55 @@ extension SkillUsageLoader {
 
     static var cacheURL: URL { AppPaths.skillCacheFile }
 
-    static func loadCache(from cacheURL: URL) throws -> SkillCache {
+    /// `mirror`: historico SQLite com a copia do cache. JSON ausente ou
+    /// ilegivel e restaurado dela antes de virar vazio ou erro.
+    static func loadCache(from cacheURL: URL, mirror: URL? = nil) throws -> SkillCache {
         do {
             let data = try Data(contentsOf: cacheURL)
             return try JSONDecoder().decode(SkillCache.self, from: data)
         } catch CocoaError.fileReadNoSuchFile {
-            return SkillCache(stamp: nil, events: [])
+            return mirroredCache(mirror) ?? SkillCache(stamp: nil, events: [])
         } catch {
             // Cache ilegivel NAO pode virar "sem cache" em silencio: sem o log,
             // uma contagem antiga parecia atual.
             AppLog.loader.error("cache de skills ilegivel: \(error.localizedDescription, privacy: .public)")
+            if let restored = mirroredCache(mirror) { return restored }
             throw error
         }
     }
 
-    static func saveCache(_ cache: SkillCache, to cacheURL: URL) throws {
+    private static func mirroredCache(_ mirror: URL?) -> SkillCache? {
+        guard let mirror else { return nil }
         do {
-            let data = try JSONEncoder().encode(cache)
+            guard let data = try UsageArchive.skillMirror(at: mirror) else { return nil }
+            let cache = try JSONDecoder().decode(SkillCache.self, from: data)
+            AppLog.loader.notice("cache de skills restaurado do historico SQLite")
+            return cache
+        } catch {
+            AppLog.loader.error("copia de skills no SQLite ilegivel: \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
+    }
+
+    static func saveCache(_ cache: SkillCache, to cacheURL: URL, mirror: URL? = nil) throws {
+        let data: Data
+        do {
+            data = try JSONEncoder().encode(cache)
             try data.write(to: cacheURL, options: .atomic)
         } catch {
             AppLog.loader.error("falha ao gravar o cache de skills: \(error.localizedDescription, privacy: .public)")
             throw error
+        }
+        saveMirror(data, mirror)
+    }
+
+    /// Falha na copia nao invalida o JSON ja gravado; fica registrada no log.
+    static func saveMirror(_ data: Data, _ mirror: URL?) {
+        guard let mirror else { return }
+        do {
+            try UsageArchive.saveSkillMirror(data, at: mirror)
+        } catch {
+            AppLog.loader.error("falha ao copiar skills para o SQLite: \(error.localizedDescription, privacy: .public)")
         }
     }
 

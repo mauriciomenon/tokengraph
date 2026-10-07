@@ -123,7 +123,7 @@ public enum SkillUsageLoader {
     /// fonte alterada e relida, e uma fonte ausente ou com erro nao derruba as
     /// outras.
     public static func load() throws -> [SkillEvent] {
-        try load(cacheURL: cacheURL, sources: sources())
+        try load(cacheURL: cacheURL, sources: sources(), mirror: AppPaths.archiveFile)
     }
 
     static func read(_ source: DatabaseSource, databases: [URL]) throws -> [SkillEvent] {

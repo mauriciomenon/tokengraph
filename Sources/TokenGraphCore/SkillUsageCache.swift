@@ -6,8 +6,8 @@ import Foundation
 #endif
 
 extension SkillUsageLoader {
-    static func load(cacheURL: URL, sources: [DatabaseSource]) throws -> [SkillEvent] {
-        var cache = try loadCache(from: cacheURL)
+    static func load(cacheURL: URL, sources: [DatabaseSource], mirror: URL? = nil) throws -> [SkillEvent] {
+        var cache = try loadCache(from: cacheURL, mirror: mirror)
         // 7: identidade por arquivo e retencao historica. Migracao invalida os
         // carimbos antigos e conserva invocacoes com identificador valido.
         var changed = false
@@ -48,7 +48,12 @@ extension SkillUsageLoader {
             changed = true
         }
         try Task.checkCancellation()
-        if changed { try saveCache(cache, to: cacheURL) }
+        if changed {
+            try saveCache(cache, to: cacheURL, mirror: mirror)
+        } else if let mirror, (try? UsageArchive.skillMirror(at: mirror)) == nil {
+            // Primeira abertura com espelho: copia o cache existente uma vez.
+            saveMirror(try JSONEncoder().encode(cache), mirror)
+        }
         return cache.events.sorted { $0.date < $1.date }
     }
 
