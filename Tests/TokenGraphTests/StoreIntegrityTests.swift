@@ -88,9 +88,6 @@ struct StoreIntegrityTests {
         let unavailable = ToolStatus(
             tool: .aider, available: false, eventCount: 0, warning: "Sem dados", detail: "Fonte ausente")
         store.statuses = [unavailable, ToolStatus(tool: .cursor, available: true, eventCount: 0)]
-        #expect(store.warningStatuses == [unavailable])
-        #expect(store.warningStatuses.first?.warning == "Sem dados")
-        #expect(store.warningStatuses.first?.detail == "Fonte ausente")
         #expect(store.toolGroups(range: store.range).installed == [.claude, .codex, .cursor])
         #expect(store.toolGroups(range: old...now).installed == [.codex, .claude, .cursor])
         store.settings.disabledTools = ["claude"]

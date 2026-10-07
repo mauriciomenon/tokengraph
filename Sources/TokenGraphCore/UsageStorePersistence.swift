@@ -34,10 +34,6 @@ extension UsageStore {
         totals(range: range, tools: Set(ToolID.allCases))
     }
 
-    public var warningStatuses: [ToolStatus] {
-        statuses.filter { $0.warning != nil || $0.detail != nil }
-    }
-
     /// Falso quando as preferencias vieram injetadas: nenhuma escrita em disco
     /// do usuario (settings ou cache) e permitida nesse modo.
     public var persistsUserData: Bool { persistSettings }

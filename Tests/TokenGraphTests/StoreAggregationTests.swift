@@ -82,11 +82,8 @@ extension StoreIntegrityTests {
         let partial = ToolStatus(tool: .cursor, available: true, eventCount: 0, detail: "Dados parciais")
         store.statuses = [partial]
         #expect(store.isToolAvailable(.cursor))
-        #expect(store.warningStatuses == [partial])
-        #expect(store.warningStatuses.first?.warning == nil)
         store.statuses = []
         #expect(!store.isToolAvailable(.cursor))
-        #expect(store.warningStatuses.isEmpty)
         store.events = [TokenEvent(date: store.range.lowerBound, tool: .codex, input: 1, output: 0, total: 1)]
         #expect(store.isToolAvailable(.codex))
         #expect(store.isToolEnabled(.codex))
