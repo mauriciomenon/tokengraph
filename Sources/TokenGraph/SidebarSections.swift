@@ -178,6 +178,12 @@ struct SidebarModelsSection: View {
             .toggleStyle(.switch)
             .controlSize(.mini)
             .tint(color)
+            .help(
+                """
+                Desligado sai dos gráficos de modelo. Gráficos por ferramenta, heatmap e \
+                totais IN/OUT/TOTAL continuam contando os tokens dele.
+                """
+            )
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(stat.name).lineLimit(1)
