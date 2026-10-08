@@ -64,25 +64,13 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(UUID.self, forKey: .id)
         title = try container.decode(String.self, forKey: .title)
-        // Tolerante de proposito: um tipo de grafico aposentado (ou ferramenta
-        // renomeada) dentro do layout derrubava o decode do settings.json
-        // INTEIRO, e o app voltava ao padrao de fabrica sem aviso.
-        if let bruto = try container.decodeIfPresent(String.self, forKey: .kind),
-            let tipo = ChartKind(rawValue: bruto) {
-            kind = tipo
-        } else {
-            if let bruto = try container.decodeIfPresent(String.self, forKey: .kind) {
-                AppLog.cache.notice("tipo de painel desconhecido \(bruto, privacy: .public); usando Linha")
-            }
-            kind = .line
-        }
-        tools = Set(
-            (try container.decodeIfPresent([String].self, forKey: .tools) ?? [])
-                .compactMap { ToolID(rawValue: $0) })
-        colorMode =
-            (try container.decodeIfPresent(String.self, forKey: .colorMode))
-            .flatMap { ColorMode(rawValue: $0) } ?? .brand
+        // Tolerante de proposito (LenientDecoding): um valor aposentado dentro do
+        // layout nao pode derrubar o settings.json inteiro.
+        kind = container.decodeLenient(ChartKind.self, forKey: .kind) ?? .line
+        tools = Set(try container.decodeLenientTools(forKey: .tools) ?? [])
+        colorMode = container.decodeLenient(ColorMode.self, forKey: .colorMode) ?? .brand
         usesCustomScale = try container.decodeIfPresent(Bool.self, forKey: .usesCustomScale) ?? false
+        // PeriodPreset ja e tolerante e migra nomes antigos no proprio decode.
         scalePreset = try container.decodeIfPresent(PeriodPreset.self, forKey: .scalePreset) ?? .last7d
         scaleFrom =
             try container.decodeIfPresent(Date.self, forKey: .scaleFrom)
@@ -94,10 +82,8 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         hideZeroTools = try container.decodeIfPresent(Bool.self, forKey: .hideZeroTools) ?? true
         isCollapsed = try container.decodeIfPresent(Bool.self, forKey: .isCollapsed) ?? false
         pinnedModels = try container.decodeIfPresent(Set<String>.self, forKey: .pinnedModels) ?? []
-        pinnedTools = Set(
-            (try container.decodeIfPresent([String].self, forKey: .pinnedTools) ?? [])
-                .compactMap { ToolID(rawValue: $0) })
-        bucketInterval = try container.decodeIfPresent(SampleInterval.self, forKey: .bucketInterval)
+        pinnedTools = Set(try container.decodeLenientTools(forKey: .pinnedTools) ?? [])
+        bucketInterval = container.decodeLenient(SampleInterval.self, forKey: .bucketInterval)
         if pinnedModels.remove("swe-2") != nil { pinnedModels.insert("swe-2 (kimi k3)") }
     }
 }

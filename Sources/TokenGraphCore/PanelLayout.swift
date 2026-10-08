@@ -25,6 +25,14 @@ public struct PanelLayout: Equatable, Sendable, Codable {
         self.closedPanels = closedPanels
         self.knownAvailableTools = knownAvailableTools
     }
+
+    /// Ferramenta renomeada ou removida sai do conjunto sem derrubar o layout.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        panels = try container.decode([ChartPanel].self, forKey: .panels)
+        closedPanels = try container.decode([ChartPanel].self, forKey: .closedPanels)
+        knownAvailableTools = Set(try container.decodeLenientTools(forKey: .knownAvailableTools) ?? [])
+    }
 }
 
 public extension Array where Element == ToolStatus {

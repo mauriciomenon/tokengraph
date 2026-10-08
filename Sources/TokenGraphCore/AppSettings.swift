@@ -140,11 +140,11 @@ public struct AppSettings: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        let theme: AppTheme = Self.decodeEnum(container, key: .theme, default: .system)
-        let toolSort: ToolSortMode = Self.decodeEnum(container, key: .toolSort, default: .usage)
-        let modelSort: ToolSortMode = Self.decodeEnum(container, key: .modelSort, default: .usage)
-        let colorMode: ColorMode = Self.decodeEnum(container, key: .defaultColorMode, default: .brand)
-        let chartKind: ChartKind = Self.decodeEnum(container, key: .defaultChartKind, default: .line)
+        let theme = container.decodeLenient(AppTheme.self, forKey: .theme) ?? .system
+        let toolSort = container.decodeLenient(ToolSortMode.self, forKey: .toolSort) ?? .usage
+        let modelSort = container.decodeLenient(ToolSortMode.self, forKey: .modelSort) ?? .usage
+        let colorMode = container.decodeLenient(ColorMode.self, forKey: .defaultColorMode) ?? .brand
+        let chartKind = container.decodeLenient(ChartKind.self, forKey: .defaultChartKind) ?? .line
         let collectionValues =
             try container.decodeIfPresent([ColorCollection].self, forKey: .collections)
             ?? [ColorCollection.factoryDefaults()]
@@ -179,27 +179,13 @@ public struct AppSettings: Codable, Equatable, Sendable {
             periodPreset: try container.decodeIfPresent(PeriodPreset.self, forKey: .periodPreset),
             customPeriodFrom: try container.decodeIfPresent(Date.self, forKey: .customPeriodFrom),
             customPeriodTo: try container.decodeIfPresent(Date.self, forKey: .customPeriodTo),
-            customSources: try container.decodeIfPresent([CustomSource].self, forKey: .customSources) ?? [],
+            customSources: try container.decodeIfPresent([LenientElement<CustomSource>].self, forKey: .customSources)?
+                .compactMap(\.value) ?? [],
             migratedVerticalLog: try container.decodeIfPresent(Bool.self, forKey: .migratedVerticalLog) ?? false,
             migratedNoPinkColors: try container.decodeIfPresent(Bool.self, forKey: .migratedNoPinkColors) ?? false,
             customPanelOrder: try container.decodeIfPresent([String].self, forKey: .customPanelOrder) ?? [])
         // O decode antigo preservava uma ordem explicitamente vazia.
         customToolOrder = customOrder
-    }
-
-    private static func decodeEnum<Value: RawRepresentable, Key: CodingKey>(
-        _ container: KeyedDecodingContainer<Key>, key: Key, default fallback: Value
-    ) -> Value where Value.RawValue == String {
-        guard let raw = try? container.decodeIfPresent(String.self, forKey: key) else { return fallback }
-        guard let value = Value(rawValue: raw) else {
-            AppLog.cache.notice(
-                """
-                preferencia \(key.stringValue, privacy: .public) com valor desconhecido \
-                (\(raw, privacy: .public)); usando o padrao
-                """)
-            return fallback
-        }
-        return value
     }
 
     public var activeCollection: ColorCollection {

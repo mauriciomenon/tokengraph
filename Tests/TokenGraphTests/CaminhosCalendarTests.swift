@@ -22,6 +22,24 @@ extension CaminhosDetectadosTests {
         }
     }
 
+    /// A grade diaria do heatmap (periodo acima de 92 dias) tambem ancora na
+    /// segunda com calendario de domingo: linha 0 = segunda, ultima = domingo.
+    @Test func gradeDoHeatmapAncoraNaSegundaComCalendarioDeDomingo() throws {
+        let calendario = Self.calendarioFixo
+        let quarta = Self.data(2026, 3, 4)
+        let range = quarta...Self.data(2026, 7, 1, hora: 12)
+        #expect(Aggregation.granularity(for: range) == .day)
+        let grade = Aggregation.heatmapCells(
+            events: [Self.evento(quarta, tokens: 10)], range: range, tools: [.claude], calendar: calendario)
+        let primeira = try #require(grade.cells.first)
+        #expect(primeira.date == Self.data(2026, 3, 2))
+        #expect(primeira.rowIndex == 0)
+        for celula in grade.cells where celula.rowIndex == 0 {
+            #expect(calendario.component(.weekday, from: celula.date) == 2, "linha 0 fora da segunda: \(celula.date)")
+        }
+        #expect(calendario.component(.weekday, from: try #require(grade.cells.last).date) == 1)
+    }
+
     /// 2 e 4 semanas compartilham a MESMA grade de segunda-feira do bloco
     /// semanal e tambem sao idempotentes (1/2/3/4 semanas na mesma grade).
     @Test func blocoDeDuasEQuatroSemanasAgrupaIgualAoSemanal() throws {

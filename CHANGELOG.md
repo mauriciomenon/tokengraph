@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [Unreleased]
+
+### Corrigido
+
+- Preferências não voltam mais ao padrão de fábrica quando o settings.json traz um intervalo de painel, tipo de gráfico de exportação ou ferramenta que não existe mais: só aquele campo cai no padrão (origem de ferramenta desconhecida sai da lista).
+
 ## [0.180.0] - 2026-10-07
 
 ### Corrigido

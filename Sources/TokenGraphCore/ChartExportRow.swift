@@ -23,6 +23,17 @@ public struct ChartExportRow: Codable, Identifiable, Equatable, Sendable {
         self.group = group
     }
 
+    /// Tipo aposentado cai em Linha sem perder a linha (o preset ja e tolerante).
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        enabled = try container.decode(Bool.self, forKey: .enabled)
+        kind = container.decodeLenient(ChartKind.self, forKey: .kind) ?? .line
+        preset = try container.decode(PeriodPreset.self, forKey: .preset)
+        grouped = try container.decode(Bool.self, forKey: .grouped)
+        group = try container.decode(String.self, forKey: .group)
+    }
+
     /// Padrao de fabrica: seis linhas uteis, todas habilitadas como arquivo
     /// individual (o usuario transforma em grupo quando quiser).
     public static func factoryDefault() -> [ChartExportRow] {

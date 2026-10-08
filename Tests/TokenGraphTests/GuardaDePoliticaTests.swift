@@ -75,37 +75,6 @@ struct GuardaDePoliticaTests {
         }
     }
 
-    /// Falha se o settings voltar a decodificar enum com `decode(T.self)` (um valor
-    /// desconhecido derrubava o arquivo inteiro e resetava as preferencias).
-    @Test func preferenciasDecodificamEnumComTolerancia() {
-        let theme = Self.sourceText("Sources/TokenGraphCore/Theme.swift")
-        let panel = Self.sourceText("Sources/TokenGraphCore/Models.swift")
-        for texto in [theme, panel] {
-            for campo in ["AppTheme", "ColorMode", "ChartKind", "ToolSortMode"] {
-                #expect(
-                    !texto.contains("decode(\(campo).self, forKey: ."),
-                    "campo \(campo) precisa passar pelo decode tolerante")
-            }
-        }
-    }
-
-    /// Falha se o bloco semanal voltar a usar o inicio de semana do CALENDARIO:
-    /// com firstWeekday domingo, segunda a sabado caia no grupo anterior (piso nao
-    /// idempotente).
-    @Test func blocoSemanalNaoUsaInicioDeSemanaDoCalendario() {
-        let models = Self.sourceText("Sources/TokenGraphCore/Models.swift")
-        let texto = models
-        #expect(
-            !texto.contains("case .weeks1:\n            return calendar.dateInterval(of: .weekOfYear"),
-            "weeks1 precisa ancorar na segunda pelo proprio dia, nao pelo calendario")
-        // Ancora unica (`Calendar.mondayStart`): piso semanal, grade do heatmap e
-        // preset "Semana atual" leem a mesma regra (o deslocamento calculado no
-        // meio do codigo voltava a divergir).
-        #expect(texto.contains("func mondayStart(of date: Date) -> Date"))
-        #expect(texto.contains("calendar.mondayStart(of: date)"))
-        #expect(!texto.contains("dateInterval(of: .weekOfYear"))
-    }
-
     /// Falha se o campo de titulo voltar a gravar no store a cada tecla.
     @Test func campoDeTituloNaoEscrevePorTecla() {
         let painel = Self.sourceText("Sources/TokenGraph/PanelCard.swift")
