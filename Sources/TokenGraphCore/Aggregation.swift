@@ -63,13 +63,19 @@ public enum Aggregation {
             }
     }
 
+    /// Barra agrupada: vao entre barras do mesmo bloco e fracao do bloco que o
+    /// grupo ocupa. O desenho e o piso da escada de intervalo usam os mesmos.
+    public static let vaoAgrupada = 1.5
+    public static let ocupacaoAgrupada = 0.75
+    public static let barraAgrupadaMinima = 5.0
+
     /// Layout do grupo de barras agrupadas: vao PEQUENO entre as barras do
     /// mesmo grupo (conforto visual) e ocupacao parcial da faixa do calendario,
     /// deixando a sobra como separacao clara ENTRE grupos. Devolve a largura de
     /// cada barra e o passo entre centros de barras vizinhas do grupo.
-    public static func groupedBarLayout(
-        ferramentas: Int, fatia: Double, vaoIntra: Double = 1.5, ocupacao: Double = 0.75
-    ) -> (largura: Double, passo: Double) {
+    public static func groupedBarLayout(ferramentas: Int, fatia: Double) -> (largura: Double, passo: Double) {
+        let vaoIntra = vaoAgrupada
+        let ocupacao = ocupacaoAgrupada
         let count = max(1, ferramentas)
         let grupo = fatia * ocupacao
         let largura = max(2.5, (grupo - Double(count - 1) * vaoIntra) / Double(count))
@@ -99,8 +105,11 @@ public enum Aggregation {
     /// Com o piso da barra nua (3,3), 7 ferramentas em 6 h sobre 7 dias ainda
     /// desenhavam barras de ~3,7 pt.
     public static func pisoEscadaAgrupada(
-        ferramentas: Int, barraMinima: Double = 5, vaoIntra: Double = 1.5, ocupacao: Double = 0.75
+        ferramentas: Int
     ) -> Double {
+        let barraMinima = barraAgrupadaMinima
+        let vaoIntra = vaoAgrupada
+        let ocupacao = ocupacaoAgrupada
         let count = max(1, ferramentas)
         let fatiaNecessaria = (barraMinima * Double(count) + vaoIntra * Double(count - 1)) / ocupacao
         return fatiaNecessaria / Double(count)
