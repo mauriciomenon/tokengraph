@@ -185,3 +185,53 @@ extension ChartInlineLegendPlacement {
         }
     }
 }
+
+/// Legenda dos graficos de serie: rodape quando nao ha lado livre no plot,
+/// sobreposta no canto livre quando ha. O respiro de 16 pt reserva a faixa
+/// dos rotulos do eixo X; sem ele o Charts puxa a legenda para cima deles.
+struct PanelChartLegend: ViewModifier {
+    let placement: ChartInlineLegendPlacement
+    let entries: [(name: String, color: Color)]
+    let theme: AppTheme
+
+    func body(content: Content) -> some View {
+        content.chartLegend(
+            position: placement == .none ? .bottom : .overlay,
+            alignment: placement.chartAlignment
+        ) {
+            if placement == .none {
+                ChartZeroLegend(entries: entries, theme: theme)
+                    .padding(.top, 16)
+            } else {
+                ChartInlineLegend(entries: entries, theme: theme)
+            }
+        }
+    }
+}
+
+/// Eixo Y de tokens a esquerda com rotulos legiveis. `discreto` e o estilo dos
+/// graficos de barras verticais: grade tracejada sutil e ~6 marcas.
+struct PeopleYAxis: ViewModifier {
+    var discreto = false
+
+    func body(content: Content) -> some View {
+        if discreto {
+            content.chartYAxis {
+                AxisMarks(position: .leading, values: .automatic(desiredCount: 6)) { value in
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
+                        .foregroundStyle(.secondary.opacity(0.35))
+                    AxisTick().foregroundStyle(.secondary.opacity(0.6))
+                    AxisValueLabel(anchor: .trailing) { peopleAxisText(value) }
+                }
+            }
+        } else {
+            content.chartYAxis {
+                AxisMarks(position: .leading) { value in
+                    AxisGridLine()
+                    AxisTick()
+                    AxisValueLabel(anchor: .trailing) { peopleAxisText(value) }
+                }
+            }
+        }
+    }
+}

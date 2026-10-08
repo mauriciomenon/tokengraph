@@ -156,26 +156,9 @@ struct ModelLineChart: View {
             )
             .chartXScale(domain: range)
             .modifier(ChartTimeAxis(range: range))
-            .chartYAxis {
-                AxisMarks(position: .leading) { value in
-                    AxisGridLine()
-                    AxisTick()
-                    AxisValueLabel(anchor: .trailing) { peopleAxisText(value) }
-                }
-            }
-            .chartLegend(
-                position: legendPlacement == .none ? .bottom : .overlay,
-                alignment: legendPlacement.chartAlignment
-            ) {
-                if legendPlacement == .none {
-                    // Mesmo respiro dos outros graficos de eixo temporal: sem ele
-                    // a legenda de rodape encosta na faixa dos rotulos do eixo.
-                    ChartZeroLegend(entries: legendEntries, theme: store.settings.theme)
-                        .padding(.top, 16)
-                } else {
-                    ChartInlineLegend(entries: legendEntries, theme: store.settings.theme)
-                }
-            }
+            .modifier(PeopleYAxis())
+            .modifier(PanelChartLegend(
+                placement: legendPlacement, entries: legendEntries, theme: store.settings.theme))
             .chartForegroundStyleScale(
                 domain: orderedNames,
                 range: orderedNames.map { Color(hex: hexByModel[$0] ?? Palette.fallbackModelHex) }

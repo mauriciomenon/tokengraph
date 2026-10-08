@@ -108,24 +108,9 @@ struct StackedModelChart: View {
         }
         .chartYScale(domain: dominio, type: panel.logScale ? .log : .linear)
         .chartXScale(domain: dominioX)
-        .chartYAxis {
-            AxisMarks(position: .leading) { value in
-                AxisGridLine()
-                AxisTick()
-                AxisValueLabel(anchor: .trailing) { peopleAxisText(value) }
-            }
-        }
-        .chartLegend(
-            position: legendPlacement == .none ? .bottom : .overlay,
-            alignment: legendPlacement.chartAlignment
-        ) {
-            if legendPlacement == .none {
-                ChartZeroLegend(entries: legendEntries, theme: store.settings.theme)
-                    .padding(.top, 16)
-            } else {
-                ChartInlineLegend(entries: legendEntries, theme: store.settings.theme)
-            }
-        }
+        .modifier(PeopleYAxis())
+        .modifier(PanelChartLegend(
+            placement: legendPlacement, entries: legendEntries, theme: store.settings.theme))
         .chartForegroundStyleScale(
             domain: orderedNames,
             range: orderedNames.map { Color(hex: hexByModel[$0] ?? Palette.fallbackModelHex) }

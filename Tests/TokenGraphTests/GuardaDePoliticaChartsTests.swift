@@ -20,7 +20,7 @@ extension GuardaDePoliticaTests {
             "barra agrupada voltou ao position do Charts")
         let verticais = Self.sourceText("Sources/TokenGraph/VerticalCharts.swift")
         #expect(
-            verticais.components(separatedBy: "desiredCount: 6").count - 1 == 2,
+            verticais.components(separatedBy: "PeopleYAxis(discreto: true)").count - 1 == 2,
             "eixo Y discreto faltando em algum vertical")
     }
 

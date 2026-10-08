@@ -165,24 +165,9 @@ struct SeriesChart: View {
         // Empilhado por ferramenta segue o dominio ESTENDIDO nas duas pontas
         // (bloco parcial): com o periodo puro, a barra da extremidade ficava
         // cortada ao meio.
-        .chartYAxis {
-            AxisMarks(position: .leading) { value in
-                AxisGridLine()
-                AxisTick()
-                AxisValueLabel(anchor: .trailing) { peopleAxisText(value) }
-            }
-        }
-        .chartLegend(
-            position: legendPlacement == .none ? .bottom : .overlay,
-            alignment: legendPlacement.chartAlignment
-        ) {
-            if legendPlacement == .none {
-                ChartZeroLegend(entries: legendEntries, theme: store.settings.theme)
-                    .padding(.top, 16)
-            } else {
-                ChartInlineLegend(entries: legendEntries, theme: store.settings.theme)
-            }
-        }
+        .modifier(PeopleYAxis())
+        .modifier(PanelChartLegend(
+            placement: legendPlacement, entries: legendEntries, theme: store.settings.theme))
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onGeometryChange(for: CGFloat.self) {
@@ -269,13 +254,7 @@ struct CumulativeChart: View {
         )
         .chartXScale(domain: range)
         .modifier(ChartTimeAxis(range: range))
-        .chartYAxis {
-            AxisMarks(position: .leading) { value in
-                AxisGridLine()
-                AxisTick()
-                AxisValueLabel(anchor: .trailing) { peopleAxisText(value) }
-            }
-        }
+        .modifier(PeopleYAxis())
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
         }

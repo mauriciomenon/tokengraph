@@ -118,27 +118,9 @@ struct StackedToolChart: View {
         )
         .chartYScale(domain: dominio, type: panel.logScale ? .log : .linear)
         .chartXScale(domain: dominioX)
-        .chartYAxis {
-            AxisMarks(position: .leading) { value in
-                AxisGridLine()
-                AxisTick()
-                AxisValueLabel(anchor: .trailing) { peopleAxisText(value) }
-            }
-        }
-        .chartLegend(
-            position: legendPlacement == .none ? .bottom : .overlay,
-            alignment: legendPlacement.chartAlignment
-        ) {
-            if legendPlacement == .none {
-                // Reserva a faixa do eixo (rotulos do proxy + tick) acima da
-                // legenda: sem isso o Charts puxa a legenda para a MESMA faixa
-                // do eixo X e os rotulos dos dias ficam atras dela.
-                ChartZeroLegend(entries: legendEntries, theme: store.settings.theme)
-                    .padding(.top, 16)
-            } else {
-                ChartInlineLegend(entries: legendEntries, theme: store.settings.theme)
-            }
-        }
+        .modifier(PeopleYAxis())
+        .modifier(PanelChartLegend(
+            placement: legendPlacement, entries: legendEntries, theme: store.settings.theme))
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onGeometryChange(for: CGSize.self) {
