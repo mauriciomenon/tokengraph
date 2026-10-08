@@ -15,8 +15,10 @@ struct SettingsView: View {
     }
     @Environment(\.colorScheme) private var colorScheme
     @State private var collectionName = "Minha coleção"
-    @State private var hexDrafts: [ToolID: String] = [:]
-    @State private var invalidHex: Set<ToolID> = []
+    /// Rascunhos e erros de HEX por (colecao, ferramenta): trocar de colecao
+    /// nao mostra rascunho de outra, sem limpeza manual.
+    @State private var hexDrafts: [String: String] = [:]
+    @State private var invalidHex: Set<String> = []
     @State private var showsDetection = false
 
     var body: some View {
@@ -45,10 +47,6 @@ struct SettingsView: View {
             minWidth: 640, idealWidth: 860, maxWidth: .infinity,
             minHeight: 460, idealHeight: 600, maxHeight: .infinity
         )
-        .onChange(of: store.settings.activeCollectionID) { _, _ in
-            hexDrafts.removeAll()
-            invalidHex.removeAll()
-        }
     }
 
 }
@@ -283,7 +281,7 @@ private extension SettingsView {
                                 .frame(width: 90)
                                 .onSubmit { applyHex(for: tool) }
                         }
-                        if invalidHex.contains(tool) {
+                        if invalidHex.contains(hexKey(tool)) {
                             Text("Cor invalida. Use 6 caracteres HEX (0-9, A-F).")
                                 .font(.caption)
                                 .foregroundStyle(store.settings.theme.errorColor)
@@ -332,14 +330,18 @@ private extension SettingsView {
         }
     }
 
+    private func hexKey(_ tool: ToolID) -> String {
+        "\(store.settings.activeCollectionID)|\(tool.rawValue)"
+    }
+
     private func hexBinding(for tool: ToolID) -> Binding<String> {
         Binding(
             get: {
-                hexDrafts[tool] ?? store.settings.activeCollection.hexByTool[tool.rawValue]
+                hexDrafts[hexKey(tool)] ?? store.settings.activeCollection.hexByTool[tool.rawValue]
                     ?? String(format: "%06X", tool.defaultHex)
             },
             set: { newValue in
-                hexDrafts[tool] = newValue
+                hexDrafts[hexKey(tool)] = newValue
             }
         )
     }
@@ -350,7 +352,7 @@ private extension SettingsView {
             .uppercased()
         let hex = value.hasPrefix("#") ? String(value.dropFirst()) : value
         guard hex.utf8.count == 6, hex.utf8.allSatisfy({ (48...57).contains($0) || (65...70).contains($0) }) else {
-            invalidHex.insert(tool)
+            invalidHex.insert(hexKey(tool))
             return
         }
         guard
@@ -361,7 +363,7 @@ private extension SettingsView {
             return
         }
         store.settings.collections[index].hexByTool[tool.rawValue] = hex
-        hexDrafts.removeValue(forKey: tool)
-        invalidHex.remove(tool)
+        hexDrafts.removeValue(forKey: hexKey(tool))
+        invalidHex.remove(hexKey(tool))
     }
 }
