@@ -154,9 +154,10 @@ public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStrin
             janela: range.upperBound.timeIntervalSince(range.lowerBound),
             ferramentas: porBloco,
             largura: largura,
-            // Empilhado desenha 70% da faixa (3/0,7 = 4,3); barra agrupada deriva
+            // Empilhado: piso da barra sobre a ocupacao (Aggregation); barra agrupada deriva
             // do layout do grupo (barra >= 5 pt com vaos e ocupacao de 75%).
-            piso: kind == .bar ? Aggregation.pisoEscadaAgrupada(ferramentas: porBloco) : 4.3)
+            piso: kind == .bar
+                ? Aggregation.pisoEscadaAgrupada(ferramentas: porBloco) : Aggregation.pisoEscadaEmpilhada)
     }
 
     /// Intervalo automatico de LINHA: o grafico de linha LIGA ponto a ponto,

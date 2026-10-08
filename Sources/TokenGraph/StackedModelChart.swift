@@ -133,19 +133,11 @@ struct StackedModelChart: View {
                 larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200))
     }
 
-    /// Largura da barra em pontos: 85% da faixa, tirada da area de plotagem real
-    /// e do MESMO intervalo X que o grafico desenha (o eixo pode ser um pouco
-    /// maior que o periodo, para a barra do primeiro e do ultimo bloco caberem
-    /// inteiras; medir pelo periodo encolheria o vao entre as barras). No eixo de
-    /// data o `ratio` do Swift Charts colapsa a barra, por isso a medida vai fixa
-    /// em pontos.
+    /// Largura da barra empilhada: regra unica em `Aggregation.larguraBarraEmpilhada`,
+    /// sobre o MESMO dominio X que o grafico desenha.
     private func barWidth(in dominioX: ClosedRange<Date>) -> Double {
-        let passo = Double(barInterval.seconds)
-        let faixas = max(1.0, dominioX.upperBound.timeIntervalSince(dominioX.lowerBound) / passo)
-        let base = plotWidth > 0 ? Double(plotWidth) : 900
-        // Piso: nunca um fio de cabelo; respiro: 70% da faixa, para os dias
-        // nao colarem (o 0.85 deixava os empilhados grudados).
-        return max(3, base / faixas * 0.70)
+        Aggregation.larguraBarraEmpilhada(
+            dominio: dominioX, intervalo: barInterval, larguraPlot: Double(plotWidth))
     }
 
     @ChartContentBuilder

@@ -227,3 +227,18 @@ struct PainelNovoTests {
             .allSatisfy { $0.bestFit == settings.defaultBestFit })
     }
 }
+
+/// Barra empilhada e escada de intervalo usam o mesmo par piso/ocupacao.
+struct BarraEmpilhadaTests {
+    @Test func larguraEPisoDaEscadaConcordam() {
+        let inicio = Date(timeIntervalSince1970: 1_790_000_000)
+        let semana = inicio...inicio.addingTimeInterval(7 * 86_400)
+        let largura = Aggregation.larguraBarraEmpilhada(dominio: semana, intervalo: .days1, larguraPlot: 700)
+        #expect(abs(largura - 700.0 / 7 * Aggregation.ocupacaoEmpilhada) < 0.001)
+        // Faixa no piso da escada desenha exatamente a barra minima.
+        let faixa = Aggregation.pisoEscadaEmpilhada
+        let minima = Aggregation.larguraBarraEmpilhada(
+            dominio: inicio...inicio.addingTimeInterval(86_400), intervalo: .days1, larguraPlot: faixa)
+        #expect(abs(minima - Aggregation.barraEmpilhadaMinima) < 0.001)
+    }
+}

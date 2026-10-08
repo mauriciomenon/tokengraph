@@ -76,6 +76,23 @@ public enum Aggregation {
         return (largura, largura + vaoIntra)
     }
 
+    /// Barra empilhada: ocupa 70% da faixa do bloco (os dias nao colam) e nunca
+    /// fica abaixo de 3 pt. A escada de intervalo usa o mesmo par (piso / ocupacao),
+    /// entao barra desenhada e intervalo escolhido nao divergem.
+    public static let ocupacaoEmpilhada = 0.70
+    public static let barraEmpilhadaMinima = 3.0
+    public static var pisoEscadaEmpilhada: Double { barraEmpilhadaMinima / ocupacaoEmpilhada }
+
+    /// Largura em pontos da barra empilhada no dominio X. Com eixo de data o
+    /// `ratio` do Swift Charts colapsa a barra, por isso a medida vai fixa.
+    public static func larguraBarraEmpilhada(
+        dominio: ClosedRange<Date>, intervalo: SampleInterval, larguraPlot: Double
+    ) -> Double {
+        let faixas = max(1.0, dominio.upperBound.timeIntervalSince(dominio.lowerBound) / Double(intervalo.seconds))
+        let base = larguraPlot > 0 ? larguraPlot : 900
+        return max(barraEmpilhadaMinima, base / faixas * ocupacaoEmpilhada)
+    }
+
     /// Piso da ESCADA para barras agrupadas, na unidade que a escada compara
     /// (fatia do bloco por ferramenta): o piso vem do layout do GRUPO, nao da
     /// barra nua — barra decente (>= 5 pt) + vaos dentro da ocupacao de 75%.
