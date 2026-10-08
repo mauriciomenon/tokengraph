@@ -31,17 +31,11 @@ struct SeriesChart: View {
             ? store.denseBuckets(range: range, tools: Set(tools), interval: intervalo)
             : store.buckets(range: range, tools: Set(tools), interval: intervalo)
         let pointsByTool = Dictionary(grouping: points, by: \.tool)
-        // Cores seguem calculadas na ordem alfabetica, preservando a cor de
-        // cada ferramenta; o dominio da escala em ordem de uso ordena a legenda
-        // sem trocar nenhuma cor.
-        let colorByTitle = Dictionary(
-            uniqueKeysWithValues: zip(
-                tools.map(\.title),
-                Palette.distinctSeriesColors(
-                    for: tools, mode: panel.colorMode, settings: store.settings, scheme: colorScheme
-                )
-            )
-        )
+        // Cor pela regra unica (Palette.toolColors); o dominio da escala em
+        // ordem de uso ordena a legenda sem trocar nenhuma cor.
+        let colorByTitle = Dictionary(uniqueKeysWithValues: Palette.toolColors(
+            for: tools, mode: panel.colorMode, settings: store.settings, scheme: colorScheme
+        ).map { ($0.key.title, $0.value) })
         let totals = store.totalsByTool(range: range)
         let usageTools = tools.sorted {
             let left = totals[$0]?.total ?? 0
@@ -222,10 +216,9 @@ struct CumulativeChart: View {
             } ?? orderedTools.first ?? .cursor
         // Cor da tabela CANONICA (variante de colisao incluida): o hex cru
         // fazia a linha do qwen sair identica a do devin.
-        let color = Palette.distinctSeriesColors(
-            for: orderedTools, mode: panel.colorMode,
-            settings: store.settings, scheme: colorScheme
-        )[orderedTools.firstIndex(of: colorTool) ?? 0]
+        let color = Palette.toolColors(
+            for: tools, mode: panel.colorMode, settings: store.settings, scheme: colorScheme
+        )[colorTool] ?? .accentColor
         Chart {
             ForEach(points, id: \.date) { point in
                 AreaMark(

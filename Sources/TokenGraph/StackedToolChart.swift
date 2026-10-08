@@ -40,16 +40,11 @@ struct StackedToolChart: View {
             order: usageTools.map(\.title),
             date: \.date
         )
-        // Mesma regra do SeriesChart: cores por ordem alfabetica estavel,
-        // dominio da escala por uso para ordenar a legenda.
-        let colorByTitle = Dictionary(
-            uniqueKeysWithValues: zip(
-                tools.map(\.title),
-                Palette.distinctSeriesColors(
-                    for: tools, mode: panel.colorMode, settings: store.settings, scheme: colorScheme
-                )
-            )
-        )
+        // Cor pela regra unica (Palette.toolColors); dominio da escala por uso
+        // para ordenar a legenda.
+        let colorByTitle = Dictionary(uniqueKeysWithValues: Palette.toolColors(
+            for: tools, mode: panel.colorMode, settings: store.settings, scheme: colorScheme
+        ).map { ($0.key.title, $0.value) })
         let legendEntries: [(name: String, color: Color)] = usageTools.map {
             ($0.title, colorByTitle[$0.title] ?? .accentColor)
         }

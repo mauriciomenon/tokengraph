@@ -39,12 +39,7 @@ extension HeatmapView {
     /// passada da grade): refazer a janela por fora dava outro conjunto, porque a
     /// celula e a interseccao da coluna com a faixa de hora do dia.
     private func hoverToolColors(scheme: ColorScheme) -> [ToolID: Color] {
-        let orderedTools = tools.sorted { $0.title < $1.title }
-        return Dictionary(
-            uniqueKeysWithValues: zip(
-                orderedTools,
-                Palette.distinctSeriesColors(
-                    for: orderedTools, mode: colorMode, settings: settings, scheme: scheme)))
+        Palette.toolColors(for: tools, mode: colorMode, settings: settings, scheme: scheme)
     }
 
     func heatmapHoverCard(_ celula: HeatmapCell, maxColumns: Int, scheme: ColorScheme) -> some View {

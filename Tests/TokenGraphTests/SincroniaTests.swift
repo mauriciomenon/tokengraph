@@ -101,3 +101,18 @@ struct PoliticaDeAcoesTests {
         #expect(store.panels.isEmpty)
     }
 }
+
+/// Cor por ferramenta: mesma resposta para o mesmo conjunto, qualquer que
+/// seja a ordem em que o chamador entrega (nos modos de rampa a cor e o degrau
+/// da posicao).
+struct CorPorFerramentaTests {
+    @Test func ordemDoChamadorNaoMudaCor() {
+        let tools: [ToolID] = [.codex, .claude, .devin, .zcode]
+        for mode in ColorMode.allCases {
+            let direta = Palette.toolColors(for: tools, mode: mode, settings: AppSettings(), scheme: .light)
+            let invertida = Palette.toolColors(
+                for: tools.reversed(), mode: mode, settings: AppSettings(), scheme: .light)
+            #expect(direta == invertida, "modo \(mode.rawValue)")
+        }
+    }
+}

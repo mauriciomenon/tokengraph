@@ -183,19 +183,9 @@ struct VerticalToolBarChart: View {
                 range: range, panel: panel,
                 limit: VisibleLimits.tools(store.settings)))
         let totals = store.totalsByTool(range: range)
-        let alphabetical = tools.sorted { $0.title < $1.title }
-        // Mesma resolucao de cores do Linha/Barras por ferramenta (ordem
-        // alfabetica), para as colunas baterem com as series.
-        let colorByTool = Dictionary(
-            uniqueKeysWithValues: zip(
-                alphabetical.map(\.rawValue),
-                Palette.distinctSeriesColors(
-                    for: alphabetical,
-                    mode: panel.colorMode,
-                    settings: store.settings,
-                    scheme: colorScheme
-                )
-            ))
+        // Regra unica de cor (Palette.toolColors): colunas batem com as series.
+        let colorByTool = Palette.toolColors(
+            for: tools, mode: panel.colorMode, settings: store.settings, scheme: colorScheme)
         // `visibleTools` ja aplica o numero da sidebar e as fixadas; aqui so
         // saem as zeradas, que nao tem coluna.
         let rows: [Row] =
@@ -214,7 +204,7 @@ struct VerticalToolBarChart: View {
             let maxValue = rows.map(\.tokens).max() ?? 0
             VStack(alignment: .leading, spacing: 14) {
                 Chart(rows) { row in
-                    let color = colorByTool[row.tool.rawValue] ?? .accentColor
+                    let color = colorByTool[row.tool] ?? .accentColor
                     if panel.logScale {
                         BarMark(
                             x: .value("Ferramenta", row.tool.title),
@@ -265,7 +255,7 @@ struct VerticalToolBarChart: View {
                     ForEach(rows) { row in
                         HStack(spacing: 5) {
                             Circle()
-                                .fill(colorByTool[row.tool.rawValue] ?? .accentColor)
+                                .fill(colorByTool[row.tool] ?? .accentColor)
                                 .frame(width: 9, height: 9)
                             Text(row.tool.title)
                                 .font(.caption)

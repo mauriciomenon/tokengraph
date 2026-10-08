@@ -8,19 +8,9 @@ struct SidebarToolsSection: View {
 
     var body: some View {
         let sidebar = store.sidebarTools(range: store.range)
-        let alphabetical = sidebar.sorted { $0.title < $1.title }
-        // Mesma resolucao de cores das series (desempate de vizinhanca na
-        // ordem alfabetica), para o tint do toggle bater com os graficos.
-        let colorByTitle = Dictionary(
-            uniqueKeysWithValues: zip(
-                alphabetical.map(\.title),
-                Palette.distinctSeriesColors(
-                    for: alphabetical,
-                    mode: .brand,
-                    settings: store.settings,
-                    scheme: colorScheme
-                )
-            ))
+        // Regra unica de cor (Palette.toolColors): o tint do toggle bate com os graficos.
+        let colorByTool = Palette.toolColors(
+            for: sidebar, mode: .brand, settings: store.settings, scheme: colorScheme)
         // Linha com 2 faixas (era 3): 6 cabem onde cabiam 4, sem mudar fontes.
         let tools =
             expansion == .compact
@@ -47,7 +37,7 @@ struct SidebarToolsSection: View {
                     .foregroundStyle(.secondary)
             }
             ForEach(tools) { tool in
-                toolRow(tool, eventCount: counts[tool] ?? 0, color: colorByTitle[tool.title] ?? .accentColor)
+                toolRow(tool, eventCount: counts[tool] ?? 0, color: colorByTool[tool] ?? .accentColor)
             }
             if !sidebar.isEmpty {
                 SidebarListFooter(

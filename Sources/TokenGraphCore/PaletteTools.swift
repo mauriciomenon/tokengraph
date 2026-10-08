@@ -27,6 +27,19 @@ extension Palette {
     /// quase iguais recebem variantes de luminosidade do proprio tom,
     /// preservando o matiz escolhido pelo usuario. Outros modos seguem a
     /// resolucao de series original.
+    /// Cor de cada ferramenta de um conjunto (painel, sidebar, hover). Unica
+    /// regra de cor por ferramenta: a ordem alfabetica por titulo e aplicada
+    /// aqui dentro, porque nos modos de rampa a cor e o degrau da posicao; um
+    /// chamador que ordenasse diferente pintaria o hover diferente da linha.
+    public static func toolColors(
+        for tools: some Collection<ToolID>, mode: ColorMode, settings: AppSettings, scheme: ColorScheme
+    ) -> [ToolID: Color] {
+        let ordered = tools.sorted { $0.title < $1.title }
+        return Dictionary(
+            uniqueKeysWithValues: zip(
+                ordered, distinctSeriesColors(for: ordered, mode: mode, settings: settings, scheme: scheme)))
+    }
+
     public static func distinctSeriesColors(
         for tools: [ToolID], mode: ColorMode, settings: AppSettings, scheme: ColorScheme
     ) -> [Color] {

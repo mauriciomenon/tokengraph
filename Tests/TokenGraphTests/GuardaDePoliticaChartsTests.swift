@@ -102,9 +102,11 @@ extension GuardaDePoliticaTests {
     /// posicao depende do conjunto e da ordem, e swatch e grafico divergiam.
     @Test func swatchDaCorUsaAsMesmasEntradasDoGrafico() {
         let settings = Self.sourceText("Sources/TokenGraph/SettingsViews.swift")
-        #expect(settings.contains("store.sidebarTools(range: store.range).sorted"),
-            "swatch nao usa as ferramentas com dados")
-        #expect(settings.contains("mode: .brand"), "swatch fora do modo brand")
-        #expect(!settings.contains("[min(\n indice"), "swatch indexa cor pela posicao da linha")
+        #expect(settings.contains("for: store.sidebarTools(range: store.range), mode: .brand"),
+            "swatch nao usa as ferramentas com dados no modo brand")
+        // Ordem e conjunto da cor so em Palette.toolColors: nenhuma tela resolve por conta propria.
+        for (nome, texto) in Self.fontes() where nome != "PaletteTools.swift" {
+            #expect(!texto.contains("distinctSeriesColors("), "\(nome) resolve cor de ferramenta fora da regra unica")
+        }
     }
 }

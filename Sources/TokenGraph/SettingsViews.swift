@@ -312,15 +312,9 @@ private extension SettingsView {
     /// brand). A variante por posicao depende do conjunto e da ordem, entao o
     /// swatch tem de repetir as entradas, nao inventar outra lista.
     private var coresDoGrafico: [ToolID: Color] {
-        let ferramentas = store.sidebarTools(range: store.range).sorted { $0.title < $1.title }
-        return Dictionary(
-            uniqueKeysWithValues: zip(
-                ferramentas,
-                Palette.distinctSeriesColors(
-                    for: ferramentas, mode: .brand,
-                    settings: store.settings, scheme: colorScheme
-                )
-            ))
+        Palette.toolColors(
+            for: store.sidebarTools(range: store.range), mode: .brand,
+            settings: store.settings, scheme: colorScheme)
     }
 
     private var colorOrderedTools: [ToolID] {

@@ -108,12 +108,8 @@ struct ToolHoverCard: View {
                 lhs.tokens != rhs.tokens ? lhs.tokens > rhs.tokens : lhs.tool.rawValue < rhs.tool.rawValue
             }
         let dayTotal = rows.reduce(0) { $0 + $1.tokens }
-        // Mesma resolucao de cores do grafico: o circulo acompanha a
-        // variante de luminosidade quando ha desempate de vizinhanca.
-        let resolvedColors = Palette.distinctSeriesColors(
-            for: tools, mode: colorMode, settings: settings, scheme: scheme
-        )
-        let colorsByTool = Dictionary(uniqueKeysWithValues: zip(tools, resolvedColors))
+        // Regra unica de cor (Palette.toolColors) sobre as ferramentas do painel.
+        let colorsByTool = Palette.toolColors(for: tools, mode: colorMode, settings: settings, scheme: scheme)
         VStack(alignment: .leading, spacing: 3) {
             Text(Aggregation.hoverLabel(date, range: range, interval: interval))
                 .font(.system(size: 11, weight: .semibold))
