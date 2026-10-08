@@ -38,7 +38,6 @@ extension AggregationTests {
     @Test func picoSomaOsItensDoMesmoBloco() {
         let calendar = calendarioUTC
         let inicio = calendar.date(from: DateComponents(year: 2026, month: 9, day: 1))!
-        let range = inicio...calendar.date(byAdding: .day, value: 28, to: inicio)!
         let grade = SampleInterval.weeks1.floor(inicio, calendar: calendar)
         let itens = [
             (date: grade, tokens: 10),

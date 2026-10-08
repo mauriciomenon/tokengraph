@@ -170,8 +170,8 @@ struct DevinNodeIdentityTests {
             let raw = try #require(historical.metadata?.rawUsageJSON)
             var usage = try #require(JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any])
             usage["historical_extra"] = "preservado"
-            historical.metadata?.rawUsageJSON = try #require(String(
-                data: JSONSerialization.data(withJSONObject: usage, options: [.sortedKeys]), encoding: .utf8))
+            historical.metadata?.rawUsageJSON = try String(
+                bytes: JSONSerialization.data(withJSONObject: usage, options: [.sortedKeys]), encoding: .utf8)
             try UsageArchive.save(UsageSnapshot(savedAt: Date(timeIntervalSince1970: 10),
                                                stamps: [:], events: [historical]), at: archive)
             try UsageArchive.save(UsageSnapshot(savedAt: Date(timeIntervalSince1970: 9),
@@ -314,8 +314,8 @@ extension DevinNodeIdentityTests {
             let raw = try #require(anonymous.metadata?.rawUsageJSON)
             var usage = try #require(JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any])
             usage["historical_extra"] = "preservado"
-            anonymous.metadata?.rawUsageJSON = try #require(String(
-                data: JSONSerialization.data(withJSONObject: usage, options: [.sortedKeys]), encoding: .utf8))
+            anonymous.metadata?.rawUsageJSON = try String(
+                bytes: JSONSerialization.data(withJSONObject: usage, options: [.sortedKeys]), encoding: .utf8)
             #expect(try UsageIdentity.fingerprint(identified) == UsageIdentity.fingerprint(anonymous))
             if seeded {
                 try UsageArchive.save(UsageSnapshot(savedAt: Date(timeIntervalSince1970: 1),

@@ -146,7 +146,7 @@ struct SQLiteSessionTests {
         let started = AsyncStream<Void>.makeStream()
         let task = Task.detached {
             defer { started.continuation.finish() }
-            try SQLite.withSnapshot(of: path) { session in
+            _ = try SQLite.withSnapshot(of: path) { session in
                 started.continuation.yield(())
                 return try SQLite.query(
                     session,

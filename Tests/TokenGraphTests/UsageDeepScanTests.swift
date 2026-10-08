@@ -8,6 +8,7 @@ struct UsageDeepScanTests {
             .appendingPathComponent("tokengraph-deepscan-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: base) }
         let home = base.appendingPathComponent("home", isDirectory: true).resolvingSymlinksInPath()
+        @discardableResult
         func dir(_ path: String) throws -> URL {
             let url = home.appendingPathComponent(path, isDirectory: true)
             try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
