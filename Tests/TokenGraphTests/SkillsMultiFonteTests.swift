@@ -63,4 +63,18 @@ struct SkillsMultiFonteTests {
         let eventos = ["", "  ", "\n"].map { SkillEvent(skill: "commit", model: $0, date: data) }
         #expect(SkillUsageLoader.statsByModel(eventos).isEmpty)
     }
+
+    /// mimo e opencode: mesma consulta, cada um no seu banco em ~/.local/share.
+    @Test func fontesNoFormatoOpencodeApontamParaOBancoDeCada() {
+        let home = URL(fileURLWithPath: "/casa", isDirectory: true)
+        let fontes = SkillUsageLoader.sources()
+        #expect(fontes.filter { $0.id == "mimocode" || $0.id == "opencode" }.count == 2)
+        let mimo = SkillUsageLoader.opencodeFormatSource(home: home, tool: "mimocode")
+        let opencode = SkillUsageLoader.opencodeFormatSource(home: home, tool: "opencode")
+        #expect(mimo.databases.map(\.path) == ["/casa/.local/share/mimocode/mimocode.db"])
+        #expect(opencode.databases.map(\.path) == ["/casa/.local/share/opencode/opencode.db"])
+        #expect(mimo.tool == "mimocode")
+        #expect(opencode.tool == "opencode")
+        #expect(mimo.query == opencode.query)
+    }
 }

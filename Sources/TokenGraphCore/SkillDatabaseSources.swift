@@ -8,8 +8,8 @@ extension SkillUsageLoader {
             devinSource(home: home),
             codexSource(home: home),
             hermesSource(home: home),
-            mimoSource(home: home),
-            opencodeSource(home: home)
+            opencodeFormatSource(home: home, tool: "mimocode"),
+            opencodeFormatSource(home: home, tool: "opencode")
         ]
     }
 
@@ -104,10 +104,12 @@ extension SkillUsageLoader {
                 """)
     }
 
-    static func mimoSource(home: URL) -> DatabaseSource {
+    /// mimo e opencode gravam no mesmo formato de banco (`part` + `message`);
+    /// so mudam o nome da ferramenta e o arquivo em ~/.local/share/<nome>/.
+    static func opencodeFormatSource(home: URL, tool: String) -> DatabaseSource {
         DatabaseSource(
-            id: "mimocode", tool: "mimocode",
-            databases: [home.appendingPathComponent(".local/share/mimocode/mimocode.db")],
+            id: tool, tool: tool,
+            databases: [home.appendingPathComponent(".local/share/\(tool)/\(tool).db")],
             query: """
                 SELECT
                 p.time_created AS created_at,
@@ -133,35 +135,4 @@ extension SkillUsageLoader {
                 ORDER BY p.time_created
                 """)
     }
-
-    static func opencodeSource(home: URL) -> DatabaseSource {
-        DatabaseSource(
-            id: "opencode", tool: "opencode",
-            databases: [home.appendingPathComponent(".local/share/opencode/opencode.db")],
-            query: """
-                SELECT
-                p.time_created AS created_at,
-                json_extract(p.data, '$.state.input.name') AS skill_name,
-                COALESCE(
-                (SELECT json_extract(mu.data, '$.model.modelID')
-                FROM message mu
-                WHERE mu.session_id = p.session_id
-                AND json_extract(mu.data, '$.model.modelID') IS NOT NULL
-                AND mu.time_created <= p.time_created
-                ORDER BY mu.time_created DESC LIMIT 1),
-                (SELECT json_extract(mf.data, '$.model.modelID')
-                FROM message mf
-                WHERE mf.session_id = p.session_id
-                AND json_extract(mf.data, '$.model.modelID') IS NOT NULL
-                ORDER BY mf.time_created LIMIT 1),
-                ''
-                ) AS model_id
-                FROM part p
-                WHERE json_extract(p.data, '$.type') = 'tool'
-                AND json_extract(p.data, '$.tool') = 'skill'
-                AND json_extract(p.data, '$.state.input.name') IS NOT NULL
-                ORDER BY p.time_created
-                """)
-    }
-
 }

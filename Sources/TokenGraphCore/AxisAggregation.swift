@@ -29,33 +29,13 @@ extension Aggregation {
         for range: ClosedRange<Date>, interval: SampleInterval, calendar: Calendar = .current,
         larguraRotulos: Double = 1_200, larguraRotulo: Double = 38
     ) -> [Date] {
-        // Todos os centros de bloco (grade menor).
-        var centros: [Date] = []
-        var cursor = interval.floor(range.lowerBound, calendar: calendar)
-        while cursor < range.upperBound, centros.count < 400 {
-            centros.append(
-                barSpan(for: cursor, interval: interval, calendar: calendar).center)
-            cursor =
-                interval.next(after: cursor, calendar: calendar)
-                ?? range.upperBound.addingTimeInterval(1)
-        }
-        guard !centros.isEmpty else { return [] }
-        // Stride de ROTULOS: no maximo o que cabe na largura, sem poluir, e o
-        // ULTIMO bloco sempre rotulado (cobertura ate o fim).
-        let maximoRotulos = max(2, min(16, Int(larguraRotulos / larguraRotulo)))
-        let stride = max(1, (centros.count + maximoRotulos - 1) / maximoRotulos)
-        var rotulados =
-            stride == 1
-            ? centros
-            : centros.enumerated().compactMap { indice, centro in
-                indice % stride == 0 || indice == centros.count - 1 ? centro : nil
-            }
-        // Stride > 1 pode encostar o ultimo no penultimo: dropa o penultimo.
-        if stride > 1, rotulados.count >= 2,
-            rotulados[rotulados.count - 2] == centros[max(0, centros.count - 2)],
-            rotulados.last == centros.last,
-            centros.count >= 2,
-            rotulados.count >= 2,
+        let centros = barMinorGrid(for: range, interval: interval, calendar: calendar)
+        var rotulados = labelsInStride(centros, larguraRotulos: larguraRotulos, larguraRotulo: larguraRotulo)
+        // Com stride (menos rotulos que blocos) o ultimo, sempre rotulado, pode
+        // encostar no penultimo bloco quando este tambem saiu rotulado: dropa o
+        // penultimo.
+        if rotulados.count < centros.count, rotulados.count >= 2,
+            rotulados[rotulados.count - 2] == centros[centros.count - 2],
             centros[centros.count - 1].timeIntervalSince(centros[centros.count - 2])
                 < Double(interval.seconds) {
             rotulados.remove(at: rotulados.count - 2)

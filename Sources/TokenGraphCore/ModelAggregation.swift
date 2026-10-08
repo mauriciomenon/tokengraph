@@ -184,21 +184,7 @@ extension Aggregation {
     /// os eventos, sem filtro de periodo nem ferramenta: e a base da
     /// atribuicao de cores, que precisa ser identica em qualquer superficie.
     public static func canonicalModelOrder(events: [TokenEvent]) -> [String] {
-        var totals: [String: Int] = [:]
-        var normCache: [String: String] = [:]
-        for event in events {
-            let name = cachedNormalizedModel(event, cache: &normCache)
-            guard !name.isEmpty else { continue }
-            totals[name, default: 0] += event.total
-        }
-        return
-            totals
-            .filter { $0.value > 0 }
-            .sorted {
-                if $0.value != $1.value { return $0.value > $1.value }
-                return $0.key < $1.key
-            }
-            .map(\.key)
+        topModels(in: events, limit: .max).map(\.name)
     }
 
     /// Inventario por modelo normalizado do periodo: contagem de eventos, IN,

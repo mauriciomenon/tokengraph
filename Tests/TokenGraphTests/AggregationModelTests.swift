@@ -278,4 +278,17 @@ extension AggregationTests {
         #expect(names.contains("swe-1-6"))
         #expect(!names.contains("glm-5.3-"))
     }
+
+    /// Ordem canonica das cores: uso decrescente, nome no empate; sem nome e
+    /// sem tokens ficam de fora.
+    @Test func ordemCanonicaDeModelosPorUsoEDepoisNome() {
+        let agora = Date(timeIntervalSince1970: 1_700_000_000)
+        func evento(_ modelo: String, _ total: Int) -> TokenEvent {
+            TokenEvent(date: agora, tool: .codex, model: modelo, input: total, output: 0, total: total)
+        }
+        let ordem = Aggregation.canonicalModelOrder(events: [
+            evento("beta", 10), evento("alfa", 10), evento("gama", 30), evento("", 99), evento("zero", 0)
+        ])
+        #expect(ordem == ["gama", "alfa", "beta"])
+    }
 }
