@@ -36,12 +36,8 @@ struct StackedModelChart: View {
         // hover continua listando os modelos por uso do dia.
         let points = Aggregation.stackedOrder(
             rawPoints, name: \.model, order: orderedNames, date: \.date)
-        // Cores canonicas para os modelos; "Outros" (que nao e um modelo)
-        // conserva a cor derivada da propria fila da legenda.
-        let hexByModel = store.canonicalModelHexes()
-            .merging(outrosColor(orderedNames: orderedNames)) { current, _ in current }
         let legendEntries: [(name: String, color: Color)] = orderedNames.map {
-            ($0, Color(hex: hexByModel[$0] ?? Palette.fallbackModelHex))
+            ($0, Color(hex: store.modelHex($0)))
         }
         // Pico por barra DESENHADA: a legenda flutua no lado livre do plot, e o
         // lado livre e onde as barras aparecem, nao onde o bloco comeca.
@@ -84,12 +80,12 @@ struct StackedModelChart: View {
                             by: .value("Modelo", point.model), axis: .horizontal,
                             span: .fixed(largura))
                         .foregroundStyle(
-                            Palette.modelGradient(hex: hexByModel[point.model] ?? Palette.fallbackModelHex))
+                            Palette.modelGradient(hex: store.modelHex(point.model)))
                     }
                 }
             } else {
                 ForEach(segmentos, id: \.self) { segmento in
-                    segmentMark(segmento, largura: barWidth(in: dominioX), hexes: hexByModel)
+                    segmentMark(segmento, largura: barWidth(in: dominioX))
                 }
             }
             if let hoverDate {
@@ -110,7 +106,7 @@ struct StackedModelChart: View {
             placement: legendPlacement, entries: legendEntries, theme: store.settings.theme))
         .chartForegroundStyleScale(
             domain: orderedNames,
-            range: orderedNames.map { Color(hex: hexByModel[$0] ?? Palette.fallbackModelHex) }
+            range: orderedNames.map { Color(hex: store.modelHex($0)) }
         )
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -123,7 +119,7 @@ struct StackedModelChart: View {
         }
         .modifier(
             TimeHoverOverlay(hoverDate: $hoverDate, dates: Array(Set(points.map(\.date))).sorted()) { date in
-                modelDayCard(date: date, points: points, hexByModel: hexByModel)
+                modelDayCard(date: date, points: points)
             }
         )
         // Eixo no dominio estendido: o tick do primeiro bloco parcial cai no
@@ -154,14 +150,14 @@ struct StackedModelChart: View {
 
     @ChartContentBuilder
     private func segmentMark(
-        _ segmento: Aggregation.StackedSegment, largura: Double, hexes: [String: UInt32]
+        _ segmento: Aggregation.StackedSegment, largura: Double
     ) -> some ChartContent {
         // Barra natural do bloco, sempre com a mesma largura: o eixo X e que se
         // estende para a do primeiro e do ultimo bloco caberem inteiras.
         let centro = Aggregation.barSpan(for: segmento.date, interval: barInterval).center
         // Mesmo degrade dos verticais por modelo: escuro na base do segmento,
         // cor pura na ponta.
-        let degrade = Palette.modelGradient(hex: hexes[segmento.name] ?? Palette.fallbackModelHex)
+        let degrade = Palette.modelGradient(hex: store.modelHex(segmento.name))
         BarMark(
             x: .value("Quando", centro),
             yStart: .value("Base", segmento.start),
@@ -204,14 +200,7 @@ struct StackedModelChart: View {
         return byDate.values.max() ?? 0
     }
 
-    /// Cor para a serie "Outros" (que nao e um modelo): mantem a cor derivada
-    /// da propria fila da legenda; vazio quando Outros nao esta presente.
-    private func outrosColor(orderedNames: [String]) -> [String: UInt32] {
-        guard orderedNames.contains("Outros") else { return [:] }
-        return ["Outros": Palette.distinctHexes(for: orderedNames)["Outros"] ?? Palette.fallbackModelHex]
-    }
-
-    private func modelDayCard(date: Date, points: [ModelPoint], hexByModel: [String: UInt32]) -> some View {
+    private func modelDayCard(date: Date, points: [ModelPoint]) -> some View {
         let rows = points.filter { $0.date == date && $0.tokens > 0 }.sorted { $0.tokens > $1.tokens }
         let dayTotal = rows.reduce(0) { $0 + $1.tokens }
         return VStack(alignment: .leading, spacing: 3) {
@@ -222,7 +211,7 @@ struct StackedModelChart: View {
                     // Tamanho fixo e igual em toda linha: a fonte do rotulo nunca
                     // muda de tamanho nem e comprimida pelo nome do modelo. A cor
                     // vai na bolinha; o nome fica no texto do tema.
-                    SeriesDot(color: Color(hex: hexByModel[point.model] ?? Palette.fallbackModelHex))
+                    SeriesDot(color: Color(hex: store.modelHex(point.model)))
                     Text(point.model)
                         .font(.system(size: 11))
                         .foregroundStyle(store.settings.theme.text)

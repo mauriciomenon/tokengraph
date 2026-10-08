@@ -189,10 +189,10 @@ struct GuardaDePoliticaTests {
             linha.contains("pinned: panel.pinnedModels, interval: interval )"),
             "agregacao por modelo ignora o intervalo resolvido")
         #expect(
-            linha.contains("modelDayCard(date: date, points: dense, hexByModel: hexByModel, interval: interval)"),
+            linha.contains("modelDayCard(date: date, points: dense, interval: interval)"),
             "hover por modelo nao recebe o mesmo intervalo da agregacao")
         #expect(
-            linha.contains("hexByModel: [String: UInt32], interval: SampleInterval ) -> some View")
+            linha.contains("points: [ModelPoint], interval: SampleInterval ) -> some View")
                 && linha.contains("Aggregation.hoverLabel(date, range: range, interval: interval)"),
             "rotulo temporal do hover por modelo deve usar o intervalo recebido")
         let export = Self.sourceText("Sources/TokenGraph/ChartExportBatch.swift")

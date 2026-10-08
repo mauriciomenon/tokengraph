@@ -143,11 +143,9 @@ struct SkillUsageChart: View {
     static func hexes(for names: [String], kind: ChartKind, store: UsageStore) -> [String: UInt32] {
         var hexes: [String: UInt32]
         if kind == .skillByModel {
-            hexes = store.canonicalModelHexes()
-            let missing = names.filter { hexes[$0] == nil }
-            if !missing.isEmpty {
-                hexes.merge(Palette.distinctHexes(for: missing)) { current, _ in current }
-            }
+            // Regra unica de cor de modelo (store.modelHex): modelo visto so em
+            // skills tem cor fixa, independente de quais outros faltam na tabela.
+            hexes = Dictionary(uniqueKeysWithValues: names.map { ($0, store.modelHex($0)) })
         } else if kind == .skillByTool {
             // Nome de FERRAMENTA: a cor sai da paleta de ferramentas (colecao
             // ativa do usuario), igual ao toggle da sidebar e as barras por

@@ -52,7 +52,6 @@ extension HeatmapView {
         // (a cor depende da ordem e dos vizinhos do conjunto).
         let coresPorFerramenta = hoverToolColors(scheme: scheme)
         let inicio = celula.spanStart ?? Calendar.current.startOfDay(for: celula.date)
-        let hexes = store.canonicalModelHexes()
         return VStack(alignment: .leading, spacing: 4) {
             Text(Aggregation.hoverLabel(inicio, range: range, interval: intervaloDoRotulo(maxColumns: maxColumns)))
                 .font(.system(size: 11, weight: .semibold))
@@ -63,7 +62,7 @@ extension HeatmapView {
                 Text("Modelos").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
                 ForEach(modelos, id: \.name) { modelo in
                     HStack(spacing: 6) {
-                        SeriesDot(color: Color(hex: hexes[modelo.name] ?? Palette.fallbackModelHex))
+                        SeriesDot(color: Color(hex: store.modelHex(modelo.name)))
                         Text(modelo.name).font(.system(size: 11))
                             .foregroundStyle(settings.theme.text)
                             .lineLimit(1).fixedSize(horizontal: true, vertical: false)

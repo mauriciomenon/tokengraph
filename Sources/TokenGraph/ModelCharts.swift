@@ -16,9 +16,6 @@ struct ModelBarChart: View {
         let total = store.totals(range: range, tools: tools).total
         let shown = rows.reduce(0) { $0 + $1.tokens }
         let others = max(0, total - shown)
-        // Cores canonicas: o mesmo modelo tem a mesma cor em qualquer
-        // superficie (graficos, sidebar, hover).
-        let hexByModel = store.canonicalModelHexes()
         VStack(alignment: .leading, spacing: 10) {
             Text(
                 """
@@ -54,12 +51,12 @@ struct ModelBarChart: View {
                                 panel.logScale
                                 ? log1p(Double(row.tokens)) / log1p(Double(reference))
                                 : Double(row.tokens) / Double(reference)
-                            Capsule().fill(Color(hex: hexByModel[row.name] ?? Palette.fallbackModelHex).opacity(0.12))
+                            Capsule().fill(Color(hex: store.modelHex(row.name)).opacity(0.12))
                             // Degradê do tom escuro no zero para a cor pura na
                             // ponta do valor.
                             Capsule().fill(
                                 Palette.modelGradient(
-                                    hex: hexByModel[row.name] ?? Palette.fallbackModelHex,
+                                    hex: store.modelHex(row.name),
                                     from: .trailing,
                                     to: .leading
                                 )
@@ -110,11 +107,8 @@ struct ModelLineChart: View {
                 pinned: panel.pinnedModels
             ).map(\.name)
             let orderedNames = Aggregation.modelLegendOrder(usage: usageNames, present: Set(denseByModel.keys))
-            // Cores canonicas: o mesmo modelo tem a mesma cor em qualquer
-            // superficie (graficos, sidebar, hover).
-            let hexByModel = store.canonicalModelHexes()
             let legendEntries: [(name: String, color: Color)] = orderedNames.map {
-                ($0, Color(hex: hexByModel[$0] ?? Palette.fallbackModelHex))
+                ($0, Color(hex: store.modelHex($0)))
             }
             let legendPlacement = ChartInlineLegendPlacement.forSeries(
                 dense, date: { $0.date }, tokens: { $0.tokens }, range: range
@@ -160,20 +154,20 @@ struct ModelLineChart: View {
                 placement: legendPlacement, entries: legendEntries, theme: store.settings.theme))
             .chartForegroundStyleScale(
                 domain: orderedNames,
-                range: orderedNames.map { Color(hex: hexByModel[$0] ?? Palette.fallbackModelHex) }
+                range: orderedNames.map { Color(hex: store.modelHex($0)) }
             )
             .chartPlotStyle { plot in
                 plot.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .modifier(
                 TimeHoverOverlay(hoverDate: $hoverDate, dates: Array(Set(dense.map(\.date))).sorted()) { date in
-                    modelDayCard(date: date, points: dense, hexByModel: hexByModel, interval: interval)
+                    modelDayCard(date: date, points: dense, interval: interval)
                 })
         }
     }
 
     private func modelDayCard(
-        date: Date, points: [ModelPoint], hexByModel: [String: UInt32], interval: SampleInterval
+        date: Date, points: [ModelPoint], interval: SampleInterval
     ) -> some View {
         let rows =
             points
@@ -189,7 +183,7 @@ struct ModelLineChart: View {
             .font(.system(size: 11, weight: .semibold))
             ForEach(rows) { point in
                 HStack(spacing: 6) {
-                    SeriesDot(color: Color(hex: hexByModel[point.model] ?? Palette.fallbackModelHex))
+                    SeriesDot(color: Color(hex: store.modelHex(point.model)))
                     Text(point.model)
                         .font(.system(size: 11))
                         .lineLimit(1)

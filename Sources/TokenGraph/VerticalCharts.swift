@@ -45,9 +45,6 @@ struct VerticalModelBarChart: View {
                 .frame(maxWidth: .infinity, minHeight: 240, alignment: .leading)
         } else {
             let maxValue = rows.map(\.tokens).max() ?? 0
-            // Cores canonicas: o mesmo modelo tem a mesma cor em qualquer
-            // superficie (graficos, sidebar, hover).
-            let hexByModel = store.canonicalModelHexes()
             VStack(alignment: .leading, spacing: 14) {
                 Chart(rows, id: \.name) { row in
                     // Degrade do tom base no topo para a versao escurecida em
@@ -59,10 +56,10 @@ struct VerticalModelBarChart: View {
                             yEnd: .value("Tokens", chartYValue(row.tokens, log: true))
                         )
                         .foregroundStyle(
-                            Palette.modelGradient(hex: hexByModel[row.name] ?? Palette.fallbackModelHex)
+                            Palette.modelGradient(hex: store.modelHex(row.name))
                         )
                         .annotation(position: .top, alignment: .center) {
-                            valueLabel(row.tokens, hex: hexByModel[row.name] ?? Palette.fallbackModelHex)
+                            valueLabel(row.tokens, hex: store.modelHex(row.name))
                         }
                         .cornerRadius(3)
                     } else {
@@ -71,10 +68,10 @@ struct VerticalModelBarChart: View {
                             y: .value("Tokens", row.tokens)
                         )
                         .foregroundStyle(
-                            Palette.modelGradient(hex: hexByModel[row.name] ?? Palette.fallbackModelHex)
+                            Palette.modelGradient(hex: store.modelHex(row.name))
                         )
                         .annotation(position: .top, alignment: .center) {
-                            valueLabel(row.tokens, hex: hexByModel[row.name] ?? Palette.fallbackModelHex)
+                            valueLabel(row.tokens, hex: store.modelHex(row.name))
                         }
                         .cornerRadius(3)
                     }
@@ -107,7 +104,7 @@ struct VerticalModelBarChart: View {
                     ForEach(rows, id: \.name) { row in
                         HStack(spacing: 5) {
                             Circle()
-                                .fill(Color(hex: hexByModel[row.name] ?? Palette.fallbackModelHex))
+                                .fill(Color(hex: store.modelHex(row.name)))
                                 .frame(width: 9, height: 9)
                             Text(row.name)
                                 .font(.caption)

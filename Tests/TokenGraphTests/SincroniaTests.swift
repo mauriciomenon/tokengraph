@@ -173,3 +173,21 @@ struct PrazoDoHistoricoTests {
         #expect(escalas == [1, UsageLoaders.timeoutRetryScale])
     }
 }
+
+/// Cor de modelo: tabela canonica e, fora dela, o tom do proprio nome, que nao
+/// muda com o que mais esta na tela ("Outros" antes mudava com a legenda).
+@MainActor
+struct CorDeModeloTests {
+    @Test func corDeModeloNaoDependeDoConjunto() {
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.events = ["gpt-6.1-sol", "glm-5.3"].map {
+            TokenEvent(date: Date(), tool: .codex, model: $0, input: 1, output: 0, total: 1)
+        }
+        let canonica = store.canonicalModelHexes()
+        for (nome, hex) in canonica { #expect(store.modelHex(nome) == hex) }
+        let outros = store.modelHex("Outros")
+        store.events.append(TokenEvent(date: Date(), tool: .codex, model: "deepseek-v4.1-flash",
+                                       input: 1, output: 0, total: 1))
+        #expect(store.modelHex("Outros") == outros)
+    }
+}

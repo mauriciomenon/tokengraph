@@ -241,6 +241,16 @@ extension UsageStore {
         }
     }
 
+    /// Hex de qualquer serie de modelo: unica porta de cor por modelo. Tabela
+    /// canonica primeiro; fora dela ("Outros", modelo visto so em skills) o tom
+    /// natural do proprio nome, que nao depende de quais itens estao na tela.
+    public func modelHex(_ name: String) -> UInt32 {
+        if let hex = canonicalModelHexes()[name] { return hex }
+        return memoized("modelHex|" + name) {
+            Palette.distinctHexes(for: [name])[name] ?? Palette.fallbackModelHex
+        }
+    }
+
     /// Inventario por modelo normalizado do periodo: contagem de eventos, IN,
     /// OUT e TOTAL em um passe. Alimenta a secao Modelos da sidebar, que lista
     /// tambem os desligados (para religar), entao usa activeEvents e nao

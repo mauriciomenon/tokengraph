@@ -109,7 +109,6 @@ struct SidebarModelsSection: View {
         // Mesma resolucao de cores dos graficos: mapa canonico (atribuido
         // uma vez sobre a ordem canonica de uso), para o toggle bater com as
         // series em qualquer painel.
-        let hexByModel = store.canonicalModelHexes()
         let rows =
             expansion == .compact
             ? Array(models.prefix(max(0, VisibleLimits.modelBars(store.settings)))) : models
@@ -135,7 +134,7 @@ struct SidebarModelsSection: View {
                 modelRow(
                     stat,
                     totals: inventory[stat.name] ?? TokenTotals(),
-                    color: Color(hex: hexByModel[stat.name] ?? Palette.fallbackModelHex)
+                    color: Color(hex: store.modelHex(stat.name))
                 )
             }
             if !models.isEmpty {
