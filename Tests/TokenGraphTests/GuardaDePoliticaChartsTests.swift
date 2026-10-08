@@ -37,12 +37,14 @@ extension GuardaDePoliticaTests {
         #expect(!painel.contains("let intervalo = panel.bucketInterval ?? SampleInterval.automatic(for: panelRange)"),
             "legenda usa o escolhido cru")
         #expect(painel.contains("intervaloEfetivo: intervaloEfetivo"), "corpo do painel nao repassa o intervalo")
+        // Os graficos recebem o intervalo OBRIGATORIO (sem opcional, sem
+        // fallback local): o PanelChartBody resolve uma vez para todos.
         for nome in ["TimeCharts.swift", "ModelCharts.swift"] {
             let texto = Self.sourceText("Sources/TokenGraph/\(nome)")
-            #expect(texto.contains("var intervaloEfetivo: SampleInterval?"),
-                "\(nome) sem o parametro de intervalo do painel")
-            #expect(!texto.contains("let intervalo = panel.bucketInterval ?? SampleInterval.automatic"),
-                "\(nome) decide o intervalo sozinho no corpo")
+            #expect(texto.contains("var intervalo: SampleInterval\n"), "\(nome) sem o intervalo do painel")
+            #expect(texto.contains("var barInterval: SampleInterval\n"), "\(nome) empilhado sem o intervalo")
+            #expect(!texto.contains("intervaloEfetivo"), "\(nome) voltou a decidir o intervalo sozinho")
+            #expect(!texto.contains("panel.bucketInterval"), "\(nome) le o seletor cru do painel")
         }
         // O mapa de calor segue o MESMO seletor: uma coisa define o painel.
         let heat = Self.sourceText("Sources/TokenGraph/HeatmapView.swift")
@@ -76,24 +78,10 @@ extension GuardaDePoliticaTests {
         #expect(
             picker.contains("if panel.kind == .heatmap { return panel.bucketInterval }"),
             "heatmap recebe o automatico materializado em vez de nil")
-        // Os empilhados HONRAM o intervalo do painel (declarar e ignorar era o
-        // bug da legenda divergindo do desenho).
-        for nome in ["TimeCharts.swift", "ModelCharts.swift"] {
-            let texto = Self.sourceText("Sources/TokenGraph/\(nome)")
-            #expect(
-                texto.contains("if let intervaloEfetivo { return intervaloEfetivo }"),
-                "\(nome) ignora o intervalo do painel")
-        }
-        // Linha NUNCA engrossa: a escada de LARGURA DE BARRA so no modo barra; o
-        // ramo de linha usa a escada FINA de ponto (`automaticoParaLinha`), que
-        // so pode ficar mais fina que a regra por duracao.
-        let tempos = Self.sourceText("Sources/TokenGraph/TimeCharts.swift")
-        #expect(
-            tempos.contains("guard mark == .bar else {"),
-            "fallback sem separar o ramo de linha do de barra")
-        #expect(
-            tempos.contains("SampleInterval.automaticoParaLinha("),
-            "linha fallback com o passo por duracao (desenho anguloso)")
+        // Linha NUNCA engrossa: no painel, a escada de LARGURA DE BARRA so vale
+        // para tipos de barra; linha usa a escada FINA (`automaticoParaLinha`).
+        #expect(picker.contains("guard panel.kind.usesBars else {"), "linha e barra na mesma escada")
+        #expect(picker.contains("SampleInterval.automaticoParaLinha("), "linha com o passo por duracao")
     }
 
     /// Falha se o desempate de cor voltar a rodar sobre o conjunto visivel do

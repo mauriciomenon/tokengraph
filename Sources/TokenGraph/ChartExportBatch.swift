@@ -104,9 +104,16 @@ struct PanelChartBody: View {
     var store: UsageStore
     var panel: ChartPanel
     var range: ClosedRange<Date>
-    /// Intervalo EFETIVO decidido pelo painel (escada de legibilidade ja
-    /// aplicada); nil = os graficos usam a propria escolha.
+    /// Intervalo EFETIVO decidido pelo painel ou pelo lote (escada de
+    /// legibilidade ja aplicada). So o heatmap recebe nil (automatico pela
+    /// largura); os outros tipos sempre chegam com valor.
     var intervaloEfetivo: SampleInterval?
+
+    /// Intervalo dos graficos temporais. O `??` so existe pelo tipo: PanelCard
+    /// e lote sempre decidem um valor para tipos que nao sao heatmap.
+    private var intervalo: SampleInterval {
+        intervaloEfetivo ?? SampleInterval.automatic(for: range)
+    }
 
     @ViewBuilder var body: some View {
         switch panel.kind {
@@ -115,13 +122,13 @@ struct PanelChartBody: View {
                 store: store, range: range, tools: store.plottedTools(in: panel, range: range),
                 colorMode: panel.colorMode, settings: store.settings, intervalo: intervaloEfetivo)
         case .line:
-            SeriesChart(store: store, panel: panel, range: range, mark: .line, intervaloEfetivo: intervaloEfetivo)
+            SeriesChart(store: store, panel: panel, range: range, mark: .line, intervalo: intervalo)
         case .bar:
-            SeriesChart(store: store, panel: panel, range: range, mark: .bar, intervaloEfetivo: intervaloEfetivo)
+            SeriesChart(store: store, panel: panel, range: range, mark: .bar, intervalo: intervalo)
         case .cumulative:
-            CumulativeChart(store: store, panel: panel, range: range, intervaloEfetivo: intervaloEfetivo)
+            CumulativeChart(store: store, panel: panel, range: range, intervalo: intervalo)
         case .stackedTools:
-            StackedToolChart(store: store, panel: panel, range: range, intervaloEfetivo: intervaloEfetivo)
+            StackedToolChart(store: store, panel: panel, range: range, barInterval: intervalo)
         case .models:
             ModelBarChart(store: store, panel: panel, range: range)
         case .modelsVertical:
@@ -129,9 +136,9 @@ struct PanelChartBody: View {
         case .toolsVertical:
             VerticalToolBarChart(store: store, panel: panel, range: range)
         case .modelLines:
-            ModelLineChart(store: store, panel: panel, range: range, intervaloEfetivo: intervaloEfetivo)
+            ModelLineChart(store: store, panel: panel, range: range, intervalo: intervalo)
         case .stackedModels:
-            StackedModelChart(store: store, panel: panel, range: range, intervaloEfetivo: intervaloEfetivo)
+            StackedModelChart(store: store, panel: panel, range: range, barInterval: intervalo)
         case .skillUsage, .skillByTool, .skillByModel:
             SkillUsageChart(store: store, panel: panel, range: range)
         }

@@ -7,8 +7,9 @@ struct StackedModelChart: View {
     var store: UsageStore
     var panel: ChartPanel
     var range: ClosedRange<Date>
-    /// Intervalo decidido pelo painel; nil decide aqui.
-    var intervaloEfetivo: SampleInterval?
+    /// Intervalo de cada barra, decidido pelo painel (PanelChartBody): a mesma
+    /// conta da legenda.
+    var barInterval: SampleInterval
     @Environment(\.colorScheme) private var colorScheme
     @State private var hoverDate: Date?
     /// Altura real da area de plotagem: e o que converte o fio de separacao de
@@ -152,24 +153,6 @@ struct StackedModelChart: View {
             ChartTimeAxis(
                 range: dominioX, interval: barInterval,
                 larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200))
-    }
-
-    /// Serie por dia: modelos de topo mais o resto do dia como "Outros", para
-    /// a barra fechar com o TOTAL do periodo.
-    /// Marca de um segmento: largura um pouco menor que a faixa e, no modo log,
-    /// barras lado a lado (somar no log nao faz sentido).
-    /// Intervalo de cada barra: o escolhido no painel ou o automatico.
-    private var barInterval: SampleInterval {
-        // Intervalo decidido pelo PAINEL (mesma conta da legenda). O fallback
-        // local so vale para chamadas diretas sem o intervalo do painel.
-        if let intervaloEfetivo { return intervaloEfetivo }
-        // Escada local: barra abaixo do piso engrossa (70% da faixa => 4,3).
-        return SampleInterval.legivelParaBarras(
-            escolhido: panel.bucketInterval ?? SampleInterval.automatic(for: range),
-            janela: range.upperBound.timeIntervalSince(range.lowerBound),
-            ferramentas: 1,
-            largura: plotWidth > 0 ? Double(plotWidth) : 900,
-            piso: 4.3)
     }
 
     /// Largura da barra em pontos: 85% da faixa, tirada da area de plotagem real

@@ -7,8 +7,9 @@ struct StackedToolChart: View {
     var store: UsageStore
     var panel: ChartPanel
     var range: ClosedRange<Date>
-    /// Intervalo decidido pelo painel; nil decide aqui.
-    var intervaloEfetivo: SampleInterval?
+    /// Intervalo de cada barra, decidido pelo painel (PanelChartBody): a mesma
+    /// conta da legenda.
+    var barInterval: SampleInterval
     @Environment(\.colorScheme) private var colorScheme
     @State private var hoverDate: Date?
     /// Altura real da area de plotagem: converte o fio de separacao de pontos
@@ -32,7 +33,6 @@ struct StackedToolChart: View {
         // ocupa sempre a mesma faixa de altura, entao as cores formam bandas.
         // Ordenar por uso DE CADA DIA fazia a cor pular de altura a cada barra e
         // o grafico parecia dado sobreposto com so uma parte visivel.
-        // Intervalo: o do PAINEL (barInterval honra intervaloEfetivo).
         let intervalo = barInterval
         let points = Aggregation.stackedOrder(
             store.buckets(range: range, tools: Set(tools), interval: intervalo),
@@ -183,20 +183,6 @@ struct StackedToolChart: View {
         // Piso: nunca um fio de cabelo; respiro: 70% da faixa, para os dias
         // nao colarem (o 0.85 deixava os empilhados grudados).
         return max(3, base / faixas * 0.70)
-    }
-
-    /// Intervalo de cada barra: o escolhido no painel ou o automatico do periodo.
-    private var barInterval: SampleInterval {
-        // Intervalo decidido pelo PAINEL (mesma conta da legenda). O fallback
-        // local so vale para chamadas diretas sem o intervalo do painel.
-        if let intervaloEfetivo { return intervaloEfetivo }
-        // Escada local: barra abaixo do piso engrossa (70% da faixa => 4,3).
-        return SampleInterval.legivelParaBarras(
-            escolhido: panel.bucketInterval ?? SampleInterval.automatic(for: range),
-            janela: range.upperBound.timeIntervalSince(range.lowerBound),
-            ferramentas: 1,
-            largura: plotWidth > 0 ? Double(plotWidth) : 900,
-            piso: 4.3)
     }
 
     @ChartContentBuilder

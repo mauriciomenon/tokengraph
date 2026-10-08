@@ -12,8 +12,9 @@ struct SeriesChart: View {
     var panel: ChartPanel
     var range: ClosedRange<Date>
     var mark: SeriesMark
-    /// Intervalo decidido pelo painel (escada aplicada); nil decide aqui.
-    var intervaloEfetivo: SampleInterval?
+    /// Intervalo decidido pelo painel, escada aplicada (PanelChartBody): a
+    /// mesma conta da legenda "Cada barra cobre X".
+    var intervalo: SampleInterval
     @Environment(\.colorScheme) private var colorScheme
     @State private var hoverDate: Date?
     /// Largura real da area de plotagem: converte o recuo visual do eixo em
@@ -25,24 +26,6 @@ struct SeriesChart: View {
             range: range, panel: panel,
             limit: VisibleLimits.tools(store.settings)
         ).sorted { $0.title < $1.title }
-        // Intervalo decidido pelo PANEL (mesma conta da legenda "Cada barra
-        // cobre X"). Fallback so quando chamado direto: linha usa a escada FINA
-        // (o passo por duracao desenhava reta entre poucos pontos diarios),
-        // barra usa a escada de largura de barra.
-        let intervalo =
-            intervaloEfetivo
-            ?? {
-                guard mark == .bar else {
-                    if let escolhido = panel.bucketInterval { return escolhido }
-                    return SampleInterval.automaticoParaLinha(
-                        range: range, largura: plotWidth > 0 ? Double(plotWidth) : 1_500)
-                }
-                return SampleInterval.legivelParaBarras(
-                    escolhido: panel.bucketInterval ?? SampleInterval.automatic(for: range),
-                    janela: range.upperBound.timeIntervalSince(range.lowerBound),
-                    ferramentas: max(1, tools.count),
-                    largura: plotWidth > 0 ? Double(plotWidth) : 900, piso: 3.3)
-            }()
         let points =
             mark == .line
             ? store.denseBuckets(range: range, tools: Set(tools), interval: intervalo)
@@ -235,8 +218,8 @@ struct CumulativeChart: View {
     var store: UsageStore
     var panel: ChartPanel
     var range: ClosedRange<Date>
-    /// Intervalo decidido pelo painel; nil decide aqui.
-    var intervaloEfetivo: SampleInterval?
+    /// Intervalo decidido pelo painel (PanelChartBody).
+    var intervalo: SampleInterval
     @Environment(\.colorScheme) private var colorScheme
     @State private var hoverDate: Date?
 
@@ -245,10 +228,6 @@ struct CumulativeChart: View {
             store.visibleTools(
                 range: range, panel: panel,
                 limit: VisibleLimits.tools(store.settings)))
-        let intervalo =
-            intervaloEfetivo
-            ?? panel.bucketInterval
-            ?? SampleInterval.automaticoParaLinha(range: range, largura: 1_500)
         let buckets = store.buckets(range: range, tools: tools, interval: intervalo)
         let points = store.denseCumulative(range: range, tools: tools, interval: intervalo)
         let orderedTools = tools.sorted { $0.title < $1.title }

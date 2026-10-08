@@ -84,15 +84,13 @@ struct ModelLineChart: View {
     var store: UsageStore
     var panel: ChartPanel
     var range: ClosedRange<Date>
-    /// Intervalo EFETIVO decidido pelo painel; nil decide aqui (escada FINA da
-    /// linha: o passo por duracao desenhava reta entre poucos pontos diarios).
-    var intervaloEfetivo: SampleInterval?
+    /// Intervalo EFETIVO decidido pelo painel (PanelChartBody).
+    var intervalo: SampleInterval
     @State private var hoverDate: Date?
 
     var body: some View {
         let tools = store.plottedTools(in: panel, range: range)
-        let interval = intervaloEfetivo ?? panel.bucketInterval
-            ?? SampleInterval.automaticoParaLinha(range: range, largura: 1_500)
+        let interval = intervalo
         let points = store.denseModelBuckets(
             range: range, tools: tools, limit: VisibleLimits.modelSeries(store.settings),
             pinned: panel.pinnedModels,

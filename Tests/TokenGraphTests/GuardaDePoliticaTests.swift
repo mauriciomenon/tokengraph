@@ -178,13 +178,13 @@ struct GuardaDePoliticaTests {
         #expect(
             painel.contains("SampleInterval.automaticoParaLinha("),
             "painel sem a escada fina de linha na decisao unica de intervalo")
+        // Os graficos recebem o intervalo como valor obrigatorio (PanelChartBody
+        // resolve uma vez): a decisao do painel chega por tipo, sem fallback local.
         let modelos = Self.sourceText("Sources/TokenGraph/ModelCharts.swift")
         let linha = modelos.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        let resolucao = "let interval = intervaloEfetivo ?? panel.bucketInterval "
-            + "?? SampleInterval.automaticoParaLinha(range: range, largura: 1_500)"
         #expect(
-            linha.components(separatedBy: resolucao).count == 2,
-            "linhas por modelo devem resolver uma vez o intervalo efetivo do painel com fallback fino")
+            linha.contains("var intervalo: SampleInterval "),
+            "linhas por modelo devem receber o intervalo do painel, nao decidir sozinhas")
         #expect(
             linha.contains("pinned: panel.pinnedModels, interval: interval )"),
             "agregacao por modelo ignora o intervalo resolvido")
@@ -195,15 +195,9 @@ struct GuardaDePoliticaTests {
             linha.contains("hexByModel: [String: UInt32], interval: SampleInterval ) -> some View")
                 && linha.contains("Aggregation.hoverLabel(date, range: range, interval: interval)"),
             "rotulo temporal do hover por modelo deve usar o intervalo recebido")
-        let tempos = Self.sourceText("Sources/TokenGraph/TimeCharts.swift")
-        #expect(
-            tempos.contains("SampleInterval.automaticoParaLinha("),
-            "linha por ferramenta/acumulado sem a escada fina no fallback")
         let export = Self.sourceText("Sources/TokenGraph/ChartExportBatch.swift")
         #expect(
-            export.contains(
-                "ModelLineChart(store: store, panel: panel, range: range, "
-                    + "intervaloEfetivo: intervaloEfetivo)"),
+            export.contains("ModelLineChart(store: store, panel: panel, range: range, intervalo: intervalo)"),
             "PNG das linhas por modelo fora do intervalo do lote")
         #expect(
             export.contains("SampleInterval.automaticoParaLinha("),
