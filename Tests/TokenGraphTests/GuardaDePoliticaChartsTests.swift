@@ -111,4 +111,13 @@ extension GuardaDePoliticaTests {
             }
         }
     }
+
+    /// Falha se um hover voltar a guardar COPIA do dado (o cartao mostrava numeros
+    /// velhos apos a recarga, e cada entrada nova da grade pedia mais um onChange
+    /// de limpeza). Hover guarda a identidade e resolve no dado atual.
+    @Test func hoverGuardaIdentidadeNaoCopia() {
+        for (nome, texto) in Self.fontes() {
+            #expect(!texto.contains("@State private var hoveredCell: HeatmapCell"), "\(nome) guarda copia da celula")
+        }
+    }
 }

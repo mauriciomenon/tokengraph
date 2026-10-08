@@ -11,6 +11,7 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 - O PNG exportado escolhe o mesmo intervalo da tela para cada tipo de gráfico e segue o padrão "Cortar início vazio" do Settings. Antes o export usava outra conta e podia desenhar barras agrupadas bem mais finas.
 - "Outros" no empilhamento por modelo e modelos vistos só em skills têm cor fixa. Antes a cor de "Outros" mudava conforme quais modelos estavam na legenda.
 - "Modelos visíveis" e a ordenação de ferramentas em Settings entram no desfazer como os mesmos botões da barra lateral e do painel.
+- O cartão do mapa de calor mostra os números atuais da célula depois de uma recarga, sem precisar mover o ponteiro.
 - Erro de ferramenta no registro mostra o motivo real mesmo quando a leitura do histórico também falha, em vez de "Falha sem detalhe".
 
 ## [0.184.0] - 2026-10-08

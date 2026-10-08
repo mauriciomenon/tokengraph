@@ -20,7 +20,10 @@ struct HeatmapView: View {
     @State private var width: CGFloat = 900
     /// Celula sob o mouse: o cartao mostra os modelos e as ferramentas do dia,
     /// no limite configurado em Settings (0 desliga).
-    @State private var hoveredCell: HeatmapCell?
+    /// Identidade da celula sob o ponteiro. A celula e resolvida na grade
+    /// ATUAL a cada desenho: dados novos aparecem no cartao e celula que sumiu
+    /// (periodo, largura, ferramentas) fecha o cartao, sem limpeza manual.
+    @State private var hoveredID: HeatmapCell.ID?
     /// Tamanho real do cartao do mouse over: a posicao (abaixo ou acima da
     /// celula, limitada a grade) sai dele, nunca de um numero fixo.
     @State private var cardSize: CGSize = .zero
@@ -158,7 +161,8 @@ struct HeatmapView: View {
                 }
                 .frame(width: gridWidth, height: canvasHeight)
                 .overlay(alignment: .topLeading) {
-                    if let celula = hoveredCell, settings.heatmapHoverTop > 0 {
+                    if let celula = grid.cells.first(where: { $0.id == hoveredID }),
+                       settings.heatmapHoverTop > 0 {
                         heatmapHoverCard(celula, maxColumns: maxColumns, scheme: colorScheme)
                             .background(
                                 GeometryReader { proxy in
@@ -177,20 +181,14 @@ struct HeatmapView: View {
                             .allowsHitTesting(false)
                     }
                 }
-                // A celula sob o ponteiro deixa de existir quando a grade muda
-                // (periodo, largura do painel, ferramentas).
-                .onChange(of: range) { _, _ in hoveredCell = nil }
-                .onChange(of: grid.columns) { _, _ in hoveredCell = nil }
-                .onChange(of: tools) { _, _ in hoveredCell = nil }
-                .onChange(of: colorMode) { _, _ in hoveredCell = nil }
                 .onContinuousHover { fase in
                     switch fase {
                     case .active(let ponto):
                         let nova = heatmapCell(
                             at: ponto, grid: grid, cellWidth: cellWidth, cellHeight: cellHeight, gap: gap)
-                        if nova != hoveredCell { hoveredCell = nova }
+                        if nova?.id != hoveredID { hoveredID = nova?.id }
                     case .ended:
-                        hoveredCell = nil
+                        hoveredID = nil
                     }
                 }
             }
