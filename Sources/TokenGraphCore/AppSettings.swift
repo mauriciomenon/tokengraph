@@ -106,7 +106,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.showSidebarTools = showSidebarTools
         self.toolSort = toolSort
         self.customToolOrder = customToolOrder.isEmpty ? ToolID.allCases.map(\.rawValue) : customToolOrder
-        self.modelBarLimit = min(VisibleLimits.maximum, max(5, modelBarLimit))
+        self.modelBarLimit = min(VisibleLimits.maximum, max(VisibleLimits.minimumModelSeries, modelBarLimit))
         self.heatmapHoverTop = min(8, max(0, heatmapHoverTop))
         self.defaultColorMode = defaultColorMode
         self.defaultBestFit = defaultBestFit

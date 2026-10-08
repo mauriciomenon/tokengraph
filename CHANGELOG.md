@@ -10,6 +10,7 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 - Leitura do histórico do próprio TokenGraph segue a mesma regra das ferramentas: prazo proporcional ao tamanho do arquivo e uma segunda tentativa com prazo maior antes de acender o registro de erros. Antes eram 30 segundos fixos, e a primeira recarga após abrir o app podia falhar.
 - O PNG exportado escolhe o mesmo intervalo da tela para cada tipo de gráfico e segue o padrão "Cortar início vazio" do Settings. Antes o export usava outra conta e podia desenhar barras agrupadas bem mais finas.
 - "Outros" no empilhamento por modelo e modelos vistos só em skills têm cor fixa. Antes a cor de "Outros" mudava conforme quais modelos estavam na legenda.
+- "Modelos visíveis" e a ordenação de ferramentas em Settings entram no desfazer como os mesmos botões da barra lateral e do painel.
 - Erro de ferramenta no registro mostra o motivo real mesmo quando a leitura do histórico também falha, em vez de "Falha sem detalhe".
 
 ## [0.184.0] - 2026-10-08

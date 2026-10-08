@@ -135,7 +135,10 @@ private extension SettingsView {
                 .foregroundStyle(.secondary)
             }
             Section("Ordem das ferramentas") {
-                Picker("Ordenar", selection: $store.settings.toolSort) {
+                Picker("Ordenar", selection: Binding(
+                    get: { store.settings.toolSort },
+                    set: { let value = $0; store.perform { store.settings.toolSort = value } }
+                )) {
                     Text("Total").tag(ToolSortMode.usage)
                     Text("Alfabético").tag(ToolSortMode.alphabetical)
                 }
@@ -209,8 +212,12 @@ private extension SettingsView {
             }
             Section("Gráfico de modelos") {
                 Stepper(
-                    "Modelos visiveis: \(store.settings.modelBarLimit)", value: $store.settings.modelBarLimit,
-                    in: 5...12)
+                    "Modelos visiveis: \(store.settings.modelBarLimit)",
+                    value: Binding(
+                        get: { store.settings.modelBarLimit },
+                        set: { let value = $0; store.perform { store.settings.modelBarLimit = value } }
+                    ),
+                    in: VisibleLimits.minimumModelSeries...VisibleLimits.maximum)
                 Text("Modelos abaixo de 1% do total do período nunca aparecem.")
                     .font(.caption)
                     .foregroundStyle(.secondary)

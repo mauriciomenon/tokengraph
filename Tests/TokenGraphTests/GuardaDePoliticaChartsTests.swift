@@ -98,4 +98,17 @@ extension GuardaDePoliticaTests {
             #expect(!texto.contains("distinctSeriesColors("), "\(nome) resolve cor de ferramenta fora da regra unica")
         }
     }
+
+    /// Falha se alguma tela voltar a ligar direto um ajuste que entra no
+    /// desfazer: o mesmo campo editado por fora de `perform` nao volta no
+    /// desfazer, enquanto o botao irmao em outra tela volta.
+    @Test func ajustesDoDesfazerSoPorPerform() {
+        let campos = ["toolSort", "modelSort", "modelBarLimit", "toolVisibleCount", "modelVisibleCount",
+                      "skillVisibleCount"]
+        for (nome, texto) in Self.fontes() {
+            for campo in campos {
+                #expect(!texto.contains("$store.settings.\(campo)"), "\(nome) liga \(campo) fora de perform")
+            }
+        }
+    }
 }

@@ -82,12 +82,12 @@ extension PanelCard {
                     }
                 ),
                 help: """
-                    Limite da lista de modelos, de 5 a \
+                    Limite da lista de modelos, de \(VisibleLimits.minimumModelSeries) a \
                     \(VisibleCountControl.maxVisible). E o mesmo ajuste de Modelos visiveis, \
                     em Settings. Modelos abaixo de 1% do total do periodo nao aparecem, e os \
                     fixados aparecem alem do limite; o numero ao lado mostra quantos o grafico desenha.
                     """,
-                minimum: 5,
+                minimum: VisibleLimits.minimumModelSeries,
                 drawn: store.drawnModelCount(
                     panel: panel, range: panelRange, limit: VisibleLimits.models(for: panel.kind, store.settings))
             )

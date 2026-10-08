@@ -17,6 +17,8 @@ import Foundation
 public enum VisibleLimits {
     /// Teto de itens exibidos, igual em toda superficie.
     public static let maximum = 12
+    /// Piso de "Modelos visiveis" (linha e empilhamento por modelo).
+    public static let minimumModelSeries = 5
 
     public static func tools(_ settings: AppSettings) -> Int {
         min(settings.toolVisibleCount, maximum)
