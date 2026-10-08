@@ -48,7 +48,7 @@ extension ArchiveMigrationTests {
             current.sourceEventID = "atual"
             try UsageArchive.save(snapshot([current], saved: 20), at: archive)
             #expect(try UsageArchive.events(at: archive).count == 1)
-            #expect(try UsageArchive.legacyWarnings(at: archive).isEmpty == false)
+            #expect(try UsageArchive.legacyWarnings(at: archive).isEmpty)
             #expect(
                 try SQLite.query(
                     archive, sql: "SELECT COUNT(*) AS n FROM usage_events WHERE legacy_import IS NOT NULL"

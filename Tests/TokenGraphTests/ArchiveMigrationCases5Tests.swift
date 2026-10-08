@@ -87,7 +87,7 @@ extension ArchiveMigrationTests {
             try JSONEncoder().encode(old).write(to: file)
             _ = try UsageCache.loadChecked(archiveURL: archive, backupURL: backup, sources: [file])
             let warnings = try UsageArchive.legacyWarnings(at: archive)
-            #expect(warnings.count == 1)
+            #expect(warnings.isEmpty)
             old.events = []
             old.fileRanges = [:]
             try JSONEncoder().encode(old).write(to: file)

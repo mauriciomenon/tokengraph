@@ -173,7 +173,7 @@ extension ArchiveMigrationTests {
                         "SELECT COUNT(*) AS n FROM usage_events WHERE superseded_by LIKE 'unverified-legacy-rollout:%'"
                 ).first?["n"] == "10")
             let warnings = try UsageArchive.legacyWarnings(at: archive)
-            #expect(warnings.count == 1)
+            #expect(warnings.isEmpty)
             _ = try UsageCache.loadChecked(archiveURL: archive, backupURL: backup, sources: [file])
             #expect(try UsageArchive.legacyWarnings(at: archive) == warnings)
         }

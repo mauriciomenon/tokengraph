@@ -49,7 +49,7 @@ extension LegacyCacheFailureTests {
             }
             _ = try UsageCache.loadChecked(archiveURL: archive, backupURL: backup, sources: [first, second])
             #expect(try UsageArchive.events(at: archive).count == 2)
-            #expect(try UsageArchive.legacyWarnings(at: archive).count == 1)
+            #expect(try UsageArchive.legacyWarnings(at: archive).isEmpty)
         }
     }
 
@@ -121,7 +121,7 @@ extension LegacyCacheFailureTests {
             try UsageCache.save(old, destinations: [source])
             _ = try UsageCache.loadChecked(archiveURL: archive, backupURL: backup, sources: [source])
             #expect(try UsageArchive.events(at: archive).reduce(0) { $0 + $1.total } == 20)
-            #expect(try UsageArchive.legacyWarnings(at: archive).count == 1)
+            #expect(try UsageArchive.legacyWarnings(at: archive).isEmpty)
             #expect(
                 try SQLite.query(archive, sql: "SELECT count(*) AS n FROM usage_events").first?["n"] == "2")
         }

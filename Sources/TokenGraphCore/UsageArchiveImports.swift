@@ -68,13 +68,13 @@ extension UsageArchive {
         }
     }
 
+    /// Falhas reais da importacao legada, para o registro de erros. Registros
+    /// apenas preservados fora dos totais (legado sem identidade, Cursor fora do
+    /// export) nao sao falha: ficam no banco e nao entram aqui.
     static func legacyWarnings(at url: URL) throws -> [String] {
         guard FileManager.default.fileExists(atPath: url.path) else { return [] }
         return try withDatabase(url, writing: false) { database, _ in
             var queries: [String] = []
-            if try columns(database, table: "usage_legacy_imports").contains("warning") {
-                queries.append("SELECT warning FROM usage_legacy_imports WHERE warning IS NOT NULL")
-            }
             if try columns(database, table: "usage_legacy_failures").contains("detail") {
                 queries.append("SELECT detail FROM usage_legacy_failures")
             }
@@ -82,21 +82,6 @@ extension UsageArchive {
                 queries.append(
                     "SELECT anonymous_scope_error FROM usage_legacy_snapshots WHERE anonymous_scope_error IS NOT NULL")
             }
-            queries.append(
-                """
-                SELECT 'Representacao legada sem identidade ou cobertura demonstrada: registros \
-                preservados fora dos totais; consumo adicional nao confirmado.' WHERE EXISTS(SELECT \
-                1 FROM usage_events WHERE superseded_by GLOB 'unverified-legacy-*')
-                """
-            )
-            queries.append(
-                """
-                SELECT 'Cursor: representacoes historicas sem identidade, ausentes no export atual \
-                para o mesmo horario/modelo, preservadas fora dos totais; consumo adicional nao \
-                conciliado. Nao sao duplicatas confirmadas.' WHERE EXISTS(SELECT 1 FROM usage_events \
-                WHERE superseded_by GLOB 'unverified-cursor-export:*')
-                """
-            )
             if try columns(database, table: "usage_legacy_conflicts").contains("diagnostic") {
                 queries.append("SELECT diagnostic FROM usage_legacy_conflicts")
             }

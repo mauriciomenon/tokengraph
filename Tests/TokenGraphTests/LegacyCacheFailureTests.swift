@@ -81,7 +81,7 @@ struct LegacyCacheFailureTests {
             )
             #expect(preserved.first?["source_event_id"] == nil)
             #expect(preserved.first?["total_tokens"] == "10")
-            #expect(try UsageArchive.legacyWarnings(at: archive).isEmpty == false)
+            #expect(try UsageArchive.legacyWarnings(at: archive).isEmpty)
         }
     }
 

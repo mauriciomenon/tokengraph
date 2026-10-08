@@ -206,7 +206,9 @@ struct VerticalToolBarChart: View {
                     scheme: colorScheme
                 )
             ))
-        let todas: [Row] =
+        // `visibleTools` ja aplica o numero da sidebar e as fixadas; aqui so
+        // saem as zeradas, que nao tem coluna.
+        let rows: [Row] =
             tools
             .map { Row(tool: $0, tokens: totals[$0]?.total ?? 0) }
             .filter { $0.tokens > 0 }
@@ -214,15 +216,8 @@ struct VerticalToolBarChart: View {
                 if $0.tokens != $1.tokens { return $0.tokens > $1.tokens }
                 return $0.tool.title < $1.tool.title
             }
-        // `visibleTools` ja aplica o numero da sidebar e as fixadas; aqui so
-        // saem as zeradas, que nao tem coluna.
-        let rows = todas
         if rows.isEmpty {
-            Text(
-                todas.isEmpty
-                    ? "Nenhuma ferramenta com tokens neste período."
-                    : "Nenhuma ferramenta exibida neste painel."
-            )
+            Text("Nenhuma ferramenta com tokens neste período.")
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, minHeight: 240, alignment: .leading)
         } else {

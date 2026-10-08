@@ -12,7 +12,7 @@ struct CursorArchiveEvidenceTests {
             #expect(try total(archive) == 350)
             #expect(try physicalCount(archive) == 3)
             let warnings = try UsageArchive.legacyWarnings(at: archive)
-            #expect(warnings.contains { $0.contains("Cursor:") && $0.contains("Nao sao duplicatas confirmadas") })
+            #expect(warnings.isEmpty)  // preservado fora dos totais nao e erro
             #expect(try SQLite.query(archive, sql: "PRAGMA integrity_check").first?["integrity_check"] == "ok")
         }
     }

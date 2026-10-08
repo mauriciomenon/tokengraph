@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [Unreleased]
+
+### Corrigido
+
+- O registro de erros não acende mais por registros antigos guardados fora dos totais (legado sem identidade, Cursor fora do export atual). Nada falhou: os dados continuam no banco. Falhas reais de importação continuam aparecendo.
+
 ## [0.182.0] - 2026-10-08
 
 ### Corrigido
