@@ -91,6 +91,12 @@ public enum PeriodPreset: String, CaseIterable, Identifiable, Codable, Sendable 
         }
     }
 
+    /// Inicio da janela do preset ancorada em `now` (fim = now). Unica conta
+    /// para o periodo global, o periodo proprio dos paineis e a recarga.
+    public func inicioAncorado(em now: Date) -> Date {
+        Aggregation.range(preset: self, from: now, to: now, now: now).lowerBound
+    }
+
     /// Inicio dos periodos correntes a 0h local: hoje, dia 1 do mes e
     /// 1 de janeiro. Presets de janela movel e custom nao tem ancora.
     public func currentStart(_ now: Date = Date(), calendar: Calendar = .current) -> Date? {

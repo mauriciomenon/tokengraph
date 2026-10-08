@@ -9,11 +9,7 @@ extension UsageStore {
             unpersistedSnapshot = outcome.snapshot
         }
         if outcome.snapshot.hasValidFileRanges { cacheWasCorrupt = false }
-        if preset != .custom {
-            let now = Date()
-            customTo = now
-            customFrom = Aggregation.range(preset: preset, from: now, to: now, now: now).lowerBound
-        }
+        if preset != .custom { anchorRollingPeriod() }
         slideCustomScalePanels()
         // A arvore de paineis so precisa ser derrubada quando os eventos foram
         // recarregados de fato; recarga leve com cache reutilizado ja atualiza

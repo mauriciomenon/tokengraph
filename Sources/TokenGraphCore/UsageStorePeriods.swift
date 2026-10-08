@@ -41,7 +41,7 @@ extension UsageStore {
     /// escolha do preset, reabertura do app e desfazer.
     func anchorRollingPeriod(now: Date = Date()) {
         customTo = now
-        customFrom = Aggregation.range(preset: preset, from: now, to: now, now: now).lowerBound
+        customFrom = preset.inicioAncorado(em: now)
     }
 
     public func applyPreset(_ preset: PeriodPreset) {
@@ -98,13 +98,7 @@ extension UsageStore {
             if let panelID, panels[index].id != panelID { continue }
             guard panels[index].usesCustomScale, panels[index].scalePreset != .custom else { continue }
             panels[index].scaleTo = now
-            panels[index].scaleFrom =
-                Aggregation.range(
-                    preset: panels[index].scalePreset,
-                    from: now,
-                    to: now,
-                    now: now
-                ).lowerBound
+            panels[index].scaleFrom = panels[index].scalePreset.inicioAncorado(em: now)
         }
     }
 }
