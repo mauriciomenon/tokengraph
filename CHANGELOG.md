@@ -8,6 +8,7 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 ### Corrigido
 
 - Preferências não voltam mais ao padrão de fábrica quando o settings.json traz um intervalo de painel, tipo de gráfico de exportação ou ferramenta que não existe mais: só aquele campo cai no padrão (origem de ferramenta desconhecida sai da lista).
+- Legenda "Período" na barra lateral, nos painéis e nos PNGs volta a mostrar data e hora até os minutos, sem segundos e microssegundos.
 
 ## [0.180.0] - 2026-10-07
 

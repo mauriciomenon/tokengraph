@@ -4,25 +4,12 @@ public enum TokenFormat {
     public static func periodo(
         _ range: ClosedRange<Date>, locale: Locale = .current, timeZone: TimeZone = .current
     ) -> String {
-        let dates = [range.lowerBound, range.upperBound]
-        let seconds = dates.contains { $0.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 60) != 0 }
-        let fractions = dates.contains { $0.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) != 0 }
         let formatter = DateFormatter()
         formatter.locale = locale
         formatter.timeZone = timeZone
         formatter.dateStyle = .short
-        formatter.timeStyle = seconds ? .medium : .short
-        let format = formatter.dateFormat ?? "dd/MM/yy, HH:mm:ss"
-        func text(_ date: Date) -> String {
-            guard fractions else { return formatter.string(from: date) }
-            let whole = date.timeIntervalSinceReferenceDate.rounded(.down)
-            let microseconds = Int(((date.timeIntervalSinceReferenceDate - whole) * 1_000_000).rounded())
-            let carry = microseconds == 1_000_000
-            let suffix = String(format: "%06d", carry ? 0 : microseconds)
-            formatter.dateFormat = format.replacingOccurrences(of: "ss", with: "ss'.\(suffix)'")
-            return formatter.string(from: Date(timeIntervalSinceReferenceDate: whole + (carry ? 1 : 0)))
-        }
-        return "\(text(range.lowerBound)) \u{2192} \(text(range.upperBound))"
+        formatter.timeStyle = .short
+        return "\(formatter.string(from: range.lowerBound)) \u{2192} \(formatter.string(from: range.upperBound))"
     }
 
     /// Formato compacto com ponto decimal e uma casa: 999, 1.0k, 180.5M, 85.6B.
