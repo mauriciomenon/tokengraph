@@ -62,6 +62,9 @@ if [[ ${#ARCH_LIST[@]} -eq 0 ]]; then
 fi
 
 for ARCH in "${ARCH_LIST[@]}"; do
+  # Build sempre limpo: projeto pequeno, e reaproveitar saida ja empacotou
+  # binario velho.
+  rm -rf ".build/package-$ARCH"
   swift build --scratch-path ".build/package-$ARCH" -c "$CONF" --arch "$ARCH"
 done
 

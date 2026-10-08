@@ -191,4 +191,26 @@ struct SelectionOwnPeriodTests {
         #expect(store.sharedTools == selected.union([.hermes]))
         #expect(store.panels.allSatisfy { $0.tools == selected.union([.hermes]) })
     }
+
+    /// "De" no futuro (depois do "Até") nao inverte a faixa: o "Até" vai junto
+    /// e o periodo fica vazio, em vez de mostrar o passado.
+    @Test @MainActor func periodoPersonalizadoNuncaInverte() throws {
+        let store = makeStore()
+        let futuro = end.addingTimeInterval(2 * 3600)
+        store.setCustomPeriodFrom(futuro)
+        #expect(store.customFrom == futuro)
+        #expect(store.customTo == futuro)
+        let passado = end.addingTimeInterval(-30 * 86400)
+        store.setCustomPeriodTo(passado)
+        #expect(store.customFrom == passado)
+        #expect(store.customTo == passado)
+
+        store.seedPanelsIfNeeded()
+        let panel = try #require(store.panels.first)
+        store.editPanel(panel.id, keyPath: \.scaleTo, value: end, now: end)
+        store.editPanel(panel.id, keyPath: \.scaleFrom, value: futuro, now: end)
+        let editado = try #require(store.panels.first { $0.id == panel.id })
+        #expect(editado.scaleFrom == futuro)
+        #expect(editado.scaleTo == futuro)
+    }
 }

@@ -120,6 +120,7 @@ extension UsageStore {
         let previousKind = panels[index].kind
         let previousTitle = panels[index].title
         panels[index][keyPath: keyPath] = applied
+        panels[index].keepScaleOrder(moved: keyPath)
         // Titulo automatico acompanha a troca de tipo: quem sai de "Skills por
         // chamada" para "Skills por ferramenta" nao fica com o nome antigo no
         // cabecalho. Titulo escrito pelo usuario e preservado.

@@ -86,4 +86,14 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         bucketInterval = container.decodeLenient(SampleInterval.self, forKey: .bucketInterval)
         if pinnedModels.remove("swe-2") != nil { pinnedModels.insert("swe-2 (kimi k3)") }
     }
+
+    /// Periodo proprio nunca invertido: "De" depois de "Até" arrasta o outro
+    /// junto (a faixa invertida em silencio mostrava o passado).
+    mutating func keepScaleOrder(moved keyPath: AnyKeyPath) {
+        if keyPath == \ChartPanel.scaleFrom, scaleTo < scaleFrom {
+            scaleTo = scaleFrom
+        } else if keyPath == \ChartPanel.scaleTo, scaleFrom > scaleTo {
+            scaleFrom = scaleTo
+        }
+    }
 }

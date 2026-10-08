@@ -55,10 +55,14 @@ extension UsageStore {
 
     /// Datas do periodo personalizado escolhidas na sidebar: guarda com undo
     /// e grava a escolha, que sobrevive a reabertura e a recargas de dados.
+    /// "De" depois de "Até" arrasta o "Até" junto (e vice-versa): o periodo e
+    /// sempre o escolhido. Antes a faixa era invertida em silencio e um "De"
+    /// no futuro mostrava o passado.
     public func setCustomPeriodFrom(_ date: Date) {
         guard date != customFrom else { return }
         captureBeforeEdit()
         customFrom = date
+        if customTo < date { customTo = date }
         if didSeedPanels { seedPanelsIfNeeded() }
         persistPeriod()
     }
@@ -67,6 +71,7 @@ extension UsageStore {
         guard date != customTo else { return }
         captureBeforeEdit()
         customTo = date
+        if customFrom > date { customFrom = date }
         if didSeedPanels { seedPanelsIfNeeded() }
         persistPeriod()
     }

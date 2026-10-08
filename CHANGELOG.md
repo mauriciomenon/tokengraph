@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [0.182.0] - 2026-10-08
+
+### Corrigido
+
+- Período personalizado (barra lateral e período próprio do painel) nunca é invertido: mover "De" para depois de "Até" leva o "Até" junto, e vice-versa. Antes a faixa era invertida em silêncio e um "De" no futuro mostrava dados do passado. As datas continuam gravadas como instante absoluto e exibidas no fuso do Mac.
+
 ## [0.181.0] - 2026-10-08
 
 ### Corrigido
