@@ -47,7 +47,7 @@ struct PanelCard: View {
                     .font(.headline)
                     .textFieldStyle(.plain)
                     .frame(minWidth: 80, maxWidth: .infinity)
-                if panel.kind != .heatmap && ![.skillUsage, .skillByTool, .skillByModel].contains(panel.kind) {
+                if panel.kind != .heatmap && !panel.kind.isSkills {
                     ViewThatFits(in: .horizontal) {
                         headerMetrics
                         headerMetric(
@@ -202,7 +202,7 @@ struct PanelCard: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             exportChart.frame(
-                height: [.heatmap, .skillUsage, .skillByTool, .skillByModel].contains(panel.kind)
+                height: (panel.kind == .heatmap || panel.kind.isSkills)
                     ? nil : 360)
         }
         // Sem moldura, fundo ou esquema proprios: quem decide largura, fundo

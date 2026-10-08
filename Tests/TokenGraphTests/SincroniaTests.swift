@@ -128,6 +128,11 @@ struct LimiteDeModelosTests {
         #expect(VisibleLimits.models(for: .modelsVertical, settings) == 3)
         #expect(VisibleLimits.models(for: .modelLines, settings) == 9)
         #expect(VisibleLimits.models(for: .stackedModels, settings) == 9)
+        // O seletor do cabecalho escreve o mesmo campo que o grafico le.
+        #expect(VisibleLimits.modelSetting(for: .modelLines) == \AppSettings.modelBarLimit)
+        #expect(VisibleLimits.modelSetting(for: .models) == \AppSettings.modelVisibleCount)
+        #expect(VisibleLimits.minimumModels(for: .stackedModels) == VisibleLimits.minimumModelSeries)
+        #expect(VisibleLimits.minimumModels(for: .modelsVertical) == 0)
     }
 }
 

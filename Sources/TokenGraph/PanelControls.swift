@@ -53,41 +53,23 @@ extension PanelCard {
 
     @ViewBuilder var visibleCountPicker: some View {
         switch panel.kind {
-        case .models, .modelsVertical:
+        case .models, .modelsVertical, .modelLines, .stackedModels:
+            // O campo editado e o mesmo que o grafico le (VisibleLimits.modelSetting).
+            let campo = VisibleLimits.modelSetting(for: panel.kind)
+            let minimo = VisibleLimits.minimumModels(for: panel.kind)
+            let origem = campo == \AppSettings.modelBarLimit
+                ? "o mesmo ajuste de Modelos visiveis, em Settings" : "o mesmo ajuste da lista de modelos da sidebar"
             VisibleCountControl(
                 count: Binding(
-                    get: { VisibleLimits.modelBars(store.settings) },
-                    set: {
-                        let value = $0; store.perform { store.settings.modelVisibleCount = value }
-                    }
-                ),
-                help:
-                    """
-                    Limite da lista de modelos, de 0 a \(VisibleCountControl.maxVisible). \
-                    Modelos abaixo de 1% do total do periodo nao aparecem, e os fixados aparecem \
-                    alem do limite; o numero ao lado mostra quantos o grafico desenha. \
-                    E o mesmo ajuste da lista de modelos da sidebar.
-                    """,
-                drawn: store.drawnModelCount(
-                    panel: panel, range: panelRange, limit: VisibleLimits.models(for: panel.kind, store.settings))
-            )
-        case .modelLines, .stackedModels:
-            // Estes dois desenham pelo ajuste "Modelos visiveis" (Settings), entao
-            // o seletor do cabecalho mexe no MESMO numero, com o mesmo piso de 5.
-            VisibleCountControl(
-                count: Binding(
-                    get: { VisibleLimits.modelSeries(store.settings) },
-                    set: {
-                        let value = $0; store.perform { store.settings.modelBarLimit = value }
-                    }
+                    get: { VisibleLimits.models(for: panel.kind, store.settings) },
+                    set: { let value = $0; store.perform { store.settings[keyPath: campo] = value } }
                 ),
                 help: """
-                    Limite da lista de modelos, de \(VisibleLimits.minimumModelSeries) a \
-                    \(VisibleCountControl.maxVisible). E o mesmo ajuste de Modelos visiveis, \
-                    em Settings. Modelos abaixo de 1% do total do periodo nao aparecem, e os \
-                    fixados aparecem alem do limite; o numero ao lado mostra quantos o grafico desenha.
+                    Limite da lista de modelos, de \(minimo) a \(VisibleCountControl.maxVisible). \
+                    Modelos abaixo de 1% do total do periodo nao aparecem, e os fixados aparecem \
+                    alem do limite; o numero ao lado mostra quantos o grafico desenha. E \(origem).
                     """,
-                minimum: VisibleLimits.minimumModelSeries,
+                minimum: minimo,
                 drawn: store.drawnModelCount(
                     panel: panel, range: panelRange, limit: VisibleLimits.models(for: panel.kind, store.settings))
             )
@@ -145,10 +127,10 @@ extension PanelCard {
 
     var rangeToggles: some View {
         HStack(spacing: 12) {
-            if ![.skillUsage, .skillByTool, .skillByModel].contains(panel.kind) {
+            if !panel.kind.isSkills {
                 Toggle("Periodo proprio", isOn: edit(\.usesCustomScale))
             }
-            if ![.skillUsage, .skillByTool, .skillByModel].contains(panel.kind) {
+            if !panel.kind.isSkills {
                 Toggle("Cortar inicio vazio", isOn: edit(\.bestFit))
                     .help("Remove o trecho inicial sem dados. Mantem o periodo quando ha menos de dois eventos.")
             }
@@ -158,7 +140,7 @@ extension PanelCard {
 
     var displayToggles: some View {
         HStack(spacing: 12) {
-            if panel.kind != .heatmap && ![.skillUsage, .skillByTool, .skillByModel].contains(panel.kind) {
+            if panel.kind != .heatmap && !panel.kind.isSkills {
                 Toggle("Log", isOn: edit(\.logScale))
                     .help("Escala logaritmica. Barras positivas agrupadas com base em 1.")
             }
