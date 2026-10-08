@@ -127,6 +127,14 @@ extension UsageStore {
         return Set(selected.filter { (totals[$0]?.total ?? 0) > 0 })
     }
 
+    /// Ferramentas em ordem de uso no periodo, empate pelo titulo. Unica regra de
+    /// "ordem de uso": legenda, series, menu de fixar, corte do Visivel e sidebar
+    /// (ToolOrder) concordam ate no desempate.
+    public func toolsByUsage(_ tools: some Collection<ToolID>, range: ClosedRange<Date>) -> [ToolID] {
+        let totals = totalsByTool(range: range)
+        return ToolOrder.sorted(Array(tools), mode: .usage, custom: []) { totals[$0]?.total ?? 0 }
+    }
+
     /// Ferramentas desenhadas no painel: as com consumo no periodo em ordem de
     /// uso, cortadas pelo numero de itens exibidos, mais as fixadas, que entram
     /// mesmo fora do corte (como os modelos fixados).
@@ -140,12 +148,7 @@ extension UsageStore {
             "\(limit)|\(panel.hideZeroTools)|" + pinned.map(\.rawValue).sorted().joined(separator: ",")
         )
         return memoized(key) {
-            let totals = totalsByTool(range: range)
-            let ordenadas = plotted.sorted {
-                let left = totals[$0]?.total ?? 0
-                let right = totals[$1]?.total ?? 0
-                return left != right ? left > right : $0.title < $1.title
-            }
+            let ordenadas = toolsByUsage(plotted, range: range)
             var value = Array(ordenadas.prefix(max(0, limit)))
             for tool in ordenadas where pinned.contains(tool) && !value.contains(tool) {
                 value.append(tool)

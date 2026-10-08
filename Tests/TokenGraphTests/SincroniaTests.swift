@@ -129,3 +129,21 @@ struct LimiteDeModelosTests {
         #expect(VisibleLimits.models(for: .stackedModels, settings) == 9)
     }
 }
+
+/// Ordem de uso das ferramentas: painel e sidebar concordam, inclusive no empate.
+@MainActor
+struct OrdemDeUsoTests {
+    @Test func painelESidebarUsamOMesmoDesempate() {
+        let store = UsageStore(settings: AppSettings(), installedTools: [.codex, .claude, .devin])
+        let agora = Date()
+        store.events = [ToolID.codex, .claude, .devin].map {
+            TokenEvent(date: agora.addingTimeInterval(-60), tool: $0, model: "m", input: 10, output: 0, total: 10)
+        }
+        let range = agora.addingTimeInterval(-3_600)...agora
+        let painel = store.toolsByUsage([.devin, .codex, .claude], range: range)
+        let sidebar = ToolOrder.sorted([.claude, .devin, .codex], mode: .usage, custom: []) {
+            store.totalsByTool(range: range)[$0]?.total ?? 0
+        }
+        #expect(painel == sidebar)
+    }
+}

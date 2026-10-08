@@ -23,12 +23,7 @@ struct StackedToolChart: View {
             range: range, panel: panel,
             limit: VisibleLimits.tools(store.settings)
         ).sorted { $0.title < $1.title }
-        let totals = store.totalsByTool(range: range)
-        let usageTools = tools.sorted {
-            let left = totals[$0]?.total ?? 0
-            let right = totals[$1]?.total ?? 0
-            return left != right ? left > right : $0.title < $1.title
-        }
+        let usageTools = store.toolsByUsage(tools, range: range)
         // Uma UNICA ordem de empilhamento no grafico inteiro: a mesma ferramenta
         // ocupa sempre a mesma faixa de altura, entao as cores formam bandas.
         // Ordenar por uso DE CADA DIA fazia a cor pular de altura a cada barra e

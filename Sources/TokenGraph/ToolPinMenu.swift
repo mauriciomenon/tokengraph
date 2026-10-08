@@ -13,13 +13,8 @@ struct ToolPinMenu: View {
     var body: some View {
         Menu {
             let totals = store.totalsByTool(range: range)
-            let all = store.plottedTools(in: panel, range: range)
+            let all = store.toolsByUsage(store.plottedTools(in: panel, range: range), range: range)
                 .filter { (totals[$0]?.total ?? 0) > 0 }
-                .sorted {
-                    let left = totals[$0]?.total ?? 0
-                    let right = totals[$1]?.total ?? 0
-                    return left != right ? left > right : $0.title < $1.title
-                }
             let shown = Set(
                 store.visibleTools(
                     range: range, panel: panel, limit: VisibleLimits.tools(store.settings)

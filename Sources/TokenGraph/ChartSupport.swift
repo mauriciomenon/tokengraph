@@ -100,12 +100,13 @@ struct ToolHoverCard: View {
 
     var body: some View {
         // Card de hover na ordem de uso do dia: maior consumo primeiro, com
-        // desempate pelo nome da ferramenta.
+        // desempate pelo titulo, como a legenda e a sidebar.
         let rows =
             points
             .filter { $0.date == date && $0.tokens > 0 }
             .sorted { lhs, rhs in
-                lhs.tokens != rhs.tokens ? lhs.tokens > rhs.tokens : lhs.tool.rawValue < rhs.tool.rawValue
+                if lhs.tokens != rhs.tokens { return lhs.tokens > rhs.tokens }
+                return lhs.tool.title.localizedCompare(rhs.tool.title) == .orderedAscending
             }
         let dayTotal = rows.reduce(0) { $0 + $1.tokens }
         // Regra unica de cor (Palette.toolColors) sobre as ferramentas do painel.

@@ -36,12 +36,7 @@ struct SeriesChart: View {
         let colorByTitle = Dictionary(uniqueKeysWithValues: Palette.toolColors(
             for: tools, mode: panel.colorMode, settings: store.settings, scheme: colorScheme
         ).map { ($0.key.title, $0.value) })
-        let totals = store.totalsByTool(range: range)
-        let usageTools = tools.sorted {
-            let left = totals[$0]?.total ?? 0
-            let right = totals[$1]?.total ?? 0
-            return left != right ? left > right : $0.title < $1.title
-        }
+        let usageTools = store.toolsByUsage(tools, range: range)
         let legendEntries: [(name: String, color: Color)] = usageTools.map {
             ($0.title, colorByTitle[$0.title] ?? .accentColor)
         }
