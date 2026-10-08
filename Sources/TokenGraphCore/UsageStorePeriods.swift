@@ -47,16 +47,16 @@ extension UsageStore {
     public func applyPreset(_ preset: PeriodPreset) {
         // O preset ativo de novo nao muda nada: sem isto ficava um desfazer vazio.
         guard preset != self.preset else { return }
-        pushUndo()
-        self.preset = preset
-        if preset != .custom {
-            anchorRollingPeriod()
-        } else {
-            if let savedFrom = settings.customPeriodFrom { customFrom = savedFrom }
-            if let savedTo = settings.customPeriodTo { customTo = savedTo }
+        perform {
+            self.preset = preset
+            if preset != .custom {
+                anchorRollingPeriod()
+            } else {
+                if let savedFrom = settings.customPeriodFrom { customFrom = savedFrom }
+                if let savedTo = settings.customPeriodTo { customTo = savedTo }
+            }
+            if didSeedPanels { seedPanelsIfNeeded() }
         }
-        if didSeedPanels { seedPanelsIfNeeded() }
-        persistPeriod()
     }
 
     /// Datas do periodo personalizado escolhidas na sidebar: guarda com undo
@@ -65,21 +65,19 @@ extension UsageStore {
     /// sempre o escolhido. Antes a faixa era invertida em silencio e um "De"
     /// no futuro mostrava o passado.
     public func setCustomPeriodFrom(_ date: Date) {
-        guard date != customFrom else { return }
-        captureBeforeEdit()
-        customFrom = date
-        if customTo < date { customTo = date }
-        if didSeedPanels { seedPanelsIfNeeded() }
-        persistPeriod()
+        perform {
+            customFrom = date
+            if customTo < date { customTo = date }
+            if didSeedPanels { seedPanelsIfNeeded() }
+        }
     }
 
     public func setCustomPeriodTo(_ date: Date) {
-        guard date != customTo else { return }
-        captureBeforeEdit()
-        customTo = date
-        if customFrom > date { customFrom = date }
-        if didSeedPanels { seedPanelsIfNeeded() }
-        persistPeriod()
+        perform {
+            customTo = date
+            if customFrom > date { customFrom = date }
+            if didSeedPanels { seedPanelsIfNeeded() }
+        }
     }
 
     /// Grava a escolha de periodo do usuario (preset e datas). O periodo nao
@@ -93,7 +91,6 @@ extension UsageStore {
             settings.customPeriodFrom = customFrom
             settings.customPeriodTo = customTo
         }
-        saveSettings()
     }
 
     func slideCustomScalePanels(only panelID: UUID? = nil, now: Date = Date()) {

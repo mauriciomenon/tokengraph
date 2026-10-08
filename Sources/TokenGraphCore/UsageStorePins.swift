@@ -68,12 +68,10 @@ extension UsageStore {
 
     /// Solta todos os fixados do painel (modelos e ferramentas), com desfazer.
     public func clearPins(in panelID: UUID) {
-        guard let index = panels.firstIndex(where: { $0.id == panelID }),
-              !panels[index].pinnedModels.isEmpty || !panels[index].pinnedTools.isEmpty else { return }
-        userChangedPanels = true
-        pushUndo()
-        panels[index].pinnedModels = []
-        panels[index].pinnedTools = []
-        persistPanelLayout()
+        guard let index = panels.firstIndex(where: { $0.id == panelID }) else { return }
+        perform {
+            panels[index].pinnedModels = []
+            panels[index].pinnedTools = []
+        }
     }
 }

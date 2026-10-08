@@ -82,7 +82,6 @@ private extension SettingsView {
                         get: { store.settings.autoRefreshMinutes ?? 0 },
                         set: { value in
                             store.settings.autoRefreshMinutes = value == 0 ? nil : value
-                            store.saveSettings()
                         }
                     )
                 ) {
@@ -104,7 +103,7 @@ private extension SettingsView {
                     value: Binding(
                         get: { store.settings.toolVisibleCount },
                         set: {
-                            store.settings.toolVisibleCount = $0; store.saveSettings()
+                            let value = $0; store.perform { store.settings.toolVisibleCount = value }
                         }
                     ), in: 0...VisibleLimits.maximum)
                 Stepper(
@@ -112,7 +111,7 @@ private extension SettingsView {
                     value: Binding(
                         get: { store.settings.modelVisibleCount },
                         set: {
-                            store.settings.modelVisibleCount = $0; store.saveSettings()
+                            let value = $0; store.perform { store.settings.modelVisibleCount = value }
                         }
                     ), in: 0...VisibleLimits.maximum)
                 // Teto acompanha o "Exibir mais" das skills: sem isto o campo
@@ -122,7 +121,7 @@ private extension SettingsView {
                     value: Binding(
                         get: { store.settings.skillVisibleCount },
                         set: {
-                            store.settings.skillVisibleCount = $0; store.saveSettings()
+                            let value = $0; store.perform { store.settings.skillVisibleCount = value }
                         }
                     ), in: 0...max(VisibleLimits.maximum, store.settings.skillVisibleCount))
                 Text(
@@ -222,7 +221,7 @@ private extension SettingsView {
                     value: Binding(
                         get: { store.settings.heatmapHoverTop },
                         set: {
-                            store.settings.heatmapHoverTop = $0; store.saveSettings()
+                            store.settings.heatmapHoverTop = $0
                         }
                     ),
                     in: 0...8)

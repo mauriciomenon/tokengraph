@@ -15,59 +15,55 @@ extension UsageStore {
         return order
     }
 
-    /// Reordena os paineis abertos (e os fechados, para o menu Reabrir) pela
-    /// ordem de organizacao; empate mantem a posicao atual.
-    public func organizePanels() {
+    /// Paineis na ordem de organizacao; empate mantem a posicao atual. Unica
+    /// conta de ordem para abertos, fechados e o menu Reabrir.
+    func organized(_ list: [ChartPanel]) -> [ChartPanel] {
         let order = organizationOrder
         let rank = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($1, $0) })
-        guard !panels.isEmpty || !closedPanels.isEmpty else { return }
-        let organized = panels.enumerated().sorted { first, second in
+        return list.enumerated().sorted { first, second in
             let firstRank = rank[first.element.kind] ?? order.count
             let secondRank = rank[second.element.kind] ?? order.count
             if firstRank != secondRank { return firstRank < secondRank }
             return first.offset < second.offset
         }.map(\.element)
-        let organizedClosed = closedPanels.enumerated().sorted { first, second in
-            let firstRank = rank[first.element.kind] ?? order.count
-            let secondRank = rank[second.element.kind] ?? order.count
-            if firstRank != secondRank { return firstRank < secondRank }
-            return first.offset < second.offset
-        }.map(\.element)
-        guard organized != panels || organizedClosed != closedPanels else { return }
-        userChangedPanels = true
-        pushUndo()
-        panels = organized
-        closedPanels = organizedClosed
-        persistPanelLayout()
+    }
+
+    /// Paineis fechados na ordem de organizacao: o menu Reabrir lista na mesma
+    /// sequencia dos paineis abertos.
+    public var closedPanelsInOrganizationOrder: [ChartPanel] {
+        organized(closedPanels)
+    }
+
+    /// Reordena os paineis abertos (e os fechados, para o menu Reabrir) pela
+    /// ordem de organizacao.
+    public func organizePanels() {
+        perform {
+            panels = organized(panels)
+            closedPanels = organized(closedPanels)
+        }
     }
 
     /// Abre os graficos principais (heatmap, verticais de ferramenta e de
-    /// modelo, barras por modelo): cria os que faltam e organiza a lista.
+    /// modelo, barras por modelo): cria os que faltam e organiza a lista, numa
+    /// acao so (um desfazer volta tudo).
     public func openMainPanels() {
-        var changed = false
-        for kind in ChartKind.mainPanels where !panels.contains(where: { $0.kind == kind }) {
-            var panel =
-                closedPanels.first { $0.kind == kind }
-                ?? ChartPanel(
-                    title: kind.defaultPanelTitle,
-                    kind: kind,
-                    tools: panels.first?.tools ?? (availableTools.isEmpty ? diskTools : availableTools),
-                    colorMode: settings.defaultColorMode,
-                    bestFit: settings.defaultBestFit,
-                    logScale: kind == .modelsVertical || kind == .toolsVertical,
-                    hideZeroTools: settings.hideZeroTools
-                )
-            if !panels.isEmpty { panel.tools = sharedTools }
-            if let index = closedPanels.firstIndex(where: { $0.id == panel.id }) {
-                closedPanels.remove(at: index)
+        var lastAdded: UUID?
+        perform {
+            for kind in ChartKind.mainPanels where !panels.contains(where: { $0.kind == kind }) {
+                var panel: ChartPanel
+                if let index = closedPanels.firstIndex(where: { $0.kind == kind }) {
+                    panel = closedPanels.remove(at: index)
+                    if !panels.isEmpty { panel.tools = sharedTools }
+                } else {
+                    panel = makePanel(kind: kind)
+                }
+                panels.append(panel)
+                lastAdded = panel.id
             }
-            panels.append(panel)
-            lastAddedPanelID = panel.id
-            changed = true
+            panels = organized(panels)
+            closedPanels = organized(closedPanels)
         }
-        if changed { userChangedPanels = true }
-        organizePanels()
-        if changed { persistPanelLayout() }
+        if let lastAdded { lastAddedPanelID = lastAdded }
     }
 
     /// Ordem personalizada vinda das Settings: lista vazia volta ao padrao.
@@ -75,7 +71,6 @@ extension UsageStore {
         let raw = order.map(\.rawValue)
         guard raw != settings.customPanelOrder else { return }
         settings.customPanelOrder = raw
-        saveSettings()
     }
 
     /// Move um tipo uma posicao na ordem personalizada; a lista em vigor vira
@@ -87,20 +82,5 @@ extension UsageStore {
         guard order.indices.contains(target) else { return }
         order.swapAt(index, target)
         setCustomPanelOrder(order)
-    }
-}
-
-extension UsageStore {
-    /// Paineis fechados na ordem de organizacao: o menu Reabrir lista na mesma
-    /// sequencia dos paineis abertos.
-    public var closedPanelsInOrganizationOrder: [ChartPanel] {
-        let order = organizationOrder
-        let rank = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($1, $0) })
-        return closedPanels.enumerated().sorted { first, second in
-            let firstRank = rank[first.element.kind] ?? order.count
-            let secondRank = rank[second.element.kind] ?? order.count
-            if firstRank != secondRank { return firstRank < secondRank }
-            return first.offset < second.offset
-        }.map(\.element)
     }
 }

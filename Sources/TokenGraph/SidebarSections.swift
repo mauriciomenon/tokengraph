@@ -32,7 +32,7 @@ struct SidebarToolsSection: View {
                 selection: Binding(
                     get: { store.settings.toolSort },
                     set: {
-                        store.settings.toolSort = $0; store.saveSettings()
+                        let value = $0; store.perform { store.settings.toolSort = value }
                     }
                 )
             ) {
@@ -55,7 +55,7 @@ struct SidebarToolsSection: View {
                     visibleCount: Binding(
                         get: { store.settings.toolVisibleCount },
                         set: {
-                            store.settings.toolVisibleCount = $0; store.saveSettings()
+                            let value = $0; store.perform { store.settings.toolVisibleCount = value }
                         }
                     ),
                     total: sidebar.count,
@@ -129,7 +129,7 @@ struct SidebarModelsSection: View {
                 selection: Binding(
                     get: { store.settings.modelSort },
                     set: {
-                        store.settings.modelSort = $0; store.saveSettings()
+                        let value = $0; store.perform { store.settings.modelSort = value }
                     }
                 )
             ) {
@@ -154,7 +154,7 @@ struct SidebarModelsSection: View {
                     visibleCount: Binding(
                         get: { store.settings.modelVisibleCount },
                         set: {
-                            store.settings.modelVisibleCount = $0; store.saveSettings()
+                            let value = $0; store.perform { store.settings.modelVisibleCount = value }
                         }
                     ),
                     total: models.count,

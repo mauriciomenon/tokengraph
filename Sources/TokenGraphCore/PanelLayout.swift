@@ -1,5 +1,6 @@
 import Foundation
 
+/// Estado que o desfazer devolve: tudo o que os botoes da tela mudam.
 public struct UISnapshot: Equatable, Sendable {
     public var closedPanels: [ChartPanel] = []
     public var enabledTools: [String] = []
@@ -10,6 +11,12 @@ public struct UISnapshot: Equatable, Sendable {
     public var preset: PeriodPreset
     public var customFrom: Date
     public var customTo: Date
+    public var toolVisibleCount = 0
+    public var modelVisibleCount = 0
+    public var modelBarLimit = 0
+    public var skillVisibleCount = 0
+    public var toolSort: ToolSortMode = .usage
+    public var modelSort: ToolSortMode = .usage
 }
 
 /// Layout de paineis escolhido pelo usuario, persistido entre sessoes do app.

@@ -49,12 +49,10 @@ struct ExportChartsWindow: View {
                 let target = !allEnabled
                 for index in rows.indices { rows[index].enabled = target }
                 store.settings.exportRows = rows
-                store.saveSettings()
             }
             Button("Adicionar linha") {
                 store.settings.exportRows.append(
                     ChartExportRow(kind: .line, preset: .last7d))
-                store.saveSettings()
             }
             Spacer(minLength: 12)
             Picker("Exportar com", selection: $exportMode) {
@@ -156,7 +154,6 @@ struct ExportChartsWindow: View {
     private func setGroup(_ name: String, on id: UUID) {
         if let index = store.settings.exportRows.firstIndex(where: { $0.id == id }) {
             store.settings.exportRows[index].group = name
-            store.saveSettings()
         }
     }
 
@@ -171,7 +168,6 @@ struct ExportChartsWindow: View {
             set: { value in
                 if let index = store.settings.exportRows.firstIndex(where: { $0.id == id }) {
                     store.settings.exportRows[index][keyPath: keyPath] = value
-                    store.saveSettings()
                 }
             }
         )
@@ -206,7 +202,6 @@ struct ExportChartsWindow: View {
             groupField(row)
             Button {
                 store.settings.exportRows.removeAll { $0.id == row.id }
-                store.saveSettings()
             } label: {
                 Image(systemName: "minus.circle")
             }

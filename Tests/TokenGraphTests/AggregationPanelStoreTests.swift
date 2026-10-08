@@ -106,7 +106,6 @@ extension AggregationTests {
     @Test @MainActor func globalEditCaptureDoesNotPreventPanelSeeding() {
         let store = UsageStore(settings: AppSettings(), installedTools: [])
         let originalIDs = store.panels.map(\.id)
-        store.captureBeforeEdit()
         store.applyPreset(.last30d)
         #expect(!store.userChangedPanels)
         store.seedPanelsIfNeeded()

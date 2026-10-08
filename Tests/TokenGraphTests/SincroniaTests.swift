@@ -68,3 +68,36 @@ struct SincroniaTests {
         #expect(!store.canUndo)
     }
 }
+
+/// Politica unica de acoes: os ajustes dos botoes entram no desfazer e uma
+/// acao composta volta inteira com um desfazer.
+@MainActor
+struct PoliticaDeAcoesTests {
+    @Test func contadoresVisiveisEntramNoDesfazer() {
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        let antes = store.settings.toolVisibleCount
+        store.perform { store.settings.toolVisibleCount = antes + 3 }
+        #expect(store.canUndo)
+        store.undo()
+        #expect(store.settings.toolVisibleCount == antes)
+        store.redo()
+        #expect(store.settings.toolVisibleCount == antes + 3)
+    }
+
+    @Test func acaoSemMudancaNaoGravaDesfazer() {
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.perform { store.settings.toolVisibleCount = store.settings.toolVisibleCount }
+        store.setPanelsCollapsed(false)
+        store.organizePanels()
+        #expect(!store.canUndo)
+    }
+
+    @Test func abrirPrincipaisVoltaInteiroComUmDesfazer() {
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.panels = []
+        store.openMainPanels()
+        #expect(store.panels.count == ChartKind.mainPanels.count)
+        store.undo()
+        #expect(store.panels.isEmpty)
+    }
+}

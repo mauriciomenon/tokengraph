@@ -22,10 +22,7 @@ extension UsageStore {
         // dimensao ferramenta descrita (0.61: Linha/Barras/empilhado).
         if normalizePanelTitles(&restored.panels) { normalized = true }
         if normalizePanelTitles(&restored.closedPanels) { normalized = true }
-        if normalized {
-            self.settings.panelLayout = restored
-            if persistSettings { saveSettings() }
-        }
+        if normalized { self.settings.panelLayout = restored }
         panels = restored.panels
         closedPanels = restored.closedPanels
         knownAvailableTools =
@@ -49,7 +46,6 @@ extension UsageStore {
                     format: "%06X", Palette.dePinked(value))
             }
         }
-        if persistSettings { saveSettings() }
     }
 
     /// Normaliza os titulos de uma lista de paineis: migracao de titulos
@@ -113,8 +109,16 @@ extension UsageStore {
             applied = value
         }
         guard panels[index][keyPath: keyPath] != applied else { return }
-        userChangedPanels = true
-        if captureUndo { captureBeforeEdit() }
+        perform(recordUndo: captureUndo) {
+            applyPanelEdit(index: index, id: id, keyPath: keyPath, value: applied, now: now)
+        }
+    }
+
+    /// Efeitos de uma edicao de painel (titulo automatico, fixados da familia
+    /// errada, periodo proprio). Desfazer e persistencia ficam com `perform`.
+    private func applyPanelEdit<Value: Equatable>(
+        index: Int, id: UUID, keyPath: WritableKeyPath<ChartPanel, Value>, value applied: Value, now: Date
+    ) {
         let previousKind = panels[index].kind
         let previousTitle = panels[index].title
         panels[index][keyPath: keyPath] = applied
@@ -140,6 +144,5 @@ extension UsageStore {
             || keyPath == \ChartPanel.scaleFrom || keyPath == \ChartPanel.scaleTo {
             seedPanelsIfNeeded()
         }
-        persistPanelLayout()
     }
 }

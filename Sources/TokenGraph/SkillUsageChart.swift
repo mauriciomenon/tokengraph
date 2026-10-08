@@ -93,8 +93,7 @@ struct SkillUsageChart: View {
 
     private func moreButton(total: Int) -> some View {
         Button {
-            store.settings.skillVisibleCount += pageSize
-            store.saveSettings()
+            store.perform { store.settings.skillVisibleCount += pageSize }
         } label: {
             Label("Exibir mais \(min(pageSize, total - visibleCount))", systemImage: "chevron.down")
         }

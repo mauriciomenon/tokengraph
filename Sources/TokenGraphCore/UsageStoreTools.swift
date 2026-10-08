@@ -88,16 +88,15 @@ extension UsageStore {
 
     public func setModelEnabled(_ model: String, enabled: Bool) {
         guard enabled != isModelEnabled(model) else { return }
-        captureBeforeEdit()
-        let normalized = Aggregation.displayModelName(model)
+        let disabled: [String]
         if enabled {
             // Abrir uma versao de um alias antigo preserva as outras versoes desligadas.
             let enabledModels = Aggregation.resolvedModelSelection([model], events: activeEvents)
-            settings.disabledModels = disabledModelSet.subtracting(enabledModels).sorted()
+            disabled = disabledModelSet.subtracting(enabledModels).sorted()
         } else {
-            settings.disabledModels.append(normalized)
+            disabled = settings.disabledModels + [Aggregation.displayModelName(model)]
         }
-        saveSettings()
+        perform { settings.disabledModels = disabled }
     }
 
     /// Modelos com consumo no periodo, para a secao Modelos da sidebar: nomes
@@ -122,22 +121,23 @@ extension UsageStore {
 
     public func setToolEnabled(_ tool: ToolID, enabled: Bool) {
         guard isToolAvailable(tool) else { return }
-        pushUndo()
-        settings.disabledTools.removeAll { $0 == tool.rawValue }
-        settings.enabledTools.removeAll { $0 == tool.rawValue }
+        let raw = tool.rawValue
+        // Ja no estado pedido: reordenar as listas criaria um desfazer vazio.
+        guard enabled ? !settings.enabledTools.contains(raw) || settings.disabledTools.contains(raw)
+                      : !settings.disabledTools.contains(raw) else { return }
+        var updated = settings
+        updated.disabledTools.removeAll { $0 == raw }
+        updated.enabledTools.removeAll { $0 == raw }
         if enabled {
-            settings.enabledTools.append(tool.rawValue)
+            updated.enabledTools.append(raw)
         } else {
-            settings.disabledTools.append(tool.rawValue)
+            updated.disabledTools.append(raw)
         }
-        if enabled {
-            for index in panels.indices {
-                panels[index].tools.insert(tool)
+        perform {
+            settings = updated
+            if enabled {
+                for index in panels.indices { panels[index].tools.insert(tool) }
             }
-            persistPanelLayout()
         }
-        saveSettings()
     }
-
-    public var canUndo: Bool { !undoStack.isEmpty }
 }

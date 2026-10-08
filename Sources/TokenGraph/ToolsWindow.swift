@@ -259,7 +259,6 @@ struct ToolsWindow: View {
     private func add() {
         guard let validation, validation.isValid else { return }
         store.settings.customSources.append(CustomSource(tool: validation.tool, path: validation.path))
-        store.saveSettings()
         self.validation = nil
         newPath = SourceScanner.defaultPath
         Task { await store.refreshFromDisk(force: true, refreshRemote: false) }
@@ -267,7 +266,6 @@ struct ToolsWindow: View {
 
     private func remove(_ source: CustomSource) {
         store.settings.customSources.removeAll { $0.id == source.id }
-        store.saveSettings()
         Task { await store.refreshFromDisk(force: true, refreshRemote: false) }
     }
 }

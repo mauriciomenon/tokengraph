@@ -79,7 +79,6 @@ extension UsageStore {
         collection.name = name
         settings.collections.append(collection)
         settings.activeCollectionID = collection.id
-        saveSettings()
     }
 
     func seedPanelsIfNeeded(includeExisting: Bool = false) {
@@ -104,27 +103,6 @@ extension UsageStore {
             panels[index].tools.formUnion(newcomers)
         }
         persistPanelLayout()
-    }
-
-    func pushUndo() {
-        // Qualquer acao nova invalida o refazer (comportamento padrao de
-        // desfazer/refazer).
-        redoStack.removeAll()
-        undoStack.append(
-            UISnapshot(
-                closedPanels: closedPanels,
-                enabledTools: settings.enabledTools,
-                disabledTools: settings.disabledTools,
-                disabledModels: settings.disabledModels,
-                knownAvailableTools: knownAvailableTools,
-                panels: panels,
-                preset: preset,
-                customFrom: customFrom,
-                customTo: customTo
-            ))
-        if undoStack.count > 5 {
-            undoStack.removeFirst(undoStack.count - 5)
-        }
     }
 
 }

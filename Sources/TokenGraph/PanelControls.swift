@@ -58,7 +58,7 @@ extension PanelCard {
                 count: Binding(
                     get: { VisibleLimits.modelBars(store.settings) },
                     set: {
-                        store.settings.modelVisibleCount = $0; store.saveSettings()
+                        let value = $0; store.perform { store.settings.modelVisibleCount = value }
                     }
                 ),
                 help:
@@ -78,7 +78,7 @@ extension PanelCard {
                 count: Binding(
                     get: { VisibleLimits.modelSeries(store.settings) },
                     set: {
-                        store.settings.modelBarLimit = $0; store.saveSettings()
+                        let value = $0; store.perform { store.settings.modelBarLimit = value }
                     }
                 ),
                 help: """
@@ -96,7 +96,7 @@ extension PanelCard {
                 count: Binding(
                     get: { VisibleLimits.tools(store.settings) },
                     set: {
-                        store.settings.toolVisibleCount = $0; store.saveSettings()
+                        let value = $0; store.perform { store.settings.toolVisibleCount = value }
                     }
                 ),
                 help:
@@ -113,7 +113,7 @@ extension PanelCard {
                 count: Binding(
                     get: { VisibleLimits.skills(store.settings) },
                     set: {
-                        store.settings.skillVisibleCount = $0; store.saveSettings()
+                        let value = $0; store.perform { store.settings.skillVisibleCount = value }
                     }
                 ),
                 help:
