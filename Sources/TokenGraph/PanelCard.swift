@@ -170,7 +170,7 @@ struct PanelCard: View {
     private var intervaloEfetivo: SampleInterval? {
         SampleInterval.efetivo(
             kind: panel.kind, escolhido: panel.bucketInterval, range: panelRange,
-            largura: larguraGrafico > 70 ? Double(larguraGrafico - 65) : 1_500,
+            larguraContainer: Double(larguraGrafico),
             ferramentasPorBloco: store.drawnToolCount(
                 panel: panel, range: panelRange, limit: VisibleLimits.tools(store.settings)))
     }

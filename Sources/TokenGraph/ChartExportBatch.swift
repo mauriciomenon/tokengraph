@@ -45,7 +45,7 @@ struct ChartExportItemView: View {
     static func intervaloDoLote(store: UsageStore, panel: ChartPanel, range: ClosedRange<Date>) -> SampleInterval? {
         SampleInterval.efetivo(
             kind: panel.kind, escolhido: nil, range: range,
-            largura: ExportCanvas.width - ExportCanvas.padding * 2 - 65,
+            larguraContainer: ExportCanvas.width - ExportCanvas.padding * 2,
             ferramentasPorBloco: store.drawnToolCount(
                 panel: panel, range: range, limit: VisibleLimits.tools(store.settings)))
     }

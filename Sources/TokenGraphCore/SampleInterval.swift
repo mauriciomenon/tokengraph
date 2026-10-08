@@ -138,11 +138,14 @@ public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStrin
     /// - Linha: o escolhido vale; no automatico, o passo mais fino que cabe.
     /// - Barras: o escolhido (ou o automatico) engrossado pela escada de
     ///   legibilidade; barra agrupada usa o piso do layout do grupo.
-    /// `largura` e a da area do grafico ja sem a calha do eixo Y.
+    /// `larguraContainer` e a do grafico inteiro; a calha do eixo Y sai aqui.
+    /// Container ainda nao medido (<= 70 pt) usa a largura tipica de 1500.
     public static func efetivo(
         kind: ChartKind, escolhido: SampleInterval?, range: ClosedRange<Date>,
-        largura: Double, ferramentasPorBloco: Int
+        larguraContainer: Double, ferramentasPorBloco: Int
     ) -> SampleInterval? {
+        let calhaEixoY = 65.0
+        let largura = larguraContainer > 70 ? larguraContainer - calhaEixoY : 1_500
         if kind == .heatmap { return escolhido }
         let base = escolhido ?? automatic(for: range)
         guard kind.usesBars else {
