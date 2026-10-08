@@ -173,7 +173,6 @@ struct SeriesChart: View {
                     tools: tools,
                     colorMode: panel.colorMode,
                     settings: store.settings,
-                    showPercent: mark == .bar,
                     range: range,
                     scheme: colorScheme,
                     interval: intervalo

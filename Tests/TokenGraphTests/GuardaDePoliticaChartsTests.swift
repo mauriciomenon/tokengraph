@@ -120,4 +120,15 @@ extension GuardaDePoliticaTests {
             #expect(!texto.contains("@State private var hoveredCell: HeatmapCell"), "\(nome) guarda copia da celula")
         }
     }
+
+    /// Falha se um grafico de serie voltar a montar o proprio cartao de hover
+    /// (eram tres, com ordem, % e TOTAL diferentes).
+    @Test func cartaoDeHoverUnico() {
+        let usos = Self.fontes().map { $0.texto.components(separatedBy: "SeriesHoverCard(").count - 1 }
+            .reduce(0, +)
+        #expect(usos >= 3, "ferramenta, linha por modelo e empilhado por modelo usam SeriesHoverCard")
+        for (nome, texto) in Self.fontes() where nome != "ChartSupport.swift" {
+            #expect(!texto.contains("TokenFormat.percent(point.tokens"), "\(nome) monta cartao de hover proprio")
+        }
+    }
 }

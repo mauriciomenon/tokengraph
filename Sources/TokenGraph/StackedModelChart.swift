@@ -193,35 +193,11 @@ struct StackedModelChart: View {
     }
 
     private func modelDayCard(date: Date, points: [ModelPoint]) -> some View {
-        let rows = points.filter { $0.date == date && $0.tokens > 0 }.sorted { $0.tokens > $1.tokens }
-        let dayTotal = rows.reduce(0) { $0 + $1.tokens }
-        return VStack(alignment: .leading, spacing: 3) {
-            Text(Aggregation.hoverLabel(date, range: range, interval: barInterval))
-                .font(.system(size: 11, weight: .semibold))
-            ForEach(rows) { point in
-                HStack(spacing: 6) {
-                    // Tamanho fixo e igual em toda linha: a fonte do rotulo nunca
-                    // muda de tamanho nem e comprimida pelo nome do modelo. A cor
-                    // vai na bolinha; o nome fica no texto do tema.
-                    SeriesDot(color: Color(hex: store.modelHex(point.model)))
-                    Text(point.model)
-                        .font(.system(size: 11))
-                        .foregroundStyle(store.settings.theme.text)
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
-                        .truncationMode(.middle)
-                    Spacer(minLength: 4)
-                    Text(compact(point.tokens))
-                        .font(.system(size: 11))
-                }
-            }
-            if rows.count > 1 {
-                Text("TOTAL \(compact(dayTotal))")
-                    .font(.system(size: 11, weight: .semibold))
-            }
-        }
-        .padding(8)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-        .shadow(radius: 2)
+        SeriesHoverCard(
+            label: Aggregation.hoverLabel(date, range: range, interval: barInterval),
+            rows: points.filter { $0.date == date }.map {
+                SeriesHoverRow(name: $0.model, color: Color(hex: store.modelHex($0.model)), tokens: $0.tokens)
+            },
+            theme: store.settings.theme)
     }
 }

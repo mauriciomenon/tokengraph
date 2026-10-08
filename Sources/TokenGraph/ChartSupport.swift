@@ -85,65 +85,79 @@ struct TimeHoverOverlay<Card: View>: ViewModifier {
 
 }
 
+/// Linha de um cartao de hover: uma serie (ferramenta ou modelo) no instante.
+struct SeriesHoverRow: Identifiable {
+    var name: String
+    var color: Color
+    var tokens: Int
+    var id: String { name }
+}
+
+/// Cartao de hover UNICO dos graficos de serie (ferramenta e modelo, linha e
+/// barra): maior consumo primeiro com desempate pelo nome, % do instante e
+/// TOTAL quando ha mais de uma serie. Antes eram tres cartoes com ordem,
+/// porcentagem e total diferentes.
+struct SeriesHoverCard: View {
+    var label: String
+    var rows: [SeriesHoverRow]
+    var theme: AppTheme
+
+    var body: some View {
+        let ordered = rows.filter { $0.tokens > 0 }.sorted { lhs, rhs in
+            if lhs.tokens != rhs.tokens { return lhs.tokens > rhs.tokens }
+            return lhs.name.localizedCompare(rhs.name) == .orderedAscending
+        }
+        let total = ordered.reduce(0) { $0 + $1.tokens }
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label).font(.system(size: 11, weight: .semibold))
+            ForEach(ordered) { row in
+                HStack(spacing: 6) {
+                    SeriesDot(color: row.color)
+                    Text(row.name)
+                        .font(.system(size: 11))
+                        .foregroundStyle(theme.text)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 4)
+                    Text(compact(row.tokens)).font(.system(size: 11))
+                    if ordered.count > 1, total > 0 {
+                        Text(TokenFormat.percent(row.tokens, of: total))
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            if ordered.count > 1 {
+                Text("TOTAL \(compact(total))").font(.system(size: 11, weight: .semibold))
+            }
+        }
+        .padding(8)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+        .shadow(radius: 2)
+    }
+}
+
+/// Cartao de hover por ferramenta: cores pela regra unica (Palette.toolColors)
+/// sobre as ferramentas do painel.
 struct ToolHoverCard: View {
     var date: Date
     var points: [TimeBucket]
     var tools: [ToolID]
     var colorMode: ColorMode
     var settings: AppSettings
-    var showPercent: Bool
     var range: ClosedRange<Date>
     var scheme: ColorScheme
-
     /// Intervalo desenhado no painel: o rotulo do hover segue ele.
     var interval: SampleInterval?
 
     var body: some View {
-        // Card de hover na ordem de uso do dia: maior consumo primeiro, com
-        // desempate pelo titulo, como a legenda e a sidebar.
-        let rows =
-            points
-            .filter { $0.date == date && $0.tokens > 0 }
-            .sorted { lhs, rhs in
-                if lhs.tokens != rhs.tokens { return lhs.tokens > rhs.tokens }
-                return lhs.tool.title.localizedCompare(rhs.tool.title) == .orderedAscending
-            }
-        let dayTotal = rows.reduce(0) { $0 + $1.tokens }
-        // Regra unica de cor (Palette.toolColors) sobre as ferramentas do painel.
-        let colorsByTool = Palette.toolColors(for: tools, mode: colorMode, settings: settings, scheme: scheme)
-        VStack(alignment: .leading, spacing: 3) {
-            Text(Aggregation.hoverLabel(date, range: range, interval: interval))
-                .font(.system(size: 11, weight: .semibold))
-            ForEach(rows) { point in
-                let color =
-                    colorsByTool[point.tool]
-                    ?? Palette.seriesColor(
-                        for: point.tool,
-                        index: 0,
-                        mode: colorMode,
-                        settings: settings,
-                        scheme: scheme
-                    )
-                HStack(spacing: 6) {
-                    SeriesDot(color: color)
-                    Text(point.tool.title)
-                        .font(.system(size: 11))
-                        .foregroundStyle(settings.theme.text)
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
-                    Text(compact(point.tokens))
-                        .font(.system(size: 11))
-                    if showPercent, dayTotal > 0 {
-                        Text(TokenFormat.percent(point.tokens, of: dayTotal))
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-        }
-        .padding(8)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-        .shadow(radius: 2)
+        let cores = Palette.toolColors(for: tools, mode: colorMode, settings: settings, scheme: scheme)
+        SeriesHoverCard(
+            label: Aggregation.hoverLabel(date, range: range, interval: interval),
+            rows: points.filter { $0.date == date }.map {
+                SeriesHoverRow(name: $0.tool.title, color: cores[$0.tool] ?? .accentColor, tokens: $0.tokens)
+            },
+            theme: settings.theme)
     }
 }
 

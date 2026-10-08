@@ -133,7 +133,6 @@ struct StackedToolChart: View {
                     tools: tools,
                     colorMode: panel.colorMode,
                     settings: store.settings,
-                    showPercent: true,
                     range: range,
                     scheme: colorScheme,
                     interval: intervalo

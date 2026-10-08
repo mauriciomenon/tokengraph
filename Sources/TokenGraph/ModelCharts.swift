@@ -169,39 +169,12 @@ struct ModelLineChart: View {
     private func modelDayCard(
         date: Date, points: [ModelPoint], interval: SampleInterval
     ) -> some View {
-        let rows =
-            points
-            .filter { $0.date == date && $0.tokens > 0 }
-            .sorted { lhs, rhs in
-                lhs.tokens != rhs.tokens ? lhs.tokens > rhs.tokens : lhs.model < rhs.model
-            }
-        let dayTotal = rows.reduce(0) { $0 + $1.tokens }
-        return VStack(alignment: .leading, spacing: 3) {
-            Text(
-                Aggregation.hoverLabel(date, range: range, interval: interval)
-            )
-            .font(.system(size: 11, weight: .semibold))
-            ForEach(rows) { point in
-                HStack(spacing: 6) {
-                    SeriesDot(color: Color(hex: store.modelHex(point.model)))
-                    Text(point.model)
-                        .font(.system(size: 11))
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
-                        .foregroundStyle(store.settings.theme.text)
-                    Text(compact(point.tokens))
-                        .font(.system(size: 11))
-                    if dayTotal > 0 {
-                        Text(TokenFormat.percent(point.tokens, of: dayTotal))
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-        }
-        .padding(8)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-        .shadow(radius: 2)
+        SeriesHoverCard(
+            label: Aggregation.hoverLabel(date, range: range, interval: interval),
+            rows: points.filter { $0.date == date }.map {
+                SeriesHoverRow(name: $0.model, color: Color(hex: store.modelHex($0.model)), tokens: $0.tokens)
+            },
+            theme: store.settings.theme)
     }
 }
 
