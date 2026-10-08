@@ -15,8 +15,6 @@ extension Aggregation {
                 maxColumns: maxColumns, intervalo: intervalo)
         }
         let usage = dailyHeatmapUsage(events: events, range: range, tools: tools, calendar: calendar)
-        var calendar = calendar
-        calendar.firstWeekday = 2
         let startDay = calendar.startOfDay(for: range.lowerBound)
         let endDay = calendar.startOfDay(for: range.upperBound)
         let gridStart = calendar.mondayStart(of: startDay)
