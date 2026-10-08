@@ -43,7 +43,7 @@ struct SidebarToolsSection: View {
                 "Total: mais tokens primeiro no período. Alfabético: de A a Z."
             )
             if tools.isEmpty {
-                Text("Nenhuma ferramenta.")
+                Text(store.isAwaitingFirstData ? "Carregando…" : "Nenhuma ferramenta.")
                     .foregroundStyle(.secondary)
             }
             ForEach(tools) { tool in
@@ -138,7 +138,7 @@ struct SidebarModelsSection: View {
             }
             .help("Total: mais tokens primeiro no período selecionado. Alfabético: de A a Z.")
             if rows.isEmpty {
-                Text("Nenhum modelo.")
+                Text(store.isAwaitingFirstData ? "Carregando…" : "Nenhum modelo.")
                     .foregroundStyle(.secondary)
             }
             ForEach(rows, id: \.name) { stat in

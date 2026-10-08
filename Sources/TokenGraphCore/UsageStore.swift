@@ -27,6 +27,9 @@ public final class UsageStore {
     var detectionScan: (@Sendable () -> [ToolDetection])?
     var unsupportedScan: (@Sendable () -> [String])?
     public var isRefreshingDisk = false
+    /// Primeira leitura em andamento e nada carregado ainda: os paineis dizem
+    /// "Carregando" em vez de "Nenhuma ferramenta com tokens", que parecia defeito.
+    public var isAwaitingFirstData: Bool { isRefreshingDisk && events.isEmpty }
     /// Eventos de skill (db.sqlite do zcode) carregados uma vez por sessao.
     /// O export precisa dos dados prontos: o ImageRenderer nao espera a tarefa
     /// assincrona da view, e a lista saia vazia no PNG.

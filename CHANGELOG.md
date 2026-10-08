@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [Unreleased]
+
+### Corrigido
+
+- Na abertura, enquanto os dados ainda carregam, painéis e barra lateral mostram "Carregando…" em vez de "Nenhuma ferramenta com tokens", que fazia parecer que o período estava vazio.
+
 ## [0.183.0] - 2026-10-08
 
 ### Corrigido

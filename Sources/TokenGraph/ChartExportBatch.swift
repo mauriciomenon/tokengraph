@@ -116,6 +116,15 @@ struct PanelChartBody: View {
     }
 
     @ViewBuilder var body: some View {
+        if store.isAwaitingFirstData && !panel.kind.isSkills {
+            ProgressView("Carregando…")
+                .frame(maxWidth: .infinity, minHeight: 240)
+        } else {
+            chart
+        }
+    }
+
+    @ViewBuilder private var chart: some View {
         switch panel.kind {
         case .heatmap:
             HeatmapView(
