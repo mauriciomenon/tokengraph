@@ -5,8 +5,12 @@ extension UsageStore {
     /// erros entram no registro circular; os atuais acendem o indicador.
     func updateErrors(_ outcome: RefreshOutcome, now: Date = Date()) {
         let other = [settingsReadError, settingsWriteError, outcome.cacheError ?? snapshotReadError].compactMap { $0 }
+        // Falhas e motivos da MESMA recarga: os status de exibicao sao refeitos
+        // do historico e perdiam o motivo quando a leitura do historico falhava
+        // ("Falha sem detalhe").
         let current = ErrorLog.entries(
-            failedTools: outcome.snapshot.failedTools, statuses: statuses, other: other, date: now)
+            failedTools: outcome.snapshot.failedTools, statuses: outcome.snapshot.statuses ?? statuses,
+            other: other, date: now)
         errorLog.record(current, previouslyActive: activeErrors)
         activeErrors = current
         saveErrorLog()

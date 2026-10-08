@@ -63,3 +63,23 @@ struct ErrorLogTests {
         #expect(store.errorLog.entries.count == 1)
     }
 }
+
+/// Falha de ferramenta com o historico tambem falhando: o motivo vem da mesma
+/// recarga, nunca "Falha sem detalhe".
+struct ErrorLogMotivoTests {
+    @Test @MainActor func motivoSobreviveFalhaDoHistorico() async {
+        var leitura = RefreshTests().refreshIO()
+        leitura.load = { tool, _, _, _, _ in
+            UsageLoadResult(events: [], status: ToolStatus(
+                tool: tool, available: false, eventCount: 0,
+                warning: tool == .claude ? "Tempo limite excedido ao ler projects" : nil))
+        }
+        leitura.history = { _ in throw UsageArchive.Failure.timeout("Tempo limite ao ler historico") }
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.refreshIO = leitura
+        await store.refreshFromDisk(force: true)
+        let claude = store.activeErrors.first { $0.source == ToolID.claude.title }
+        #expect(claude?.detail.contains("Tempo limite excedido ao ler projects") == true)
+        #expect(!store.activeErrors.contains { $0.detail == "Falha sem detalhe" })
+    }
+}

@@ -10,8 +10,13 @@ enum UsageArchive {
         case invalidEvent
         case duplicateIdentity(ToolID)
         case corrupt(String)
+        /// Prazo da leitura/gravacao esgotado (inclui o `interrupted` do SQLite
+        /// disparado pelo prazo). Reconhecido por `SQLite.isTimeout`, entao ganha a
+        /// segunda tentativa como as fontes das ferramentas.
+        case timeout(String)
         var errorDescription: String? {
             switch self {
+            case .timeout(let detail): "Historico SQLite: \(detail)"
             case .sqlite(let detail): "Historico SQLite: \(detail)"
             case .schema(let version): "Versao do historico nao suportada: \(version)"
             case .invalidEvent: "Evento de uso invalido no historico"
@@ -35,7 +40,7 @@ enum UsageArchive {
         guard let failure = error as? Failure else { return false }
         switch failure {
         case .corrupt, .invalidEvent: return true
-        case .sqlite, .schema, .duplicateIdentity: return false
+        case .sqlite, .schema, .duplicateIdentity, .timeout: return false
         }
     }
 

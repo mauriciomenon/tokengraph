@@ -44,7 +44,7 @@ extension UsageArchiveWriter {
         for (order, event) in snapshot.events.enumerated() where event.sourceEventID == nil {
             try Task.checkCancellation()
             guard ContinuousClock.now < deadline else {
-                throw UsageArchive.Failure.sqlite("Tempo limite ao planejar historico anonimo")
+                throw UsageArchive.Failure.timeout("Tempo limite ao planejar historico anonimo")
             }
             try validate(event)
             let fingerprint = try UsageIdentity.fingerprint(event)
@@ -103,7 +103,7 @@ extension UsageArchiveWriter {
             while true {
                 try Task.checkCancellation()
                 guard ContinuousClock.now < self.deadline else {
-                    throw UsageArchive.Failure.sqlite("Tempo limite ao conciliar historico anonimo")
+                    throw UsageArchive.Failure.timeout("Tempo limite ao conciliar historico anonimo")
                 }
                 guard let candidate = try self.anonymousCandidate(
                     self.snapshot.events[index], fingerprint: fingerprint, includeLegacy: true,
@@ -118,7 +118,7 @@ extension UsageArchiveWriter {
             for (owner, key) in path {
                 try Task.checkCancellation()
                 guard ContinuousClock.now < deadline else {
-                    throw UsageArchive.Failure.sqlite("Tempo limite ao reservar historico realocado")
+                    throw UsageArchive.Failure.timeout("Tempo limite ao reservar historico realocado")
                 }
                 UsageArchive.reset(current)
                 UsageArchive.bindText(current, 1, key)

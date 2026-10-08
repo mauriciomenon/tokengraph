@@ -29,7 +29,7 @@ extension UsageArchiveWriter {
         while true {
             try Task.checkCancellation()
             guard ContinuousClock.now < deadline else {
-                throw UsageArchive.Failure.sqlite("Tempo limite ao recuperar relacoes declaradas")
+                throw UsageArchive.Failure.timeout("Tempo limite ao recuperar relacoes declaradas")
             }
             let result = sqlite3_step(statement)
             if result == SQLITE_DONE { return }

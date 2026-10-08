@@ -3,6 +3,13 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [Unreleased]
+
+### Corrigido
+
+- Leitura do histórico do próprio TokenGraph segue a mesma regra das ferramentas: prazo proporcional ao tamanho do arquivo e uma segunda tentativa com prazo maior antes de acender o registro de erros. Antes eram 30 segundos fixos, e a primeira recarga após abrir o app podia falhar.
+- Erro de ferramenta no registro mostra o motivo real mesmo quando a leitura do histórico também falha, em vez de "Falha sem detalhe".
+
 ## [0.184.0] - 2026-10-08
 
 ### Corrigido

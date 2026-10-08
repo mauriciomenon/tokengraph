@@ -117,7 +117,7 @@ extension UsageArchive {
         while true {
             try Task.checkCancellation()
             guard ContinuousClock.now < deadline else {
-                throw Failure.sqlite("Tempo limite ao ler historico")
+                throw Failure.timeout("Tempo limite ao ler historico")
             }
             let result = sqlite3_step(statement)
             if result == SQLITE_DONE { return events }

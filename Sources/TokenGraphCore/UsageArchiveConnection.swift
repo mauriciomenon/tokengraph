@@ -50,7 +50,12 @@ extension UsageArchive {
             guard !recoveryPending(at: url) else {
                 throw Failure.sqlite("Recuperacao pendente; leitura e gravacao aguardam retomada")
             }
-            return try withConnection(url, writing: writing, timeout: timeout, body: body)
+            // Leitura segue a mesma politica das fontes das ferramentas: prazo pelo
+            // tamanho do arquivo e segunda tentativa com prazo maior antes de falhar.
+            guard !writing else { return try withConnection(url, writing: true, timeout: timeout, body: body) }
+            return try UsageLoaders.withTimeoutRetry("Historico") {
+                try withConnection(url, writing: false, timeout: timeout, body: body)
+            }
         }
     }
 
@@ -69,7 +74,8 @@ extension UsageArchive {
             throw Failure.sqlite(detail)
         }
         defer { sqlite3_close(database) }
-        var deadline = ContinuousClock.now.advanced(by: timeout ?? .seconds(writing ? 60 : 30))
+        let padrao: Duration = writing ? .seconds(60) * SQLite.timeoutScale : SQLite.readTimeout(for: url)
+        var deadline = ContinuousClock.now.advanced(by: timeout ?? padrao)
         return try withUnsafeMutablePointer(to: &deadline) { limit in
             sqlite3_progress_handler(
                 database, 1_000,

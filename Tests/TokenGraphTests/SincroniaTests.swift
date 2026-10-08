@@ -156,3 +156,20 @@ struct OrdemDaLegendaDeModelosTests {
         #expect(ordem == ["b", "a", "c", "z", "Outros"])
     }
 }
+
+/// Historico do proprio app segue a politica de prazo das fontes: tempo limite
+/// e reconhecido e ganha segunda tentativa com prazo maior antes de virar erro.
+struct PrazoDoHistoricoTests {
+    @Test func tempoLimiteDoHistoricoGanhaSegundaTentativa() throws {
+        #expect(SQLite.isTimeout(UsageArchive.Failure.timeout("Tempo limite ao ler historico")))
+        #expect(!SQLite.isTimeout(UsageArchive.Failure.sqlite("outra falha")))
+        var escalas: [Int] = []
+        let valor = try UsageLoaders.withTimeoutRetry("Historico") { () throws -> Int in
+            escalas.append(SQLite.timeoutScale)
+            if escalas.count == 1 { throw UsageArchive.Failure.timeout("Tempo limite (interrompido)") }
+            return 7
+        }
+        #expect(valor == 7)
+        #expect(escalas == [1, UsageLoaders.timeoutRetryScale])
+    }
+}

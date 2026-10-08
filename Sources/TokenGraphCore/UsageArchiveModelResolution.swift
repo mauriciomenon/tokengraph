@@ -36,7 +36,7 @@ extension UsageArchive {
         while true {
             try Task.checkCancellation()
             guard ContinuousClock.now < deadline else {
-                throw Failure.sqlite("Tempo limite ao resolver modelos do historico")
+                throw Failure.timeout("Tempo limite ao resolver modelos do historico")
             }
             let result = sqlite3_step(selection)
             if result == SQLITE_DONE { break }
@@ -60,7 +60,7 @@ extension UsageArchive {
         for (key, resolution) in updates {
             try Task.checkCancellation()
             guard ContinuousClock.now < deadline else {
-                throw Failure.sqlite("Tempo limite ao anotar modelos do historico")
+                throw Failure.timeout("Tempo limite ao anotar modelos do historico")
             }
             reset(update)
             bindText(update, 1, resolution)

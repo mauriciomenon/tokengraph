@@ -149,6 +149,7 @@ enum SQLite {
 
     static func isTimeout(_ error: Error) -> Bool {
         if case SQLiteError.timeout = error { return true }
+        if case UsageArchive.Failure.timeout = error { return true }
         if let fallback = error as? SnapshotFallbackError {
             return isTimeout(fallback.primary) || isTimeout(fallback.fallback)
         }

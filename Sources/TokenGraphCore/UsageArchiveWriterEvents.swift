@@ -13,7 +13,7 @@ extension UsageArchiveWriter {
         for (order, event) in snapshot.events.enumerated() {
             try Task.checkCancellation()
             guard ContinuousClock.now < deadline else {
-                throw UsageArchive.Failure.sqlite("Tempo limite ao gravar historico")
+                throw UsageArchive.Failure.timeout("Tempo limite ao gravar historico")
             }
             try validate(event)
             let normalized = normalizedModels[event.model] ?? Aggregation.normalizedModel(event.model)

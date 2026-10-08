@@ -57,7 +57,7 @@ struct LegacyMigrationReference {
                     for position in ((after ?? -1) + 1)..<bucket.count {
                         try Task.checkCancellation()
                         guard ContinuousClock.now < deadline else {
-                            throw UsageArchive.Failure.sqlite("Tempo limite ao conciliar identidades legadas")
+                            throw UsageArchive.Failure.timeout("Tempo limite ao conciliar identidades legadas")
                         }
                         let candidate = bucket[position]
                         let key = original.tool.rawValue + "|" + candidate.id

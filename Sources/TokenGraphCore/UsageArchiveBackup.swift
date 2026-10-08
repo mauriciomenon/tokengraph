@@ -93,7 +93,7 @@ extension UsageArchive {
         }
         try Task.checkCancellation()
         guard ContinuousClock.now < deadline else {
-            throw Failure.sqlite("Tempo limite ao validar totais do historico")
+            throw Failure.timeout("Tempo limite ao validar totais do historico")
         }
     }
 }

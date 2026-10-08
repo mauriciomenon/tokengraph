@@ -43,6 +43,8 @@ extension UsageArchive {
     static func databaseError(_ database: OpaquePointer) -> Failure {
         let message = String(cString: sqlite3_errmsg(database))
         let code = sqlite3_errcode(database)
+        // O progress handler so interrompe por prazo ou cancelamento.
+        if code == SQLITE_INTERRUPT { return .timeout("Tempo limite (interrompido)") }
         return code == SQLITE_CORRUPT || code == SQLITE_NOTADB ? .corrupt(message) : .sqlite(message)
     }
 

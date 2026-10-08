@@ -15,7 +15,7 @@ extension UsageArchive {
             while true {
                 try Task.checkCancellation()
                 guard ContinuousClock.now < deadline else {
-                    throw Failure.sqlite("Tempo limite ao ler pendencias de escopo legado")
+                    throw Failure.timeout("Tempo limite ao ler pendencias de escopo legado")
                 }
                 let result = sqlite3_step(statement)
                 if result == SQLITE_DONE { return pending }
