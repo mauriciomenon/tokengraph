@@ -34,7 +34,7 @@ struct VerticalModelBarChart: View {
         let tools = store.plottedTools(in: panel, range: range)
         let rows = store.modelBars(
             range: range, tools: tools,
-            limit: VisibleLimits.modelBars(store.settings),
+            limit: VisibleLimits.models(for: panel.kind, store.settings),
             pinned: panel.pinnedModels
         )
         // Dominio explicito na ordem de USO dos dados: sem ele o Swift Charts

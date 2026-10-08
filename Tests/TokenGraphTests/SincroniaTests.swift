@@ -116,3 +116,16 @@ struct CorPorFerramentaTests {
         }
     }
 }
+
+/// Limite de modelos por tipo de painel: uma regra so para grafico, contador e menu.
+struct LimiteDeModelosTests {
+    @Test func tipoDecideQualAjusteVale() {
+        var settings = AppSettings()
+        settings.modelVisibleCount = 3
+        settings.modelBarLimit = 9
+        #expect(VisibleLimits.models(for: .models, settings) == 3)
+        #expect(VisibleLimits.models(for: .modelsVertical, settings) == 3)
+        #expect(VisibleLimits.models(for: .modelLines, settings) == 9)
+        #expect(VisibleLimits.models(for: .stackedModels, settings) == 9)
+    }
+}

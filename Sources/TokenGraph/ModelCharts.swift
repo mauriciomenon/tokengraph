@@ -10,7 +10,7 @@ struct ModelBarChart: View {
         let tools = store.plottedTools(in: panel, range: range)
         let rows = store.modelBars(
             range: range, tools: tools,
-            limit: VisibleLimits.modelBars(store.settings),
+            limit: VisibleLimits.models(for: panel.kind, store.settings),
             pinned: panel.pinnedModels
         )
         let total = store.totals(range: range, tools: tools).total
@@ -92,7 +92,7 @@ struct ModelLineChart: View {
         let tools = store.plottedTools(in: panel, range: range)
         let interval = intervalo
         let points = store.denseModelBuckets(
-            range: range, tools: tools, limit: VisibleLimits.modelSeries(store.settings),
+            range: range, tools: tools, limit: VisibleLimits.models(for: panel.kind, store.settings),
             pinned: panel.pinnedModels,
             interval: interval
         )
@@ -106,7 +106,8 @@ struct ModelLineChart: View {
             // Legenda em ordem de uso, com a paleta deterministica por modelo
             // (mesma familia dos paineis de barras por modelo).
             let usageNames = store.modelBars(
-                range: range, tools: tools, limit: VisibleLimits.modelSeries(store.settings), pinned: panel.pinnedModels
+                range: range, tools: tools, limit: VisibleLimits.models(for: panel.kind, store.settings),
+                pinned: panel.pinnedModels
             ).map(\.name)
             let orderedNames =
                 usageNames.filter { denseByModel[$0] != nil }

@@ -20,7 +20,7 @@ struct StackedModelChart: View {
 
     var body: some View {
         let tools = store.plottedTools(in: panel, range: range)
-        let limit = VisibleLimits.modelSeries(store.settings)
+        let limit = VisibleLimits.models(for: panel.kind, store.settings)
         let rawPoints = stackedPoints(tools: tools, limit: limit)
         // Legenda em ordem de uso; "Outros" fecha a fila. Paleta
         // deterministica por modelo, a mesma dos paineis de barras.

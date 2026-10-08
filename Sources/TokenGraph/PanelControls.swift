@@ -69,7 +69,7 @@ extension PanelCard {
                     E o mesmo ajuste da lista de modelos da sidebar.
                     """,
                 drawn: store.drawnModelCount(
-                    panel: panel, range: panelRange, limit: VisibleLimits.modelBars(store.settings))
+                    panel: panel, range: panelRange, limit: VisibleLimits.models(for: panel.kind, store.settings))
             )
         case .modelLines, .stackedModels:
             // Estes dois desenham pelo ajuste "Modelos visiveis" (Settings), entao
@@ -89,7 +89,7 @@ extension PanelCard {
                     """,
                 minimum: 5,
                 drawn: store.drawnModelCount(
-                    panel: panel, range: panelRange, limit: VisibleLimits.modelSeries(store.settings))
+                    panel: panel, range: panelRange, limit: VisibleLimits.models(for: panel.kind, store.settings))
             )
         case .line, .bar, .cumulative, .stackedTools, .toolsVertical:
             VisibleCountControl(

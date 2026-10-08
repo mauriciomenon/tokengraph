@@ -30,6 +30,17 @@ public enum VisibleLimits {
         min(settings.modelBarLimit, maximum)
     }
 
+    /// Limite de modelos do painel pelo tipo: linha e empilhamento desenham por
+    /// "Modelos visiveis" (Settings); barras e verticais, pelo numero da
+    /// sidebar. Unico lugar dessa regra: grafico, contador "N no grafico" e
+    /// menu de fixar leem daqui, senao falavam de listas diferentes.
+    public static func models(for kind: ChartKind, _ settings: AppSettings) -> Int {
+        switch kind {
+        case .modelLines, .stackedModels: modelSeries(settings)
+        default: modelBars(settings)
+        }
+    }
+
     /// Linhas dos paineis de skills: o botao "Exibir mais" soma 12 a cada clique,
     /// entao o desenho pode passar do teto. O controle do cabecalho segue esse
     /// numero para nao reportar 12 com 24 linhas na tela.
