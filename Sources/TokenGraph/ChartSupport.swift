@@ -178,9 +178,7 @@ struct SeriesDot: View {
 
 func peopleAxisText(_ value: AxisValue) -> Text {
     if let number = value.as(Double.self) {
-        if abs(number) >= 1_000_000_000 {
-            return Text(String(format: "%.1fB", number / 1_000_000_000))
-        }
+        // Formato unico (TokenFormat.people), inclusive o B: o eixo usava copia propria.
         return Text(TokenFormat.people(Int(number.rounded())))
     }
     if let number = value.as(Int.self) {
