@@ -108,7 +108,11 @@ PLIST
 build_product_path() {
   local name="$1"
   local arch="$2"
-  echo ".build/package-${arch}/${arch}-apple-macosx/$CONF/$name"
+  # O proprio SwiftPM diz onde o binario sai: o caminho muda com o sistema de
+  # build, e um caminho fixo copiava um binario velho de outro sistema.
+  local bin_dir
+  bin_dir=$(swift build --scratch-path ".build/package-$arch" -c "$CONF" --arch "$arch" --show-bin-path)
+  echo "$bin_dir/$name"
 }
 
 verify_binary_arches() {
