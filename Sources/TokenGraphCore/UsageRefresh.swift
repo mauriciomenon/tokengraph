@@ -56,10 +56,7 @@ enum UsageRefresh {
         let invalidIndex = !diagnostics.isEmpty
         if invalidIndex { AppLog.refresh.notice("\(diagnostics[0], privacy: .public)") }
         if !force, !refreshRemote, !invalidIndex, let cache, cache.fileRanges != nil,
-            // Recarga de fundo nao busca Cursor remoto: o cache dele vencido nao
-            // impede o caminho leve.
-            UsageCache.canReuse(
-                cache, stamps: stamps, now: now, requiresFreshCursor: force || refreshRemote) {
+            UsageCache.canReuse(cache, stamps: stamps) {
             var reused = cache
             if reused.statuses == nil { reused.statuses = UsageStore.makeStatuses(from: reused.events) }
             if retrySave { return persist(reused, fromCache: true, diagnostics: [], storage: storage) }

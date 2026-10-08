@@ -159,12 +159,12 @@ extension DevinLoaderTests {
         oldObject.removeValue(forKey: "devinReaderVersion")
         let old = try JSONDecoder().decode(UsageSnapshot.self,
             from: JSONSerialization.data(withJSONObject: oldObject))
-        #expect(!UsageCache.canReuse(old, stamps: [:], now: now))
+        #expect(!UsageCache.canReuse(old, stamps: [:]))
         #expect(!UsageCache.canReuseTool(.devin, snapshot: old, stamps: [:], now: now))
         for tool in ToolID.allCases where tool != .devin {
             #expect(UsageCache.canReuseTool(tool, snapshot: old, stamps: [:], now: now))
         }
-        #expect(UsageCache.canReuse(fresh, stamps: [:], now: now))
+        #expect(UsageCache.canReuse(fresh, stamps: [:]))
         #expect(UsageCache.canReuseTool(.devin, snapshot: fresh, stamps: [:], now: now))
         let calls = OSAllocatedUnfairLock(initialState: [ToolID]())
         let storage = UsageRefreshIO(loadCache: { nil }, save: { _ in }, size: { 0 },
@@ -177,7 +177,7 @@ extension DevinLoaderTests {
                                          refreshRemote: false, now: now, io: storage)
         #expect(calls.withLock { $0 } == [.devin])
         #expect(refreshed.snapshot.devinReaderVersion == DevinLoader.readerVersion)
-        #expect(UsageCache.canReuse(refreshed.snapshot, stamps: [:], now: now))
+        #expect(UsageCache.canReuse(refreshed.snapshot, stamps: [:]))
     }
 
     private func evidenceDatabase(_ root: URL, generation: String?, label: String? = nil) throws -> URL {

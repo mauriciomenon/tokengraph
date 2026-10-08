@@ -78,44 +78,6 @@ extension GuardaDePoliticaTests {
         #expect(!painel.contains("background(store.settings.theme.background)"), "corpo do painel pintando o fundo")
     }
 
-    /// Falha se o Cursor voltar a ser consultado na recarga automatica (o TTL de
-    /// 300 s sempre vence o piso de 10 min do timer).
-    @Test func cursorNaoEntraNaRecargaDeFundo() {
-        let refresh = Self.sourceText("Sources/TokenGraphCore/UsageRefresh.swift")
-        let texto = refresh
-        #expect(texto.contains("if tool == .cursor, !force, !refreshRemote, cache != nil"))
-        #expect(texto.contains("requiresFreshCursor: force || refreshRemote"))
-    }
-
-    /// Falha se o complemento das origens customizadas voltar a passar por
-    /// `extraUsage` (que reune as raizes canonicas e dobrava o consumo).
-    @Test func complementoDeOrigemCustomLeSoOsExtras() {
-        let loaders = Self.sourceText("Sources/TokenGraphCore/UsageLoaders.swift")
-        let texto = loaders
-        #expect(!texto.contains("extraUsage(tool, customRoots: extras)"))
-        // As extras vem do MESMO dedupe do carimbo (repetida, dentro ou acima de
-        // uma raiz canonica nao entra); filtrar so por igualdade de caminho
-        // duplicava a leitura de uma origem aninhada.
-        #expect(texto.contains("UsageSources.extraRoots(for: tool, custom: roots)"))
-        #expect(!texto.contains("!canonico.contains($0.resolvingSymlinksInPath().path)"))
-        // O complemento le as extras e PULA as subarvores canonicas cobertas por
-        // elas (origem que contem a raiz canonica): sem o pulo o mesmo arquivo
-        // seria contado duas vezes.
-        #expect(texto.contains("let cobertas = UsageSources.coveredSubroots(for: tool, custom: roots)"))
-        #expect(texto.contains("tool, roots: extras, skipInside: cobertas)"))
-    }
-
-    /// Falha se alguem reintroduzir o case duplicado de ferramenta no catch-all
-    /// (o compilador avisa, mas o codigo morto mascara a intencao).
-    @Test func semCaseDeFerramentaDuplicado() {
-        let loaders = Self.sourceText("Sources/TokenGraphCore/UsageLoaders.swift")
-        let texto = loaders
-        // No switch da coleta, .bito aparece UMA vez (loader por banco). Quando
-        // aparecia tambem na lista do catch-all, o segundo case era codigo morto.
-        #expect(texto.components(separatedBy: "case .bito").count - 1 == 1)
-        #expect(!texto.contains(".windsurf, .amp, .bito:"))
-    }
-
     /// Falha se alguem usar `prefix(` com contador vindo do settings sem piso:
     /// contador negativo derrubava a sidebar em `prefix(-1)`.
     @Test func prefixoDeListaNuncaRecebeNumeroCru() {

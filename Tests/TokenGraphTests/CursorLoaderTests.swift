@@ -44,7 +44,7 @@ struct CursorLoaderTests {
         try JSONEncoder().encode(snapshot).write(to: url)
         let restored = try #require(UsageCache.load(sources: [url]))
         #expect(restored.events == snapshot.events)
-        #expect(!UsageCache.canReuse(restored, stamps: [:], now: now))
+        #expect(!UsageCache.canReuse(restored, stamps: [:]))
         #expect(!UsageCache.canReuseTool(.codex, snapshot: restored, stamps: [:], now: now))
         // Snapshot de versao antiga: nao e reutilizado, mas o conteudo volta
         // intacto do disco. A ferramenta marcada como falha viaja no arquivo e
@@ -103,14 +103,16 @@ struct CursorLoaderTests {
     @Test func remoteExpiryDoesNotInvalidateUnchangedLocalTool() {
         let now = Date(timeIntervalSince1970: 10000)
         let snapshot = UsageSnapshot(savedAt: now, stamps: [:], events: [], cursorSavedAt: now.addingTimeInterval(-301))
-        #expect(!UsageCache.canReuse(snapshot, stamps: [:], now: now))
+        // Recarga de fundo reaproveita o snapshot inteiro com o Cursor vencido;
+        // so a ferramenta Cursor, isolada, exige o export fresco.
+        #expect(UsageCache.canReuse(snapshot, stamps: [:]))
         #expect(!UsageCache.canReuseTool(.cursor, snapshot: snapshot, stamps: [:], now: now))
         #expect(UsageCache.canReuseTool(.codex, snapshot: snapshot, stamps: [:], now: now))
         var fresh = snapshot
         fresh.cursorSavedAt = now.addingTimeInterval(-10)
-        #expect(UsageCache.canReuse(fresh, stamps: [:], now: now))
+        #expect(UsageCache.canReuse(fresh, stamps: [:]))
         fresh.failedTools = [ToolID.cursor.rawValue]
-        #expect(!UsageCache.canReuse(fresh, stamps: [:], now: now))
+        #expect(!UsageCache.canReuse(fresh, stamps: [:]))
         #expect(!UsageCache.canReuseTool(.cursor, snapshot: fresh, stamps: [:], now: now))
     }
 }

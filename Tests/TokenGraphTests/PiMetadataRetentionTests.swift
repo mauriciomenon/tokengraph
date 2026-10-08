@@ -142,7 +142,7 @@ struct PiMetadataRetentionTests {
     func descritorAntigoReleSomentePiMesmoComCarimbosIguais(readerVersion: Int?) throws {
         let now = Date(timeIntervalSince1970: 1_791_216_000)
         let old = try oldDescriptor(now: now, readerVersion: readerVersion)
-        #expect(!UsageCache.canReuse(old, stamps: [:], now: now))
+        #expect(!UsageCache.canReuse(old, stamps: [:]))
         #expect(!UsageCache.canReuseTool(.piCLI, snapshot: old, stamps: [:], now: now))
         for tool in ToolID.allCases where tool != .piCLI {
             #expect(UsageCache.canReuseTool(tool, snapshot: old, stamps: [:], now: now))
@@ -167,7 +167,7 @@ struct PiMetadataRetentionTests {
                                              refreshRemote: false, now: now, io: storage)
             #expect(calls.withLock { $0 } == [.piCLI])
             #expect(refreshed.snapshot.events.first?.metadata?.sessionID == "sessao-real")
-            #expect(UsageCache.canReuse(refreshed.snapshot, stamps: [:], now: now))
+            #expect(UsageCache.canReuse(refreshed.snapshot, stamps: [:]))
             let data = try JSONEncoder().encode(refreshed.snapshot)
             let descriptor = try #require(JSONValue.object(JSONValue.parse(data)))
             #expect(JSONValue.int(descriptor["piReaderVersion"]) == 2)

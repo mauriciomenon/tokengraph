@@ -63,9 +63,9 @@ struct CodexEnrichmentTests {
         var object = try #require(JSONValue.object(JSONValue.parse(try JSONEncoder().encode(fresh))))
         object.removeValue(forKey: "codexReaderVersion")
         let old = try JSONDecoder().decode(UsageSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
-        #expect(!UsageCache.canReuse(old, stamps: [:], now: now))
+        #expect(!UsageCache.canReuse(old, stamps: [:]))
         #expect(!UsageCache.canReuseTool(.codex, snapshot: old, stamps: [:], now: now))
-        #expect(UsageCache.canReuse(fresh, stamps: [:], now: now))
+        #expect(UsageCache.canReuse(fresh, stamps: [:]))
 
         let calls = OSAllocatedUnfairLock(initialState: [String]())
         let storage = UsageRefreshIO(loadCache: { nil }, save: { _ in }, size: { 0 },

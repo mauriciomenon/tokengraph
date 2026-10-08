@@ -80,20 +80,17 @@ enum UsageCache {
         return changed ? try UsageArchive.load(at: archiveURL) : snapshot
     }
 
-    /// `requiresFreshCursor` falso (recarga de fundo, que nao busca o export do
-    /// Cursor) aceita o cache do Cursor vencido: o TTL de 300 s dele sempre vence
-    /// o piso de 10 min do timer, e sem isso a recarga leve nunca era leve.
-    static func canReuse(
-        _ snapshot: UsageSnapshot, stamps: [String: FileStamp], now: Date = Date(),
-        requiresFreshCursor: Bool = true
-    ) -> Bool {
+    /// Reuso do snapshot inteiro, so na recarga de fundo (que nao busca o export
+    /// do Cursor): o cache do Cursor vencido nao barra, porque o TTL de 300 s
+    /// dele sempre vence o piso de 10 min do timer. O prazo do Cursor vale por
+    /// ferramenta em `canReuseTool`.
+    static func canReuse(_ snapshot: UsageSnapshot, stamps: [String: FileStamp]) -> Bool {
         snapshot.version == UsageSnapshot.currentVersion && snapshot.failedTools.isEmpty
             && snapshot.devinReaderVersion == DevinLoader.readerVersion
             && snapshot.piReaderVersion == PiLoader.readerVersion
             && snapshot.dshReaderVersion == DSHLoader.readerVersion
             && snapshot.codexReaderVersion == CodexLoader.readerVersion
             && snapshot.stamps == stamps
-            && (!requiresFreshCursor || cursorIsFresh(snapshot, now: now))
     }
 
     static func cursorIsFresh(_ snapshot: UsageSnapshot, now: Date) -> Bool {

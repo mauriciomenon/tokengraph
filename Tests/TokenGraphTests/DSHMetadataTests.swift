@@ -104,7 +104,7 @@ struct DSHMetadataTests {
         object.removeValue(forKey: "dshReaderVersion")
         if let readerVersion { object["dshReaderVersion"] = readerVersion }
         old = try JSONDecoder().decode(UsageSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
-        #expect(!UsageCache.canReuse(old, stamps: [:], now: now))
+        #expect(!UsageCache.canReuse(old, stamps: [:]))
         #expect(!UsageCache.canReuseTool(.dsh, snapshot: old, stamps: [:], now: now))
         for tool in ToolID.allCases where tool != .dsh {
             #expect(UsageCache.canReuseTool(tool, snapshot: old, stamps: [:], now: now))
@@ -117,7 +117,7 @@ struct DSHMetadataTests {
         let result = UsageRefresh.run(previous: old, stamps: [:], force: false,
                                       refreshRemote: false, now: now, io: storage)
         #expect(calls.withLock { $0 } == [.dsh])
-        #expect(UsageCache.canReuse(result.snapshot, stamps: [:], now: now))
+        #expect(UsageCache.canReuse(result.snapshot, stamps: [:]))
     }
 
     @Test func copiaSemHeaderNaoApagaParametrosNemProvaAnteriorDeModelo() throws {
