@@ -1,0 +1,70 @@
+import Foundation
+import Testing
+@testable import TokenGraphCore
+
+/// Botoes, contadores e graficos contam a mesma historia: o numero ao lado de
+/// "Visivel" e o que o grafico desenha, e desfazer devolve um periodo que bate
+/// com o rotulo do preset.
+@MainActor
+struct SincroniaTests {
+    private let agora = Date()
+
+    private func evento(_ ferramenta: ToolID, _ total: Int) -> TokenEvent {
+        TokenEvent(date: agora.addingTimeInterval(-3_600), tool: ferramenta, model: "m",
+                   input: total, output: 0, total: total)
+    }
+
+    /// Ferramenta ligada sem consumo no periodo nao tem coluna no vertical; o
+    /// contador "N no grafico" nao pode conta-la.
+    @Test func contadorDeFerramentasBateComColunasDoVertical() {
+        var settings = AppSettings()
+        settings.enabledTools = [ToolID.codex.rawValue]
+        let store = UsageStore(settings: settings, installedTools: [.omp, .codex])
+        store.events = [evento(.omp, 100)]
+        let range = agora.addingTimeInterval(-86_400)...agora
+        var vertical = ChartPanel(title: "v", kind: .toolsVertical, tools: [.omp, .codex], colorMode: .brand)
+        vertical.hideZeroTools = false
+        var linha = vertical
+        linha.kind = .line
+        store.panels = [vertical, linha]
+        #expect(store.drawnToolCount(panel: vertical, range: range, limit: 6) == 1)
+        // Linha desenha a serie zerada (reta no zero) quando "Esconder zerados" esta desligado.
+        #expect(store.drawnToolCount(panel: linha, range: range, limit: 6) == 2)
+    }
+
+    /// Desfazer volta o preset movel ancorado em agora, nao nas datas de quando
+    /// o desfazer foi gravado (o rotulo "7 dias" com uma janela velha).
+    @Test func desfazerReancoraPresetMovel() {
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.applyPreset(.last7d)
+        let velho = agora.addingTimeInterval(-7_200)
+        store.customTo = velho
+        store.customFrom = velho.addingTimeInterval(-7 * 86_400)
+        store.applyPreset(.last30d)
+        store.undo()
+        #expect(store.preset == .last7d)
+        #expect(abs(store.customTo.timeIntervalSinceNow) < 60)
+    }
+
+    /// O mesmo vale para o "Periodo proprio" movel de um painel.
+    @Test func desfazerReancoraPeriodoProprioMovel() {
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        var painel = ChartPanel(title: "p", kind: .line, tools: [], colorMode: .brand)
+        painel.usesCustomScale = true
+        painel.scalePreset = .last7d
+        painel.scaleTo = agora.addingTimeInterval(-7_200)
+        painel.scaleFrom = painel.scaleTo.addingTimeInterval(-7 * 86_400)
+        store.panels = [painel]
+        store.closePanel(painel.id)
+        store.undo()
+        #expect(abs(store.panels[0].scaleTo.timeIntervalSinceNow) < 60)
+    }
+
+    /// Escolher o preset que ja esta ativo nao grava um desfazer vazio.
+    @Test func mesmoPresetNaoGravaDesfazer() {
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        #expect(store.preset == .last7d)
+        store.applyPreset(.last7d)
+        #expect(!store.canUndo)
+    }
+}

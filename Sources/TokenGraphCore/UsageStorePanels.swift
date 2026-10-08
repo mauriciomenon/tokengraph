@@ -190,6 +190,8 @@ extension UsageStore {
 
     private func applySnapshot(_ snapshot: UISnapshot) {
         panels = snapshot.panels
+        // Periodo proprio movel tambem volta ancorado em agora.
+        slideCustomScalePanels()
         closedPanels = snapshot.closedPanels
         settings.enabledTools = snapshot.enabledTools
         settings.disabledTools = snapshot.disabledTools
@@ -197,8 +199,13 @@ extension UsageStore {
         knownAvailableTools = snapshot.knownAvailableTools
         persistPanelLayout()
         preset = snapshot.preset
-        customFrom = snapshot.customFrom
-        customTo = snapshot.customTo
+        // Preset movel volta ancorado em agora; so o personalizado guarda datas.
+        if preset == .custom {
+            customFrom = snapshot.customFrom
+            customTo = snapshot.customTo
+        } else {
+            anchorRollingPeriod()
+        }
         persistPeriod()
         clearAggregationCaches()
     }

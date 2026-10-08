@@ -34,8 +34,10 @@ extension UsageStore {
         guard !panel.pinnedTools.isEmpty else { return [] }
         var semPinos = panel
         semPinos.pinnedTools = []
-        let semFixar = Set(visibleTools(range: range, panel: semPinos, limit: limit).map(\.rawValue))
         let totals = totalsByTool(range: range)
+        // Zerada nunca conta como "ja aparece": sem dados no periodo e o estado real.
+        let semFixar = Set(visibleTools(range: range, panel: semPinos, limit: limit)
+            .filter { (totals[$0]?.total ?? 0) > 0 }.map(\.rawValue))
         let comFixar = Set(visibleTools(range: range, panel: panel, limit: limit)
             .filter { (totals[$0]?.total ?? 0) > 0 }.map(\.rawValue))
         return panel.pinnedTools.sorted { $0.title < $1.title }.map { tool in
@@ -53,6 +55,15 @@ extension UsageStore {
     public func drawnModelCount(panel: ChartPanel, range: ClosedRange<Date>, limit: Int) -> Int {
         modelBars(range: range, tools: plottedTools(in: panel, range: range), limit: limit,
                   pinned: displayPinnedModels(in: panel)).count
+    }
+
+    /// Quantas ferramentas o painel desenha de fato. O vertical nao tem coluna
+    /// para ferramenta zerada; as series temporais desenham a reta no zero.
+    public func drawnToolCount(panel: ChartPanel, range: ClosedRange<Date>, limit: Int) -> Int {
+        let tools = visibleTools(range: range, panel: panel, limit: limit)
+        guard panel.kind == .toolsVertical else { return tools.count }
+        let totals = totalsByTool(range: range)
+        return tools.filter { (totals[$0]?.total ?? 0) > 0 }.count
     }
 
     /// Solta todos os fixados do painel (modelos e ferramentas), com desfazer.

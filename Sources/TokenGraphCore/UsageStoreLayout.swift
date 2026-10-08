@@ -92,9 +92,7 @@ extension UsageStore {
     /// datas gravadas.
     func restorePersistedPeriod() {
         preset = self.settings.periodPreset ?? .last7d
-        let now = Date()
-        customTo = now
-        customFrom = Aggregation.range(preset: preset, from: now, to: now, now: now).lowerBound
+        anchorRollingPeriod()
         guard preset == .custom else { return }
         if let savedFrom = self.settings.customPeriodFrom { customFrom = savedFrom }
         if let savedTo = self.settings.customPeriodTo { customTo = savedTo }

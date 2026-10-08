@@ -8,6 +8,9 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 ### Corrigido
 
 - Na abertura, enquanto os dados ainda carregam, painéis e barra lateral mostram "Carregando…" em vez de "Nenhuma ferramenta com tokens", que fazia parecer que o período estava vazio.
+- "N no gráfico" do painel vertical por ferramenta conta só as colunas desenhadas: ferramenta ligada sem consumo no período não entra. No menu Soltar, ferramenta fixada sem consumo aparece como "sem dados", não como "já aparece".
+- Desfazer e refazer voltam períodos móveis (7 dias, 30 dias, período próprio do painel) ancorados em agora, e não na janela antiga de quando a ação foi feita.
+- Escolher de novo o preset que já está ativo não cria mais um passo vazio no desfazer.
 
 ## [0.183.0] - 2026-10-08
 

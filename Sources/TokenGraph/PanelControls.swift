@@ -105,8 +105,8 @@ extension PanelCard {
                     Ferramentas fixadas aparecem alem desse limite; o numero ao lado mostra \
                     quantas o grafico desenha. E o mesmo ajuste da lista de ferramentas da sidebar.
                     """,
-                drawn: store.visibleTools(
-                    range: panelRange, panel: panel, limit: VisibleLimits.tools(store.settings)).count
+                drawn: store.drawnToolCount(
+                    panel: panel, range: panelRange, limit: VisibleLimits.tools(store.settings))
             )
         case .skillUsage, .skillByTool, .skillByModel:
             VisibleCountControl(

@@ -37,13 +37,20 @@ extension UsageStore {
         if changed { persistPanelLayout() }
     }
 
+    /// Ancora a janela do preset movel atual em agora. Unico lugar dessa conta:
+    /// escolha do preset, reabertura do app e desfazer.
+    func anchorRollingPeriod(now: Date = Date()) {
+        customTo = now
+        customFrom = Aggregation.range(preset: preset, from: now, to: now, now: now).lowerBound
+    }
+
     public func applyPreset(_ preset: PeriodPreset) {
+        // O preset ativo de novo nao muda nada: sem isto ficava um desfazer vazio.
+        guard preset != self.preset else { return }
         pushUndo()
         self.preset = preset
         if preset != .custom {
-            let now = Date()
-            customTo = now
-            customFrom = Aggregation.range(preset: preset, from: now, to: now, now: now).lowerBound
+            anchorRollingPeriod()
         } else {
             if let savedFrom = settings.customPeriodFrom { customFrom = savedFrom }
             if let savedTo = settings.customPeriodTo { customTo = savedTo }

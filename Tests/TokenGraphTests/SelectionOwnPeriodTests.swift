@@ -169,7 +169,7 @@ struct SelectionOwnPeriodTests {
         }
         let beforeRange = store.range
         switch fluxo {
-        case "preset": store.applyPreset(.custom)
+        case "preset": store.applyPreset(.last30d)
         case "from": store.setCustomPeriodFrom(end.addingTimeInterval(-8 * 86400))
         case "to": store.setCustomPeriodTo(end.addingTimeInterval(1))
         default: store.slideCurrentPeriodIfNeeded(now: end)
@@ -183,10 +183,17 @@ struct SelectionOwnPeriodTests {
             #expect(store.range == beforeRange)
             #expect(store.sharedTools == selected)
             store.redo()
-            #expect(store.range == afterRange)
+            if fluxo == "preset" {
+                // Preset movel refeito volta ancorado em agora, nao no instante gravado.
+                #expect(store.preset == .last30d)
+                #expect(abs(store.range.upperBound.timeIntervalSinceNow) < 60)
+            } else {
+                #expect(store.range == afterRange)
+            }
             #expect(store.sharedTools == selected)
         }
-        store.events.append(TokenEvent(date: end, tool: .hermes, input: 5, output: 0, total: 5))
+        store.events.append(
+            TokenEvent(date: store.range.upperBound, tool: .hermes, input: 5, output: 0, total: 5))
         store.seedPanelsIfNeeded()
         #expect(store.sharedTools == selected.union([.hermes]))
         #expect(store.panels.allSatisfy { $0.tools == selected.union([.hermes]) })
