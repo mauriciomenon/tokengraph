@@ -191,3 +191,24 @@ struct CorDeModeloTests {
         #expect(store.modelHex("Outros") == outros)
     }
 }
+
+/// Intervalo efetivo: uma conta para tela e export.
+struct IntervaloEfetivoTests {
+    private let semana = Date(timeIntervalSince1970: 1_790_000_000)...Date(timeIntervalSince1970: 1_790_604_800)
+
+    @Test func regrasPorTipo() {
+        #expect(SampleInterval.efetivo(kind: .heatmap, escolhido: nil, range: semana,
+                                       largura: 1_000, ferramentasPorBloco: 3) == nil)
+        #expect(SampleInterval.efetivo(kind: .line, escolhido: .days1, range: semana,
+                                       largura: 1_000, ferramentasPorBloco: 3) == .days1)
+        #expect(SampleInterval.efetivo(kind: .line, escolhido: nil, range: semana, largura: 1_000,
+                                       ferramentasPorBloco: 3)
+                == SampleInterval.automaticoParaLinha(range: semana, largura: 1_000))
+        // Barra agrupada usa o piso do layout do grupo, igual na tela e no PNG.
+        let agrupada = SampleInterval.efetivo(kind: .bar, escolhido: nil, range: semana,
+                                              largura: 600, ferramentasPorBloco: 6)
+        #expect(agrupada == SampleInterval.legivelParaBarras(
+            escolhido: SampleInterval.automatic(for: semana), janela: 604_800, ferramentas: 6,
+            largura: 600, piso: Aggregation.pisoEscadaAgrupada(ferramentas: 6)))
+    }
+}

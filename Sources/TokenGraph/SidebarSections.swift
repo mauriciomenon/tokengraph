@@ -106,9 +106,6 @@ struct SidebarModelsSection: View {
     var body: some View {
         let models = store.sidebarModels(range: store.range)
         let inventory = store.inventoryByModel(range: store.range)
-        // Mesma resolucao de cores dos graficos: mapa canonico (atribuido
-        // uma vez sobre a ordem canonica de uso), para o toggle bater com as
-        // series em qualquer painel.
         let rows =
             expansion == .compact
             ? Array(models.prefix(max(0, VisibleLimits.modelBars(store.settings)))) : models

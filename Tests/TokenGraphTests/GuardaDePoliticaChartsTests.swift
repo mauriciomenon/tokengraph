@@ -68,20 +68,9 @@ extension GuardaDePoliticaTests {
             #expect(texto.contains("modifier(TimeHoverOverlay"), "\(nome) sem hover")
             #expect(texto.contains("modifier(ChartTimeAxis"), "\(nome) sem eixo")
         }
-        // Piso da barra agrupada vem do LAYOUT DO GRUPO (barra >= 5 pt com
-        // vaos e ocupacao): o piso da barra nua deixava barras de ~3,7 pt.
-        #expect(
-            picker.contains("Aggregation.pisoEscadaAgrupada(ferramentas: porBloco)"),
-            "piso da barra agrupada fora do layout do grupo")
-        // Automatico do heatmap chega NIL (escada por largura); materializar em
-        // .days1 fazia a semana padrao virar 7 colunas de dia.
-        #expect(
-            picker.contains("if panel.kind == .heatmap { return panel.bucketInterval }"),
-            "heatmap recebe o automatico materializado em vez de nil")
-        // Linha NUNCA engrossa: no painel, a escada de LARGURA DE BARRA so vale
-        // para tipos de barra; linha usa a escada FINA (`automaticoParaLinha`).
-        #expect(picker.contains("guard panel.kind.usesBars else {"), "linha e barra na mesma escada")
-        #expect(picker.contains("SampleInterval.automaticoParaLinha("), "linha com o passo por duracao")
+        // Regras por tipo (heatmap nil, linha na escada fina, piso do grupo)
+        // ficam em SampleInterval.efetivo, com teste de comportamento.
+        #expect(picker.contains("SampleInterval.efetivo("), "painel decide intervalo fora da conta unica")
     }
 
     /// Falha se o desempate de cor voltar a rodar sobre o conjunto visivel do

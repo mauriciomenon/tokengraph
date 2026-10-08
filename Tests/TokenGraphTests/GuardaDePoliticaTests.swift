@@ -176,8 +176,8 @@ struct GuardaDePoliticaTests {
     @Test func automaticoDeLinhaUsaAEscadaFinaEmTodosOsGraficos() {
         let painel = Self.sourceText("Sources/TokenGraph/PanelCard.swift")
         #expect(
-            painel.contains("SampleInterval.automaticoParaLinha("),
-            "painel sem a escada fina de linha na decisao unica de intervalo")
+            painel.contains("SampleInterval.efetivo("),
+            "painel fora da conta unica de intervalo (escada fina de linha incluida)")
         // Os graficos recebem o intervalo como valor obrigatorio (PanelChartBody
         // resolve uma vez): a decisao do painel chega por tipo, sem fallback local.
         let modelos = Self.sourceText("Sources/TokenGraph/ModelCharts.swift")
@@ -200,7 +200,7 @@ struct GuardaDePoliticaTests {
             export.contains("ModelLineChart(store: store, panel: panel, range: range, intervalo: intervalo)"),
             "PNG das linhas por modelo fora do intervalo do lote")
         #expect(
-            export.contains("SampleInterval.automaticoParaLinha("),
-            "PNG de linha com o passo por duracao de volta")
+            export.contains("SampleInterval.efetivo("),
+            "PNG fora da conta unica de intervalo da tela")
     }
 }

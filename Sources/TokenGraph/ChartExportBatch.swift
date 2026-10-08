@@ -28,7 +28,7 @@ struct ChartExportItemView: View {
                 .foregroundStyle(.secondary)
             ChartExportSwitch(
                 store: store, panel: panel, range: range,
-                intervaloDoLote: Self.intervaloDoLote(kind: kind, range: range))
+                intervaloDoLote: Self.intervaloDoLote(store: store, panel: panel, range: range))
         }
         // Largura UNICA do export (a margem fica so no `ChartExport`, que ja
         // aplica `ExportCanvas.padding`): com margem aqui tambem, o painel era
@@ -44,25 +44,15 @@ struct ChartExportItemView: View {
         .environment(\.colorScheme, ExportCanvas.scheme(theme: store.settings.theme, current: scheme))
     }
 
-    /// Intervalo do lote por tipo: linhas seguem o automatico; barras usam a
-    /// escada com a largura util do PNG (sem a calha do eixo); heatmap nil
-    /// (automatico pela largura, como na tela).
-    static func intervaloDoLote(kind: ChartKind, range: ClosedRange<Date>) -> SampleInterval? {
-        guard kind.usesBars else {
-            guard kind != .heatmap else { return nil }
-            // Linha no PNG: mesma escada FINA da tela (o passo por duracao
-            // desenhava reta entre poucos pontos diarios).
-            return SampleInterval.automaticoParaLinha(
-                range: range, largura: ExportCanvas.width - ExportCanvas.padding * 2 - 65)
-        }
-        let escolhido = SampleInterval.automatic(for: range)
-        let ferramentas = kind == .bar ? 6 : 1
-        return SampleInterval.legivelParaBarras(
-            escolhido: escolhido,
-            janela: range.upperBound.timeIntervalSince(range.lowerBound),
-            ferramentas: ferramentas,
+    /// Intervalo do lote: a mesma conta da tela (`SampleInterval.efetivo`) sobre
+    /// a largura util do PNG (sem a calha do eixo) e as ferramentas que o
+    /// painel do lote desenha.
+    static func intervaloDoLote(store: UsageStore, panel: ChartPanel, range: ClosedRange<Date>) -> SampleInterval? {
+        SampleInterval.efetivo(
+            kind: panel.kind, escolhido: nil, range: range,
             largura: ExportCanvas.width - ExportCanvas.padding * 2 - 65,
-            piso: kind == .bar ? 3.3 : 4.3)
+            ferramentasPorBloco: store.drawnToolCount(
+                panel: panel, range: range, limit: VisibleLimits.tools(store.settings)))
     }
 
     static func periodCaption(_ range: ClosedRange<Date>) -> String {

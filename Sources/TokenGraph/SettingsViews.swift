@@ -255,13 +255,10 @@ private extension SettingsView {
                     let present = store.statuses.first { $0.tool == tool }?.available ?? false
                     VStack(alignment: .leading) {
                         HStack {
-                            // A cor que a sidebar e os graficos DESENHAM para a
-                            // ferramenta: mesma regra do toggle da sidebar
-                            // (ferramentas COM DADOS, ordem alfabetica, modo
-                            // brand), porque a variante por posicao depende do
-                            // conjunto e da ordem. Ferramenta sem dado no periodo
-                            // nao e desenhada: mostra o hex base configurado.
-                            // Os menus de fixar/adicionar sao so texto, sem cor.
+                            // A cor que a sidebar e os graficos DESENHAM
+                            // (Palette.toolColors sobre as ferramentas com dados,
+                            // modo brand). Ferramenta sem dado no periodo nao e
+                            // desenhada: mostra o hex base configurado.
                             Circle().fill(
                                 coresDoGrafico[tool]
                                     ?? Palette.color(

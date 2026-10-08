@@ -131,6 +131,34 @@ public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStrin
         return atual
     }
 
+    /// Intervalo EFETIVO desenhado num painel. Unica conta para a tela e para o
+    /// PNG do export (antes eram duas copias que divergiam no numero de
+    /// ferramentas e no piso da barra agrupada).
+    /// - Mapa de calor: o escolhido puro (nil = automatico pela largura).
+    /// - Linha: o escolhido vale; no automatico, o passo mais fino que cabe.
+    /// - Barras: o escolhido (ou o automatico) engrossado pela escada de
+    ///   legibilidade; barra agrupada usa o piso do layout do grupo.
+    /// `largura` e a da area do grafico ja sem a calha do eixo Y.
+    public static func efetivo(
+        kind: ChartKind, escolhido: SampleInterval?, range: ClosedRange<Date>,
+        largura: Double, ferramentasPorBloco: Int
+    ) -> SampleInterval? {
+        if kind == .heatmap { return escolhido }
+        let base = escolhido ?? automatic(for: range)
+        guard kind.usesBars else {
+            return escolhido ?? automaticoParaLinha(range: range, largura: largura)
+        }
+        let porBloco = kind == .bar ? max(1, ferramentasPorBloco) : 1
+        return legivelParaBarras(
+            escolhido: base,
+            janela: range.upperBound.timeIntervalSince(range.lowerBound),
+            ferramentas: porBloco,
+            largura: largura,
+            // Empilhado desenha 70% da faixa (3/0,7 = 4,3); barra agrupada deriva
+            // do layout do grupo (barra >= 5 pt com vaos e ocupacao de 75%).
+            piso: kind == .bar ? Aggregation.pisoEscadaAgrupada(ferramentas: porBloco) : 4.3)
+    }
+
     /// Intervalo automatico de LINHA: o grafico de linha LIGA ponto a ponto,
     /// entao o desenho anguloso vem de passo grosso demais — uma amostra por DIA
     /// numa semana liga 7 totais diarios em reta e esconde o formato real do dia

@@ -165,45 +165,14 @@ struct PanelCard: View {
     /// intervalo (a mesma conta do desenho, para legenda e grafico baterem).
     @State private var larguraGrafico: CGFloat = 0
 
-    /// Intervalo EFETIVO desenhado: o escolhido no painel, engrossado pela
-    /// escada de legibilidade quando a barra ficaria abaixo do piso. UMA
-    /// decisao por painel, usada pela legenda e pelo desenho — antes cada
-    /// grafico decidia sozinho e a legenda divergia do desenho.
+    /// Intervalo EFETIVO desenhado: UMA decisao por painel, usada pela legenda
+    /// e pelo desenho, pela mesma conta do export (`SampleInterval.efetivo`).
     private var intervaloEfetivo: SampleInterval? {
-        // Mapa de calor: o seletor PURO. Nil (Automatico) precisa chegar nil —
-        // materializar em .days1 fazia a semana padrao virar 7 colunas de dia
-        // em vez das 42 de 4 h da escada por largura.
-        if panel.kind == .heatmap { return panel.bucketInterval }
-        let escolhido = panel.bucketInterval ?? SampleInterval.automatic(for: panelRange)
-        // Linhas: o escolhido vale; no AUTOMATICO o passo e o mais fino que cabe
-        // na largura — a linha LIGA ponto a ponto e o passo por duracao (um dia
-        // numa semana) desenhava 7 retas, sem o formato real do dia.
-        guard panel.kind.usesBars else {
-            if panel.bucketInterval != nil { return escolhido }
-            return SampleInterval.automaticoParaLinha(
-                range: panelRange,
-                largura: larguraGrafico > 70 ? Double(larguraGrafico - 65) : 1_500)
-        }
-        let porBloco =
-            panel.kind == .bar
-            ? max(
-                1,
-                store.visibleTools(
-                    range: panelRange, panel: panel,
-                    limit: VisibleLimits.tools(store.settings)
-                ).count)
-            : 1
-        return SampleInterval.legivelParaBarras(
-            escolhido: escolhido,
-            janela: panelRange.upperBound.timeIntervalSince(panelRange.lowerBound),
-            ferramentas: porBloco,
-            // Piso por tipo: empilhado desenha 70% da faixa (3/0,7 = 4,3);
-            // barra agrupada deriva do LAYOUT DO GRUPO (barra >= 5 pt com
-            // vaos e ocupacao de 75%) — o piso da barra nua deixava ~3,7 pt.
+        SampleInterval.efetivo(
+            kind: panel.kind, escolhido: panel.bucketInterval, range: panelRange,
             largura: larguraGrafico > 70 ? Double(larguraGrafico - 65) : 1_500,
-            piso: panel.kind == .bar
-                ? Aggregation.pisoEscadaAgrupada(ferramentas: porBloco)
-                : 4.3)
+            ferramentasPorBloco: store.drawnToolCount(
+                panel: panel, range: panelRange, limit: VisibleLimits.tools(store.settings)))
     }
 
     /// Legenda do intervalo de cada amostra: sem isso o eixo nao diz se cada
