@@ -13,15 +13,7 @@ extension UsageStore {
     func makePanel(kind: ChartKind) -> ChartPanel {
         let tools: Set<ToolID> =
             panels.isEmpty ? (availableTools.isEmpty ? diskTools : availableTools) : sharedTools
-        return ChartPanel(
-            title: kind.defaultPanelTitle,
-            kind: kind,
-            tools: tools,
-            colorMode: settings.defaultColorMode,
-            bestFit: settings.defaultBestFit,
-            logScale: kind == .modelsVertical || kind == .toolsVertical,
-            hideZeroTools: settings.hideZeroTools
-        )
+        return ChartPanel.novo(kind: kind, tools: tools, settings: settings)
     }
 
     public func addPanel(kind: ChartKind? = nil) {

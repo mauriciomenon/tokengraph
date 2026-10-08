@@ -15,12 +15,7 @@ struct ChartExportItemView: View {
     var body: some View {
         let now = Date()
         let range = Aggregation.range(preset: preset, from: now, to: now, now: now)
-        let panel = ChartPanel(
-            title: kind.defaultPanelTitle, kind: kind, tools: store.sharedTools,
-            colorMode: store.settings.defaultColorMode,
-            logScale: kind == .modelsVertical || kind == .toolsVertical,
-            hideZeroTools: store.settings.hideZeroTools
-        )
+        let panel = ChartPanel.novo(kind: kind, tools: store.sharedTools, settings: store.settings)
         VStack(spacing: 12) {
             Text(panel.title).font(.title2.weight(.semibold))
             Text(Self.periodCaption(range))

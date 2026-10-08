@@ -52,20 +52,24 @@ public extension Array where Element == ToolStatus {
 }
 
 public extension ChartPanel {
+    /// Painel novo com os padroes do Settings. Unico construtor de painel novo:
+    /// layout padrao, botao Adicionar, Abrir principais e o PNG do export.
+    static func novo(kind: ChartKind, tools: Set<ToolID>, settings: AppSettings) -> ChartPanel {
+        ChartPanel(
+            title: kind.defaultPanelTitle,
+            kind: kind,
+            tools: tools,
+            colorMode: settings.defaultColorMode,
+            bestFit: settings.defaultBestFit,
+            logScale: kind == .modelsVertical || kind == .toolsVertical,
+            hideZeroTools: settings.hideZeroTools
+        )
+    }
+
     static func defaultLayout(available: Set<ToolID>, settings: AppSettings = AppSettings()) -> [ChartPanel] {
         let present = available.isEmpty ? Set(ToolID.allCases) : available
         // Abrir todos segue a ordem de organizacao (principais primeiro, linha
         // no fim), nao a ordem de declaracao do enum.
-        return ChartKind.defaultOrganizationOrder.map { kind in
-            ChartPanel(
-                title: kind.defaultPanelTitle,
-                kind: kind,
-                tools: present,
-                colorMode: settings.defaultColorMode,
-                bestFit: settings.defaultBestFit,
-                logScale: kind == .modelsVertical || kind == .toolsVertical,
-                hideZeroTools: settings.hideZeroTools
-            )
-        }
+        return ChartKind.defaultOrganizationOrder.map { novo(kind: $0, tools: present, settings: settings) }
     }
 }

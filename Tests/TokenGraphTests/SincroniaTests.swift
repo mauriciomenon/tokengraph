@@ -213,3 +213,17 @@ struct IntervaloEfetivoTests {
             largura: 600, piso: Aggregation.pisoEscadaAgrupada(ferramentas: 6)))
     }
 }
+
+/// Painel novo: um construtor so com os padroes do Settings (o PNG do export
+/// perdia o "Cortar inicio vazio" padrao porque montava o painel a mao).
+struct PainelNovoTests {
+    @Test func padroesDoSettingsEmTodoPainelNovo() {
+        var settings = AppSettings()
+        settings.defaultBestFit = !settings.defaultBestFit
+        let painel = ChartPanel.novo(kind: .toolsVertical, tools: [.codex], settings: settings)
+        #expect(painel.bestFit == settings.defaultBestFit)
+        #expect(painel.logScale)
+        #expect(ChartPanel.defaultLayout(available: [.codex], settings: settings)
+            .allSatisfy { $0.bestFit == settings.defaultBestFit })
+    }
+}
