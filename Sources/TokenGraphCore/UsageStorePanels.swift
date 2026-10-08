@@ -3,12 +3,6 @@ import Foundation
 /// Acoes sobre paineis. Desfazer, persistencia e marcacao de layout do
 /// usuario vem de `perform` (UsageStoreActions), nunca a mao.
 extension UsageStore {
-    public func setToolsOnAllPanels(_ tools: Set<ToolID>) {
-        perform {
-            for index in panels.indices { panels[index].tools = tools }
-        }
-    }
-
     /// Painel novo com os padroes do Settings e a selecao de ferramentas em vigor.
     func makePanel(kind: ChartKind) -> ChartPanel {
         let tools: Set<ToolID> =
@@ -68,10 +62,6 @@ extension UsageStore {
             panels.removeAll { $0.id == id }
             closedPanels.removeAll { $0.id == id }
         }
-    }
-
-    public func replacePanels(_ newPanels: [ChartPanel]) {
-        perform { panels = newPanels }
     }
 
     /// Fixa ou solta uma ferramenta do painel: entra no grafico mesmo fora do
