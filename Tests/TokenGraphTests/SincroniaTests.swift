@@ -266,3 +266,24 @@ struct RegrasDoPainelTests {
         #expect(store.panels[0].pinnedModels.isEmpty)
     }
 }
+
+/// Leitura cancelada do historico nao vira "tempo limite" nem ganha segunda tentativa.
+struct CancelamentoDoHistoricoTests {
+    @Test func cancelamentoNaoViraTempoLimite() async throws {
+        let pasta = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: pasta, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: pasta) }
+        let arquivo = pasta.appendingPathComponent("usage.sqlite3")
+        try UsageArchive.save(UsageSnapshot(savedAt: Date(), stamps: [:], events: []), at: arquivo)
+        let tarefa = Task.detached {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try UsageArchive.events(at: arquivo)
+        }
+        do {
+            _ = try await tarefa.value
+            Issue.record("leitura cancelada terminou sem erro")
+        } catch {
+            #expect(error is CancellationError, "veio \(error)")
+        }
+    }
+}

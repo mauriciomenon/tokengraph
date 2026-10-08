@@ -52,9 +52,16 @@ extension UsageArchive {
             }
             // Leitura segue a mesma politica das fontes das ferramentas: prazo pelo
             // tamanho do arquivo e segunda tentativa com prazo maior antes de falhar.
-            guard !writing else { return try withConnection(url, writing: true, timeout: timeout, body: body) }
-            return try UsageLoaders.withTimeoutRetry("Historico") {
-                try withConnection(url, writing: false, timeout: timeout, body: body)
+            // O progress handler interrompe por prazo OU cancelamento: cancelado
+            // vira CancellationError (sem segunda tentativa e sem "tempo limite").
+            do {
+                guard !writing else { return try withConnection(url, writing: true, timeout: timeout, body: body) }
+                return try UsageLoaders.withTimeoutRetry("Historico") {
+                    try Task.checkCancellation()
+                    return try withConnection(url, writing: false, timeout: timeout, body: body)
+                }
+            } catch where Task.isCancelled {
+                throw CancellationError()
             }
         }
     }
