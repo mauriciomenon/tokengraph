@@ -60,10 +60,16 @@ extension UsageStore {
     /// Quantas ferramentas o painel desenha de fato. O vertical nao tem coluna
     /// para ferramenta zerada; as series temporais desenham a reta no zero.
     public func drawnToolCount(panel: ChartPanel, range: ClosedRange<Date>, limit: Int) -> Int {
+        drawnTools(panel: panel, range: range, limit: limit).count
+    }
+
+    /// Ferramentas que o painel desenha: o vertical nao tem coluna para
+    /// ferramenta zerada. Unica regra para o grafico e o contador.
+    public func drawnTools(panel: ChartPanel, range: ClosedRange<Date>, limit: Int) -> [ToolID] {
         let tools = visibleTools(range: range, panel: panel, limit: limit)
-        guard panel.kind == .toolsVertical else { return tools.count }
+        guard panel.kind == .toolsVertical else { return tools }
         let totals = totalsByTool(range: range)
-        return tools.filter { (totals[$0]?.total ?? 0) > 0 }.count
+        return tools.filter { (totals[$0]?.total ?? 0) > 0 }
     }
 
     /// Solta todos os fixados do painel (modelos e ferramentas), com desfazer.

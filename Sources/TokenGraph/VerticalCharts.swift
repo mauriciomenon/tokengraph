@@ -183,16 +183,11 @@ struct VerticalToolBarChart: View {
         // Regra unica de cor (Palette.toolColors): colunas batem com as series.
         let colorByTool = Palette.toolColors(
             for: tools, mode: panel.colorMode, settings: store.settings, scheme: colorScheme)
-        // `visibleTools` ja aplica o numero da sidebar e as fixadas; aqui so
-        // saem as zeradas, que nao tem coluna.
-        let rows: [Row] =
-            tools
+        // Colunas: as ferramentas que o painel desenha (mesma lista do contador
+        // "N no grafico"), na ordem unica de uso.
+        let drawn = store.drawnTools(panel: panel, range: range, limit: VisibleLimits.tools(store.settings))
+        let rows: [Row] = store.toolsByUsage(drawn, range: range)
             .map { Row(tool: $0, tokens: totals[$0]?.total ?? 0) }
-            .filter { $0.tokens > 0 }
-            .sorted {
-                if $0.tokens != $1.tokens { return $0.tokens > $1.tokens }
-                return $0.tool.title < $1.tool.title
-            }
         if rows.isEmpty {
             Text("Nenhuma ferramenta com tokens neste período.")
             .foregroundStyle(.secondary)

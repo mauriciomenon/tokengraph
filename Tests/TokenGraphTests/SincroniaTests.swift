@@ -28,6 +28,7 @@ struct SincroniaTests {
         linha.kind = .line
         store.panels = [vertical, linha]
         #expect(store.drawnToolCount(panel: vertical, range: range, limit: 6) == 1)
+        #expect(store.drawnTools(panel: vertical, range: range, limit: 6) == [.omp])
         // Linha desenha a serie zerada (reta no zero) quando "Esconder zerados" esta desligado.
         #expect(store.drawnToolCount(panel: linha, range: range, limit: 6) == 2)
     }
