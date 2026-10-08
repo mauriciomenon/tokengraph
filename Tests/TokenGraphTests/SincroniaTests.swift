@@ -257,8 +257,11 @@ struct RegrasDoPainelTests {
         painel.pinnedModels = ["m"]
         store.panels = [painel]
         let antes = store.panels[0]
-        store.panels[0].kind = .line
-        store.applyPanelRules(index: 0, before: antes)
+        // As regras rodam dentro de uma acao (perform), como no app.
+        store.perform {
+            store.panels[0].kind = .line
+            store.applyPanelRules(index: 0, before: antes)
+        }
         #expect(store.panels[0].title == ChartKind.line.defaultPanelTitle)
         #expect(store.panels[0].pinnedModels.isEmpty)
     }
