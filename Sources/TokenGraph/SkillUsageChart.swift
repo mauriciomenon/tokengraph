@@ -30,10 +30,8 @@ struct SkillUsageChart: View {
 
     var body: some View {
         Group {
-            if let events = store.skillEvents {
-                chart(for: events)
-            } else if isExport {
-                chart(for: [])
+            if store.skillEvents != nil || isExport {
+                chart
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, minHeight: 140, alignment: .center)
@@ -44,7 +42,7 @@ struct SkillUsageChart: View {
         }
     }
 
-    private func chart(for events: [SkillEvent]) -> some View {
+    private var chart: some View {
         let stats = store.skillStats(range: range, kind: panel.kind, tools: store.sharedTools)
         return Group {
             if stats.isEmpty {

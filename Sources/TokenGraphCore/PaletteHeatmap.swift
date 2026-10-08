@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 extension Palette {
-    public static func heatmapSteps(for tools: Set<ToolID>, mode: ColorMode, settings: AppSettings, scheme: ColorScheme)
+    public static func heatmapSteps(mode: ColorMode, settings: AppSettings, scheme: ColorScheme)
         -> [Color] {
         switch mode {
         case .brand:
@@ -45,11 +45,10 @@ extension Palette {
     /// temas escuros, o primeiro degrau era exatamente a cor do cartao: dia com
     /// pouco uso ficava identico a dia sem uso e a escala perdia o primeiro nivel.
     public static func heatmapDisplaySteps(
-        for tools: Set<ToolID>, mode: ColorMode, settings: AppSettings, scheme: ColorScheme,
-        surface: Color? = nil
+        mode: ColorMode, settings: AppSettings, scheme: ColorScheme, surface: Color? = nil
     ) -> [Color] {
         let alvo = surface ?? resolvedTheme(settings.theme, scheme: scheme).card
-        return heatmapSteps(for: tools, mode: mode, settings: settings, scheme: scheme).map {
+        return heatmapSteps(mode: mode, settings: settings, scheme: scheme).map {
             lifted($0, from: alvo, minimum: 0.09)
         }
     }

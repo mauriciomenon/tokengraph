@@ -90,11 +90,9 @@ extension AggregationTests {
     }
 
     @Test func brandHeatmapStepsFollowTheme() {
-        let tools: Set<ToolID> = [.codex, .piCLI]
-        let dracula = Palette.heatmapSteps(
-            for: tools, mode: .brand, settings: AppSettings(theme: .dracula), scheme: .dark)
-        let nord = Palette.heatmapSteps(for: tools, mode: .brand, settings: AppSettings(theme: .nord), scheme: .dark)
-        let system = Palette.heatmapSteps(for: tools, mode: .brand, settings: AppSettings(), scheme: .dark)
+        let dracula = Palette.heatmapSteps(mode: .brand, settings: AppSettings(theme: .dracula), scheme: .dark)
+        let nord = Palette.heatmapSteps(mode: .brand, settings: AppSettings(theme: .nord), scheme: .dark)
+        let system = Palette.heatmapSteps(mode: .brand, settings: AppSettings(), scheme: .dark)
         #expect(String(describing: dracula) != String(describing: nord))
         #expect(String(describing: dracula) != String(describing: system))
     }

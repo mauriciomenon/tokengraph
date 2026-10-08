@@ -55,8 +55,7 @@ struct HeatmapView: View {
         // brand a rampa crua do tema tem o primeiro degrau igual ao cartao.
         let steps =
             colorMode == .brand
-            ? Palette.heatmapDisplaySteps(
-                for: tools, mode: colorMode, settings: settings, scheme: colorScheme, surface: superficie)
+            ? Palette.heatmapDisplaySteps(mode: colorMode, settings: settings, scheme: colorScheme, surface: superficie)
             : themePalette.steps
         let empty = themePalette.empty
         // Celula retangular (entregue na 0.106): mesma ALTURA em qualquer periodo e largura que

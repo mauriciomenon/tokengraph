@@ -16,16 +16,11 @@ extension PaletteModelTests {
                 settings.theme = tema
                 let painel = Palette.luminance(Palette.resolvedTheme(tema, scheme: esquema).card)
                 var falhas: [String] = []
-                // Uma ferramenta (rampa da cor da ferramenta) e duas (rampa do
-                // tema): os dois ramos do modo brand.
-                for ferramentas in [Set([ToolID.claude]), Set([ToolID.claude, ToolID.codex])] {
-                    let degraus = Palette.heatmapDisplaySteps(
-                        for: ferramentas, mode: .brand, settings: settings, scheme: esquema)
-                    for (indice, degrau) in degraus.enumerated() {
-                        let delta = abs(Palette.luminance(degrau) - painel)
-                        if delta < 0.075 {
-                            falhas.append("\(ferramentas.count) ferramenta(s) degrau \(indice) delta \(delta)")
-                        }
+                let degraus = Palette.heatmapDisplaySteps(mode: .brand, settings: settings, scheme: esquema)
+                for (indice, degrau) in degraus.enumerated() {
+                    let delta = abs(Palette.luminance(degrau) - painel)
+                    if delta < 0.075 {
+                        falhas.append("degrau \(indice) delta \(delta)")
                     }
                 }
                 if !falhas.isEmpty {
@@ -35,10 +30,6 @@ extension PaletteModelTests {
         }
     }
 
-    /// A rampa do heatmap no modo padrao (`brand`) e a do TEMA, independente de
-    /// quantas (ou quais) ferramentas o painel tem. Com uma ferramenta a rampa
-    /// vinha da cor dela e o tema ficava de fora: o painel de uma ferramenta saia
-    /// verde-agua no gruvbox, no dracula e no catppuccin.
     /// O degrade das barras de ferramenta usa o MESMO calco do degrade dos
     /// modelos: cor pura na ponta e versao a 55% de brilho no zero, com a
     /// direcao pedida. Era o que faltava nos empilhamentos e nas barras
@@ -82,23 +73,17 @@ extension PaletteModelTests {
         _ = gradiente
     }
 
-    @Test func rampaDoBrandSegueOTemaComQualquerNumeroDeFerramentas() {
-        let conjuntos: [Set<ToolID>] = [
-            [], [.mimo], [.claude], [.cursor],
-            [.claude, .codex], [.mimo, .piCLI, .zcode]
-        ]
+    /// A rampa do heatmap no modo padrao (`brand`) e a do TEMA. Quando vinha da
+    /// cor da ferramenta, o painel de uma ferramenta saia verde-agua no gruvbox,
+    /// no dracula e no catppuccin; a ferramenta nem e mais entrada da rampa.
+    @Test func rampaDoBrandSegueOTema() {
         for tema in AppTheme.allCases {
             for esquema in (tema.colorScheme.map { [$0] } ?? [.dark, .light]) {
                 var settings = AppSettings()
                 settings.theme = tema
                 let esperada = tema.heatmapSteps(for: esquema)
-                for tools in conjuntos {
-                    let rampa = Palette.heatmapSteps(
-                        for: tools, mode: .brand, settings: settings, scheme: esquema)
-                    #expect(
-                        rampa == esperada,
-                        "tema \(tema) com \(tools.count) ferramenta(s) nao usou a rampa do tema")
-                }
+                let rampa = Palette.heatmapSteps(mode: .brand, settings: settings, scheme: esquema)
+                #expect(rampa == esperada, "tema \(tema) nao usou a rampa do tema")
                 // E a rampa tem degraus de verdade (nao e uma cor chapada).
                 let distintos = Set(esperada.map { String(describing: $0) })
                 #expect(distintos.count == esperada.count, "rampa do tema \(tema) com cores repetidas")

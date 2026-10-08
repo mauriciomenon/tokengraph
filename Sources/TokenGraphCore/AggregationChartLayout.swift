@@ -4,8 +4,7 @@ extension Aggregation {
     public static func resolvedRange(
         global: ClosedRange<Date>,
         panel: ChartPanel,
-        events: [TokenEvent],
-        now: Date = Date()
+        events: [TokenEvent]
     ) -> ClosedRange<Date> {
         // Skills nao oferecem controles de periodo proprio ou corte de inicio.
         guard !panel.kind.isSkills else { return global }

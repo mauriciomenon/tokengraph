@@ -116,7 +116,7 @@ extension Palette {
         if mode == .brand {
             return color(for: tool, settings: settings)
         }
-        let steps = heatmapSteps(for: [tool], mode: mode, settings: settings, scheme: scheme)
+        let steps = heatmapSteps(mode: mode, settings: settings, scheme: scheme)
         return steps[min(index, steps.count - 1)]
     }
 
