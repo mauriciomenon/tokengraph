@@ -110,38 +110,42 @@ extension UsageStore {
         }
         guard panels[index][keyPath: keyPath] != applied else { return }
         perform(recordUndo: captureUndo) {
-            applyPanelEdit(index: index, id: id, keyPath: keyPath, value: applied, now: now)
+            applyPanelEdit(index: index, keyPath: keyPath, value: applied, now: now)
         }
     }
 
     /// Efeitos de uma edicao de painel (titulo automatico, fixados da familia
     /// errada, periodo proprio). Desfazer e persistencia ficam com `perform`.
     private func applyPanelEdit<Value: Equatable>(
-        index: Int, id: UUID, keyPath: WritableKeyPath<ChartPanel, Value>, value applied: Value, now: Date
+        index: Int, keyPath: WritableKeyPath<ChartPanel, Value>, value applied: Value, now: Date
     ) {
-        let previousKind = panels[index].kind
-        let previousTitle = panels[index].title
+        let antes = panels[index]
         panels[index][keyPath: keyPath] = applied
         panels[index].keepScaleOrder(moved: keyPath)
-        // Titulo automatico acompanha a troca de tipo: quem sai de "Skills por
-        // chamada" para "Skills por ferramenta" nao fica com o nome antigo no
-        // cabecalho. Titulo escrito pelo usuario e preservado.
-        if keyPath == \ChartPanel.kind, let newKind = applied as? ChartKind,
-            previousKind != newKind,
-            ChartPanel.isAutoTitle(previousTitle, kind: previousKind) {
-            panels[index].title = newKind.defaultPanelTitle
+        applyPanelRules(index: index, before: antes, now: now)
+    }
+
+    /// Regras do painel pelo que MUDOU (antes x depois), nao por qual campo foi
+    /// editado: valem para qualquer caminho que troque tipo ou periodo proprio.
+    func applyPanelRules(index: Int, before antes: ChartPanel, now: Date = Date()) {
+        let depois = panels[index]
+        if depois.kind != antes.kind {
+            // Titulo automatico acompanha a troca de tipo; titulo escrito pelo
+            // usuario e preservado.
+            if ChartPanel.isAutoTitle(antes.title, kind: antes.kind), depois.title == antes.title {
+                panels[index].title = depois.kind.defaultPanelTitle
+            }
+            // Fixados da familia que o novo tipo nao desenha ficariam presos no
+            // layout sem menu para soltar.
+            if !depois.kind.usesModels { panels[index].pinnedModels = [] }
+            if !depois.kind.usesTools { panels[index].pinnedTools = [] }
         }
-        // Fixados da familia que o novo tipo nao desenha ficariam presos no
-        // layout sem menu para soltar.
-        if keyPath == \ChartPanel.kind, let newKind = applied as? ChartKind {
-            if !newKind.usesModels { panels[index].pinnedModels = [] }
-            if !newKind.usesTools { panels[index].pinnedTools = [] }
+        if depois.usesCustomScale != antes.usesCustomScale || depois.scalePreset != antes.scalePreset {
+            slideCustomScalePanels(only: depois.id, now: now)
         }
-        if keyPath == \ChartPanel.usesCustomScale || keyPath == \ChartPanel.scalePreset {
-            slideCustomScalePanels(only: id, now: now)
-        }
-        if keyPath == \ChartPanel.kind || keyPath == \ChartPanel.usesCustomScale || keyPath == \ChartPanel.scalePreset
-            || keyPath == \ChartPanel.scaleFrom || keyPath == \ChartPanel.scaleTo {
+        if depois.kind != antes.kind || depois.usesCustomScale != antes.usesCustomScale
+            || depois.scalePreset != antes.scalePreset || panels[index].scaleFrom != antes.scaleFrom
+            || panels[index].scaleTo != antes.scaleTo {
             seedPanelsIfNeeded()
         }
     }

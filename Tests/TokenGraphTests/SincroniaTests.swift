@@ -247,3 +247,19 @@ struct BarraEmpilhadaTests {
         #expect(abs(minima - Aggregation.barraEmpilhadaMinima) < 0.001)
     }
 }
+
+/// Regras do painel por diferenca (antes x depois), valem para qualquer caminho.
+@MainActor
+struct RegrasDoPainelTests {
+    @Test func trocaDeTipoAplicaTituloEFixados() {
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        var painel = ChartPanel.novo(kind: .models, tools: [.codex], settings: AppSettings())
+        painel.pinnedModels = ["m"]
+        store.panels = [painel]
+        let antes = store.panels[0]
+        store.panels[0].kind = .line
+        store.applyPanelRules(index: 0, before: antes)
+        #expect(store.panels[0].title == ChartKind.line.defaultPanelTitle)
+        #expect(store.panels[0].pinnedModels.isEmpty)
+    }
+}
