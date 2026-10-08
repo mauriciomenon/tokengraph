@@ -147,3 +147,12 @@ struct OrdemDeUsoTests {
         #expect(painel == sidebar)
     }
 }
+
+/// Legenda dos graficos de modelo: uso, depois alfabetica, "Outros" no fim.
+struct OrdemDaLegendaDeModelosTests {
+    @Test func usoDepoisAlfabeticaEOutrosNoFim() {
+        let ordem = Aggregation.modelLegendOrder(
+            usage: ["b", "a", "sumido"], present: ["a", "b", "z", "c", "Outros"])
+        #expect(ordem == ["b", "a", "c", "z", "Outros"])
+    }
+}

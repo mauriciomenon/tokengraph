@@ -109,9 +109,7 @@ struct ModelLineChart: View {
                 range: range, tools: tools, limit: VisibleLimits.models(for: panel.kind, store.settings),
                 pinned: panel.pinnedModels
             ).map(\.name)
-            let orderedNames =
-                usageNames.filter { denseByModel[$0] != nil }
-                + denseByModel.keys.filter { !usageNames.contains($0) }.sorted()
+            let orderedNames = Aggregation.modelLegendOrder(usage: usageNames, present: Set(denseByModel.keys))
             // Cores canonicas: o mesmo modelo tem a mesma cor em qualquer
             // superficie (graficos, sidebar, hover).
             let hexByModel = store.canonicalModelHexes()

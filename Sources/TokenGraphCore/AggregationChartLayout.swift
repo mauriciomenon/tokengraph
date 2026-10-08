@@ -42,9 +42,16 @@ extension Aggregation {
         return first...range.upperBound
     }
 
-    /// Ordem dentro de cada dia para segmentos empilhados e cards de hover:
-    /// maior uso primeiro, desempate por nome e, por ultimo, ordem recebida.
-    /// A data permanece o criterio primario (o grafico e uma serie temporal).
+    /// Ordem da legenda dos graficos de modelo: os modelos do corte em ordem de
+    /// uso, depois os demais presentes em ordem alfabetica, e "Outros" sempre
+    /// no fim. Unica regra para linha e empilhamento por modelo.
+    public static func modelLegendOrder(usage: [String], present: Set<String>) -> [String] {
+        let outros = "Outros"
+        return usage.filter { present.contains($0) && $0 != outros }
+            + present.subtracting(usage).subtracting([outros]).sorted()
+            + (present.contains(outros) ? [outros] : [])
+    }
+
     /// Ordem de empilhamento dos graficos de barra: a serie segue a posicao fixa
     /// que ela tem na legenda e, dentro dela, as barras ficam em ordem de data.
     /// Ordenar por uso de cada barra (o maior primeiro) fazia a mesma cor pular de

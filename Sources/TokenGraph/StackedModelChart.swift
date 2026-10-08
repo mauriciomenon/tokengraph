@@ -28,10 +28,7 @@ struct StackedModelChart: View {
         let topNames = store.modelBars(
             range: range, tools: tools, limit: limit, pinned: panel.pinnedModels
         ).map(\.name)
-        let orderedNames =
-            topNames.filter { present.contains($0) }
-            + present.subtracting(topNames).subtracting(["Outros"]).sorted()
-            + (present.contains("Outros") ? ["Outros"] : [])
+        let orderedNames = Aggregation.modelLegendOrder(usage: topNames, present: present)
         // Uma UNICA ordem de empilhamento para o grafico inteiro: assim a mesma
         // serie ocupa sempre a mesma faixa de altura e as cores formam bandas.
         // Ordenar por uso DE CADA DIA fazia a cor pular de altura a cada barra e
