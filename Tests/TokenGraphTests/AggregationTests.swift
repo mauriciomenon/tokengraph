@@ -49,7 +49,6 @@ struct AggregationTests {
         #expect(Aggregation.filtered(events, range: range, tools: [.codex]) == Array(included.reversed()))
         #expect(
             Aggregation.buckets(events: events, range: range, tools: [.codex]).reduce(0) { $0 + $1.tokens } == expected)
-        #expect(Aggregation.modelGrandTotal(events: events, range: range, tools: [.codex]) == expected)
         #expect(
             Aggregation.modelBars(events: events, range: range, tools: [.codex]).reduce(0) { $0 + $1.tokens }
                 == expected)

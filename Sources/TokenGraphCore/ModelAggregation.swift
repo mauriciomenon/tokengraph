@@ -180,20 +180,6 @@ extension Aggregation {
         return current
     }
 
-    public static func modelGrandTotal(
-        events: [TokenEvent],
-        range: ClosedRange<Date>,
-        tools: Set<ToolID>
-    ) -> Int {
-        var normCache: [String: String] = [:]
-        var sum = 0
-        for event in lazyFiltered(events, range: range, tools: tools)
-        where !cachedNormalizedModel(event, cache: &normCache).isEmpty {
-            sum += event.total
-        }
-        return sum
-    }
-
     /// Ordem canonica de modelos (uso desc, desempate por nome) sobre TODOS
     /// os eventos, sem filtro de periodo nem ferramenta: e a base da
     /// atribuicao de cores, que precisa ser identica em qualquer superficie.

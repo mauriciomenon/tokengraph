@@ -139,32 +139,6 @@ public enum AppTheme: String, CaseIterable, Identifiable, Codable, Equatable, Se
         }
     }
 
-    /// Cor de destaque do tema (gráfico de modelos, acentos fora das cores de ferramenta).
-    public var accent: Color {
-        switch self {
-        case .system, .dark, .light: .accentColor
-        case .dracula: Color(hex: 0xBD93F9)
-        case .ayu: Color(hex: 0xFF8F40)
-        case .tokyoNight: Color(hex: 0x7AA2F7)
-        case .gruvboxDark: Color(hex: 0xFE8019)
-        case .gruvboxLight: Color(hex: 0xAF3A03)
-        case .githubDark: Color(hex: 0x39D353)
-        case .githubLight: Color(hex: 0x216E39)
-        case .solarizedDark, .solarizedLight: Color(hex: 0x268BD2)
-        case .catppuccinMocha: Color(hex: 0xCBA6F7)
-        case .catppuccinLatte: Color(hex: 0x1E66F5)
-        case .nord: Color(hex: 0x88C0D0)
-        case .oneDark: Color(hex: 0x61AFEF)
-        case .monokai: Color(hex: 0xA6E22E)
-        case .rosePine: Color(hex: 0x9CCFD8)
-        case .everforest: Color(hex: 0x7FBBB3)
-        case .kanagawa: Color(hex: 0x7E9CD8)
-        case .paper: Color(hex: 0x3B6EA5)
-        case .mint: Color(hex: 0x10B981)
-        case .win98: Color(hex: 0x000080)
-        }
-    }
-
     /// Rampa do heatmap quando o painel está em "Cores das ferramentas" com várias ferramentas.
     public func heatmapSteps(for scheme: ColorScheme) -> [Color] {
         // O tema automatico usa a rampa do proprio esquema de cor.

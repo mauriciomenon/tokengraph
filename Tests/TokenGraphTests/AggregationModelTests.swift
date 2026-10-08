@@ -114,17 +114,6 @@ extension AggregationTests {
         #expect(limited.count == 5)
     }
 
-    @Test func modelGrandTotalSkipsEmptyModels() {
-        let start = Date(timeIntervalSince1970: 1_700_000_000)
-        let events = [
-            TokenEvent(date: start, tool: .codex, model: "gpt-5", input: 10, output: 1, total: 11),
-            TokenEvent(date: start, tool: .codex, model: "", input: 100, output: 1, total: 101)
-        ]
-        let total = Aggregation.modelGrandTotal(
-            events: events, range: start...start.addingTimeInterval(60), tools: [.codex])
-        #expect(total == 11)
-    }
-
     @Test func denseModelPointsGoToZeroAcrossEmptySlots() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!

@@ -8,7 +8,6 @@ extension UsageStore {
         bucketsCache.removeAll()
         modelsCache.removeAll()
         visibleToolsCache.removeAll()
-        modelTotalCache.removeAll()
         modelBucketsCache.removeAll()
         heatmapCache.removeAll()
         insightsCache.removeAll()
@@ -243,18 +242,6 @@ extension UsageStore {
         modelHexesCache = hexes
         return hexes
     }
-    /// Soma de tokens dos modelos do periodo EXCLUINDO os desligados.
-    /// ATENCAO: nao e o denominador do percentual dos paineis de modelo (o
-    /// rotulo e "do TOTAL", sobre `totals.total`, que inclui desligado) e hoje
-    /// nao tem consumidor em producao: e diagnostico.
-    public func modelGrandTotal(range: ClosedRange<Date>, tools: Set<ToolID>) -> Int {
-        let key = aggKey("modelTotal", range, tools)
-        if let cached = modelTotalCache[key] { return cached }
-        let value = Aggregation.modelGrandTotal(events: modelEvents, range: range, tools: tools)
-        modelTotalCache[key] = value
-        return value
-    }
-
     /// Inventario por modelo normalizado do periodo: contagem de eventos, IN,
     /// OUT e TOTAL em um passe. Alimenta a secao Modelos da sidebar, que lista
     /// tambem os desligados (para religar), entao usa activeEvents e nao

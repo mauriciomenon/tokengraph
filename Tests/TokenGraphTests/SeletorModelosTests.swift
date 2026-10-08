@@ -57,6 +57,12 @@ struct SeletorModelosTests {
         return store
     }
 
+    /// Soma do que o painel de modelos mostra (desligados ficam de fora).
+    @MainActor
+    private func visibleModelTotal(_ store: UsageStore) -> Int {
+        store.modelBars(range: store.range, tools: [.antigravity], limit: 12).reduce(0) { $0 + $1.tokens }
+    }
+
     @Test @MainActor func aliasPersistidoDeEsforcoDesligaModeloBaseNasSuperficies() {
         let store = makeGeminiStore(disabled: ["gemini 3.8 flash (high)"])
         #expect(!store.persistsUserData)
@@ -66,7 +72,7 @@ struct SeletorModelosTests {
         #expect(store.isModelEnabled("gemini 3.9 flash"))
         let bars = store.modelBars(range: store.range, tools: [.antigravity], limit: 12)
         #expect(Set(bars.map(\.name)) == ["gemini 3.8 pro", "gemini 3.9 flash"])
-        #expect(store.modelGrandTotal(range: store.range, tools: [.antigravity]) == 30)
+        #expect(visibleModelTotal(store) == 30)
         #expect(
             !store.insights(range: store.range, tools: [.antigravity])
                 .topModels.map(\.name).contains("gemini 3.8 flash"))
@@ -80,14 +86,14 @@ struct SeletorModelosTests {
         store.setModelEnabled("gemini 3.8 flash", enabled: true)
         #expect(store.settings.disabledModels == ["gemini 3.8 pro"])
         #expect(store.isModelEnabled("Gemini 3.8 Flash (High)"))
-        #expect(store.modelGrandTotal(range: store.range, tools: [.antigravity]) == 160)
+        #expect(visibleModelTotal(store) == 160)
         store.undo()
         #expect(store.settings.disabledModels == aliases)
         #expect(!store.isModelEnabled("gemini 3.8 flash"))
-        #expect(store.modelGrandTotal(range: store.range, tools: [.antigravity]) == 10)
+        #expect(visibleModelTotal(store) == 10)
         store.redo()
         #expect(store.settings.disabledModels == ["gemini 3.8 pro"])
-        #expect(store.modelGrandTotal(range: store.range, tools: [.antigravity]) == 160)
+        #expect(visibleModelTotal(store) == 160)
     }
 
     @Test @MainActor func desligarAliasSalvaNomeBaseSemDuplicarPreferencia() {
@@ -96,10 +102,10 @@ struct SeletorModelosTests {
         #expect(store.settings.disabledModels == ["gemini 3.8 flash"])
         store.setModelEnabled("Gemini 3.8 Flash (Low)", enabled: false)
         #expect(store.settings.disabledModels == ["gemini 3.8 flash"])
-        #expect(store.modelGrandTotal(range: store.range, tools: [.antigravity]) == 30)
+        #expect(visibleModelTotal(store) == 30)
         store.undo()
         #expect(store.settings.disabledModels.isEmpty)
-        #expect(store.modelGrandTotal(range: store.range, tools: [.antigravity]) == 180)
+        #expect(visibleModelTotal(store) == 180)
     }
 
     @MainActor
@@ -129,7 +135,7 @@ struct SeletorModelosTests {
         #expect(!store.isModelEnabled("swe-2 (kimi k3)"))
         let bars = store.modelBars(range: store.range, tools: Set(ToolID.allCases), limit: 12)
         #expect(bars.map(\.name) == ["glm-5.3-flash"])
-        #expect(store.modelGrandTotal(range: store.range, tools: Set(ToolID.allCases)) == 33)
+        #expect(bars.first?.tokens == 33)
         let insights = store.insights(range: store.range, tools: Set(ToolID.allCases))
         #expect(insights.topModels.map(\.name) == ["glm-5.3-flash"])
         // A lista continua trazendo o desligado, para poder voltar.

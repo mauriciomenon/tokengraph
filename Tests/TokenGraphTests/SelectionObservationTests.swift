@@ -45,7 +45,6 @@ struct SelectionObservationTests {
             ("cumulative", { _ = store.denseCumulative(range: range, tools: [.codex]) }),
             ("modelBuckets", { _ = store.modelBuckets(range: range, tools: [.codex], limit: 12) }),
             ("denseModels", { _ = store.denseModelBuckets(range: range, tools: [.codex], limit: 12) }),
-            ("modelTotal", { _ = store.modelGrandTotal(range: range, tools: [.codex]) }),
             ("modelInventory", { _ = store.inventoryByModel(range: range) }),
             ("heatmap", { _ = store.heatmapCells(range: range, tools: [.codex]) }),
             ("insights", { _ = store.insights(range: range, tools: [.codex]) }),

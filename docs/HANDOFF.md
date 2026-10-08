@@ -290,7 +290,7 @@ API relevante: `heatmapContentDays`, `heatmapColumnHours`, `heatmapRowHours`, `h
 - Eixo X de barra E de linha: rótulo desenhado por nós via `chartOverlay`, no pixel do centro do bloco (barra) ou do instante (linha), somando a origem da área de plotagem (`position(forX:)` e `value(atX:)` são relativos ao plot). `AxisValueLabel` do Charts ancora pela esquerda e nunca centra. Barra usa `barAxisTicks`; linha usa `axisTicks` + `labelsInStride` (stride pela largura). O gráfico RESERVA a faixa dos rótulos abaixo do plot (`ChartTimeAxis.respiroDosRotulos`, 8 pt): sem isso o rodapé "Período:" cai dentro da faixa. Testes `rotuloDeBarraSomaAOrigemDoPlot`, `graficoDeBarraReservaAFaixaDosRotulos`, `labelsInStrideCortaPelaLarguraSemPerderOFim`.
 - Linhas com interpolação MONOTONE (curva suave que passa pelos mesmos pontos): reta entre amostras deixava o gráfico retilíneo e cheio de pontas (pedido do usuário). Monotone não cria extremo nenhum (nenhum pico falso acima do maior valor nem abaixo do zero). Buracos continuam virando 0 (sem diagonal falsa).
 - Intervalo AUTOMÁTICO por família: BARRA usa a escada de largura de barra (`legivelParaBarras`, engrossa quando a barra ficaria fina); LINHA usa a escada fina de ponto (`automaticoParaLinha`, afina até caber na largura, nunca mais grosso que a regra por duração) — a linha LIGA ponto a ponto e um ponto por dia deixava o desenho anguloso. O seletor Intervalo é POR PAINEL; escolhido à mão, vale o escolhido. A legenda "Cada ponto/barra cobre X" sai da mesma decisão (`PanelCard.intervaloEfetivo`).
-- Modelos: cores neutras/theme.accent; sem nulos; corte 1%; limite 5–12 em Settings.
+- Modelos: paleta propria de modelos; sem nulos; corte 1%; limite 5–12 em Settings.
 - Cor nunca e rosa/magenta: `Palette.isPinkHex` (matiz 278 a 358) recusa o tom na tabela, na escada e nas rotacoes; `Palette.dePinked` corrige hex vindo de configuracao. Chip de valor sobre cor clara escurece ate o texto branco ficar legivel (`chipColor`).
 
 ## Ferramentas e Settings
@@ -373,7 +373,7 @@ open TokenGraph.app
 
 - X fecha o painel e conserva sua configuracao durante a sessao; menu permite reabrir. Lixeira remove configuracao, nunca dados de uso. Recolher/expandir e desfazer disponiveis.
 - Ao reabrir, periodo relativo usa o instante atual; intervalo personalizado permanece fixo. Filtros compartilhados atuais prevalecem se houver outro painel aberto. Layouts nao persistem entre execucoes.
-- Sidebar destaca TOTAL do periodo; eventos em disco ficam na ajuda. Modelos horizontais compactos usam denominador total, cobertura desconhecida e corte de 1% explicitos. O percentual dos paineis de modelo e sobre o TOTAL DO PERIODO (`totals.total`), o mesmo numero do banner: modelo desligado continua no denominador. `UsageStore.modelGrandTotal` (que exclui desligado) NAO e o denominador e nao tem consumidor.
+- Sidebar destaca TOTAL do periodo; eventos em disco ficam na ajuda. Modelos horizontais compactos usam denominador total, cobertura desconhecida e corte de 1% explicitos. O percentual dos paineis de modelo e sobre o TOTAL DO PERIODO (`totals.total`), o mesmo numero do banner: modelo desligado continua no denominador.
 - Heatmap conserva celulas de 24 pt e seis faixas na semana; viewport determina colunas e permite rolagem horizontal. Insights adaptam disposicao.
 - Cursor valida autenticacao, formato e integridade do CSV. Campos ausentes nao viram estimativas; detalhes informam cobertura. Prazo global de rede 30 segundos.
 - Na 0.19, cache v6 por ferramenta; comportamento de atualizacao substituido pela 0.20 abaixo. Falha de fonte preserva dados anteriores com aviso.
@@ -408,7 +408,7 @@ open TokenGraph.app
 - Defaults de cores/bestFit/hideZeroTools aplicados na abertura e novos paineis; paineis abertos preservam seus ajustes. hideZeroTools padrao true, false persistido respeitado.
 - Cores de modelos usam paleta propria; seu seletor sem efeito removido. Cortar inicio vazio independente de periodo proprio. Selecao compartilhada vazia permitida.
 - Avisos e detalhes ficam na sidebar, recolhidos por padrao; expandir fontes e detalhes sob demanda. Ordem customizada se chama Personalizada. HEX so aplica no Enter apos validacao.
-- Series mantem zeros e interpolacao linear, com pontos positivos e unidade temporal. Nao suavizar agregados de sessao inventando consumo entre horarios.
+- Series mantem zeros e interpolacao monotone (ver Graficos; substituiu a linear na 0.152), com pontos positivos e unidade temporal. Nao suavizar agregados de sessao inventando consumo entre horarios.
 - Relatorio: [VALIDACAO_0.22.md](VALIDACAO_0.22.md). Perfil de vazamentos com achados ainda sem origem conclusiva; ver backlog.
 
 ## Densidade visual 0.23

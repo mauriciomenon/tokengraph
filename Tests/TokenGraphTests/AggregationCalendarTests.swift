@@ -170,7 +170,6 @@ extension AggregationTests {
     @Test func pisoDeDuasSemanasNaoDependeDaJanela() {
         let calendar = calendarioUTC
         let umaSemana = calendar.date(from: DateComponents(year: 2026, month: 9, day: 7, hour: 9))!
-        let outro = calendar.date(from: DateComponents(year: 2026, month: 9, day: 14, hour: 9))!
         // Datas dentro do MESMO bloco (a grade ancora na segunda e agrupa de 2
         // em 2 semanas a partir de uma segunda fixa) caem no mesmo inicio.
         let inicio = SampleInterval.weeks2.floor(umaSemana, calendar: calendar)
@@ -232,7 +231,6 @@ extension AggregationTests {
     /// Recuo visual: alguns pontos de folga na ponta esquerda do eixo, so no
     /// desenho. Nenhum dado muda e nenhuma barra e cortada.
     @Test func recuoVisualDoEixoSoMudaODesenho() {
-        let calendar = calendarioUTC
         let base = blocoSemanal(6)
         let dominio = base...base.addingTimeInterval(28 * 86400)
         let comRecuo = Aggregation.xDomainWithPadding(dominio, points: 8, plotWidth: 1600)
