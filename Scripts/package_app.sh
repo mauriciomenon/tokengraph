@@ -62,7 +62,7 @@ if [[ ${#ARCH_LIST[@]} -eq 0 ]]; then
 fi
 
 for ARCH in "${ARCH_LIST[@]}"; do
-  swift build --build-system native --scratch-path ".build/package-$ARCH" -c "$CONF" --arch "$ARCH"
+  swift build --scratch-path ".build/package-$ARCH" -c "$CONF" --arch "$ARCH"
 done
 
 APP="$ROOT/${APP_NAME}.app"
