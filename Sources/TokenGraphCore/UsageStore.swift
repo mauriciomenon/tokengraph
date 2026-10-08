@@ -7,7 +7,6 @@ public final class UsageStore {
     public var events: [TokenEvent] = [] {
         didSet {
             eventTools = Set(events.lazy.map(\.tool))
-            enabledEventsCache = nil
             clearAggregationCaches()
         }
     }
@@ -33,11 +32,9 @@ public final class UsageStore {
     /// Eventos de skill (db.sqlite do zcode) carregados uma vez por sessao.
     /// O export precisa dos dados prontos: o ImageRenderer nao espera a tarefa
     /// assincrona da view, e a lista saia vazia no PNG.
-    public private(set) var skillEvents: [SkillEvent]?
-
-    /// Cache das estatisticas de skill por (kind, periodo). Invalidado quando os
-    /// eventos chegam e nas trocas de periodo/ferramenta (clearAggregationCaches).
-    var skillStatsCache: [String: [SkillUsageLoader.SkillStat]] = [:]
+    public private(set) var skillEvents: [SkillEvent]? {
+        didSet { clearAggregationCaches(keepingEventFilters: true) }
+    }
 
     /// Pedido de recarga forcada que chegou com uma recarga em andamento.
     var pendingForcedRefresh = false
@@ -69,20 +66,18 @@ public final class UsageStore {
     public var cacheByteCount: Int64 = 0
     public var preset: PeriodPreset = .last7d
     public var customFrom: Date = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date() {
-        didSet { clearAggregationCaches() }
+        didSet { clearAggregationCaches(keepingEventFilters: true) }
     }
     public var customTo: Date = Date() {
-        didSet { clearAggregationCaches() }
+        didSet { clearAggregationCaches(keepingEventFilters: true) }
     }
     public var panels: [ChartPanel] = []
     public var closedPanels: [ChartPanel] = []
     public var settings: AppSettings {
         didSet {
-            if settings.disabledTools != oldValue.disabledTools || settings.enabledTools != oldValue.enabledTools {
-                enabledEventsCache = nil
-                clearAggregationCaches()
-            }
-            if settings.disabledModels != oldValue.disabledModels {
+            // As unicas preferencias lidas dentro das agregacoes memoizadas.
+            if settings.disabledTools != oldValue.disabledTools || settings.enabledTools != oldValue.enabledTools
+                || settings.disabledModels != oldValue.disabledModels {
                 clearAggregationCaches()
             }
             if settings.customSources != oldValue.customSources {
@@ -120,9 +115,6 @@ public final class UsageStore {
     @ObservationIgnored var cacheWasCorrupt = false
     /// Fontes customizadas mudaram: a proxima deteccao roda mesmo em recarga leve.
     var pendingDetectionRefresh = false
-
-    @ObservationIgnored var enabledEventsCache: [TokenEvent]?
-    @ObservationIgnored var periodToolsCache: (range: ClosedRange<Date>, totals: [ToolID: TokenTotals])?
 
     public init(settings: AppSettings? = nil, installedTools: Set<ToolID>? = nil) {
         persistSettings = settings == nil
@@ -176,26 +168,14 @@ public final class UsageStore {
     /// Raizes extras por ferramenta, definidas pelo usuario na janela de ferramentas.
     @ObservationIgnored var customRootsByTool: [ToolID: [URL]] = [:]
 
-    // MARK: - Agregações memoizadas (invalidadas quando events muda)
+    // MARK: - Agregações memoizadas
 
-    @ObservationIgnored var totalsCache: [String: TokenTotals] = [:]
-    @ObservationIgnored var byToolCache: [String: [ToolID: TokenTotals]] = [:]
-    @ObservationIgnored var bucketsCache: [String: [TimeBucket]] = [:]
-    @ObservationIgnored var modelsCache: [String: [ModelStat]] = [:]
-    @ObservationIgnored var visibleToolsCache: [String: [ToolID]] = [:]
-    @ObservationIgnored var modelBucketsCache: [String: [ModelPoint]] = [:]
-    @ObservationIgnored var heatmapCache: [String: HeatmapResult] = [:]
-    @ObservationIgnored var insightsCache: [String: HeatmapInsights] = [:]
-    @ObservationIgnored var modelInventoryCache: [String: [String: TokenTotals]] = [:]
-    /// Mapa canonico modelo -> hex (0.67): compartilhado por graficos e
-    /// sidebar; invalidado junto das agregacoes (muda com eventos).
-    @ObservationIgnored var modelHexesCache: [String: UInt32]?
-    /// Nomes crus cujo modelo normalizado esta desligado; invalidado junto
-    /// das agregacoes (muda com eventos e com a lista de modelos desligados).
-    @ObservationIgnored var disabledModelsCache: Set<String>?
-    @ObservationIgnored var pinnedModelsCache: [Set<String>: Set<String>] = [:]
-    @ObservationIgnored var resolvedCache: [String: ClosedRange<Date>] = [:]
-    @ObservationIgnored var cumulativeCache: [String: [(date: Date, tokens: Int)]] = [:]
+    /// Unico cache das agregacoes, acessado so por `memoized`. Fora da
+    /// observacao: escrever nele durante o desenho da tela nao dispara nada.
+    @ObservationIgnored var memo: [String: Any] = [:]
+    /// Observado: toda leitura memoizada le este numero e toda invalidacao o
+    /// incrementa, entao a view fica ligada aos dados mesmo com cache quente.
+    var dataVersion = 0
 }
 
 extension UsageStore {
@@ -231,7 +211,6 @@ extension UsageStore {
             skillLoadTask = nil
             if !Task.isCancelled, let loaded {
                 skillEvents = loaded
-                skillStatsCache.removeAll()
             }
         }
         return loaded ?? skillEvents ?? []

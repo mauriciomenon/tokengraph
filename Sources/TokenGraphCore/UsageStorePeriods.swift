@@ -55,7 +55,6 @@ extension UsageStore {
             if let savedFrom = settings.customPeriodFrom { customFrom = savedFrom }
             if let savedTo = settings.customPeriodTo { customTo = savedTo }
         }
-        clearAggregationCaches()
         if didSeedPanels { seedPanelsIfNeeded() }
         persistPeriod()
     }

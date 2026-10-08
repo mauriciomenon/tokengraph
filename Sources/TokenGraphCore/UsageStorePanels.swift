@@ -127,12 +127,9 @@ extension UsageStore {
     /// (`modelEvents`): versao que so existe em ferramenta ou modelo desligado
     /// nao aparece no menu como se estivesse no grafico.
     public func displayPinnedModels(in panel: ChartPanel) -> Set<String> {
-        access(keyPath: \.events)
-        access(keyPath: \.settings)
-        if let cached = pinnedModelsCache[panel.pinnedModels] { return cached }
-        let resolved = Aggregation.resolvedModelSelection(panel.pinnedModels, events: modelEvents)
-        pinnedModelsCache[panel.pinnedModels] = resolved
-        return resolved
+        memoized("pinnedModels|" + panel.pinnedModels.cacheToken) {
+            Aggregation.resolvedModelSelection(panel.pinnedModels, events: modelEvents)
+        }
     }
 
     /// Alterna somente o modelo clicado. Fixado por alias antigo (que cobre
@@ -207,7 +204,6 @@ extension UsageStore {
             anchorRollingPeriod()
         }
         persistPeriod()
-        clearAggregationCaches()
     }
 
 }

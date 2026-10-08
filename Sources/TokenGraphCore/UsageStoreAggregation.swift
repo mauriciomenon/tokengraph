@@ -1,23 +1,39 @@
 import Foundation
 
 extension UsageStore {
-    func clearAggregationCaches() {
-        periodToolsCache = nil
-        totalsCache.removeAll()
-        byToolCache.removeAll()
-        bucketsCache.removeAll()
-        modelsCache.removeAll()
-        visibleToolsCache.removeAll()
-        modelBucketsCache.removeAll()
-        heatmapCache.removeAll()
-        insightsCache.removeAll()
-        modelInventoryCache.removeAll()
-        modelHexesCache = nil
-        disabledModelsCache = nil
-        pinnedModelsCache.removeAll()
-        resolvedCache.removeAll()
-        cumulativeCache.removeAll()
-        skillStatsCache.removeAll()
+    /// Chaves que dependem so de eventos e filtros, nao do periodo nem do relogio.
+    private static let eventFilterKeys: Set<String> = ["activeEvents", "modelEvents", "disabledModels", "modelHexes"]
+
+    /// Invalida as agregacoes de uma vez. So roda em acoes e recargas (didSet
+    /// de eventos, periodo e preferencias), nunca durante o desenho. Troca de
+    /// periodo ou recarga sem dado novo conserva os filtros de eventos: refiltrar
+    /// centenas de milhares de eventos so porque o periodo mudou e desperdicio.
+    func clearAggregationCaches(keepingEventFilters: Bool = false) {
+        if keepingEventFilters {
+            memo = memo.filter { Self.eventFilterKeys.contains($0.key) }
+        } else {
+            memo.removeAll()
+        }
+        dataVersion &+= 1
+    }
+
+    /// Unica porta do cache. Ler `dataVersion` registra a view como
+    /// dependente dos dados mesmo quando o valor vem pronto do cache; sem
+    /// isso a view nao redesenhava ao ligar/desligar algo na barra lateral.
+    func memoized<Value>(_ key: String, _ compute: () -> Value) -> Value {
+        _ = dataVersion
+        if let cached = memo[key] as? Value { return cached }
+        let value = compute()
+        memo[key] = value
+        return value
+    }
+
+    private func aggKey(
+        _ kind: String, _ range: ClosedRange<Date>, _ tools: Set<ToolID>, _ extra: String = ""
+    ) -> String {
+        let toolKey = tools.map(\.rawValue).sorted().joined(separator: ",")
+        return "\(kind)|\(range.lowerBound.timeIntervalSince1970)|"
+            + "\(range.upperBound.timeIntervalSince1970)|\(toolKey)|\(extra)"
     }
 
     /// Estatisticas de skill do PERIODO do painel, memoizadas como as demais
@@ -27,85 +43,81 @@ extension UsageStore {
     public func skillStats(
         range: ClosedRange<Date>, kind: ChartKind, tools: Set<ToolID>? = nil
     ) -> [SkillUsageLoader.SkillStat] {
-        access(keyPath: \.skillEvents)
         let selected = tools ?? Set(ToolID.allCases)
-        let key = aggKey("skills", range, selected, "\(kind.rawValue)|\(tools == nil)")
-        if let cached = skillStatsCache[key] { return cached }
-        let disabledTools = Set(settings.disabledTools)
-        let disabledModels = Set(settings.disabledModels.map(Aggregation.displayModelName))
-        let selectedNames = Set(selected.map(\.rawValue))
-        let events = (skillEvents ?? []).filter {
-            let tool = $0.tool == "mimocode" ? "mimo" : $0.tool
-            return range.contains($0.date)
-                && (tools == nil || selectedNames.contains(tool))
-                && !disabledTools.contains(tool)
-                && (disabledModels.isEmpty
-                    || !disabledModels.contains(DeepSeekModelResolution.displayName($0.model, date: $0.date)))
+        return memoized(aggKey("skills", range, selected, "\(kind.rawValue)|\(tools == nil)")) {
+            let disabledTools = Set(settings.disabledTools)
+            let disabledModels = Set(settings.disabledModels.map(Aggregation.displayModelName))
+            let selectedNames = Set(selected.map(\.rawValue))
+            let events = (skillEvents ?? []).filter {
+                let tool = $0.tool == "mimocode" ? "mimo" : $0.tool
+                return range.contains($0.date)
+                    && (tools == nil || selectedNames.contains(tool))
+                    && !disabledTools.contains(tool)
+                    && (disabledModels.isEmpty
+                        || !disabledModels.contains(DeepSeekModelResolution.displayName($0.model, date: $0.date)))
+            }
+            switch kind {
+            case .skillByTool: return SkillUsageLoader.statsByTool(events)
+            case .skillByModel: return SkillUsageLoader.statsByModel(events)
+            default: return SkillUsageLoader.statsBySkill(events)
+            }
         }
-        let value: [SkillUsageLoader.SkillStat]
-        switch kind {
-        case .skillByTool: value = SkillUsageLoader.statsByTool(events)
-        case .skillByModel: value = SkillUsageLoader.statsByModel(events)
-        default: value = SkillUsageLoader.statsBySkill(events)
-        }
-        skillStatsCache[key] = value
-        return value
     }
 
-    private func aggKey(
-        _ kind: String, _ range: ClosedRange<Date>, _ tools: Set<ToolID>, _ extra: String = ""
-    ) -> String {
-        // Cache quente tambem precisa registrar as dependencias da view.
-        access(keyPath: \.events)
-        access(keyPath: \.settings)
-        let toolKey = tools.map(\.rawValue).sorted().joined(separator: ",")
-        return "\(kind)|\(range.lowerBound.timeIntervalSince1970)|"
-            + "\(range.upperBound.timeIntervalSince1970)|\(toolKey)|\(extra)"
+    /// Eventos das ferramentas ligadas na barra lateral. Toda agregacao usa isto.
+    public var activeEvents: [TokenEvent] {
+        memoized("activeEvents") {
+            let gatewayEnabled = settings.enabledTools.contains(ToolID.opencodex.rawValue)
+            if settings.disabledTools.isEmpty && (gatewayEnabled || !eventTools.contains(.opencodex)) {
+                return events
+            }
+            var disabled = Set(settings.disabledTools)
+            if !gatewayEnabled { disabled.insert(ToolID.opencodex.rawValue) }
+            return events.filter { !disabled.contains($0.tool.rawValue) }
+        }
     }
 
     /// Eventos visiveis nos graficos de modelo: ferramentas ligadas e modelos
     /// nao desligados no seletor da sidebar (todos nascem ligados).
     var modelEvents: [TokenEvent] {
         guard !settings.disabledModels.isEmpty else { return activeEvents }
-        let disabled = disabledModelSet
-        var cache: [String: String] = [:]
-        return activeEvents.filter { !disabled.contains(Aggregation.cachedNormalizedModel($0, cache: &cache)) }
+        return memoized("modelEvents") {
+            let disabled = disabledModelSet
+            var cache: [String: String] = [:]
+            return activeEvents.filter { !disabled.contains(Aggregation.cachedNormalizedModel($0, cache: &cache)) }
+        }
     }
 
     /// Preferencias antigas por alias conservam seu alcance em todas as versoes
     /// daquele alias; preferencias novas por versao excluem apenas aquela versao.
     var disabledModelSet: Set<String> {
-        access(keyPath: \.events)
-        access(keyPath: \.settings)
-        if let cached = disabledModelsCache { return cached }
-        let disabled = Aggregation.resolvedModelSelection(Set(settings.disabledModels), events: activeEvents)
-        disabledModelsCache = disabled
-        return disabled
+        memoized("disabledModels") {
+            Aggregation.resolvedModelSelection(Set(settings.disabledModels), events: activeEvents)
+        }
     }
 
     public func totals(range: ClosedRange<Date>, tools: Set<ToolID>) -> TokenTotals {
-        let key = aggKey("totals", range, tools)
-        if let cached = totalsCache[key] { return cached }
-        let value = Aggregation.totals(events: activeEvents, range: range, tools: tools)
-        totalsCache[key] = value
-        return value
+        memoized(aggKey("totals", range, tools)) {
+            Aggregation.totals(events: activeEvents, range: range, tools: tools)
+        }
     }
 
     public func totalsByTool(range: ClosedRange<Date>) -> [ToolID: TokenTotals] {
-        let key = aggKey("byTool", range, [])
-        if let cached = byToolCache[key] { return cached }
-        let value = Aggregation.totalsByTool(events: activeEvents, range: range)
-        byToolCache[key] = value
-        return value
+        memoized(aggKey("byTool", range, [])) {
+            Aggregation.totalsByTool(events: activeEvents, range: range)
+        }
     }
 
+    /// Totais por ferramenta sem filtro de ferramenta ligada (inventario da sidebar).
     public func inventoryByTool(range: ClosedRange<Date>) -> [ToolID: TokenTotals] {
-        if range == self.range { return periodInventoryByTool }
-        let key = aggKey("inventory", range, [])
-        if let cached = byToolCache[key] { return cached }
-        let value = Aggregation.totalsByTool(events: events, range: range)
-        byToolCache[key] = value
-        return value
+        memoized(aggKey("inventory", range, [])) {
+            Aggregation.totalsByTool(events: events, range: range)
+        }
+    }
+
+    /// Inventario do periodo global.
+    public var periodInventoryByTool: [ToolID: TokenTotals] {
+        inventoryByTool(range: range)
     }
 
     public func plottedTools(in panel: ChartPanel, range: ClosedRange<Date>) -> Set<ToolID> {
@@ -122,56 +134,50 @@ extension UsageStore {
         range: ClosedRange<Date>, panel: ChartPanel, limit: Int
     ) -> [ToolID] {
         let pinned = panel.pinnedTools
+        let plotted = plottedTools(in: panel, range: range)
         let key = aggKey(
-            "ferramentas", range, plottedTools(in: panel, range: range),
+            "ferramentas", range, plotted,
             "\(limit)|\(panel.hideZeroTools)|" + pinned.map(\.rawValue).sorted().joined(separator: ",")
         )
-        if let cached = visibleToolsCache[key] { return cached }
-        let totals = totalsByTool(range: range)
-        let ordenadas = plottedTools(in: panel, range: range).sorted {
-            let left = totals[$0]?.total ?? 0
-            let right = totals[$1]?.total ?? 0
-            return left != right ? left > right : $0.title < $1.title
+        return memoized(key) {
+            let totals = totalsByTool(range: range)
+            let ordenadas = plotted.sorted {
+                let left = totals[$0]?.total ?? 0
+                let right = totals[$1]?.total ?? 0
+                return left != right ? left > right : $0.title < $1.title
+            }
+            var value = Array(ordenadas.prefix(max(0, limit)))
+            for tool in ordenadas where pinned.contains(tool) && !value.contains(tool) {
+                value.append(tool)
+            }
+            return value
         }
-        var value = Array(ordenadas.prefix(max(0, limit)))
-        for tool in ordenadas where pinned.contains(tool) && !value.contains(tool) {
-            value.append(tool)
-        }
-        visibleToolsCache[key] = value
-        return value
     }
 
     public func buckets(
         range: ClosedRange<Date>, tools: Set<ToolID>, interval: SampleInterval? = nil
     ) -> [TimeBucket] {
-        let key = aggKey("buckets", range, tools, interval?.rawValue ?? "auto")
-        if let cached = bucketsCache[key] { return cached }
-        let value = Aggregation.buckets(
-            events: activeEvents, range: range, tools: tools, interval: interval)
-        bucketsCache[key] = value
-        return value
+        memoized(aggKey("buckets", range, tools, interval?.rawValue ?? "auto")) {
+            Aggregation.buckets(events: activeEvents, range: range, tools: tools, interval: interval)
+        }
     }
 
     public func modelBars(
         range: ClosedRange<Date>, tools: Set<ToolID>, limit: Int, pinned: Set<String> = []
     ) -> [ModelStat] {
-        let key = aggKey("models", range, tools, "\(limit)|" + pinned.cacheToken)
-        if let cached = modelsCache[key] { return cached }
-        let value = Aggregation.modelBars(
-            events: modelEvents, range: range, tools: tools, limit: limit, pinned: pinned,
-            periodTotal: totals(range: range, tools: tools).total
-        )
-        modelsCache[key] = value
-        return value
+        memoized(aggKey("models", range, tools, "\(limit)|" + pinned.cacheToken)) {
+            Aggregation.modelBars(
+                events: modelEvents, range: range, tools: tools, limit: limit, pinned: pinned,
+                periodTotal: totals(range: range, tools: tools).total
+            )
+        }
     }
 
     /// Levantamento completo de modelos do periodo, sem corte nem limite.
     public func allModelStats(range: ClosedRange<Date>, tools: Set<ToolID>) -> [ModelStat] {
-        let key = aggKey("allModels", range, tools)
-        if let cached = modelsCache[key] { return cached }
-        let value = Aggregation.allModelBars(events: modelEvents, range: range, tools: tools)
-        modelsCache[key] = value
-        return value
+        memoized(aggKey("allModels", range, tools)) {
+            Aggregation.allModelBars(events: modelEvents, range: range, tools: tools)
+        }
     }
 
     public func modelBuckets(
@@ -181,25 +187,21 @@ extension UsageStore {
         let key = aggKey(
             "modelBuckets", range, tools,
             "\(limit)|" + pinned.cacheToken + "|" + (interval?.rawValue ?? "auto"))
-        if let cached = modelBucketsCache[key] { return cached }
-        let topModels = Set(modelBars(range: range, tools: tools, limit: limit, pinned: pinned).map(\.name))
-        let value = Aggregation.modelBuckets(
-            events: modelEvents, range: range, tools: tools, topModels: topModels,
-            interval: interval)
-        modelBucketsCache[key] = value
-        return value
+        return memoized(key) {
+            let topModels = Set(modelBars(range: range, tools: tools, limit: limit, pinned: pinned).map(\.name))
+            return Aggregation.modelBuckets(
+                events: modelEvents, range: range, tools: tools, topModels: topModels, interval: interval)
+        }
     }
 
     public func denseBuckets(
         range: ClosedRange<Date>, tools: Set<ToolID>, interval: SampleInterval? = nil
     ) -> [TimeBucket] {
-        let key = aggKey("denseBuckets", range, tools, interval?.rawValue ?? "auto")
-        if let cached = bucketsCache[key] { return cached }
-        let value = Aggregation.denseBuckets(
-            from: buckets(range: range, tools: tools, interval: interval), range: range, tools: tools,
-            interval: interval)
-        bucketsCache[key] = value
-        return value
+        memoized(aggKey("denseBuckets", range, tools, interval?.rawValue ?? "auto")) {
+            Aggregation.denseBuckets(
+                from: buckets(range: range, tools: tools, interval: interval), range: range, tools: tools,
+                interval: interval)
+        }
     }
 
     /// Serie acumulada densa memoizada: o hover do painel cumulativo chama a
@@ -207,13 +209,10 @@ extension UsageStore {
     public func denseCumulative(
         range: ClosedRange<Date>, tools: Set<ToolID>, interval: SampleInterval? = nil
     ) -> [(date: Date, tokens: Int)] {
-        let key = aggKey("denseCumulative", range, tools, interval?.rawValue ?? "auto")
-        if let cached = cumulativeCache[key] { return cached }
-        let value = Aggregation.denseCumulative(
-            from: buckets(range: range, tools: tools, interval: interval), range: range,
-            interval: interval)
-        cumulativeCache[key] = value
-        return value
+        memoized(aggKey("denseCumulative", range, tools, interval?.rawValue ?? "auto")) {
+            Aggregation.denseCumulative(
+                from: buckets(range: range, tools: tools, interval: interval), range: range, interval: interval)
+        }
     }
 
     public func denseModelBuckets(
@@ -223,35 +222,30 @@ extension UsageStore {
         let key = aggKey(
             "denseModelBuckets", range, tools,
             "\(limit)|" + pinned.cacheToken + "|" + (interval?.rawValue ?? "auto"))
-        if let cached = modelBucketsCache[key] { return cached }
-        let points = modelBuckets(
-            range: range, tools: tools, limit: limit, pinned: pinned, interval: interval)
-        let value = Aggregation.denseModelPoints(
-            from: points, range: range, models: Set(points.map(\.model)), interval: interval)
-        modelBucketsCache[key] = value
-        return value
+        return memoized(key) {
+            let points = modelBuckets(range: range, tools: tools, limit: limit, pinned: pinned, interval: interval)
+            return Aggregation.denseModelPoints(
+                from: points, range: range, models: Set(points.map(\.model)), interval: interval)
+        }
     }
 
     /// Cores canonicas por modelo: atribuidas UMA vez sobre a ordem canonica
     /// (todos os eventos, sem filtro), para o mesmo modelo ter a mesma cor em
     /// qualquer grafico e na sidebar, independente de periodo ou filtros.
     public func canonicalModelHexes() -> [String: UInt32] {
-        access(keyPath: \.events)
-        if let cached = modelHexesCache { return cached }
-        let hexes = Palette.distinctHexes(for: Aggregation.canonicalModelOrder(events: events))
-        modelHexesCache = hexes
-        return hexes
+        memoized("modelHexes") {
+            Palette.distinctHexes(for: Aggregation.canonicalModelOrder(events: events))
+        }
     }
+
     /// Inventario por modelo normalizado do periodo: contagem de eventos, IN,
     /// OUT e TOTAL em um passe. Alimenta a secao Modelos da sidebar, que lista
     /// tambem os desligados (para religar), entao usa activeEvents e nao
     /// modelEvents.
     public func inventoryByModel(range: ClosedRange<Date>) -> [String: TokenTotals] {
-        let key = aggKey("inventoryByModel", range, [])
-        if let cached = modelInventoryCache[key] { return cached }
-        let value = Aggregation.inventoryByModel(events: activeEvents, range: range, tools: Set(ToolID.allCases))
-        modelInventoryCache[key] = value
-        return value
+        memoized(aggKey("inventoryByModel", range, [])) {
+            Aggregation.inventoryByModel(events: activeEvents, range: range, tools: Set(ToolID.allCases))
+        }
     }
 
     public func heatmapCells(
@@ -264,26 +258,17 @@ extension UsageStore {
             Aggregation.granularity(for: range) == .hour
             ? Aggregation.heatmapColumnHours(
                 for: range, maxColumns: maxColumns, escolhido: intervalo) : 0
-        let key = aggKey("heatmap", range, tools, "\(columnHours)")
-        if let cached = heatmapCache[key] { return cached }
-        let value = Aggregation.heatmapCells(
-            events: activeEvents,
-            range: range,
-            tools: tools,
-            maxColumns: maxColumns,
-            intervalo: intervalo
-        )
-        heatmapCache[key] = value
-        return value
+        return memoized(aggKey("heatmap", range, tools, "\(columnHours)")) {
+            Aggregation.heatmapCells(
+                events: activeEvents, range: range, tools: tools, maxColumns: maxColumns, intervalo: intervalo)
+        }
     }
 
     public func insights(range: ClosedRange<Date>, tools: Set<ToolID>) -> HeatmapInsights {
         let dayStamp = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970
-        let key = aggKey("insights", range, tools, "\(dayStamp)")
-        if let cached = insightsCache[key] { return cached }
-        let value = Aggregation.insights(events: modelEvents, range: range, tools: tools)
-        insightsCache[key] = value
-        return value
+        return memoized(aggKey("insights", range, tools, "\(dayStamp)")) {
+            Aggregation.insights(events: modelEvents, range: range, tools: tools)
+        }
     }
 
     public func resolvedRange(panel: ChartPanel) -> ClosedRange<Date> {
@@ -293,13 +278,10 @@ extension UsageStore {
             + "\(panel.scaleFrom.timeIntervalSince1970)|\(panel.scaleTo.timeIntervalSince1970)|\(panel.bestFit)"
         var selectedPanel = panel
         selectedPanel.tools = panels.isEmpty ? panel.tools : sharedTools
-        let key = aggKey("resolved", global, selectedPanel.tools, extra)
-        if let cached = resolvedCache[key] { return cached }
-        let value = Aggregation.resolvedRange(global: global, panel: selectedPanel, events: activeEvents)
-        resolvedCache[key] = value
-        return value
+        return memoized(aggKey("resolved", global, selectedPanel.tools, extra)) {
+            Aggregation.resolvedRange(global: global, panel: selectedPanel, events: activeEvents)
+        }
     }
-
 }
 
 extension Set where Element == String {

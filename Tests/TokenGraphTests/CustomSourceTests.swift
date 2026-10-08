@@ -109,11 +109,12 @@ struct CustomSourceTests {
                                    input: 10, output: 5, total: 15)]
         let tools: Set<ToolID> = [.claude]
         let first = store.denseCumulative(range: store.range, tools: tools)
-        #expect(!store.cumulativeCache.isEmpty)
-        let cached = store.cumulativeCache.values.first
+        let cached = store.memo.values.compactMap { $0 as? [(date: Date, tokens: Int)] }.first
         #expect(cached?.count == first.count)
+        let versao = store.dataVersion
         store.events = []
-        #expect(store.cumulativeCache.isEmpty)
+        #expect(store.memo.isEmpty)
+        #expect(store.dataVersion != versao)
     }
 
     @Test @MainActor func layoutPersisteCadaEdicaoAntesDeRetornar() throws {

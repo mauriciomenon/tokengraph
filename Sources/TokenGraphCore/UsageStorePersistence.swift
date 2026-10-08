@@ -5,31 +5,6 @@ extension UsageStore {
         Set(ToolID.allCases.filter(isToolEnabled))
     }
 
-    /// Eventos das ferramentas ligadas na barra lateral. Toda agregação usa isto.
-    /// Totais do período global, sem filtro de ferramenta ligada. Inventário da sidebar.
-    public var periodInventoryByTool: [ToolID: TokenTotals] {
-        access(keyPath: \.events)
-        let current = range
-        if let periodToolsCache, periodToolsCache.range == current {
-            return periodToolsCache.totals
-        }
-        let totals = Aggregation.totalsByTool(events: events, range: current)
-        periodToolsCache = (current, totals)
-        return totals
-    }
-
-    public var activeEvents: [TokenEvent] {
-        access(keyPath: \.events)
-        let gatewayEnabled = settings.enabledTools.contains(ToolID.opencodex.rawValue)
-        if settings.disabledTools.isEmpty && (gatewayEnabled || !eventTools.contains(.opencodex)) { return events }
-        if let enabledEventsCache { return enabledEventsCache }
-        var disabled = Set(settings.disabledTools)
-        if !gatewayEnabled { disabled.insert(ToolID.opencodex.rawValue) }
-        let result = events.filter { !disabled.contains($0.tool.rawValue) }
-        enabledEventsCache = result
-        return result
-    }
-
     public var periodTotals: TokenTotals {
         totals(range: range, tools: Set(ToolID.allCases))
     }

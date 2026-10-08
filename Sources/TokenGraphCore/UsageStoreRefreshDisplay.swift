@@ -48,7 +48,7 @@ extension UsageStore {
                 events = outcome.snapshot.events
             }
         } else {
-            clearAggregationCaches()
+            clearAggregationCaches(keepingEventFilters: true)
         }
         snapshotDisplayEvents = events
         if refreshIO.history == nil || outcome.displayEvents != nil {
