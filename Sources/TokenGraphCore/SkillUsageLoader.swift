@@ -46,32 +46,8 @@ public enum SkillUsageLoader {
         }
     }
 
-    /// Banco de historico do Codex: o nome carrega versao
-    /// (thread_history_1.sqlite), entao a fonte pega a maior que existir.
-    static func codexThreadHistory() -> [URL] {
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        let pasta = home.appendingPathComponent(".codex")
-        guard let escolhido = maiorNumerado(em: pasta, prefixo: "thread_history_") else { return [] }
-        return [escolhido]
-    }
-
-    /// Banco de estado do Codex (nome com versao, como o do historico): e onde
-    /// vive a coluna `model` por thread.
-    static func codexStateDatabase() -> URL? {
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        let pasta = home.appendingPathComponent(".codex")
-        return maiorNumerado(em: pasta, prefixo: "state_")
-    }
-
-    /// Modelo por thread do Codex. O item do historico nao guarda modelo; a
-    /// tabela `threads` do banco de estado guarda (model selecionado da sessao),
-    /// e o `thread_id` e a mesma chave nos dois bancos.
-    static func codexThreadModels() throws -> [String: String] {
-        guard let banco = codexStateDatabase() else { return [:] }
-        return try threadModels(in: banco)
-    }
-
-    /// Mapa thread -> modelo de um banco do Codex. Linha sem modelo (ou com
+    /// Mapa thread -> modelo do banco de estado do Codex (o item do historico
+    /// nao guarda modelo; `thread_id` e a mesma chave nos dois). Linha sem modelo (ou com
     /// modelo vazio) fica de fora: o evento sai sem rotulo em vez de inventado.
     static func threadModels(in banco: URL) throws -> [String: String] {
         let linhas = try SQLite.withSnapshot(of: banco) { session in

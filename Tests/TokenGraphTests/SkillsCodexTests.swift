@@ -137,4 +137,23 @@ struct SkillsCodexTests {
         let json = item(acao: "read", caminho: "/Users/menon/.codex/skills/*/SKILL.md")
         #expect(SkillUsageLoader.codexSkillName(itemJSON: json) == nil)
     }
+
+    /// A fonte le os bancos da `home` recebida (como as outras fontes) e
+    /// escolhe o maior numero de versao de historico e de estado.
+    @Test func fonteUsaAHomeRecebidaEOMaiorNumero() throws {
+        let home = FileManager.default.temporaryDirectory
+            .appendingPathComponent("tg-codex-home-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let pasta = home.appendingPathComponent(".codex", isDirectory: true)
+        try FileManager.default.createDirectory(at: pasta, withIntermediateDirectories: true)
+        for nome in ["thread_history_1", "thread_history_12", "thread_history_3", "state_2", "state_10"] {
+            try Data().write(to: pasta.appendingPathComponent("\(nome).sqlite"))
+        }
+        let fonte = SkillUsageLoader.codexSource(home: home)
+        #expect(fonte.databases.map(\.lastPathComponent) == ["thread_history_12.sqlite"])
+        #expect(fonte.stampExtras.map(\.lastPathComponent) == ["state_10.sqlite"])
+        let vazia = SkillUsageLoader.codexSource(home: home.appendingPathComponent("nada"))
+        #expect(vazia.databases.isEmpty)
+        #expect(vazia.stampExtras.isEmpty)
+    }
 }

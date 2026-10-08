@@ -63,10 +63,14 @@ extension SkillUsageLoader {
                 """)
     }
 
+    /// Historico e estado do Codex tem versao no nome (thread_history_1.sqlite,
+    /// state_5.sqlite): vale o maior numero. O modelo por thread vem do estado.
     static func codexSource(home: URL) -> DatabaseSource {
-        DatabaseSource(
+        let pasta = home.appendingPathComponent(".codex")
+        let estado = maiorNumerado(em: pasta, prefixo: "state_")
+        return DatabaseSource(
             id: "codex", tool: "codex",
-            databases: codexThreadHistory(),
+            databases: maiorNumerado(em: pasta, prefixo: "thread_history_").map { [$0] } ?? [],
             query: """
                 SELECT
                 created_at_ms AS created_at,
@@ -79,8 +83,8 @@ extension SkillUsageLoader {
                 ORDER BY created_at_ms
                 """,
             requiresRead: true,
-            stampExtras: codexStateDatabase().map { [$0] } ?? [],
-            modelLookup: { try codexThreadModels() })
+            stampExtras: estado.map { [$0] } ?? [],
+            modelLookup: { try estado.map(threadModels(in:)) ?? [:] })
     }
 
     static func hermesSource(home: URL) -> DatabaseSource {
