@@ -20,8 +20,8 @@ Medições de 09/10/2026, build de release, 304 mil eventos e 2.462 arquivos de 
 Cada passo é validado contra o banco real: suíte completa, comparação linha a linha ou dos totais com o resultado anterior e medição no app.
 
 1. [x] Gravação incremental: eventos copiados intactos do banco não são reprocessados (0.190.0).
-2. [ ] Telas sem releitura completa: depois da recarga, juntar à exibição só os eventos novos ou alterados. A leitura das telas não decodifica o JSON de metadados; extrai no SQL só os campos exibidos.
-3. [ ] Reaproveitamento por arquivo no Devin, Zcode, Cursor e Claude, como no Codex.
+2. [x] Telas sem releitura completa (0.191.0, leitura completa 10,5 s -> 0,9 s, depois so o delta): depois da recarga, juntar à exibição só os eventos novos ou alterados. A leitura das telas não decodifica o JSON de metadados; extrai no SQL só os campos exibidos.
+3. [ ] Reaproveitamento por arquivo no Zcode, Cursor e Claude, como no Codex. Devin (banco SQLite de 2,5 GB, sem marcador de alteracao): ler so linhas novas ou alteradas por `row_id` e assinatura barata por linha (tamanho de `chat_message`), juntando ao que ja esta no banco do TokenGraph; o contrato da recarga precisa aceitar delta por ferramenta sem rebaixar as linhas antigas.
 4. [ ] Reconciliação lendo só as colunas e as janelas de tempo que usa.
 5. [ ] Gráficos por consultas SQL agregadas (período, ferramenta, modelo) em vez de manter o histórico inteiro na memória, com testes de equivalência dos totais.
 
