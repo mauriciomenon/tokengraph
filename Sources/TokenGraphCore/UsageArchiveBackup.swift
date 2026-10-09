@@ -19,9 +19,51 @@ extension UsageArchive {
             }
         }
         try validate(at: temporary)
+        try preserveBackupBeforeLoss(destination, replacement: temporary)
         try publishValidatedCopy(
             temporary, to: destination, replacingValid: true,
             afterRemovingAuxiliary: afterRemovingAuxiliary)
+    }
+
+    /// O historico so cresce (linhas saem da geracao ativa, nunca do banco).
+    /// Backup novo com menos linhas de alguma ferramenta que o atual perdeu
+    /// dados: o atual e guardado ao lado, com data, antes de ser substituido.
+    static func preserveBackupBeforeLoss(_ destination: URL, replacement: URL) throws {
+        guard FileManager.default.fileExists(atPath: destination.path) else { return }
+        let current: [String: Int]
+        do { current = try rowsByTool(at: destination) } catch { return }  // corrompido: publish preserva
+        let incoming = try rowsByTool(at: replacement)
+        let lost = current.filter { incoming[$0.key, default: 0] < $0.value }.keys.sorted()
+        guard !lost.isEmpty else { return }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd'T'HHmmss"
+        let name = destination.deletingPathExtension().lastPathComponent
+            + "-" + formatter.string(from: Date()) + "-antes-perda.sqlite3"
+        let kept = destination.deletingLastPathComponent().appendingPathComponent(name)
+        try withCoordination(destination, exclusive: false) {
+            try FileManager.default.copyItem(at: destination, to: kept)
+        }
+        AppLog.cache.error("""
+            Backup novo perderia linhas de \(lost.joined(separator: ", "), privacy: .public); \
+            anterior guardado em \(kept.path, privacy: .public)
+            """)
+    }
+
+    /// Linhas por ferramenta em todas as geracoes, inclusive historicas.
+    static func rowsByTool(at url: URL) throws -> [String: Int] {
+        try withConnection(url, writing: false) { database, _ in
+            let statement = try prepare(database, "SELECT tool,COUNT(*) FROM usage_events GROUP BY tool")
+            defer { sqlite3_finalize(statement) }
+            var rows: [String: Int] = [:]
+            var step = sqlite3_step(statement)
+            while step == SQLITE_ROW {
+                if let tool = text(statement, 0) { rows[tool] = Int(sqlite3_column_int64(statement, 1)) }
+                step = sqlite3_step(statement)
+            }
+            guard step == SQLITE_DONE else { throw databaseError(database) }
+            return rows
+        }
     }
 
     static func recover(

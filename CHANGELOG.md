@@ -5,6 +5,10 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+### Corrigido
+
+- O backup do histórico não é mais substituído por um que tenha menos linhas de alguma ferramenta. O backup anterior fica guardado ao lado, com data e o sufixo `-antes-perda`, e o caso aparece no registro de erros. Antes, um banco recriado enquanto a leitura de uma ferramenta falhava levava junto o único backup que ainda tinha os dados dela.
+
 ## [0.186.0] - 2026-10-09
 
 ### Corrigido
