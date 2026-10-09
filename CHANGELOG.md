@@ -5,6 +5,13 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.189.0] - 2026-10-09
+
+### Corrigido
+
+- A gravação no banco voltou a funcionar. Na 0.188.0, toda gravação falhava com "Evento de uso inválido no histórico", e o que era lido das fontes não era salvo. Nenhum dado gravado antes foi perdido, e os eventos que ficaram represados entraram na primeira gravação.
+- A memória cai mais um pouco: as telas guardam de cada evento só os campos que exibem.
+
 ## [0.188.0] - 2026-10-09
 
 ### Corrigido

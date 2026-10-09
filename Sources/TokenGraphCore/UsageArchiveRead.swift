@@ -3,6 +3,16 @@ import Foundation
 import SQLite3
 
 extension UsageArchive {
+    /// Quanto da metadata de cada evento a leitura mantem na memoria.
+    enum MetadataScope {
+        /// Tudo, para reconciliar fontes e testes.
+        case full
+        /// Sem o JSON bruto da fonte: snapshot que pode ser regravado.
+        case withoutRawEvidence
+        /// So o que as telas leem; nunca regravado.
+        case display
+    }
+
     /// Linhas ativas da ferramenta lidas das fontes atuais (fora de importacao legada).
     static func hasCurrentEvents(at url: URL, tool: ToolID) throws -> Bool {
         guard FileManager.default.fileExists(atPath: url.path) else { return false }
@@ -27,7 +37,7 @@ extension UsageArchive {
                 database,
                 sql: """
                     SELECT \(eventColumns) FROM usage_events WHERE active_generation=? ORDER BY active_order
-                    """, bind: descriptor.1, deadline: deadline, dropRawEvidence: true)
+                    """, bind: descriptor.1, deadline: deadline, metadata: .withoutRawEvidence)
             if let expected = snapshot.activeEventCount, expected != snapshot.events.count {
                 throw Failure.corrupt("Contagem do snapshot diverge do descritor")
             }
@@ -36,7 +46,7 @@ extension UsageArchive {
     }
 
     static func events(
-        at url: URL, tools: Set<ToolID>? = nil, excludingLegacy: Bool = false, dropRawEvidence: Bool = false
+        at url: URL, tools: Set<ToolID>? = nil, excludingLegacy: Bool = false, metadata scope: MetadataScope = .full
     ) throws
         -> [TokenEvent] {
         guard FileManager.default.fileExists(atPath: url.path) else {
@@ -67,7 +77,7 @@ extension UsageArchive {
                 sql: """
                     SELECT \(eventColumns) FROM usage_events
                     WHERE superseded_by IS NULL\(filter)\(legacyFilter) ORDER BY tool,event_date,event_key
-                    """, bindings: selected, deadline: deadline, dropRawEvidence: dropRawEvidence)
+                    """, bindings: selected, deadline: deadline, metadata: scope)
         }
     }
 
@@ -108,7 +118,7 @@ extension UsageArchive {
 
     static func readEvents(
         _ database: OpaquePointer, sql: String, bind: String? = nil, bindings: [String] = [],
-        deadline: ContinuousClock.Instant, retainEvents: Bool = true, dropRawEvidence: Bool = false
+        deadline: ContinuousClock.Instant, retainEvents: Bool = true, metadata scope: MetadataScope = .full
     ) throws -> [TokenEvent] {
         let statement = try prepare(database, sql)
         defer { sqlite3_finalize(statement) }
@@ -125,7 +135,11 @@ extension UsageArchive {
             if result == SQLITE_DONE { return events }
             guard result == SQLITE_ROW else { throw databaseError(database) }
             var event = try readEvent(statement, decoder: decoder)
-            if dropRawEvidence { event.dropRawEvidence() }
+            switch scope {
+            case .full: break
+            case .withoutRawEvidence: event.dropRawEvidence()
+            case .display: event.keepDisplayMetadataOnly()
+            }
             if retainEvents { events.append(event) }
         }
     }

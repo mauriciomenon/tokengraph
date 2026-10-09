@@ -95,14 +95,27 @@ public struct TokenEvent: Sendable, Hashable, Codable {
     /// Tira da memoria o JSON bruto da fonte (a maior parte do tamanho do evento).
     /// So para o snapshot exibido: o banco funde metadados por chave e preserva
     /// as chaves ausentes ao regravar, entao a evidencia continua no SQLite.
+    /// `sourceTimestampsJSON` fica: a validacao da gravacao confere a data do
+    /// evento contra ele (`eventDateField`) e ele e pequeno.
     mutating func dropRawEvidence() {
-        guard var value = metadata,
-            value.rawUsageJSON != nil || value.sourceUsageJSON != nil || value.sourceTimestampsJSON != nil
-        else { return }
+        guard var value = metadata, value.rawUsageJSON != nil || value.sourceUsageJSON != nil else { return }
         value.rawUsageJSON = nil
         value.sourceUsageJSON = nil
-        value.sourceTimestampsJSON = nil
         metadata = value
+    }
+
+    /// Eventos so para as telas (nunca regravados): ficam apenas os campos de
+    /// metadata que a exibicao le, para resolver o nome do modelo.
+    mutating func keepDisplayMetadataOnly() {
+        guard let value = metadata else { return }
+        guard value.effectiveModel != nil || value.timePrecision != nil else {
+            metadata = nil
+            return
+        }
+        var display = UsageMetadata()
+        display.effectiveModel = value.effectiveModel
+        display.timePrecision = value.timePrecision
+        metadata = display
     }
 
     public init(

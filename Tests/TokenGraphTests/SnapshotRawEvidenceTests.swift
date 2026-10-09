@@ -11,7 +11,8 @@ struct SnapshotRawEvidenceTests {
             var metadata = UsageMetadata()
             metadata.rawUsageJSON = #"{"input_tokens":10}"#
             metadata.sourceUsageJSON = #"{"Date":"2026-10-09"}"#
-            metadata.sourceTimestampsJSON = #"{"timestamp":"2026-10-09T10:00:00Z"}"#
+            metadata.sourceTimestampsJSON = #"{"timestamp":"2023-11-14T22:13:20Z"}"#
+            metadata.eventDateField = "timestamp"
             metadata.sessionID = "sessao-1"
             var event = fixture.event("ev-1")
             event.metadata = metadata
@@ -19,7 +20,8 @@ struct SnapshotRawEvidenceTests {
 
             let loaded = try #require(try UsageArchive.load(at: archive))
             let slim = try #require(loaded.events.first?.metadata)
-            #expect(slim.rawUsageJSON == nil && slim.sourceUsageJSON == nil && slim.sourceTimestampsJSON == nil)
+            #expect(slim.rawUsageJSON == nil && slim.sourceUsageJSON == nil)
+            #expect(slim.sourceTimestampsJSON == metadata.sourceTimestampsJSON)
             #expect(slim.sessionID == "sessao-1")
 
             var resaved = loaded
@@ -30,6 +32,30 @@ struct SnapshotRawEvidenceTests {
             #expect(stored.rawUsageJSON == metadata.rawUsageJSON)
             #expect(stored.sourceUsageJSON == metadata.sourceUsageJSON)
             #expect(stored.sourceTimestampsJSON == metadata.sourceTimestampsJSON)
+        }
+    }
+
+    @Test func leituraDasTelasGuardaSoOQueAExibicaoUsa() throws {
+        let fixture = ArchiveMigrationTests()
+        try fixture.fixture { _, archive, _ in
+            var metadata = UsageMetadata()
+            metadata.effectiveModel = "deepseek-v4.1-flash"
+            metadata.timePrecision = "event"
+            metadata.sessionID = "sessao-1"
+            metadata.rawUsageJSON = #"{"input_tokens":10}"#
+            var event = fixture.event("ev-1")
+            event.metadata = metadata
+            try UsageArchive.save(fixture.snapshot([event, fixture.event("ev-2")], saved: 10), at: archive)
+
+            let display = try UsageArchive.events(at: archive, metadata: .display)
+            #expect(display.count == 2)
+            let kept = try #require(display.first { $0.sourceEventID == "ev-1" }?.metadata)
+            var expected = UsageMetadata()
+            expected.effectiveModel = "deepseek-v4.1-flash"
+            expected.timePrecision = "event"
+            #expect(kept == expected)
+            #expect(display.first { $0.sourceEventID == "ev-2" }?.metadata == nil)
+            #expect(try UsageArchive.events(at: archive).first { $0.sourceEventID == "ev-1" }?.metadata == metadata)
         }
     }
 
