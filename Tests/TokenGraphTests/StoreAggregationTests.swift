@@ -121,7 +121,8 @@ extension StoreIntegrityTests {
         ]
         #expect(Aggregation.modelBars(events: events, range: range, tools: [.codex]).count == 2)
         let extra = TokenEvent(date: now, tool: .codex, model: "maior", input: 1, output: 0, total: 1)
-        #expect(Aggregation.modelBars(events: events + [extra], range: range, tools: [.codex]).map(\.name) == ["maior"])
+        let comExtra = Aggregation.modelBars(events: events + [extra], range: range, tools: [.codex])
+        #expect(comExtra.map(\.name) == ["maior", "menor"])
         #expect(Aggregation.modelBars(events: [events[2]], range: range, tools: [.codex]).isEmpty)
     }
 

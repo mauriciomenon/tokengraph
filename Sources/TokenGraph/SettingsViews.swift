@@ -216,7 +216,7 @@ private extension SettingsView {
                         set: { let value = $0; store.perform { store.settings.modelBarLimit = value } }
                     ),
                     in: VisibleLimits.minimumModelSeries...VisibleLimits.maximum)
-                Text("Modelos abaixo de 1% do total do período nunca aparecem.")
+                Text("Os gráficos desenham exatamente esse número de modelos, os de maior consumo.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

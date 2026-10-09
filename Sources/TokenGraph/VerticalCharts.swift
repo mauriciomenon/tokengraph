@@ -40,7 +40,7 @@ struct VerticalModelBarChart: View {
         // Dominio explicito na ordem de USO dos dados: sem ele o Swift Charts
         // ordena eixo categorico alfabeticamente, ignorando a de utilizacao.
         if rows.isEmpty {
-            Text("Nenhum modelo identificado atingiu o corte de 1% neste período.")
+            Text("Nenhum modelo com tokens neste período.")
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, minHeight: 240, alignment: .leading)
         } else {

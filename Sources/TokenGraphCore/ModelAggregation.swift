@@ -232,7 +232,7 @@ extension Aggregation {
             .map { ModelStat(name: $0, tokens: totals[$0] ?? 0) }
     }
 
-    /// Linhas que entram no painel: corte de 1% do periodo, limite e fixados.
+    /// Linhas que entram no painel: os N maiores (limite) e os fixados.
     /// Fixados entram mesmo abaixo do corte ou do limite; o ranking continua
     /// sendo por tokens, sem promocao artificial.
     private static func panelModelNames(
@@ -249,15 +249,15 @@ extension Aggregation {
                 }
                 return lhs.name.localizedCompare(rhs.name) == .orderedAscending
             }
-        let significant = rows.filter {
-            Double($0.tokens) / Double(grand) >= 0.01 || pinned.contains($0.name)
-        }
+        // "Visivel N" desenha os N maiores: sem corte de 1% (o corte fazia o
+        // painel mostrar 4 com 6 pedidos). So fica de fora quem nao tem consumo.
+        let significant = rows.filter { $0.tokens > 0 }
         let head = significant.prefix(max(0, limit))
         let missedPinned = significant.dropFirst(max(0, limit)).filter { pinned.contains($0.name) }
         return (head + missedPinned).map(\.name)
     }
 
-    /// Todas as linhas de modelo do periodo, sem corte de 1% nem limite:
+    /// Todas as linhas de modelo do periodo, sem limite:
     /// alimenta o menu de adicionar modelo ao painel.
     public static func allModelBars(
         events: [TokenEvent],

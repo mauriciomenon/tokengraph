@@ -66,7 +66,7 @@ extension PanelCard {
                 ),
                 help: """
                     Limite da lista de modelos, de \(minimo) a \(VisibleCountControl.maxVisible). \
-                    Modelos abaixo de 1% do total do periodo nao aparecem, e os fixados aparecem \
+                    Desenha os N modelos com mais consumo; os fixados aparecem \
                     alem do limite; o numero ao lado mostra quantos o grafico desenha. E \(origem).
                     """,
                 minimum: minimo,

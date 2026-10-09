@@ -61,11 +61,12 @@ struct PeriodPresetTests {
         ]
         let range = store.range
         let tools = store.plottedTools(in: panel, range: range)
-        #expect(!store.modelBars(range: range, tools: tools, limit: 12).contains { $0.name == "raro" })
+        // "raro" fica de fora pelo LIMITE (1); fixado entra alem dele.
+        #expect(!store.modelBars(range: range, tools: tools, limit: 1).contains { $0.name == "raro" })
         store.togglePinnedModel("raro", in: panel.id)
         let pinned = store.panels.first { $0.id == panel.id }?.pinnedModels ?? []
         #expect(pinned == ["raro"])
-        #expect(store.modelBars(range: range, tools: tools, limit: 12, pinned: pinned)
+        #expect(store.modelBars(range: range, tools: tools, limit: 1, pinned: pinned)
             .contains { $0.name == "raro" })
         store.togglePinnedModel("raro", in: panel.id)
         #expect(store.panels.first { $0.id == panel.id }?.pinnedModels.isEmpty == true)

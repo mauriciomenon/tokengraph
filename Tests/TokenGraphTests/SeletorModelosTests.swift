@@ -6,7 +6,7 @@ import Testing
 /// oculta o modelo (e suas variantes) nos graficos de modelo e nos insights
 /// do heatmap, sem apaga-lo da lista; o undo traz de volta.
 struct SeletorModelosTests {
-    @Test @MainActor func corteUmPorCentoUsaTotalMesmoComModeloDesligado() {
+    @Test @MainActor func selecaoDeModelosUsaTotalMesmoComModeloDesligado() {
         let store = UsageStore(settings: AppSettings(), installedTools: [.codex, .claude])
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         let end = start.addingTimeInterval(3600)
@@ -23,21 +23,23 @@ struct SeletorModelosTests {
                        output: 0, total: 1_000_000)
         ]
         let range = store.range
-        #expect(store.modelBars(range: range, tools: [.codex], limit: 12).map(\.name) == ["major", "edge"])
+        #expect(store.modelBars(range: range, tools: [.codex], limit: 12).map(\.name) == ["major", "edge", "minor"])
         store.setModelEnabled("major", enabled: false)
         #expect(store.totals(range: range, tools: [.codex]).total == 1000)
-        #expect(store.modelBars(range: range, tools: [.codex], limit: 12).map(\.name) == ["edge"])
-        #expect(Set(store.modelBuckets(range: range, tools: [.codex], limit: 12).map(\.model)) == ["edge"])
-        #expect(Set(store.denseModelBuckets(range: range, tools: [.codex], limit: 12).map(\.model)) == ["edge"])
+        #expect(store.modelBars(range: range, tools: [.codex], limit: 12).map(\.name) == ["edge", "minor"])
+        #expect(Set(store.modelBuckets(range: range, tools: [.codex], limit: 12).map(\.model)) == ["edge", "minor"])
+        let densos = store.denseModelBuckets(range: range, tools: [.codex], limit: 12)
+        #expect(Set(densos.map(\.model)) == ["edge", "minor"])
         #expect(store.allModelStats(range: range, tools: [.codex]).map(\.name) == ["edge", "minor"])
         #expect(store.modelBars(range: range, tools: [.codex], limit: 12, pinned: ["major", "minor"])
             .map(\.name) == ["edge", "minor"])
         #expect(store.modelBars(range: range, tools: [.codex], limit: 0, pinned: ["minor"]).map(\.name) == ["minor"])
         store.undo()
-        #expect(store.modelBars(range: range, tools: [.codex], limit: 12).map(\.name) == ["major", "edge"])
+        #expect(store.modelBars(range: range, tools: [.codex], limit: 12).map(\.name) == ["major", "edge", "minor"])
         #expect(store.modelBars(range: end...end, tools: [.codex], limit: 12).map(\.name) == ["edge", "minor"])
         store.setToolEnabled(.claude, enabled: false)
-        #expect(store.modelBars(range: range, tools: [.codex, .claude], limit: 12).map(\.name) == ["major", "edge"])
+        let ambas = store.modelBars(range: range, tools: [.codex, .claude], limit: 12)
+        #expect(ambas.map(\.name) == ["major", "edge", "minor"])
     }
 
     @MainActor

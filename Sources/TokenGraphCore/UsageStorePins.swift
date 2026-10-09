@@ -51,7 +51,7 @@ extension UsageStore {
         return withPins.contains(name) ? .needed : .noData
     }
 
-    /// Quantos modelos o painel desenha de fato: limite, corte de 1% e fixados.
+    /// Quantos modelos o painel desenha de fato: limite e fixados.
     public func drawnModelCount(panel: ChartPanel, range: ClosedRange<Date>, limit: Int) -> Int {
         modelBars(range: range, tools: plottedTools(in: panel, range: range), limit: limit,
                   pinned: displayPinnedModels(in: panel)).count

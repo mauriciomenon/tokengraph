@@ -2,7 +2,7 @@ import SwiftUI
 import TokenGraphCore
 
 /// Menu de modelos do painel: fixa no grafico modelos do levantamento
-/// escondidos pelo corte de 1% ou pelo limite de linhas, e permite soltar os
+/// escondidos pelo limite de linhas, e permite soltar os
 /// ja fixados. Mesmo lugar dos seletores de tipo e cores do painel.
 struct ModelPinMenu: View {
     var store: UsageStore

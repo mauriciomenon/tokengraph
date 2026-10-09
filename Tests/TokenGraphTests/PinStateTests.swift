@@ -33,9 +33,10 @@ struct PinStateTests {
         #expect(estados["grande"] == .alreadyShown)
         #expect(estados["pequeno"] == .needed)
         #expect(estados["sumido"] == .noData)
-        // Limite 3, mas o corte de 1% so deixa 2 sem fixar; com o fixado, 3.
-        #expect(store.drawnModelCount(panel: panel, range: range, limit: 3) == 2)
-        #expect(store.drawnModelCount(panel: fixado, range: range, limit: 3) == 3)
+        // Limite 3 desenha os 3 com consumo; limite 2 + fixado "pequeno" tambem da 3.
+        #expect(store.drawnModelCount(panel: panel, range: range, limit: 3) == 3)
+        #expect(store.drawnModelCount(panel: panel, range: range, limit: 2) == 2)
+        #expect(store.drawnModelCount(panel: fixado, range: range, limit: 2) == 3)
     }
 
     @Test func cliqueAlternaSoOItemClicado() {

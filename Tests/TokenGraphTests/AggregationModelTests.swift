@@ -69,17 +69,19 @@ extension AggregationTests {
         #expect(rows.count == 3)
     }
 
-    @Test func modelBarsExcludeModelsBelowOnePercent() {
+    /// "Visivel N" desenha os N maiores, mesmo os pequenos (o corte de 1%
+    /// fazia o painel mostrar 4 com 6 pedidos).
+    @Test func modelBarsDesenhaExatamenteOVisivelPedido() {
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         var events = [TokenEvent(date: start, tool: .codex, model: "grande", input: 10_000, output: 0, total: 10_000)]
         for index in 0..<20 {
             events.append(
                 TokenEvent(date: start, tool: .codex, model: "nano-\(index)", input: 10, output: 0, total: 10))
         }
-        let rows = Aggregation.modelBars(events: events, range: start...start.addingTimeInterval(60), tools: [.codex])
-        #expect(rows.count == 1)
+        let rows = Aggregation.modelBars(
+            events: events, range: start...start.addingTimeInterval(60), tools: [.codex], limit: 6)
+        #expect(rows.count == 6)
         #expect(rows.first?.name == "grande")
-        #expect(!rows.contains { $0.name == "nano-19" })
     }
 
     @Test func modelBucketsTrackTopModelsOverTime() {
@@ -141,7 +143,7 @@ extension AggregationTests {
             TokenEvent(date: start.addingTimeInterval(-1), tool: .codex, input: 99999, output: 0, total: 99999)
         ]
         let rows = Aggregation.modelBars(events: events, range: start...start, tools: [.codex])
-        #expect(rows.map(\.name) == ["edge"])
+        #expect(rows.map(\.name) == ["edge", "tiny"])
         #expect(rows.first?.tokens == 10)
     }
 
@@ -157,7 +159,7 @@ extension AggregationTests {
         ]
         let range = start...start.addingTimeInterval(60)
         let plain = Aggregation.modelBars(events: events, range: range, tools: [.cursor])
-        #expect(plain.map(\.name) == ["gpt-5", "sonnet"])
+        #expect(plain.map(\.name) == ["gpt-5", "sonnet", "raro"])
 
         let withRare = Aggregation.modelBars(events: events, range: range, tools: [.cursor], pinned: ["raro"])
         #expect(withRare.map(\.name) == ["gpt-5", "sonnet", "raro"])

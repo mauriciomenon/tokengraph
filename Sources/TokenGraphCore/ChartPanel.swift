@@ -15,7 +15,7 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
     public var hideZeroTools: Bool
     public var isCollapsed: Bool
     /// Modelos fixados pelo usuario no menu do painel: entram no grafico mesmo
-    /// abaixo do corte de 1% ou do limite de linhas.
+    /// fora do limite de linhas.
     public var pinnedModels: Set<String>
     /// Ferramentas fixadas no painel: entram no grafico mesmo fora do numero
     /// de itens exibidos, como os modelos fixados.

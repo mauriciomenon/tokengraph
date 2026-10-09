@@ -3,6 +3,13 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
+## [Unreleased]
+
+### Corrigido
+
+- Claude Code volta a aparecer: uma resposta com blocos divergentes (comum ao retomar sessão) fazia toda a leitura do Claude falhar e os modelos da Anthropic sumirem. Agora essa resposta conta uma vez e o resto é lido.
+- "Visível N" nos painéis de modelo desenha exatamente os N modelos de maior consumo. O corte de 1% escondia modelos e o painel mostrava menos do que o pedido.
+
 ## [0.185.0] - 2026-10-08
 
 ### Corrigido
