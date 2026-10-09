@@ -5,6 +5,8 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.186.0] - 2026-10-09
+
 ### Corrigido
 
 - Claude Code volta a aparecer: uma resposta com blocos divergentes (comum ao retomar sessão) fazia toda a leitura do Claude falhar e os modelos da Anthropic sumirem. Agora essa resposta conta uma vez e o resto é lido.
