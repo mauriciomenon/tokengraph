@@ -5,6 +5,12 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.188.0] - 2026-10-09
+
+### Corrigido
+
+- Memória: o app caiu de 2,8 GB (pico de 4,1 GB) para cerca de 1 GB (pico de 1,2 GB) com 304 mil eventos. O JSON bruto de cada evento, que nenhuma tela usa, não fica mais carregado na memória. Ele continua guardado no banco, e regravar o histórico não o apaga.
+
 ## [0.187.0] - 2026-10-09
 
 ### Corrigido

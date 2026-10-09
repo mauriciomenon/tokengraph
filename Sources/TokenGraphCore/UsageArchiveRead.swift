@@ -27,7 +27,7 @@ extension UsageArchive {
                 database,
                 sql: """
                     SELECT \(eventColumns) FROM usage_events WHERE active_generation=? ORDER BY active_order
-                    """, bind: descriptor.1, deadline: deadline)
+                    """, bind: descriptor.1, deadline: deadline, dropRawEvidence: true)
             if let expected = snapshot.activeEventCount, expected != snapshot.events.count {
                 throw Failure.corrupt("Contagem do snapshot diverge do descritor")
             }
@@ -35,7 +35,9 @@ extension UsageArchive {
         }
     }
 
-    static func events(at url: URL, tools: Set<ToolID>? = nil, excludingLegacy: Bool = false) throws
+    static func events(
+        at url: URL, tools: Set<ToolID>? = nil, excludingLegacy: Bool = false, dropRawEvidence: Bool = false
+    ) throws
         -> [TokenEvent] {
         guard FileManager.default.fileExists(atPath: url.path) else {
             throw Failure.sqlite("Arquivo historico ausente")
@@ -65,7 +67,7 @@ extension UsageArchive {
                 sql: """
                     SELECT \(eventColumns) FROM usage_events
                     WHERE superseded_by IS NULL\(filter)\(legacyFilter) ORDER BY tool,event_date,event_key
-                    """, bindings: selected, deadline: deadline)
+                    """, bindings: selected, deadline: deadline, dropRawEvidence: dropRawEvidence)
         }
     }
 
@@ -106,7 +108,7 @@ extension UsageArchive {
 
     static func readEvents(
         _ database: OpaquePointer, sql: String, bind: String? = nil, bindings: [String] = [],
-        deadline: ContinuousClock.Instant, retainEvents: Bool = true
+        deadline: ContinuousClock.Instant, retainEvents: Bool = true, dropRawEvidence: Bool = false
     ) throws -> [TokenEvent] {
         let statement = try prepare(database, sql)
         defer { sqlite3_finalize(statement) }
@@ -122,7 +124,8 @@ extension UsageArchive {
             let result = sqlite3_step(statement)
             if result == SQLITE_DONE { return events }
             guard result == SQLITE_ROW else { throw databaseError(database) }
-            let event = try readEvent(statement, decoder: decoder)
+            var event = try readEvent(statement, decoder: decoder)
+            if dropRawEvidence { event.dropRawEvidence() }
             if retainEvents { events.append(event) }
         }
     }

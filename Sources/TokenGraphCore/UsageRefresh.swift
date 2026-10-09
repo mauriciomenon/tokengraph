@@ -118,8 +118,14 @@ enum UsageRefresh {
             AppLog.cache.error("falha ao gravar cache: \(error.localizedDescription, privacy: .public)")
             diagnostics.append("Falha ao gravar cache: \(error.localizedDescription)")
         }
+        // Gravado: o JSON bruto ja esta no banco e sai da memoria. Sem gravar, o
+        // snapshot fica completo para a proxima tentativa nao perder evidencia.
+        var kept = snapshot
+        if persisted {
+            for index in kept.events.indices { kept.events[index].dropRawEvidence() }
+        }
         return RefreshOutcome(
-            snapshot: snapshot, fromCache: fromCache,
+            snapshot: kept, fromCache: fromCache,
             cacheError: diagnostics.isEmpty ? nil : diagnostics.joined(separator: "\n"),
             persisted: persisted
         )

@@ -92,6 +92,19 @@ public struct TokenEvent: Sendable, Hashable, Codable {
         }
     }
 
+    /// Tira da memoria o JSON bruto da fonte (a maior parte do tamanho do evento).
+    /// So para o snapshot exibido: o banco funde metadados por chave e preserva
+    /// as chaves ausentes ao regravar, entao a evidencia continua no SQLite.
+    mutating func dropRawEvidence() {
+        guard var value = metadata,
+            value.rawUsageJSON != nil || value.sourceUsageJSON != nil || value.sourceTimestampsJSON != nil
+        else { return }
+        value.rawUsageJSON = nil
+        value.sourceUsageJSON = nil
+        value.sourceTimestampsJSON = nil
+        metadata = value
+    }
+
     public init(
         date: Date, tool: ToolID, model: String = "", input: Int, output: Int, cache: Int = 0, total: Int,
         provider: String? = nil, qualifiedModel: String? = nil, modelFallback: Bool? = nil,
