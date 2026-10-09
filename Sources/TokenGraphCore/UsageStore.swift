@@ -126,7 +126,8 @@ public final class UsageStore {
                 settingsReadError = "Falha ao ler preferencias: \(error.localizedDescription)"
                 lastError = settingsReadError
             }
-            refreshIO.history = { _ in try UsageArchive.events(at: AppPaths.archiveFile, metadata: .display) }
+            let displayHistory = UsageDisplayHistory()
+            refreshIO.history = { _ in try displayHistory.read(at: AppPaths.archiveFile) }
             refreshIO.archiveWarnings = { try UsageArchive.legacyWarnings(at: AppPaths.archiveFile) }
             refreshIO.reconciliationHistory = {
                 guard FileManager.default.fileExists(atPath: AppPaths.archiveFile.path) else { return [] }

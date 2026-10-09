@@ -71,6 +71,52 @@ extension UsageArchive {
               WHERE superseded_by IS NOT NULL;
             """)
         try prepareMetadataColumns(database)
+        try prepareChangeTracking(database)
+    }
+
+    /// Campos que as telas leem; mudanca real em qualquer um deles marca a linha.
+    static let displayedColumns = [
+        "event_key", "event_date", "reference_date", "tool", "model", "input_tokens", "output_tokens",
+        "cache_tokens", "total_tokens", "provider", "qualified_model", "model_fallback", "source_event_id",
+        "metadata_json", "superseded_by",
+    ]
+
+    /// Contador de alteracoes mantido pelo proprio SQLite: toda linha inserida
+    /// ou com campo exibido alterado recebe o proximo numero em `change_seq`;
+    /// chave renomeada ou linha apagada vai para `usage_removed_keys`. As telas
+    /// leem so o que passou do ultimo numero visto, seja qual for o caminho do
+    /// gravador.
+    static func prepareChangeTracking(_ database: OpaquePointer) throws {
+        if !(try columns(database, table: "usage_events")).contains("change_seq") {
+            try execute(database, "ALTER TABLE usage_events ADD COLUMN change_seq INTEGER")
+        }
+        let changed = displayedColumns.map { "OLD.\($0) IS NOT NEW.\($0)" }.joined(separator: " OR ")
+        let bump = """
+            UPDATE usage_change_state SET seq=seq+1 WHERE id=1;
+            UPDATE usage_events SET change_seq=(SELECT seq FROM usage_change_state WHERE id=1)
+              WHERE rowid=NEW.rowid;
+            """
+        try execute(database, """
+            CREATE TABLE IF NOT EXISTS usage_change_state(id INTEGER PRIMARY KEY CHECK(id=1),seq INTEGER NOT NULL);
+            INSERT OR IGNORE INTO usage_change_state VALUES(1,0);
+            CREATE TABLE IF NOT EXISTS usage_removed_keys(seq INTEGER NOT NULL,event_key TEXT NOT NULL);
+            CREATE INDEX IF NOT EXISTS usage_removed_seq ON usage_removed_keys(seq);
+            CREATE INDEX IF NOT EXISTS usage_change_seq ON usage_events(change_seq) WHERE change_seq IS NOT NULL;
+            CREATE TRIGGER IF NOT EXISTS usage_events_track_insert AFTER INSERT ON usage_events
+            BEGIN \(bump) END;
+            CREATE TRIGGER IF NOT EXISTS usage_events_track_update
+              AFTER UPDATE OF \(displayedColumns.joined(separator: ",")) ON usage_events WHEN \(changed)
+            BEGIN
+              \(bump)
+              INSERT INTO usage_removed_keys SELECT seq,OLD.event_key FROM usage_change_state
+                WHERE id=1 AND OLD.event_key IS NOT NEW.event_key;
+            END;
+            CREATE TRIGGER IF NOT EXISTS usage_events_track_delete AFTER DELETE ON usage_events
+            BEGIN
+              UPDATE usage_change_state SET seq=seq+1 WHERE id=1;
+              INSERT INTO usage_removed_keys SELECT seq,OLD.event_key FROM usage_change_state WHERE id=1;
+            END;
+            """)
     }
 
     static func prepareMetadataColumns(_ database: OpaquePointer) throws {

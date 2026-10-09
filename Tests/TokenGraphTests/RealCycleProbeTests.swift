@@ -24,7 +24,7 @@ func realCycleProbe() throws {
     }
     print("CYCLE|eventos para reconciliar|\(reconciliation.count)")
     let display = try measure("historico das telas (tudo)") {
-        try UsageArchive.events(at: AppPaths.archiveFile, metadata: .display)
+        try UsageDisplayHistory().read(at: AppPaths.archiveFile)
     }
     print("CYCLE|eventos das telas|\(display.count)")
     for tool in ToolID.allCases {

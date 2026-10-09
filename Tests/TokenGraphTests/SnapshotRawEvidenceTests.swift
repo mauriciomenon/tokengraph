@@ -35,30 +35,6 @@ struct SnapshotRawEvidenceTests {
         }
     }
 
-    @Test func leituraDasTelasGuardaSoOQueAExibicaoUsa() throws {
-        let fixture = ArchiveMigrationTests()
-        try fixture.fixture { _, archive, _ in
-            var metadata = UsageMetadata()
-            metadata.effectiveModel = "deepseek-v4.1-flash"
-            metadata.timePrecision = "event"
-            metadata.sessionID = "sessao-1"
-            metadata.rawUsageJSON = #"{"input_tokens":10}"#
-            var event = fixture.event("ev-1")
-            event.metadata = metadata
-            try UsageArchive.save(fixture.snapshot([event, fixture.event("ev-2")], saved: 10), at: archive)
-
-            let display = try UsageArchive.events(at: archive, metadata: .display)
-            #expect(display.count == 2)
-            let kept = try #require(display.first { $0.sourceEventID == "ev-1" }?.metadata)
-            var expected = UsageMetadata()
-            expected.effectiveModel = "deepseek-v4.1-flash"
-            expected.timePrecision = "event"
-            #expect(kept == expected)
-            #expect(display.first { $0.sourceEventID == "ev-2" }?.metadata == nil)
-            #expect(try UsageArchive.events(at: archive).first { $0.sourceEventID == "ev-1" }?.metadata == metadata)
-        }
-    }
-
     private func refresh(saveFails: Bool) -> RefreshOutcome {
         var metadata = UsageMetadata()
         metadata.rawUsageJSON = #"{"input_tokens":10}"#

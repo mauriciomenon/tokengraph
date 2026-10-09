@@ -33,7 +33,7 @@ struct SourcesDeletedTests {
             #expect(stored.count == 5)
             #expect(stored.reduce(0) { $0 + $1.total } == 55)
             // Telas: o historico exibido e o mesmo.
-            let display = try UsageArchive.events(at: archive, metadata: .display)
+            let display = try UsageDisplayHistory().read(at: archive)
             #expect(display.map(\.sourceEventID) == events.map(\.sourceEventID))
         }
     }

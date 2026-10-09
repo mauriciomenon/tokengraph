@@ -9,8 +9,6 @@ extension UsageArchive {
         case full
         /// Sem o JSON bruto da fonte: snapshot que pode ser regravado.
         case withoutRawEvidence
-        /// So o que as telas leem; nunca regravado.
-        case display
     }
 
     /// Linhas ativas da ferramenta lidas das fontes atuais (fora de importacao legada).
@@ -139,7 +137,6 @@ extension UsageArchive {
             switch scope {
             case .full: break
             case .withoutRawEvidence: event.dropRawEvidence()
-            case .display: event.keepDisplayMetadataOnly()
             }
             if retainEvents { events.append(event) }
         }

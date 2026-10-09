@@ -104,20 +104,6 @@ public struct TokenEvent: Sendable, Hashable, Codable {
         metadata = value
     }
 
-    /// Eventos so para as telas (nunca regravados): ficam apenas os campos de
-    /// metadata que a exibicao le, para resolver o nome do modelo.
-    mutating func keepDisplayMetadataOnly() {
-        guard let value = metadata else { return }
-        guard value.effectiveModel != nil || value.timePrecision != nil else {
-            metadata = nil
-            return
-        }
-        var display = UsageMetadata()
-        display.effectiveModel = value.effectiveModel
-        display.timePrecision = value.timePrecision
-        metadata = display
-    }
-
     public init(
         date: Date, tool: ToolID, model: String = "", input: Int, output: Int, cache: Int = 0, total: Int,
         provider: String? = nil, qualifiedModel: String? = nil, modelFallback: Bool? = nil,

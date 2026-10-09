@@ -5,6 +5,12 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.191.0] - 2026-10-09
+
+### Corrigido
+
+- As telas não releem mais o histórico inteiro a cada recarga. O banco marca cada linha inserida ou alterada, e as telas leem só o que mudou. A leitura completa, feita uma vez na abertura, caiu de 10,5 s para 0,9 s.
+
 ## [0.190.0] - 2026-10-09
 
 ### Corrigido
