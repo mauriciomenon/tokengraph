@@ -32,6 +32,9 @@ struct SidebarToolsSection: View {
             .help(
                 "Total: mais tokens primeiro no período. Alfabético: de A a Z."
             )
+            MarcarTodosRow(
+                marcar: { store.setToolsEnabled(sidebar, enabled: true) },
+                desmarcar: { store.setToolsEnabled(sidebar, enabled: false) })
             if tools.isEmpty {
                 Text(store.isAwaitingFirstData ? "Carregando…" : "Nenhuma ferramenta.")
                     .foregroundStyle(.secondary)
@@ -123,6 +126,9 @@ struct SidebarModelsSection: View {
                 Text("Alfabético").tag(ToolSortMode.alphabetical)
             }
             .help("Total: mais tokens primeiro no período selecionado. Alfabético: de A a Z.")
+            MarcarTodosRow(
+                marcar: { store.setModelsEnabled(models.map(\.name), enabled: true) },
+                desmarcar: { store.setModelsEnabled(models.map(\.name), enabled: false) })
             if rows.isEmpty {
                 Text(store.isAwaitingFirstData ? "Carregando…" : "Nenhum modelo.")
                     .foregroundStyle(.secondary)
@@ -251,5 +257,21 @@ private struct SidebarListFooter: View {
             }
             .help("Quantidade de linhas exibidas, de 0 a \(min(total, maximum))")
         }
+    }
+}
+
+/// Marcar ou desmarcar todos os itens da lista (ferramentas ou modelos) de uma
+/// vez; cada clique e um passo de desfazer.
+struct MarcarTodosRow: View {
+    var marcar: () -> Void
+    var desmarcar: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button("Marcar todos", action: marcar)
+            Button("Desmarcar todos", action: desmarcar)
+        }
+        .buttonStyle(.link)
+        .font(.caption)
     }
 }

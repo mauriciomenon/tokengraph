@@ -8,6 +8,7 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 ### Corrigido
 
 - Claude Code volta a aparecer: uma resposta com blocos divergentes (comum ao retomar sessão) fazia toda a leitura do Claude falhar e os modelos da Anthropic sumirem. Agora essa resposta conta uma vez e o resto é lido.
+- Barra lateral ganha "Marcar todos" e "Desmarcar todos" nas listas de ferramentas e de modelos, cada um desfeito com um passo.
 - "Visível N" nos painéis de modelo desenha exatamente os N modelos de maior consumo. O corte de 1% escondia modelos e o painel mostrava menos do que o pedido.
 
 ## [0.185.0] - 2026-10-08

@@ -287,3 +287,36 @@ struct CancelamentoDoHistoricoTests {
         }
     }
 }
+
+/// Marcar/desmarcar todos: um clique muda a lista inteira e um desfazer volta tudo.
+@MainActor
+struct MarcarTodosTests {
+    private func loja() -> UsageStore {
+        let store = UsageStore(settings: AppSettings(), installedTools: [.codex, .claude])
+        let agora = Date()
+        store.events = [("a", ToolID.codex), ("b", .claude)].map {
+            TokenEvent(date: agora.addingTimeInterval(-60), tool: $0.1, model: $0.0, input: 5, output: 0, total: 5)
+        }
+        return store
+    }
+
+    @Test func ferramentasTodasENenhuma() {
+        let store = loja()
+        store.setToolsEnabled([.codex, .claude], enabled: false)
+        #expect(!store.isToolEnabled(.codex) && !store.isToolEnabled(.claude))
+        store.setToolsEnabled([.codex, .claude], enabled: true)
+        #expect(store.isToolEnabled(.codex) && store.isToolEnabled(.claude))
+        store.undo()
+        #expect(!store.isToolEnabled(.codex) && !store.isToolEnabled(.claude))
+    }
+
+    @Test func modelosTodosENenhum() {
+        let store = loja()
+        store.setModelsEnabled(["a", "b"], enabled: false)
+        #expect(!store.isModelEnabled("a") && !store.isModelEnabled("b"))
+        store.setModelsEnabled(["a", "b"], enabled: true)
+        #expect(store.isModelEnabled("a") && store.isModelEnabled("b"))
+        store.undo()
+        #expect(!store.isModelEnabled("a") && !store.isModelEnabled("b"))
+    }
+}

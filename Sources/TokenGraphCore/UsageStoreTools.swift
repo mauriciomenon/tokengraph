@@ -119,6 +119,35 @@ extension UsageStore {
         }
     }
 
+    /// Marcar/desmarcar todas as ferramentas da lista de uma vez (um desfazer).
+    public func setToolsEnabled(_ tools: [ToolID], enabled: Bool) {
+        let alvo = tools.filter(isToolAvailable).map(\.rawValue)
+        guard !alvo.isEmpty else { return }
+        var updated = settings
+        updated.enabledTools.removeAll { alvo.contains($0) }
+        updated.disabledTools.removeAll { alvo.contains($0) }
+        if enabled { updated.enabledTools += alvo } else { updated.disabledTools += alvo }
+        perform {
+            settings = updated
+            if enabled {
+                for index in panels.indices { panels[index].tools.formUnion(tools) }
+            }
+        }
+    }
+
+    /// Marcar/desmarcar todos os modelos da lista de uma vez (um desfazer).
+    public func setModelsEnabled(_ models: [String], enabled: Bool) {
+        let nomes = Set(models.map(Aggregation.displayModelName))
+        let disabled: [String]
+        if enabled {
+            let ligados = Aggregation.resolvedModelSelection(nomes, events: activeEvents)
+            disabled = disabledModelSet.subtracting(ligados).subtracting(nomes).sorted()
+        } else {
+            disabled = Set(settings.disabledModels).union(nomes).sorted()
+        }
+        perform { settings.disabledModels = disabled }
+    }
+
     public func setToolEnabled(_ tool: ToolID, enabled: Bool) {
         guard isToolAvailable(tool) else { return }
         let raw = tool.rawValue
