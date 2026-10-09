@@ -1,0 +1,28 @@
+# Plano de arquitetura: o banco é a fonte de verdade
+
+As fontes originais serão apagadas. O banco SQLite precisa guardar tudo, receber só o que é novo e responder às telas sem depender das fontes nem reler o histórico inteiro.
+
+Medições de 09/10/2026, build de release, 304 mil eventos e 2.462 arquivos de fonte (`TG_CYCLE_PROBE=1 swift test -c release --filter realCycleProbe`).
+
+## Situação medida
+
+| Etapa | Custo | Quando |
+|---|---|---|
+| Releitura do histórico inteiro para as telas | 10,5 s | toda recarga com dados novos |
+| Carga do snapshot do banco | 10,3 s | abertura do app |
+| Histórico de 8 ferramentas para reconciliar | 2,1 s | toda recarga |
+| Carregadores sem reaproveitamento por arquivo | Devin 23 s, Zcode 5,8 s, Cursor 4,3 s, Claude 2 s | quando um arquivo da ferramenta muda |
+| Releitura completa do Codex | 50 s | só em "Reler todas as fontes" |
+| Gravação | 26 s, agora 5,5 s | toda recarga (passo concluído) |
+
+## Passos, em ordem
+
+Cada passo é validado contra o banco real: suíte completa, comparação linha a linha ou dos totais com o resultado anterior e medição no app.
+
+1. [x] Gravação incremental: eventos copiados intactos do banco não são reprocessados (0.190.0).
+2. [ ] Telas sem releitura completa: depois da recarga, juntar à exibição só os eventos novos ou alterados. A leitura das telas não decodifica o JSON de metadados; extrai no SQL só os campos exibidos.
+3. [ ] Reaproveitamento por arquivo no Devin, Zcode, Cursor e Claude, como no Codex.
+4. [ ] Reconciliação lendo só as colunas e as janelas de tempo que usa.
+5. [ ] Gráficos por consultas SQL agregadas (período, ferramenta, modelo) em vez de manter o histórico inteiro na memória, com testes de equivalência dos totais.
+
+O botão "Atualizar dados" já lê só o que mudou; a releitura completa fica na opção explícita "Reler todas as fontes".

@@ -2,6 +2,8 @@
 
 Documento canônico para agentes e humanos. Em caso de dúvida, **este arquivo manda** sobre improvisação. Interface em pt-BR. Sem travessão (em dash) em UI ou títulos.
 
+**Plano obrigatório em andamento: `docs/PLANO_ARQUITETURA.md`.** O banco é a fonte de verdade (o usuário vai apagar as fontes). Seguir os passos na ordem, marcar cada um ao concluir e não regredir: nada de regravar ou reler o histórico inteiro a cada recarga.
+
 ## Importacao e SQLite 0.161 a 0.177
 
 Regras que valem daqui em diante. Pendencias abertas em `RECOVERY_BACKLOG.md`.
