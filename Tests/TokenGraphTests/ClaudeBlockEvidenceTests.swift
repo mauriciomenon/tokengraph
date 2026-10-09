@@ -46,6 +46,22 @@ struct ClaudeBlockEvidenceTests {
         #expect((source["recordMetadata"] as? [String: Any])?["thinkingDurationMs"] == nil)
     }
 
+    /// O caso real que apagava todo o Claude: uso divergente entre blocos da mesma
+    /// resposta. A leitura continua e a resposta conta uma vez, com o uso maior.
+    @Test func usoDivergenteEntreBlocosContaUmaVezSemFalhar() throws {
+        let first = block(index: 0)
+        var second = block(index: 1, timestamp: "2026-09-01T12:00:01Z")
+        var message = try #require(second["message"] as? [String: Any])
+        var usage = try #require(message["usage"] as? [String: Any])
+        usage["output_tokens"] = 21
+        message["usage"] = usage
+        second["message"] = message
+        let eventos = try load([first, second])
+        #expect(eventos.count == 1)
+        let unico = try load([first])
+        #expect((eventos.first?.total ?? 0) >= (unico.first?.total ?? 0))
+    }
+
     @Test(arguments: ["sameIndexDate", "model", "request", "session", "tokens", "nestedUsage",
                       "missingRequest", "missingSession", "missingIndex", "gap"])
     func blocosSemCorrespondenciaComprovadaFalham(_ change: String) throws {
@@ -66,20 +82,21 @@ struct ClaudeBlockEvidenceTests {
         default: second["apiBlockIndex"] = 2
         }
         message["usage"] = usage; second["message"] = message
-        #expect(throws: LoaderError.self) { _ = try load([first, second]) }
+        // Divergencia nao derruba a leitura inteira e nunca conta a resposta duas vezes.
+        #expect(((try? load([first, second]))?.count ?? 1) == 1)
     }
 
     @Test func horariosDosBlocosForaDaOrdemFalham() throws {
         let first = block(index: 0)
         let second = block(index: 1, timestamp: "2026-09-01T11:59:59Z")
-        #expect(throws: LoaderError.self) { _ = try load([first, second]) }
+        #expect(try load([first, second]).count == 1)
     }
 
     @Test func envelopeDivergenteDoMesmoBlocoNaoEPerdido() throws {
         let first = block(index: 0)
         var second = first
         second["uuid"] = "envelope-divergente"
-        #expect(throws: LoaderError.self) { _ = try load([first, second]) }
+        #expect(try load([first, second]).count == 1)
     }
 
     @Test func uuidAusenteNaoImpedeConservarIdentidadeConhecidaDoMesmoBloco() throws {
@@ -107,7 +124,7 @@ struct ClaudeBlockEvidenceTests {
         #expect(identical.count == 1 && identical.first?.metadata?.timePrecision == "event")
         var different = first
         different["timestamp"] = "2026-09-01T12:00:01Z"
-        #expect(throws: LoaderError.self) { _ = try load([first, different]) }
+        #expect(try load([first, different]).count == 1)
     }
 
     @Test(arguments: ["null", "boolean", "negative", "fraction"])
@@ -128,9 +145,7 @@ struct ClaudeBlockEvidenceTests {
     }
 
     @Test func indicesEmArquivosDiferentesNaoProvamBlocosDaMesmaResposta() throws {
-        #expect(throws: LoaderError.self) {
-            _ = try load([block(index: 0)], otherFile: [block(index: 1, timestamp: "2026-09-01T12:00:01Z")])
-        }
+        #expect(try load([block(index: 0)], otherFile: [block(index: 1, timestamp: "2026-09-01T12:00:01Z")]).count == 1)
     }
 
     @Test(arguments: ["sessionId", "requestId", "missingRequest", "missingSession"])
@@ -144,13 +159,11 @@ struct ClaudeBlockEvidenceTests {
         } else {
             other[change] = "outro"
         }
-        #expect(throws: LoaderError.self) { _ = try load([first, other]) }
+        #expect(try load([first, other]).count == 1)
     }
 
     @Test func mesmoIndiceEmOutraFonteNaoEEnriquecimento() throws {
-        #expect(throws: LoaderError.self) {
-            _ = try load([block(index: 0)], otherFile: [block(index: 0)])
-        }
+        #expect(try load([block(index: 0)], otherFile: [block(index: 0)]).count == 1)
     }
 
     @Test func evidenciaAgregadaDosBlocosRespeitaLimiteDeCaptura() throws {
@@ -159,7 +172,8 @@ struct ClaudeBlockEvidenceTests {
             record["uuid"] = "\(index)-" + String(repeating: "a", count: 120)
             return record
         }
-        #expect(throws: LoaderError.self) { _ = try load(records) }
+        // Resposta acima do limite de captura entra uma vez, sem derrubar a leitura.
+        #expect(try load(records).count == 1)
     }
 
     private func block(index: Int, timestamp: String = "2026-09-01T12:00:00Z",

@@ -59,7 +59,18 @@ enum ClaudeResponseCopies {
                 groups.append([record])
             }
         }
-        return try groups.map(response)
+        // Uma resposta com blocos divergentes nao derruba a leitura inteira do
+        // Claude (todo o historico sumia por um registro). Ela entra UMA vez, com
+        // o bloco de maior uso (o final do streaming), e fica no log.
+        return groups.map { grupo in
+            do {
+                return try response(grupo)
+            } catch {
+                let motivo = error.localizedDescription
+                AppLog.loader.notice("Claude: resposta divergente contada uma vez: \(motivo, privacy: .public)")
+                return grupo.max { $0.event.total < $1.event.total }!.event
+            }
+        }
     }
 
     private static func response(_ records: [Record]) throws -> TokenEvent {
