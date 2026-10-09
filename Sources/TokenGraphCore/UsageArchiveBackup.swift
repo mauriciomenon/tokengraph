@@ -31,7 +31,11 @@ extension UsageArchive {
     static func preserveBackupBeforeLoss(_ destination: URL, replacement: URL) throws {
         guard FileManager.default.fileExists(atPath: destination.path) else { return }
         let current: [String: Int]
-        do { current = try rowsByTool(at: destination) } catch { return }  // corrompido: publish preserva
+        do {
+            current = try rowsByTool(at: destination)
+        } catch where isCorruption(error) {
+            return  // publishValidatedCopy guarda o arquivo corrompido antes de trocar
+        }
         let incoming = try rowsByTool(at: replacement)
         let lost = current.filter { incoming[$0.key, default: 0] < $0.value }.keys.sorted()
         guard !lost.isEmpty else { return }
