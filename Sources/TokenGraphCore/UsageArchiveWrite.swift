@@ -50,6 +50,11 @@ extension UsageArchive {
             let writer = try UsageArchiveWriter(
                 database: database, deadline: deadline, snapshot: snapshot, options: options)
             try writer.prepareStatements()
+            try writer.reuseArchivedSpans()
+            AppLog.cache.notice("""
+                Gravacao: \(writer.reused.count, privacy: .public) de \(snapshot.events.count, privacy: .public) \
+                eventos reaproveitados; \(snapshot.archivedSpans.count, privacy: .public) trechos oferecidos
+                """)
             try writer.appendEvents()
             try writer.retireUnverifiedCursorRows()
             try writer.retireLegacyEvents()

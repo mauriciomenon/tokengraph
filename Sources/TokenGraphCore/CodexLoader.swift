@@ -9,6 +9,8 @@ enum CodexLoader {
         var events: [TokenEvent]
         var fileRanges: [String: Range<Int>]
         var modernFiles: Set<String>
+        /// Arquivos reaproveitados do snapshot anterior sem nenhum evento alterado.
+        var archivedSpans: [UsageSnapshot.ArchivedSpan] = []
     }
 
     static func load() throws -> [TokenEvent] {
@@ -45,6 +47,7 @@ enum CodexLoader {
         var ranges: [String: Range<Int>] = [:]
         var responses: [String: TokenEvent] = [:]
         var modernFiles: Set<String> = []
+        var archivedSpans: [UsageSnapshot.ArchivedSpan] = []
         let previousModernFiles = previous?.codexModernFiles ?? []
         let currentFiles = Set(files.map(\.path))
         let canReuseModern = previousModernFiles.allSatisfy { path in
@@ -53,12 +56,14 @@ enum CodexLoader {
         for file in files.sorted(by: { $0.path < $1.path }) {
             let start = events.count
             let loaded: ArraySlice<TokenEvent>
+            var reusedRange: Range<Int>?
             if let previous, previous.version == UsageSnapshot.currentVersion,
                 !previousModernFiles.contains(file.path) || canReuseModern,
                 let range = previous.fileRanges?[file.path],
                 range.lowerBound >= 0, range.upperBound <= previous.events.count,
                 let stamp = stamps[file.path], stamp == previous.stamps[file.path] {
                 loaded = previous.events[range]
+                reusedRange = range
                 if previousModernFiles.contains(file.path) { modernFiles.insert(file.path) }
             } else {
                 let before = UsageCache.stamp(for: file)
@@ -73,8 +78,13 @@ enum CodexLoader {
                 try appendDeduplicated(event, to: &events, responses: &responses)
             }
             ranges[file.path] = start..<events.count
+            // So conta como intacto se a deduplicacao nao descartou nem renomeou nada.
+            if let reusedRange, !reusedRange.isEmpty, events.count - start == loaded.count,
+               zip(events[start...], loaded).allSatisfy({ $0.sourceEventID == $1.sourceEventID }) {
+                archivedSpans.append(.init(archived: reusedRange, current: start..<events.count))
+            }
         }
-        return LoadResult(events: events, fileRanges: ranges, modernFiles: modernFiles)
+        return LoadResult(events: events, fileRanges: ranges, modernFiles: modernFiles, archivedSpans: archivedSpans)
     }
 
     /// Mesma identidade em dois arquivos vira um evento so; copia divergente

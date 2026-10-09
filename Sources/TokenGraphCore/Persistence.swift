@@ -48,6 +48,27 @@ struct UsageSnapshot: Codable, Sendable {
     var codexReaderVersion: Int? = CodexLoader.readerVersion
     // Manifesto do descritor SQLite; ausente nos caches anteriores.
     var activeEventCount: Int?
+    /// Os eventos vieram das linhas ativas do banco, na ordem de `active_order`
+    /// (lido do banco ou recem-gravado). O gravador ainda confere posicao e
+    /// identidade de cada trecho antes de reaproveitar; nao vai para o disco.
+    var matchesArchive = false
+    /// Trechos copiados sem alteracao de um snapshot que correspondia ao
+    /// banco: o gravador nao reprocessa esses eventos, so confere e reposiciona
+    /// as linhas. Nao vai para o disco.
+    var archivedSpans: [ArchivedSpan] = []
+
+    struct ArchivedSpan: Sendable, Equatable {
+        /// Posicoes no banco (`active_order`) antes desta gravacao.
+        let archived: Range<Int>
+        /// Posicoes neste snapshot.
+        let current: Range<Int>
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case version, savedAt, stamps, events, failedTools, statuses, cursorSavedAt, fileRanges
+        case codexModernFiles, devinReaderVersion, piReaderVersion, dshReaderVersion, codexReaderVersion
+        case activeEventCount
+    }
 
     var hasValidFileRanges: Bool {
         guard let fileRanges else { return true }

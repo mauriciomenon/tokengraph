@@ -121,6 +121,8 @@ enum UsageRefresh {
         // Gravado: o JSON bruto ja esta no banco e sai da memoria. Sem gravar, o
         // snapshot fica completo para a proxima tentativa nao perder evidencia.
         var kept = snapshot
+        kept.archivedSpans = []
+        kept.matchesArchive = persisted
         if persisted {
             for index in kept.events.indices { kept.events[index].dropRawEvidence() }
         }
@@ -154,6 +156,8 @@ private struct RefreshState {
     var indexedCodex = false
     var failed: [String] = []
     var cursorSavedAt: Date?
+    /// Trechos copiados intactos de um cache igual ao banco (gravacao incremental).
+    var archivedSpans: [UsageSnapshot.ArchivedSpan] = []
     var acceptedStamps: [String: FileStamp]
 
     init(
@@ -259,7 +263,12 @@ private struct RefreshState {
 
     mutating func preserveEvents(_ tool: ToolID, offset: Int) {
         if let cache {
-            for span in spans[tool] ?? [] { events.append(contentsOf: cache.events[span]) }
+            for span in spans[tool] ?? [] {
+                if cache.matchesArchive {
+                    archivedSpans.append(.init(archived: span, current: events.count..<(events.count + span.count)))
+                }
+                events.append(contentsOf: cache.events[span])
+            }
             if tool == .codex, let oldRanges = cache.fileRanges {
                 indexedCodex = true
                 codexModernFiles = cache.codexModernFiles ?? []
@@ -284,6 +293,14 @@ private struct RefreshState {
     }
 
     mutating func appendLoaded(_ loaded: UsageLoadResult, tool: ToolID, offset: Int) {
+        // O carregador so reaproveita do proprio cache que recebeu (`cache`).
+        if cache?.matchesArchive == true {
+            for span in loaded.archivedSpans {
+                archivedSpans.append(.init(
+                    archived: span.archived,
+                    current: (offset + span.current.lowerBound)..<(offset + span.current.upperBound)))
+            }
+        }
         events.append(contentsOf: loaded.events)
         if tool == .codex {
             codexModernFiles = loaded.codexModernFiles
@@ -308,6 +325,7 @@ private struct RefreshState {
             failedTools: failed.sorted(), statuses: statuses, cursorSavedAt: cursorSavedAt,
             fileRanges: indexedCodex ? ranges : nil,
             codexModernFiles: codexModernFiles)
+        snapshot.archivedSpans = archivedSpans
         if !snapshot.hasValidFileRanges {
             snapshot.fileRanges = nil
             diagnostics.append(

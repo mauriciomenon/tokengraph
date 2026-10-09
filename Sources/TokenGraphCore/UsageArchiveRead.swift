@@ -41,6 +41,7 @@ extension UsageArchive {
             if let expected = snapshot.activeEventCount, expected != snapshot.events.count {
                 throw Failure.corrupt("Contagem do snapshot diverge do descritor")
             }
+            snapshot.matchesArchive = snapshot.version == UsageSnapshot.currentVersion
             return snapshot
         }
     }

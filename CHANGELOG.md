@@ -5,6 +5,12 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.190.0] - 2026-10-09
+
+### Corrigido
+
+- Cada recarga regravava as 304 mil linhas do histórico, mesmo sem mudança. Agora os eventos que a recarga copiou intactos do banco não são reprocessados, só conferidos e reposicionados. No banco real, a gravação caiu de 26 s para 5,5 s, e o resultado é idêntico linha a linha ao da gravação completa.
+
 ## [0.189.0] - 2026-10-09
 
 ### Corrigido

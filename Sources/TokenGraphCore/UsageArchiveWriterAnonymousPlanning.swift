@@ -41,7 +41,7 @@ extension UsageArchiveWriter {
         var assignments: [Int: String] = [:]
         var fingerprints: [Int: String] = [:]
         var matchedFingerprints = Set<String>()
-        for (order, event) in snapshot.events.enumerated() where event.sourceEventID == nil {
+        for (order, event) in snapshot.events.enumerated() where event.sourceEventID == nil && !reused.contains(order) {
             try Task.checkCancellation()
             guard ContinuousClock.now < deadline else {
                 throw UsageArchive.Failure.timeout("Tempo limite ao planejar historico anonimo")

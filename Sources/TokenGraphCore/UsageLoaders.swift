@@ -5,6 +5,8 @@ struct UsageLoadResult: Sendable {
     var status: ToolStatus
     var fileRanges: [String: Range<Int>] = [:]
     var codexModernFiles: Set<String> = []
+    /// Trechos reaproveitados sem alteracao do snapshot anterior (posicoes la e aqui).
+    var archivedSpans: [UsageSnapshot.ArchivedSpan] = []
 }
 
 enum UsageLoaders {
@@ -42,7 +44,8 @@ enum UsageLoaders {
             events: loaded.events,
             status: try summarize(tool, events: loaded.events, detail: loaded.detail),
             fileRanges: loaded.fileRanges,
-            codexModernFiles: loaded.codexModernFiles
+            codexModernFiles: loaded.codexModernFiles,
+            archivedSpans: loaded.archivedSpans
         )
     }
 
@@ -58,6 +61,7 @@ enum UsageLoaders {
         var detail: String?
         var fileRanges: [String: Range<Int>] = [:]
         var codexModernFiles: Set<String> = []
+        var archivedSpans: [UsageSnapshot.ArchivedSpan] = []
         var customRootsCovered = false
     }
 
@@ -195,7 +199,7 @@ enum UsageLoaders {
             roots: UsageSources.stampRoots(for: tool, custom: context.customRoots))
         return CollectedLoad(
             events: loaded.events, fileRanges: loaded.fileRanges,
-            codexModernFiles: loaded.modernFiles, customRootsCovered: true)
+            codexModernFiles: loaded.modernFiles, archivedSpans: loaded.archivedSpans, customRootsCovered: true)
     }
 
     private static func databaseBackedEvents(_ tool: ToolID) throws -> ([TokenEvent], String?) {

@@ -26,6 +26,8 @@ final class UsageArchiveWriter {
     var replacements: [Replacement] = []
     var legacyReplacements: [LegacyReplacement] = []
     var duplicateIdentities = false
+    /// Posicoes do snapshot reaproveitadas do banco (`reuseArchivedSpans`).
+    var reused = IndexSet()
     var legacyRetirements: [(key: String, scope: String)] = []
     var modernRepresentation: Bool { options.legacyImport == nil || snapshot.version >= 8 }
     var legacyImport: (String, FileStamp)? { options.legacyImport }
