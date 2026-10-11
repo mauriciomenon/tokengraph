@@ -19,6 +19,35 @@ private func legendScroll<Content: View>(
     }
 }
 
+/// Eixo X das barras verticais: todo nome aparece, em ate duas linhas, dentro
+/// da largura da propria coluna. O Swift Charts descartava o rotulo que
+/// colidia com o vizinho (com 11 ou 12 modelos a ultima coluna ficava sem nome).
+struct BarCategoryAxis: ViewModifier {
+    var count: Int
+    @State private var width: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        // Menos o recuo do eixo Y; sem medida (exportacao), o rotulo segue o texto.
+        let slot = max(32, (width - 70) / CGFloat(max(count, 1)) - 6)
+        content
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .chartXAxis {
+                AxisMarks { value in
+                    AxisValueLabel(collisionResolution: .disabled) {
+                        if let name = value.as(String.self) {
+                            Text(name)
+                                .font(.caption)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.center)
+                                .minimumScaleFactor(0.8)
+                                .frame(maxWidth: width > 0 ? slot : .infinity)
+                        }
+                    }
+                }
+            }
+    }
+}
+
 /// Barras verticais por modelo: uma coluna por modelo do periodo, com a mesma
 /// agregacao do painel horizontal (variantes do mesmo nome somadas, familias
 /// distintas como flash mantidas separadas) e os modelos fixados incluidos.
@@ -83,15 +112,7 @@ struct VerticalModelBarChart: View {
                 )
                 .chartXScale(domain: rows.map(\.name))
                 .modifier(PeopleYAxis(discreto: true))
-                .chartXAxis {
-                    AxisMarks { value in
-                        let name = value.as(String.self)
-                        AxisValueLabel(
-                            anchor: name == rows.first?.name ? .topLeading
-                                : name == rows.last?.name ? .topTrailing : .top,
-                            collisionResolution: .greedy(minimumSpacing: 6))
-                    }
-                }
+                .modifier(BarCategoryAxis(count: rows.count))
                 .chartPlotStyle { plot in
                     plot.frame(maxWidth: .infinity, minHeight: 260, maxHeight: .infinity)
                 }
@@ -227,15 +248,7 @@ struct VerticalToolBarChart: View {
                 )
                 .chartXScale(domain: rows.map(\.tool.title))
                 .modifier(PeopleYAxis(discreto: true))
-                .chartXAxis {
-                    AxisMarks { value in
-                        let name = value.as(String.self)
-                        AxisValueLabel(
-                            anchor: name == rows.first?.tool.title ? .topLeading
-                                : name == rows.last?.tool.title ? .topTrailing : .top,
-                            collisionResolution: .greedy(minimumSpacing: 6))
-                    }
-                }
+                .modifier(BarCategoryAxis(count: rows.count))
                 .chartPlotStyle { plot in
                     plot.frame(maxWidth: .infinity, minHeight: 260, maxHeight: .infinity)
                 }

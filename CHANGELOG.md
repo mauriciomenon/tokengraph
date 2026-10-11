@@ -5,6 +5,12 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.192.0] - 2026-10-10
+
+### Corrigido
+
+- Barras verticais por modelo e por ferramenta: com 11 ou 12 colunas, a última ficava sem nome porque o gráfico descartava o rótulo que colidia com o vizinho. Agora todo nome aparece, quebrado em até duas linhas dentro da largura da própria coluna.
+
 ## [0.191.0] - 2026-10-09
 
 ### Corrigido
