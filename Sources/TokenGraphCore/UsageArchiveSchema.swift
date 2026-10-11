@@ -105,6 +105,23 @@ extension UsageArchive {
             try execute(database, "ALTER TABLE usage_events ADD COLUMN change_seq INTEGER")
         }
         let changed = displayedColumns.map { "OLD.\($0) IS NOT NEW.\($0)" }.joined(separator: " OR ")
+        // `CREATE TRIGGER IF NOT EXISTS` mantem o gatilho antigo: se a lista de colunas exibidas mudou, as
+        // telas deixariam de ver mudancas em silencio. Gatilho com outra lista e recriado.
+        var storedSQL: String?
+        do {
+            let existing = try prepare(
+                database, "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='usage_events_track_update'")
+            defer { sqlite3_finalize(existing) }
+            if sqlite3_step(existing) == SQLITE_ROW { storedSQL = text(existing, 0) }
+        }
+        if let storedSQL, !storedSQL.contains("AFTER UPDATE OF \(displayedColumns.joined(separator: ","))") {
+            try execute(database, """
+                DROP TRIGGER usage_events_track_insert;
+                DROP TRIGGER usage_events_track_update;
+                DROP TRIGGER usage_events_track_delete;
+                """)
+            AppLog.cache.notice("Gatilhos de rastreio de mudancas recriados: lista de colunas exibidas mudou")
+        }
         let bump = """
             UPDATE usage_change_state SET seq=seq+1 WHERE id=1;
             UPDATE usage_events SET change_seq=(SELECT seq FROM usage_change_state WHERE id=1)
