@@ -48,6 +48,9 @@ struct UsageSnapshot: Codable, Sendable {
     var codexReaderVersion: Int? = CodexLoader.readerVersion
     // Manifesto do descritor SQLite; ausente nos caches anteriores.
     var activeEventCount: Int?
+    /// Assinatura por linha da fonte do Devin (`row_id` -> "hash|marcas|id"): a proxima
+    /// recarga reaproveita o evento das linhas que nao mudaram. Vai para o descritor.
+    var devinRows: [String: String]?
     /// Os eventos vieram das linhas ativas do banco, na ordem de `active_order`
     /// (lido do banco ou recem-gravado). O gravador ainda confere posicao e
     /// identidade de cada trecho antes de reaproveitar; nao vai para o disco.
@@ -67,7 +70,7 @@ struct UsageSnapshot: Codable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case version, savedAt, stamps, events, failedTools, statuses, cursorSavedAt, fileRanges
         case codexModernFiles, devinReaderVersion, piReaderVersion, dshReaderVersion, codexReaderVersion
-        case activeEventCount
+        case activeEventCount, devinRows
     }
 
     var hasValidFileRanges: Bool {

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 // Devin registra o uso de tokens por resposta do agente no banco do CLI.
@@ -6,18 +7,47 @@ import Foundation
 enum DevinLoader {
     static let readerVersion = 3
 
+    struct Loaded {
+        var events: [TokenEvent]
+        var detail: String
+        /// Assinatura por linha da fonte (`row_id` -> "hash|flags|id"), guardada no
+        /// snapshot para a proxima recarga reaproveitar o que nao mudou.
+        var rows: [String: String]
+    }
+
     static func load(
         database: URL = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".local/share/devin/cli/sessions.db"),
         historicalEvents: [TokenEvent] = []
     ) throws -> (events: [TokenEvent], detail: String) {
-        guard FileManager.default.fileExists(atPath: database.path) else { return ([], "Banco Devin ausente.") }
+        let loaded = try loadIncremental(database: database, historicalEvents: historicalEvents, previous: nil)
+        return (loaded.events, loaded.detail)
+    }
+
+    /// Com `previous` do mesmo leitor, linhas cuja assinatura nao mudou reaproveitam
+    /// o evento do cache; so as novas ou alteradas passam pela montagem e pela
+    /// reconciliacao. Qualquer divergencia (copia que sumiu ou apareceu, identidade
+    /// repetida entre linha nova e antiga) volta ao caminho completo.
+    static func loadIncremental(
+        database: URL = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".local/share/devin/cli/sessions.db"),
+        historicalEvents: [TokenEvent] = [], previous: UsageSnapshot?
+    ) throws -> Loaded {
+        guard FileManager.default.fileExists(atPath: database.path) else {
+            return Loaded(events: [], detail: "Banco Devin ausente.", rows: [:])
+        }
         // Banco grande e frequentemente vivo: leitura direta primeiro e, em
         // falha, copia consistente, com prazo proporcional ao tamanho.
         return try SQLite.withSnapshot(of: database) { snapshot in
-            var loaded = try events(from: readRows(snapshot), source: database)
-            loaded.events = try reconcileMessages(loaded.events, historicalEvents: historicalEvents)
-            try validateIdentityPromotion(events: loaded.events, historicalEvents: historicalEvents)
+            let source = try readRows(snapshot)
+            var loaded: Loaded
+            if let cache = reusableCache(previous),
+               let fast = try assemble(
+                   source, database: database, historicalEvents: historicalEvents, cache: cache) {
+                loaded = fast
+            } else {
+                loaded = try assemble(source, database: database, historicalEvents: historicalEvents, cache: nil)!
+            }
             let reconciled = Set(loaded.events.flatMap { $0.metadata?.supersededLegacyFingerprints ?? [] })
             var unresolved = 0
             var ambiguous = 0
@@ -51,6 +81,8 @@ enum DevinLoader {
         }
         let identityColumn =
             ["id", "node_id"].first(where: messageColumns.contains).map { "m.\($0)" } ?? "NULL"
+        // Chave estavel da linha para a assinatura incremental; sem ela, so o caminho completo.
+        let rowColumn = messageColumns.contains("row_id") ? "m.row_id" : "NULL"
         // Contexto da sessao, quando o schema traz: pasta, modo do agente e backend.
         let sessionContext = [("working_directory", "cwd"), ("agent_mode", "agent_mode"),
                               ("backend_type", "backend_type")]
@@ -61,7 +93,8 @@ enum DevinLoader {
         return try SQLite.query(
             snapshot,
             sql: """
-                SELECT \(identityColumn) AS source_id, m.session_id AS session_id, m.created_at AS created_at,
+                SELECT \(rowColumn) AS row_id, \(identityColumn) AS source_id, m.session_id AS session_id,
+                m.created_at AS created_at,
                 json_extract(m.chat_message, '$.message_id') AS message_id,
                 json_extract(m.chat_message, '$.metadata.created_at') AS response_created_at,
                 json_type(m.chat_message, '$.metadata.created_at') AS response_date_type,
@@ -110,51 +143,161 @@ enum DevinLoader {
         return (session ?? "", "session")
     }
 
-    private static func events(from rows: [[String: String]], source: URL) throws -> (
-        events: [TokenEvent], detail: String
-    ) {
-        var events: [TokenEvent] = []
-        var withoutUse = 0
-        var withoutDate = 0
-        var storageDates = 0
-        var auxiliary = 0
-        for row in rows {
-            let input = try DatabaseUsage.count(row["input_tokens"])
-            let output = try DatabaseUsage.count(row["output_tokens"])
-            let cacheRead = try DatabaseUsage.count(row["cache_read_tokens"])
-            let cacheCreation = try DatabaseUsage.count(row["cache_creation_tokens"])
-            let cache = try DatabaseUsage.sum([cacheRead, cacheCreation])
-            let fullInput = try DatabaseUsage.sum([input, cache])
-            let total = try DatabaseUsage.sum([fullInput, output])
-            guard total > 0 else { withoutUse += 1; continue }
-            let responseDate = try responseDate(row)
-            storageDates += responseDate == nil ? 1 : 0
-            guard let date = responseDate ?? DatabaseUsage.date(row["created_at"]) else {
-                withoutDate += 1
-                continue
-            }
-            let generation = row["generation_model"]
-            if let generation, auxiliaryGenerators.contains(generation) { auxiliary += 1 }
-            let evidence = try responseEvidence(row, source: source, ownDate: responseDate != nil)
-            events.append(
-                TokenEvent(
-                    date: date, tool: .devin, model: evidence.model,
-                    input: fullInput, output: output, cache: cache, total: total,
-                    sourceEventID: JSONValue.string(row["message_id"]).map {
-                        "\(row["session_id"] ?? ""):message:\($0)"
-                    } ?? row["source_id"].map { "\(row["session_id"] ?? ""):\($0)" }, metadata: evidence.metadata
-                ))
+    /// Marcas por linha que alimentam as contagens do texto de status.
+    struct RowFlags: OptionSet {
+        let rawValue: UInt8
+        static let withoutUse = RowFlags(rawValue: 1)
+        static let withoutDate = RowFlags(rawValue: 2)
+        static let storageDate = RowFlags(rawValue: 4)
+        static let auxiliary = RowFlags(rawValue: 8)
+    }
+
+    /// O evento de uma linha (nulo se sem consumo ou sem data) e suas marcas.
+    private static func outcome(_ row: [String: String], source: URL) throws -> (event: TokenEvent?, flags: RowFlags) {
+        let input = try DatabaseUsage.count(row["input_tokens"])
+        let output = try DatabaseUsage.count(row["output_tokens"])
+        let cacheRead = try DatabaseUsage.count(row["cache_read_tokens"])
+        let cacheCreation = try DatabaseUsage.count(row["cache_creation_tokens"])
+        let cache = try DatabaseUsage.sum([cacheRead, cacheCreation])
+        let fullInput = try DatabaseUsage.sum([input, cache])
+        let total = try DatabaseUsage.sum([fullInput, output])
+        guard total > 0 else { return (nil, .withoutUse) }
+        var flags: RowFlags = []
+        let responseDate = try responseDate(row)
+        if responseDate == nil { flags.insert(.storageDate) }
+        guard let date = responseDate ?? DatabaseUsage.date(row["created_at"]) else {
+            flags.insert(.withoutDate)
+            return (nil, flags)
         }
-        let detail =
-            "Uso por resposta unica do agente, no horario proprio da resposta, incluindo subagentes. "
+        let generation = row["generation_model"]
+        if let generation, auxiliaryGenerators.contains(generation) { flags.insert(.auxiliary) }
+        let evidence = try responseEvidence(row, source: source, ownDate: responseDate != nil)
+        let event = TokenEvent(
+            date: date, tool: .devin, model: evidence.model,
+            input: fullInput, output: output, cache: cache, total: total,
+            sourceEventID: JSONValue.string(row["message_id"]).map {
+                "\(row["session_id"] ?? ""):message:\($0)"
+            } ?? row["source_id"].map { "\(row["session_id"] ?? ""):\($0)" }, metadata: evidence.metadata)
+        return (event, flags)
+    }
+
+    private static func statusDetail(_ flags: [RowFlags]) -> String {
+        func count(_ flag: RowFlags) -> Int { flags.lazy.filter { $0.contains(flag) }.count }
+        return "Uso por resposta unica do agente, no horario proprio da resposta, incluindo subagentes. "
             + "Copias de nodes da mesma mensagem nao sao chamadas adicionais. "
             + "As GUIs Devin e Devin - Next compartilham este banco do CLI. "
             + "Modelo por resposta (generation_model); auxiliares usam seu rotulo comprovado ou papel, "
-            + "sem atribuir o consumo auxiliar ao modelo da sessao: \(auxiliary). "
+            + "sem atribuir o consumo auxiliar ao modelo da sessao: \(count(.auxiliary)). "
             + "Cache de leitura e de criacao entra no IN, conforme a fonte. "
-            + "Respostas sem consumo positivo: \(withoutUse); sem data valida: \(withoutDate). "
-            + "Respostas sem horario proprio da resposta: \(storageDates), atribuidas apenas a gravacao."
-        return (events, detail)
+            + "Respostas sem consumo positivo: \(count(.withoutUse)); sem data valida: \(count(.withoutDate)). "
+            + "Respostas sem horario proprio da resposta: \(count(.storageDate)), atribuidas apenas a gravacao."
+    }
+
+    /// Cache do mesmo leitor, com indice de linhas e sem forcar releitura.
+    private static func reusableCache(_ previous: UsageSnapshot?) -> UsageSnapshot? {
+        guard let previous, previous.version == UsageSnapshot.currentVersion,
+              previous.devinReaderVersion == readerVersion, previous.devinRows?.isEmpty == false else { return nil }
+        return previous
+    }
+
+    private struct RowEntry {
+        let hash: Substring
+        let flags: RowFlags
+        let id: Substring
+
+        init?(_ text: String) {
+            let parts = text.split(separator: "|", maxSplits: 2, omittingEmptySubsequences: false)
+            guard parts.count == 3, let raw = UInt8(parts[1]) else { return nil }
+            hash = parts[0]
+            flags = RowFlags(rawValue: raw)
+            id = parts[2]
+        }
+
+        static func encode(hash: String, flags: RowFlags, id: String?) -> String {
+            "\(hash)|\(flags.rawValue)|\(id ?? "")"
+        }
+    }
+
+    /// 64 bits do SHA-256 dos campos da linha (sem `row_id`), em ordem de chave.
+    private static func signature(_ row: [String: String]) -> String {
+        var hasher = SHA256()
+        for key in row.keys.sorted() where key != "row_id" {
+            hasher.update(data: Data(key.utf8))
+            hasher.update(data: Data([1]))
+            hasher.update(data: Data((row[key] ?? "").utf8))
+            hasher.update(data: Data([2]))
+        }
+        return hasher.finalize().prefix(8).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Monta os eventos. Com `cache`, devolve nil se algo impede o reaproveitamento
+    /// seguro (o chamador refaz pelo caminho completo).
+    private static func assemble(
+        _ source: [[String: String]], database: URL, historicalEvents: [TokenEvent], cache: UsageSnapshot?
+    ) throws -> Loaded? {
+        var previousEntries: [String: RowEntry] = [:]
+        var cachedIndex: [Substring: Int] = [:]
+        var previousCount: [Substring: Int] = [:]
+        if let cache, let stored = cache.devinRows {
+            guard source.allSatisfy({ $0["row_id"] != nil }) else { return nil }
+            for (key, text) in stored {
+                guard let entry = RowEntry(text) else { return nil }
+                previousEntries[key] = entry
+                if !entry.id.isEmpty { previousCount[entry.id, default: 0] += 1 }
+            }
+            for (index, event) in cache.events.enumerated() where event.tool == .devin {
+                if let id = event.sourceEventID { cachedIndex[Substring(id)] = index }
+            }
+        }
+        let signatures = source.map(signature)
+        // Linhas sem alteracao e a quantidade de copias por mensagem.
+        var unchanged = Set<Int>()
+        var unchangedCount: [Substring: Int] = [:]
+        if let cache {
+            for (position, row) in source.enumerated() {
+                guard let rowID = row["row_id"], let entry = previousEntries[rowID],
+                      entry.hash == signatures[position] else { continue }
+                unchanged.insert(position)
+                if !entry.id.isEmpty { unchangedCount[entry.id, default: 0] += 1 }
+            }
+            // Copia que sumiu ou apareceu muda a fusao das copias da mensagem.
+            for (id, count) in unchangedCount where previousCount[id] != count { return nil }
+            for (id, _) in unchangedCount where cachedIndex[id] == nil { return nil }
+        }
+        var incoming: [TokenEvent] = []
+        var frozen = Set<String>()
+        var emitted = Set<Substring>()
+        var flags: [RowFlags] = []
+        var index: [String: String] = [:]
+        flags.reserveCapacity(source.count)
+        for (position, row) in source.enumerated() {
+            try Task.checkCancellation()
+            let signature = signatures[position]
+            if let cache, unchanged.contains(position), let rowID = row["row_id"], let entry = previousEntries[rowID] {
+                flags.append(entry.flags)
+                index[rowID] = RowEntry.encode(hash: signature, flags: entry.flags, id: String(entry.id))
+                guard !entry.id.isEmpty, emitted.insert(entry.id).inserted,
+                      let cached = cachedIndex[entry.id] else { continue }
+                frozen.insert(String(entry.id))
+                incoming.append(cache.events[cached])
+                continue
+            }
+            var clean = row
+            clean["row_id"] = nil
+            let built = try outcome(clean, source: database)
+            flags.append(built.flags)
+            if let rowID = row["row_id"] {
+                index[rowID] = RowEntry.encode(hash: signature, flags: built.flags, id: built.event?.sourceEventID)
+            }
+            if let event = built.event {
+                // Linha nova repetindo a mensagem de uma linha reaproveitada.
+                if cache != nil, let id = event.sourceEventID, unchangedCount[Substring(id)] != nil { return nil }
+                incoming.append(event)
+            }
+        }
+        let events = try reconcileMessages(incoming, historicalEvents: historicalEvents, frozen: frozen)
+        try validateIdentityPromotion(events: events, historicalEvents: historicalEvents)
+        return Loaded(events: events, detail: statusDetail(flags), rows: index)
     }
 
     private static func responseEvidence(_ row: [String: String], source: URL, ownDate: Bool) throws

@@ -16,8 +16,14 @@ extension DevinLoader {
         }
     }
 
-    static func reconcileMessages(_ incoming: [TokenEvent], historicalEvents: [TokenEvent]) throws -> [TokenEvent] {
+    /// `frozen`: identidades de `incoming` ja reconciliadas numa recarga anterior
+    /// (eventos reaproveitados do cache). Contam para os escopos e candidatos, mas
+    /// nao sao fundidas de novo; devem ser unicas por identidade.
+    static func reconcileMessages(
+        _ incoming: [TokenEvent], historicalEvents: [TokenEvent], frozen: Set<String> = []
+    ) throws -> [TokenEvent] {
         var events = try uniqueMessages(incoming)
+        let frozenIndices = Set(events.indices.filter { events[$0].sourceEventID.map(frozen.contains) ?? false })
         let knownMessages = canonicalScopes(events + historicalEvents)
         var scopes: [ResponseScope: Set<Int>] = [:]
         var aliases: [Int: Set<String>] = [:]
@@ -31,7 +37,7 @@ extension DevinLoader {
             try Task.checkCancellation()
             guard let scope = ResponseScope(old), let candidates = scopes[scope], candidates.count == 1,
                   knownMessages[scope]?.count == 1,
-                  let index = candidates.first,
+                  let index = candidates.first, !frozenIndices.contains(index),
                   !UsageIdentity.hasMessageIdentity(old) || old.sourceEventID == events[index].sourceEventID,
                   sameUsage(old, events[index]), compatibleContext(old, events[index]) else { continue }
             guard var metadata = try UsageMetadataCapture.preservingMetadata(
@@ -49,7 +55,7 @@ extension DevinLoader {
             metadata.supersededLegacyFingerprints = nil
             events[index].metadata = metadata
         }
-        for index in events.indices {
+        for index in events.indices where !frozenIndices.contains(index) {
             guard var metadata = events[index].metadata else { continue }
             metadata.supersededSourceEventIDs = aliases[index].map { $0.sorted() }
                 ?? metadata.supersededSourceEventIDs

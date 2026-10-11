@@ -7,6 +7,8 @@ struct UsageLoadResult: Sendable {
     var codexModernFiles: Set<String> = []
     /// Trechos reaproveitados sem alteracao do snapshot anterior (posicoes la e aqui).
     var archivedSpans: [UsageSnapshot.ArchivedSpan] = []
+    /// Assinaturas por linha do Devin para a proxima recarga (so o proprio Devin preenche).
+    var devinRows: [String: String]?
 }
 
 enum UsageLoaders {
@@ -45,7 +47,8 @@ enum UsageLoaders {
             status: try summarize(tool, events: loaded.events, detail: loaded.detail),
             fileRanges: loaded.fileRanges,
             codexModernFiles: loaded.codexModernFiles,
-            archivedSpans: loaded.archivedSpans
+            archivedSpans: loaded.archivedSpans,
+            devinRows: loaded.devinRows
         )
     }
 
@@ -62,6 +65,7 @@ enum UsageLoaders {
         var fileRanges: [String: Range<Int>] = [:]
         var codexModernFiles: Set<String> = []
         var archivedSpans: [UsageSnapshot.ArchivedSpan] = []
+        var devinRows: [String: String]?
         var customRootsCovered = false
     }
 
@@ -87,7 +91,7 @@ enum UsageLoaders {
         if [.claude, .opencode, .piCLI, .gemini, .codex].contains(tool) {
             return try fileLoad(tool: tool, context: context)
         }
-        if [.qwen, .grok, .devin].contains(tool) { return try sessionLoad(tool, historical: historicalEvents) }
+        if [.qwen, .grok, .devin].contains(tool) { return try sessionLoad(tool, context: context) }
         var collected = CollectedLoad()
         var events: [TokenEvent]
         var detail: String?
@@ -155,7 +159,8 @@ enum UsageLoaders {
         }
     }
 
-    private static func sessionLoad(_ tool: ToolID, historical: [TokenEvent]) throws -> CollectedLoad {
+    private static func sessionLoad(_ tool: ToolID, context: LoadContext) throws -> CollectedLoad {
+        let historical = context.historicalEvents
         switch tool {
         case .qwen:
             return CollectedLoad(
@@ -167,8 +172,9 @@ enum UsageLoaders {
                 events: try GrokLoader.load(),
                 detail: "Totais por prompt concluido, incluindo subagentes; atribuidos ao encerramento do prompt.")
         case .devin:
-            let loaded = try DevinLoader.load(historicalEvents: historical)
-            return CollectedLoad(events: loaded.events, detail: loaded.detail)
+            let loaded = try DevinLoader.loadIncremental(
+                historicalEvents: historical, previous: context.force ? nil : context.previous)
+            return CollectedLoad(events: loaded.events, detail: loaded.detail, devinRows: loaded.rows)
         default:
             preconditionFailure("Fonte de sessao sem carregador.")
         }

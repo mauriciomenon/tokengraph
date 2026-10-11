@@ -158,6 +158,8 @@ private struct RefreshState {
     var cursorSavedAt: Date?
     /// Trechos copiados intactos de um cache igual ao banco (gravacao incremental).
     var archivedSpans: [UsageSnapshot.ArchivedSpan] = []
+    /// Assinaturas por linha do Devin: do cache quando ele nao recarrega, do carregador quando recarrega.
+    var devinRows: [String: String]?
     var acceptedStamps: [String: FileStamp]
 
     init(
@@ -262,6 +264,7 @@ private struct RefreshState {
     }
 
     mutating func preserveEvents(_ tool: ToolID, offset: Int) {
+        if tool == .devin { devinRows = cache?.devinRows }
         if let cache {
             for span in spans[tool] ?? [] {
                 if cache.matchesArchive {
@@ -317,6 +320,7 @@ private struct RefreshState {
             }
         }
         if tool == .cursor { cursorSavedAt = now }
+        if tool == .devin { devinRows = loaded.devinRows }
     }
 
     mutating func finish(storage: UsageRefreshIO) -> RefreshOutcome {
@@ -326,6 +330,7 @@ private struct RefreshState {
             fileRanges: indexedCodex ? ranges : nil,
             codexModernFiles: codexModernFiles)
         snapshot.archivedSpans = archivedSpans
+        snapshot.devinRows = devinRows
         if !snapshot.hasValidFileRanges {
             snapshot.fileRanges = nil
             diagnostics.append(
