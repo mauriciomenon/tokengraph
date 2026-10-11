@@ -126,7 +126,7 @@ extension UsageArchiveWriter {
         UsageArchive.bindText(
             insert, 14, try event.metadata.map { try UsageArchive.jsonString($0, encoder: encoder) })
         UsageArchive.bindText(insert, 15, latest ? generation : "historical")
-        sqlite3_bind_int64(insert, 16, Int64(order))
+        sqlite3_bind_int64(insert, 16, orderKeys[order])
         sqlite3_bind_double(insert, 17, event.date.timeIntervalSinceReferenceDate)
         let legacyTag = legacyImport?.0
         UsageArchive.bindText(insert, 18, legacyTag)

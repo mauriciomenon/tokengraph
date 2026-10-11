@@ -44,32 +44,51 @@ extension UsageArchive {
         // (~250 mil eventos) estourava o prazo fixo e nunca era gravada.
         let timeout = Duration.seconds(60) + .milliseconds(snapshot.events.count)
         try withDatabase(url, writing: true, timeout: timeout) { database, deadline in
+            let clock = ContinuousClock()
+            var mark = clock.now
+            var phases: [String] = []
+            func lap(_ name: String) {
+                let parts = mark.duration(to: clock.now).components
+                phases.append("\(name) \(String(format: "%.1f", Double(parts.seconds) + Double(parts.attoseconds) / 1e18))")
+                mark = clock.now
+            }
             try execute(database, "BEGIN IMMEDIATE")
             var committed = false
             defer { if !committed { rollback(database) } }
             let writer = try UsageArchiveWriter(
                 database: database, deadline: deadline, snapshot: snapshot, options: options)
             try writer.prepareStatements()
+            lap("preparar")
             try writer.reuseArchivedSpans()
+            lap("reaproveitar")
             AppLog.cache.notice("""
                 Gravacao: \(writer.reused.count, privacy: .public) de \(snapshot.events.count, privacy: .public) \
                 eventos reaproveitados; \(snapshot.archivedSpans.count, privacy: .public) trechos oferecidos
                 """)
             try writer.appendEvents()
+            lap("eventos")
             try writer.retireUnverifiedCursorRows()
             try writer.retireLegacyEvents()
             try writer.retireReplayedRecords()
+            lap("aposentar")
             try writer.replaceSourceIdentities()
             try writer.replaceLegacyFingerprints()
+            lap("identidades")
             if writer.modernRepresentation { try reconcileLegacyScopes(database) }
+            lap("escopos legados")
             try writer.updateDescriptor()
+            lap("descritor")
             try writer.validateTotals()
+            lap("totais")
             try writer.recordLegacyImport()
             _ = try annotateModelResolutions(database, deadline: deadline)
+            lap("modelos")
             try beforeCommit?()
             try Task.checkCancellation()
             try execute(database, "COMMIT")
             committed = true
+            lap("commit")
+            AppLog.cache.notice("Gravacao fases (s): \(phases.joined(separator: ", "), privacy: .public)")
         }
     }
 

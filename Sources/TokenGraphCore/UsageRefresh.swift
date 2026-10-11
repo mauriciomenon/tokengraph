@@ -62,6 +62,8 @@ enum UsageRefresh {
             if retrySave { return persist(reused, fromCache: true, diagnostics: [], storage: storage) }
             return RefreshOutcome(snapshot: reused, fromCache: true)
         }
+        let clock = ContinuousClock()
+        let historyStart = clock.now
         let historical: [TokenEvent]
         do { historical = try storage.reconciliationHistory?() ?? [] } catch is CancellationError {
             return cancelled
@@ -72,19 +74,35 @@ enum UsageRefresh {
                 snapshot: previous ?? UsageSnapshot(savedAt: now, stamps: [:], events: []),
                 fromCache: true, cacheError: message, persisted: false)
         }
+        AppLog.refresh.notice(
+            "fases: historico para reconciliar \(seconds(since: historyStart, clock: clock), privacy: .public)s")
         var refresh = RefreshState(
             cache: cache, stamps: stamps, now: now, diagnostics: diagnostics, failedTools: failedTools)
         refresh.events.reserveCapacity(cache?.events.count ?? 0)
         for tool in ToolID.allCases {
             guard !Task.isCancelled else { return cancelled }
+            let toolStart = clock.now
             refresh.load(
                 tool,
                 policy: RefreshPolicy(
                     force: force, refreshRemote: refreshRemote, invalidIndex: invalidIndex),
                 storage: storage, historical: historical)
+            let took = seconds(since: toolStart, clock: clock)
+            if took != "0.0" {
+                AppLog.refresh.notice("fases: \(tool.rawValue, privacy: .public) \(took, privacy: .public)s")
+            }
         }
         guard !Task.isCancelled else { return cancelled }
-        return refresh.finish(storage: storage)
+        let finishStart = clock.now
+        let outcome = refresh.finish(storage: storage)
+        AppLog.refresh.notice(
+            "fases: finalizar (reconciliar, gravar, ler telas) \(seconds(since: finishStart, clock: clock), privacy: .public)s")
+        return outcome
+    }
+
+    private static func seconds(since start: ContinuousClock.Instant, clock: ContinuousClock) -> String {
+        let parts = start.duration(to: clock.now).components
+        return String(format: "%.1f", Double(parts.seconds) + Double(parts.attoseconds) / 1e18)
     }
 
     private static func prepareCache(_ previous: UsageSnapshot?) -> (UsageSnapshot?, [String]) {

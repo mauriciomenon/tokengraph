@@ -90,14 +90,36 @@ struct ArchivedSpanWriteTests {
     }
 
     @Test func trechoDeslocadoGravaIgualAoCaminhoCompleto() throws {
-        // Claude ganha um evento na frente: o trecho do Codex desloca uma posicao.
-        let next = [base[0], base[1], event(.claude, "d", total: 7)] + base[2...5]
+        // O Codex ganha um evento na frente: as linhas dele deslocam uma posicao dentro da ferramenta.
+        let next = [base[0], base[1], event(.codex, "c0", total: 7)] + base[2...5]
         try writeBoth(base: base, next: next, spans: [.init(archived: 2..<6, current: 3..<7)]) { archive, control in
             try expectSame(archive, control)
             let loadedA = try UsageArchive.load(at: archive)?.events; let loadedB = try UsageArchive.load(at: control)?.events; #expect(loadedA == loadedB)
-            // Incremental: so o evento novo do Claude passa pelo upsert com metadata.
+            // Incremental: so o evento novo do Codex passa pelo upsert com metadata.
             let fast = try rewrites(archive); let full = try rewrites(control); #expect(fast < full)
         }
+    }
+
+    @Test func eventoNovoNoFimDeUmaFerramentaNaoMudaALinhaDasSeguintes() throws {
+        // Claude ganha um evento: a chave de ordem do Codex nao depende de quantos eventos o Claude tem,
+        // entao nenhuma linha do Codex e reposicionada nem regravada.
+        let next = [base[0], base[1], event(.claude, "d", total: 7)] + base[2...5]
+        try writeBoth(base: base, next: next, spans: [.init(archived: 2..<6, current: 3..<7)]) { archive, control in
+            try expectSame(archive, control)
+            let fast = try rewrites(archive); let full = try rewrites(control)
+            #expect(fast == 0 && full == 0)
+            let before = UsageArchive.orderKeys(for: base)
+            let after = UsageArchive.orderKeys(for: next)
+            #expect(Array(before[2...5]) == Array(after[3...6]))
+        }
+    }
+
+    @Test func chavesDeOrdemCrescemEForaDaOrdemDasFerramentasViramPosicao() {
+        let ordered = UsageArchive.orderKeys(for: base)
+        #expect(ordered == ordered.sorted() && Set(ordered).count == ordered.count)
+        // Codex antes do Claude: fora da ordem das ferramentas, a chave e a posicao.
+        let swapped = [base[2], base[3], base[0], base[1]]
+        #expect(UsageArchive.orderKeys(for: swapped) == [0, 1, 2, 3])
     }
 
     @Test func trechoQueNaoConfereVoltaAoCaminhoCompleto() throws {
@@ -114,7 +136,7 @@ struct ArchivedSpanWriteTests {
         var metadata = UsageMetadata()
         metadata.supersededSourceEventIDs = ["antigo"]
         linked[3].metadata = metadata
-        let next = [linked[0], linked[1], event(.claude, "d", total: 7)] + linked[2...5]
+        let next = [linked[0], linked[1], event(.codex, "c0", total: 7)] + linked[2...5]
         try writeBoth(base: linked, next: next, spans: [.init(archived: 2..<6, current: 3..<7)]) { archive, control in
             try expectSame(archive, control)
             // So o evento com relacao passa pelo caminho completo; o resto do trecho e reaproveitado.
@@ -141,8 +163,8 @@ struct ArchivedSpanWriteTests {
             try countMetadataRewrites(control)
             let cache = try #require(try UsageArchive.load(at: archive))
             #expect(cache.matchesArchive)
-            let codex = Array(cache.events[2..<6])
-            let claude = [base[0], base[1], event(.claude, "d", total: 7)]
+            let codex = [event(.codex, "c0", total: 7)] + Array(cache.events[2..<6])
+            let claude = [base[0], base[1]]
             func run(_ url: URL, spans: Bool) -> RefreshOutcome {
                 var io = UsageRefreshIO()
                 io.size = { 0 }
@@ -151,11 +173,11 @@ struct ArchivedSpanWriteTests {
                     switch tool {
                     case .claude:
                         return UsageLoadResult(
-                            events: claude, status: ToolStatus(tool: tool, available: true, eventCount: 3))
+                            events: claude, status: ToolStatus(tool: tool, available: true, eventCount: 2))
                     case .codex:
                         return UsageLoadResult(
-                            events: codex, status: ToolStatus(tool: tool, available: true, eventCount: 4),
-                            archivedSpans: spans ? [.init(archived: 2..<6, current: 0..<4)] : [])
+                            events: codex, status: ToolStatus(tool: tool, available: true, eventCount: 5),
+                            archivedSpans: spans ? [.init(archived: 2..<6, current: 1..<5)] : [])
                     default:
                         return UsageLoadResult(events: [], status: ToolStatus(tool: tool, available: false, eventCount: 0))
                     }

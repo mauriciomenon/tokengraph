@@ -4,9 +4,9 @@ Plano obrigatorio `docs/PLANO_ARQUITETURA.md` (banco e a verdade; usuario vai ap
 
 Feito nesta rodada: Codex sem a copia do historico do pai (105,7 B -> 26,6 B, `codex-replay`) e sem a chamada dobrada apos compactacao (26,6 B -> 25,08 B); Devin incremental; rotulos do eixo X das barras verticais. Auditados e legitimos: Cursor (eventos grandes vem do CSV oficial do Cursor, `Total Tokens` do proprio export) e Hermes (um evento por sessao com contadores acumulados da sessao; data = fim da sessao, nao distribui no tempo). Sem picos suspeitos por dia nas demais ferramentas (`.build/picos.sql`); so Codex tem eventos iguais na mesma data (164 pares, 22 M).
 
-- Proxima acao 1: push (`git push github dev` e `git push gitlab dev`, hash conferido) depois das 02:36.
-- Proxima acao 2: auditoria por invariante nas outras ferramentas, como `.build/codex_last.sql` fez no Codex (soma dos eventos contra o uso reportado pela fonte por arquivo). Candidatos: Claude (subagentes), Zcode, Pi/OMP.
-- Proxima acao 3: passo 3 do plano para Zcode 5,8 s, Cursor 4,3 s, Claude 2 s (reaproveitar por arquivo/linha como o Devin: `DevinLoader.loadIncremental`, `devinRows` no `UsageSnapshot`). Depois passos 4 e 5.
+- Push feito: 93a4d3a igual em GitHub e GitLab.
+- Auditoria por invariante (fonte x banco) concluida e correta: Zcode (ledger 3.847 M = banco; mensagens antigas 6.650+115 eventos = 6.763 mensagens), Claude (3.854 chamadas, 1.418.034.701 = fonte ate 05:07 UTC), Pi (1.730, exato), OMP (diferenca de 32 eventos e so porque a fonte as vezes nao traz `totalTokens`; banco soma input+output). Scripts em `.build/` (zcode_*.sql, claude_fonte.sh, pi_fonte.sh, omp_arquivos.sh). Restam sem auditoria por invariante: Cursor, Hermes (ja vistos como legitimos), opencode, mimo, grok.
+- Proxima acao: passo 3 do plano para Zcode 5,8 s, Cursor 4,3 s, Claude 2 s. Detalhe: passo 3 do plano para Zcode 5,8 s, Cursor 4,3 s, Claude 2 s (reaproveitar por arquivo/linha como o Devin: `DevinLoader.loadIncremental`, `devinRows` no `UsageSnapshot`). Depois passos 4 e 5.
 - Devin ainda grava os 20 k eventos a cada recarga (eventos com `supersededSourceEventIDs` nao entram em `reuseArchivedSpans`).
 - Validacao de cada passo: suite, `.build/revalida.sh` + `.build/evidencia.sql` contra `.build/backup/2026-10-09T110500-usage-backup-sem-claude.sqlite3`, medicao no app, `erros.json` sem erro novo.
 

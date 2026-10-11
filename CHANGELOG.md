@@ -5,6 +5,16 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.195.0] - 2026-10-11
+
+### Corrigido
+
+- Gravação no banco: um evento novo no meio da lista (por exemplo, uma chamada nova do Claude) deslocava a posição de todas as linhas das ferramentas seguintes, e o banco reescrevia dezenas de milhares de linhas, com o metadata inteiro, a cada recarga. A posição de cada linha agora é a da ferramenta mais a posição dentro dela, então só a ferramenta que mudou no meio reposiciona as próprias linhas. A gravação de uma recarga normal passou de 28 s para 7 s e a recarga completa de 33 s para 12 s; os totais por ferramenta ficaram idênticos.
+
+### Alterado
+
+- O registro do sistema passa a mostrar o tempo de cada fase da recarga (histórico para reconciliar, cada ferramenta, gravação por etapa).
+
 ## [0.194.0] - 2026-10-11
 
 ### Corrigido

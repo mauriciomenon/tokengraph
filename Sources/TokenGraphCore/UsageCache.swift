@@ -150,13 +150,25 @@ enum UsageCache {
         _ snapshot: UsageSnapshot, archiveURL: URL = AppPaths.archiveFile,
         backupURL: URL = AppPaths.archiveBackup, sources: [URL] = AppPaths.cacheSources
     ) throws {
+        let clock = ContinuousClock()
+        let started = clock.now
         _ = try UsageArchive.resumeRecovery(at: archiveURL)
         if !FileManager.default.fileExists(atPath: archiveURL.path),
             FileManager.default.fileExists(atPath: backupURL.path) {
             try UsageArchive.recover(from: backupURL, to: archiveURL)
         }
         let migrated = try importLegacyCaches(at: archiveURL, sources: sources)
+        let imported = clock.now
         try UsageArchive.save(snapshot, at: archiveURL)
+        let wrote = clock.now
+        defer {
+            AppLog.cache.notice(
+                """
+                Gravacao total: preparo+legado \(started.duration(to: imported), privacy: .public), \
+                banco \(imported.duration(to: wrote), privacy: .public), \
+                backup \(wrote.duration(to: clock.now), privacy: .public)
+                """)
+        }
         do {
             let attributes: [FileAttributeKey: Any]
             do {
