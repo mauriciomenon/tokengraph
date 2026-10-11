@@ -74,7 +74,11 @@ struct DataAuditTests {
             let copies = try weekly()
             #expect(copies.count == 1)
             // A copia da semana e a do primeiro dia (so codex), nao a atual.
-            #expect(try UsageArchive.rowsByTool(at: root.appendingPathComponent(try #require(copies.first))) == ["codex": 1])
+            let copy = root.appendingPathComponent(try #require(copies.first))
+            #expect(try UsageArchive.rowsByTool(at: restored(copy, in: root)) == ["codex": 1])
+            // Comprimida de verdade: bem menor que o banco (so metade e margem larga para um banco minusculo).
+            let sizes = try [copy, first].map { try FileManager.default.attributesOfItem(atPath: $0.path)[.size] as? Int ?? 0 }
+            #expect(sizes[0] > 0 && sizes[0] < sizes[1])
             UsageArchive.keepWeeklyCopy(of: backup, now: day.addingTimeInterval(8 * 86_400))  // semana seguinte
             #expect(try weekly().count == 2)
             // Arquivo que nao e banco legivel nao ocupa o lugar da semana e nao deixa sobra parcial.
@@ -111,4 +115,10 @@ struct DataAuditTests {
             #expect(expired.isEmpty)
         }
     }
+}
+
+private func restored(_ copy: URL, in root: URL) throws -> URL {
+    let target = root.appendingPathComponent("restaurado-\(UUID().uuidString).sqlite3")
+    try UsageArchive.restoreCompressedCopy(from: copy, to: target)
+    return target
 }

@@ -1,3 +1,4 @@
+import Compression
 import Darwin
 import Foundation
 import SQLite3
@@ -26,10 +27,61 @@ extension UsageArchive {
             afterRemovingAuxiliary: afterRemovingAuxiliary)
     }
 
-    /// Uma copia por semana do backup que esta para ser substituido, ao lado dele (`usage-backup-semana-AAAA-Www`).
+    /// Extensao das copias guardadas comprimidas (LZFSE do sistema).
+    static let compressedCopyExtension = "lzfse"
+
+    /// Grava `destination` com o conteudo de `source` comprimido (LZFSE, em blocos: o banco tem GBs).
+    /// Copias que o app guarda e nunca apaga (semanais, `-antes-perda`) nao podem custar o tamanho
+    /// inteiro do banco cada uma; o JSON comprime varias vezes. Restaurar:
+    /// `compression_tool -decode -a lzfse -i <copia>.lzfse -o usage.sqlite3` ou `restoreCompressedCopy`.
+    static func writeCompressedCopy(from source: URL, to destination: URL) throws {
+        let input = try FileHandle(forReadingFrom: source)
+        defer { try? input.close() }
+        FileManager.default.createFile(atPath: destination.path, contents: nil)
+        let output = try FileHandle(forWritingTo: destination)
+        defer { try? output.close() }
+        do {
+            let filter = try OutputFilter(.compress, using: .lzfse) { chunk in
+                if let chunk { try output.write(contentsOf: chunk) }
+            }
+            while let block = try input.read(upToCount: 8 * 1024 * 1024), !block.isEmpty {
+                try Task.checkCancellation()
+                try filter.write(block)
+            }
+            try filter.finalize()
+            try output.synchronize()
+        } catch {
+            try? FileManager.default.removeItem(at: destination)  // nunca deixar copia incompleta com nome final
+            throw error
+        }
+    }
+
+    /// Inverso de `writeCompressedCopy`: reconstroi o SQLite de uma copia comprimida.
+    static func restoreCompressedCopy(from source: URL, to destination: URL) throws {
+        let input = try FileHandle(forReadingFrom: source)
+        defer { try? input.close() }
+        FileManager.default.createFile(atPath: destination.path, contents: nil)
+        let output = try FileHandle(forWritingTo: destination)
+        defer { try? output.close() }
+        do {
+            let filter = try InputFilter(.decompress, using: .lzfse) { length in
+                try input.read(upToCount: length)
+            }
+            while let block = try filter.readData(ofLength: 8 * 1024 * 1024), !block.isEmpty {
+                try output.write(contentsOf: block)
+            }
+            try output.synchronize()
+        } catch {
+            try? FileManager.default.removeItem(at: destination)
+            throw error
+        }
+    }
+
+
+    /// Uma copia por semana do backup que esta para ser substituido, ao lado dele (`usage-backup-semana-AAAA-Www.sqlite3.lzfse`).
     /// O backup diario sempre sobrescreve o anterior; sem a copia semanal, um erro que passasse na validacao
-    /// contaminaria a unica copia. E uma copia inteira (o backup diario e gravado como arquivo novo, entao a
-    /// copia nao compartilha blocos com ele): custa o tamanho do banco por semana, e o app nunca a apaga.
+    /// contaminaria a unica copia. A copia e comprimida (`writeCompressedCopy`), entao custa uma fracao do
+    /// banco por semana; o app nunca a apaga.
     /// So guarda copia legivel (um backup corrompido nao ocupa o lugar da semana) e so a publica depois de
     /// pronta. Falha aqui nao impede o backup diario.
     static func keepWeeklyCopy(of destination: URL, now: Date = Date()) {
@@ -39,7 +91,7 @@ extension UsageArchive {
         let parts = calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: now)
         guard let year = parts.yearForWeekOfYear, let week = parts.weekOfYear else { return }
         let name = destination.deletingPathExtension().lastPathComponent
-            + "-semana-\(year)-W" + String(format: "%02d", week) + ".sqlite3"
+            + "-semana-\(year)-W" + String(format: "%02d", week) + ".sqlite3." + compressedCopyExtension
         let directory = destination.deletingLastPathComponent()
         let copy = directory.appendingPathComponent(name)
         guard !FileManager.default.fileExists(atPath: copy.path) else { return }
@@ -48,7 +100,7 @@ extension UsageArchive {
             _ = try rowsByTool(at: destination)
             try? FileManager.default.removeItem(at: partial)  // sobra de uma tentativa interrompida
             try withCoordination(destination, exclusive: false) {
-                try FileManager.default.copyItem(at: destination, to: partial)
+                try writeCompressedCopy(from: destination, to: partial)
             }
             try FileManager.default.moveItem(at: partial, to: copy)
             AppLog.cache.notice("Copia semanal do backup guardada em \(copy.path, privacy: .public)")
@@ -85,10 +137,10 @@ extension UsageArchive {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd'T'HHmmss"
         let name = destination.deletingPathExtension().lastPathComponent
-            + "-" + formatter.string(from: Date()) + "-antes-perda.sqlite3"
+            + "-" + formatter.string(from: Date()) + "-" + UUID().uuidString.prefix(4) + "-antes-perda.sqlite3." + compressedCopyExtension
         let kept = destination.deletingLastPathComponent().appendingPathComponent(name)
         try withCoordination(destination, exclusive: false) {
-            try FileManager.default.copyItem(at: destination, to: kept)
+            try writeCompressedCopy(from: destination, to: kept)
         }
         AppLog.cache.error("""
             Backup novo perderia linhas de \(lost.joined(separator: ", "), privacy: .public); \

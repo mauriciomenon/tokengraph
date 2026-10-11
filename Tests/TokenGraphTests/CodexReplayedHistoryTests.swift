@@ -63,6 +63,30 @@ struct CodexReplayedHistoryTests {
         #expect(resultado.replayedIDs.isEmpty)
     }
 
+    /// A janela e de 1 s a partir da criacao: dentro dela e copia, a partir dela e consumo real.
+    @Test func limiteDaJanelaDeCopiaEUmSegundoAposACriacao() throws {
+        let inicio = "2026-08-31T01:01:52.000Z"
+        func resultado(depois: String) throws -> [Int] {
+            try carregar([
+                meta(inicio, id: filho, extra: #","forked_from_id":"p""#),
+                contagem(inicio, total: 5_000, last: 100),
+                contagem(depois, total: 5_400, last: 400),
+            ]).events.map(\.total)
+        }
+        #expect(try resultado(depois: "2026-08-31T01:01:52.900Z") == [])
+        #expect(try resultado(depois: "2026-08-31T01:01:53.000Z") == [400])
+    }
+
+    @Test func forkedFromIdNuloNaoTornaASessaoFilha() throws {
+        let inicio = "2026-08-31T01:01:52.100Z"
+        let resultado = try carregar([
+            meta(inicio, id: filho, extra: #","forked_from_id":null"#),
+            contagem(inicio, total: 5_000, last: 100),
+        ])
+        #expect(resultado.events.map(\.total) == [5_000])
+        #expect(resultado.replayedIDs.isEmpty)
+    }
+
     @Test func chamadaRealLogoAposCriacaoDaFilhaContinuaContando() throws {
         let inicio = "2026-08-31T01:01:52.100Z"
         let linhas = [
@@ -100,6 +124,30 @@ struct CodexReplayedHistoryTests {
             #expect(linhas.count == 2)
             #expect(linhas[0]["total_tokens"] == "600" && linhas[0]["superseded_by"] == nil)
             #expect(linhas[1]["superseded_by"] == UsageArchiveWriter.replayMarker)
+        }
+    }
+
+    /// Gravacao que o banco nao toma como a mais recente nao aposenta nada, mas as identidades ficam no
+    /// banco: a proxima gravacao as aposenta mesmo sem o leitor informar de novo (app fechado no meio).
+    @Test func identidadesPendentesSobrevivemAUmaGravacaoNaoRecenteEAoFechamentoDoApp() throws {
+        let fixture = ArchiveMigrationTests()
+        try fixture.fixture { _, archive, _ in
+            func evento(_ id: String, total: Int) -> TokenEvent {
+                TokenEvent(
+                    date: Date(timeIntervalSince1970: 1_700_000_000), tool: .codex, model: "modelo",
+                    input: total, output: 0, total: total, sourceEventID: id)
+            }
+            let copia = evento("codex-legacy:\(filho):1788138112.1:0", total: 1_000)
+            let real = evento("codex-legacy:\(filho):1788138142:0", total: 600)
+            try UsageArchive.save(fixture.snapshot([copia, real], saved: 100), at: archive)
+            // savedAt anterior ao do banco: gravacao historica, nao aposenta.
+            var antiga = fixture.snapshot([real], saved: 50)
+            antiga.replayedCodexIDs = [try #require(copia.sourceEventID)]
+            try UsageArchive.save(antiga, at: archive)
+            #expect(Set(try UsageArchive.events(at: archive).map(\.total)) == [600, 1_000])
+            // Gravacao mais recente, sem ids em memoria (outro processo, app reaberto): aposenta o pendente.
+            try UsageArchive.save(fixture.snapshot([real], saved: 200), at: archive)
+            #expect(try UsageArchive.events(at: archive).map(\.total) == [600])
         }
     }
 

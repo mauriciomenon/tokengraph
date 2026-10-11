@@ -186,7 +186,7 @@ enum UsageRefresh {
         let applied = persisted && (storage.saveApplied?(snapshot) ?? true)
         var kept = snapshot
         kept.archivedSpans = []
-        if applied { kept.replayedCodexIDs = [] }
+        if persisted { kept.replayedCodexIDs = [] }  // pendentes ficam no proprio banco (`usage_replayed_ids`)
         kept.matchesArchive = applied
         if applied {
             for index in kept.events.indices { kept.events[index].dropRawEvidence() }

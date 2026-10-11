@@ -13,7 +13,7 @@ struct BackupLossGuardTests {
 
     private func kept(in root: URL) throws -> [URL] {
         try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
-            .filter { $0.lastPathComponent.hasSuffix("-antes-perda.sqlite3") }
+            .filter { $0.lastPathComponent.hasSuffix("-antes-perda.sqlite3.lzfse") }
     }
 
     @Test func backupComClaudeEGuardadoQuandoBancoRecriadoPerdeClaude() throws {
@@ -30,7 +30,7 @@ struct BackupLossGuardTests {
 
             let preserved = try kept(in: root)
             #expect(preserved.count == 1)
-            let rows = try UsageArchive.rowsByTool(at: try #require(preserved.first))
+            let rows = try UsageArchive.rowsByTool(at: try restored(try #require(preserved.first), in: root))
             #expect(rows == ["codex": 1, "claude": 1])
             #expect(try UsageArchive.rowsByTool(at: backup) == ["codex": 1])
         }
@@ -64,4 +64,10 @@ struct BackupLossGuardTests {
             #expect(rows == ["claude": 2])
         }
     }
+}
+
+private func restored(_ copy: URL, in root: URL) throws -> URL {
+    let target = root.appendingPathComponent("restaurado-\(UUID().uuidString).sqlite3")
+    try UsageArchive.restoreCompressedCopy(from: copy, to: target)
+    return target
 }
