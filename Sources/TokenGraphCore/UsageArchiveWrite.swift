@@ -83,11 +83,14 @@ extension UsageArchive {
             try writer.recordLegacyImport()
             _ = try annotateModelResolutions(database, deadline: deadline)
             lap("modelos")
+            let anomalies = try recordAudit(database)
+            lap("auditoria")
             try beforeCommit?()
             try Task.checkCancellation()
             try execute(database, "COMMIT")
             committed = true
             lap("commit")
+            for message in anomalies { AppLog.cache.error("Auditoria: \(message, privacy: .public)") }
             AppLog.cache.notice("Gravacao fases (s): \(phases.joined(separator: ", "), privacy: .public)")
         }
     }

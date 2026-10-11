@@ -85,14 +85,16 @@ extension UsageArchive {
             if try columns(database, table: "usage_legacy_conflicts").contains("diagnostic") {
                 queries.append("SELECT diagnostic FROM usage_legacy_conflicts")
             }
-            guard !queries.isEmpty else { return [] }
+            // Variacoes suspeitas de total vistas pela auditoria nas ultimas 24 h.
+            let audit = try recentAuditAlerts(database)
+            guard !queries.isEmpty else { return audit }
             let statement = try prepare(database, queries.joined(separator: " UNION "))
             defer { sqlite3_finalize(statement) }
             var warnings: [String] = []
             while true {
                 try Task.checkCancellation()
                 let result = sqlite3_step(statement)
-                if result == SQLITE_DONE { return warnings }
+                if result == SQLITE_DONE { return warnings + audit }
                 guard result == SQLITE_ROW, let warning = text(statement, 0) else {
                     throw databaseError(database)
                 }

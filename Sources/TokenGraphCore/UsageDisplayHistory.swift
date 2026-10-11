@@ -115,7 +115,7 @@ extension UsageArchive {
         }
     }
 
-    private static func tableExists(_ database: OpaquePointer, _ name: String) throws -> Bool {
+    static func tableExists(_ database: OpaquePointer, _ name: String) throws -> Bool {
         let statement = try prepare(database, "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")
         defer { sqlite3_finalize(statement) }
         bindText(statement, 1, name)

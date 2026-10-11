@@ -5,6 +5,13 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.199.0] - 2026-10-11
+
+### Adicionado
+
+- Auditoria do banco: a cada gravação, o total ativo por ferramenta (eventos e tokens) é guardado quando muda e comparado com o anterior. Queda de mais de 0,5% ou de qualquer evento, e salto de mais de 25% em uma gravação, aparecem nos erros do app por 24 h, em linguagem de gente, para pegar perda ou contagem em dobro (como a cópia do histórico do pai nas sessões do Codex) assim que acontecem.
+- Backup: uma cópia semanal do backup que está para ser substituído (`usage-backup-semana-AAAA-Www.sqlite3`, clone no APFS), para que um erro que passe na validação diária não contamine a única cópia. O app nunca apaga essas cópias.
+
 ## [0.198.0] - 2026-10-11
 
 ### Corrigido
