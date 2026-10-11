@@ -116,6 +116,44 @@ struct DevinIncrementalLoadTests {
         }
     }
 
+    /// Banco sem coluna de identidade e mensagem sem `message_id`: o evento nao tem id para ser reencontrado
+    /// no cache. A linha e refeita da fonte (nem perde o evento, nem obriga a refazer as demais).
+    @Test func eventoSemIdentidadeEhRefeitoDaFonteSemPerdaESemRecarregarTudo() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("tg-devin-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("sessions.db")
+        var pointer: OpaquePointer?
+        #expect(sqlite3_open(url.path, &pointer) == SQLITE_OK)
+        let connection = try #require(pointer)
+        defer { sqlite3_close(connection) }
+        try run(connection, """
+            CREATE TABLE sessions(id TEXT,model TEXT);
+            INSERT INTO sessions VALUES('s','modelo');
+            CREATE TABLE message_nodes(row_id INTEGER PRIMARY KEY,session_id TEXT,
+              parent_node_id INTEGER,chat_message TEXT,created_at INTEGER,metadata TEXT);
+            """)
+        for row in 1...4 {
+            try run(connection, """
+                INSERT INTO message_nodes VALUES(\(row),'s',NULL,
+                '{"role":"assistant"\(row <= 2 ? ",\"message_id\":\"m\(row)\"" : ""),"metadata":{"request_id":"req\(row)","metrics":{"input_tokens":\(row * 10),"output_tokens":1}}}',
+                178948121\(row),NULL);
+                """)
+        }
+        let first = try DevinLoader.loadIncremental(database: url, previous: nil)
+        #expect(first.events.count == 4)
+        #expect(first.events.filter { $0.sourceEventID == nil }.count == 2)
+        var previous = cache(from: first)
+        for index in previous.events.indices { previous.events[index].model = "adulterado" }
+        let again = try DevinLoader.loadIncremental(database: url, previous: previous)
+        // As duas linhas com id foram reaproveitadas do cache (nao houve recarga completa); as duas
+        // sem id foram refeitas da fonte e nao herdam o cache adulterado.
+        #expect(again.events.filter { $0.model == "adulterado" }.count == 2)
+        #expect(again.events.filter { $0.sourceEventID == nil }.allSatisfy { $0.model != "adulterado" })
+        #expect(again.events.count == 4)
+        #expect(again.rows == first.rows)
+    }
+
     @Test func leitorOuForcaDiferenteIgnoramOCache() throws {
         try withDatabase { url, _ in
             var previous = cache(from: try DevinLoader.loadIncremental(database: url, previous: nil))

@@ -5,6 +5,14 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.202.0] - 2026-10-11
+
+### Corrigido
+
+- Codex: o descarte da cópia do histórico do pai continua decidido pela janela de 1 s da criação da sessão filha. Usar o arquivo do pai como prova foi testado no banco real e descartado: o pai compacta o próprio histórico e perde os acumulados que a filha copiou, e o total do Codex subiu de 25,08 B para 46,03 B. A auditoria apontou o salto na hora, a regra foi revertida e uma releitura devolveu o total exato de antes (184.392 eventos, 25.082.304.769 tokens), sem apagar linhas.
+- Devin: linha cujo evento não tem identidade da fonte é refeita da fonte a cada recarga, sem perder o evento e sem recarregar as outras linhas (antes forçava a recarga completa).
+- Backup: o app mantém as últimas 8 cópias semanais e as últimas 4 cópias `-antes-perda`, todas comprimidas, e remove só as mais antigas que ele mesmo criou; o disco fica limitado.
+
 ## [0.201.0] - 2026-10-11
 
 ### Corrigido

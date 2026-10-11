@@ -7,7 +7,11 @@ enum CodexLoader {
     /// copia deixa de contar como consumo e as linhas ja gravadas dela saem.
     /// 3: depois de compactacao, resposta e token_count da mesma chamada deixavam de casar e
     /// ela contava duas vezes.
-    static let readerVersion = 3
+    /// 4/5: uma regra que usava o arquivo do pai para decidir o que e copia inflou o Codex em 21 B tokens
+    /// (o pai compacta o proprio historico e deixa de ter os acumulados copiados pela filha): revertida.
+    /// A versao 5 so forca a releitura que devolve as linhas ao resultado da versao 3 (as copias voltam a
+    /// ser aposentadas pelas identidades informadas).
+    static let readerVersion = 5
 
     struct LoadResult {
         var events: [TokenEvent]

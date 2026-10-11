@@ -104,6 +104,7 @@ extension UsageArchive {
             }
             try FileManager.default.moveItem(at: partial, to: copy)
             AppLog.cache.notice("Copia semanal do backup guardada em \(copy.path, privacy: .public)")
+            pruneOldCopies(in: directory, base: destination.deletingPathExtension().lastPathComponent)
         } catch {
             try? FileManager.default.removeItem(at: partial)
             AppLog.cache.error("Copia semanal do backup nao guardada: \(error.localizedDescription, privacy: .public)")
@@ -146,6 +147,40 @@ extension UsageArchive {
             Backup novo perderia linhas de \(lost.joined(separator: ", "), privacy: .public); \
             anterior guardado em \(kept.path, privacy: .public)
             """)
+        pruneOldCopies(in: destination.deletingLastPathComponent(), base: destination.deletingPathExtension().lastPathComponent)
+    }
+
+    /// Quantas copias comprimidas o app mantem ao lado do backup: as ultimas semanas e as ultimas
+    /// protecoes contra perda. Cada uma ocupa uma fracao do banco, entao o disco fica limitado.
+    static let keptWeeklyCopies = 8
+    static let keptLossCopies = 4
+
+    /// Remove as copias mais antigas alem do limite. So apaga arquivos que o proprio app criou (nome e
+    /// extensao `.sqlite3.lzfse` com os sufixos `-semana-` ou `-antes-perda`), nunca a mais recente de cada
+    /// tipo, e registra cada remocao.
+    static func pruneOldCopies(in directory: URL, base: String) {
+        let suffix = ".sqlite3." + compressedCopyExtension
+        let names: [String]
+        do { names = try FileManager.default.contentsOfDirectory(atPath: directory.path) } catch {
+            AppLog.cache.error("Copias do backup nao listadas: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        let groups: [(marker: String, keep: Int)] = [("-semana-", keptWeeklyCopies), ("-antes-perda", keptLossCopies)]
+        for group in groups {
+            // Nomes com data/semana no inicio: a ordem alfabetica e a cronologica.
+            let matching = names
+                .filter { $0.hasPrefix(base + "-") && $0.hasSuffix(suffix) && $0.contains(group.marker) }
+                .sorted(by: >)
+            for old in matching.dropFirst(max(group.keep, 1)) {
+                let url = directory.appendingPathComponent(old)
+                do {
+                    try FileManager.default.removeItem(at: url)
+                    AppLog.cache.notice("Copia antiga do backup removida (limite de \(group.keep)): \(old, privacy: .public)")
+                } catch {
+                    AppLog.cache.error("Copia antiga nao removida: \(old, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                }
+            }
+        }
     }
 
     /// Eventos e tokens ativos (`superseded_by IS NULL`, o que as telas somam) por ferramenta.

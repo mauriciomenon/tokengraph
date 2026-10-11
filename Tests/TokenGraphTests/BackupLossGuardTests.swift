@@ -71,3 +71,25 @@ private func restored(_ copy: URL, in root: URL) throws -> URL {
     try UsageArchive.restoreCompressedCopy(from: copy, to: target)
     return target
 }
+
+/// O app guarda um numero limitado de copias comprimidas e so apaga as que ele mesmo criou.
+struct BackupCopyRetentionTests {
+    @Test func copiasAntigasAlemDoLimiteSaemEOutrosArquivosFicam() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("tg-retencao-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        func touch(_ name: String) throws { try Data("x".utf8).write(to: root.appendingPathComponent(name)) }
+        let weekly = (1...10).map { "usage-backup-semana-2026-W\(String(format: "%02d", $0)).sqlite3.lzfse" }
+        let loss = (1...6).map { "usage-backup-2026-10-0\($0)T120000-ab\($0)c-antes-perda.sqlite3.lzfse" }
+        let others = ["usage-backup.sqlite3", "outro-semana-2026-W01.sqlite3.lzfse", "usage-backup-semana-2026-W01.sqlite3.lzfse.parcial",
+                      "usage-backup-semana-2026-W02.sqlite3"]
+        for name in weekly + loss + others { try touch(name) }
+        UsageArchive.pruneOldCopies(in: root, base: "usage-backup")
+        let remaining = Set(try FileManager.default.contentsOfDirectory(atPath: root.path))
+        #expect(Set(weekly.suffix(UsageArchive.keptWeeklyCopies)).isSubset(of: remaining))
+        #expect(Set(weekly.prefix(2)).isDisjoint(with: remaining))
+        #expect(Set(loss.suffix(UsageArchive.keptLossCopies)).isSubset(of: remaining))
+        #expect(Set(loss.prefix(2)).isDisjoint(with: remaining))
+        #expect(Set(others).isSubset(of: remaining))
+    }
+}
