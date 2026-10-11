@@ -1,14 +1,14 @@
 # Handoff TokenGraph (branch dev)
 
-Plano obrigatorio `docs/PLANO_ARQUITETURA.md` (banco e a verdade; usuario vai apagar as fontes). 0.194.0 instalada. Commits 9a831f2 e e8ec48f em GitHub/GitLab? so 9a831f2; 1e3aef1 (Codex 0.194.0) e o de docs ainda SEM push (limite de 1 push por hora; liberar depois das 02:36).
+Plano obrigatorio `docs/PLANO_ARQUITETURA.md` (banco e a verdade; usuario vai apagar as fontes). 0.196.0 instalada e em GitHub/GitLab (`1c28f22`).
 
-Feito nesta rodada: Codex sem a copia do historico do pai (105,7 B -> 26,6 B, `codex-replay`) e sem a chamada dobrada apos compactacao (26,6 B -> 25,08 B); Devin incremental; rotulos do eixo X das barras verticais. Auditados e legitimos: Cursor (eventos grandes vem do CSV oficial do Cursor, `Total Tokens` do proprio export) e Hermes (um evento por sessao com contadores acumulados da sessao; data = fim da sessao, nao distribui no tempo). Sem picos suspeitos por dia nas demais ferramentas (`.build/picos.sql`); so Codex tem eventos iguais na mesma data (164 pares, 22 M).
+Feito nesta rodada: auditoria fonte x banco por invariante (Zcode, Claude, Pi, OMP, opencode corretos); chave de ordem por ferramenta; abertura com telas em ~2 s; carga do snapshot 10 s -> 4,6 s; recarga 12 s -> 5,4 s; MiniMax deixou de reler a cada recarga; reaproveitamento de eventos de substituicao com verificacao em SQL. Detalhe no plano (passos 2b e 2c).
 
-- Push feito: 93a4d3a igual em GitHub e GitLab.
-- Auditoria por invariante (fonte x banco) concluida e correta: Zcode (ledger 3.847 M = banco; mensagens antigas 6.650+115 eventos = 6.763 mensagens), Claude (3.854 chamadas, 1.418.034.701 = fonte ate 05:07 UTC), Pi (1.730, exato), OMP (diferenca de 32 eventos e so porque a fonte as vezes nao traz `totalTokens`; banco soma input+output). Scripts em `.build/` (zcode_*.sql, claude_fonte.sh, pi_fonte.sh, omp_arquivos.sh). Restam sem auditoria por invariante: Cursor, Hermes (ja vistos como legitimos), opencode, mimo, grok.
-- Proxima acao: passo 3 do plano para Zcode 5,8 s, Cursor 4,3 s, Claude 2 s. Detalhe: passo 3 do plano para Zcode 5,8 s, Cursor 4,3 s, Claude 2 s (reaproveitar por arquivo/linha como o Devin: `DevinLoader.loadIncremental`, `devinRows` no `UsageSnapshot`). Depois passos 4 e 5.
-- Devin ainda grava os 20 k eventos a cada recarga (eventos com `supersededSourceEventIDs` nao entram em `reuseArchivedSpans`).
-- Validacao de cada passo: suite, `.build/revalida.sh` + `.build/evidencia.sql` contra `.build/backup/2026-10-09T110500-usage-backup-sem-claude.sqlite3`, medicao no app, `erros.json` sem erro novo.
+- Proxima acao 1: memoria (~0,9 GB). Dois conjuntos de eventos (cache da recarga e telas), cada evento com caixa de metadata de ~430 B (`UsageMetadata`, 26 campos opcionais). Opcoes: eventos de tela sem caixa (`effectiveModel`/`timePrecision` direto no `TokenEvent`), internar strings repetidas na leitura, ou o passo 5 do plano (graficos por SQL agregado).
+- Proxima acao 2: Claude 2,2 s por recarga (`ClaudeLoader`, `.build/perfil_claude.sh`). Reaproveitar por arquivo exige reler arquivos que compartilham `message.id` (310 ids em varios arquivos).
+- Proxima acao 3: passo 4 do plano (reconciliacao lendo so colunas e janelas necessarias).
+- Medicao: `.build/dois_ciclos.sh` (abre duas vezes e mostra as fases), logs `fases:` e `Gravacao fases`. Validacao: suite, `.build/revalida.sh` + `.build/evidencia.sql`, `.build/claude_fonte.sh` (ajustar o corte de data), `erros.json` sem erro novo.
+- Push: 1 por hora; ultimo 1c28f22.
 
 Open questions: none.
 
