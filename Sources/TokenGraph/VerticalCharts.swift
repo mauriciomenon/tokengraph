@@ -27,8 +27,9 @@ struct BarCategoryAxis: ViewModifier {
     @State private var width: CGFloat = 0
 
     func body(content: Content) -> some View {
-        // Menos o recuo do eixo Y; sem medida (exportacao), o rotulo segue o texto.
-        let slot = max(32, (width - 70) / CGFloat(max(count, 1)) - 6)
+        // Menos o recuo do eixo Y (rotulos de valor + margem do grafico); sem medida (exportacao), o rotulo
+        // segue o texto. Coluna estreita corta o nome com reticencias em vez de invadir a vizinha.
+        let slot = max(1, (width - ChartLegendMetrics.axisInset - 22) / CGFloat(max(count, 1)) - 6)
         content
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .chartXAxis {
@@ -39,6 +40,7 @@ struct BarCategoryAxis: ViewModifier {
                                 .font(.caption)
                                 .lineLimit(2)
                                 .multilineTextAlignment(.center)
+                                .truncationMode(.tail)
                                 .minimumScaleFactor(0.8)
                                 .frame(maxWidth: width > 0 ? slot : .infinity)
                         }
