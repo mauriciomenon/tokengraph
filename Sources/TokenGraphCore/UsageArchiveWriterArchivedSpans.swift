@@ -63,7 +63,10 @@ extension UsageArchiveWriter {
             }
             accepted.removeAll { keyed in
                 let collides = snapshot.events[keyed.span.current].contains { event in
-                    event.sourceEventID.map { reprocessed.contains("\(event.tool.rawValue):id:\($0)") } ?? false
+                    let own = event.sourceEventID.map { reprocessed.contains("\(event.tool.rawValue):id:\($0)") }
+                    let replaced = (event.metadata?.supersededSourceEventIDs ?? [])
+                        .contains { reprocessed.contains("\(event.tool.rawValue):id:\($0)") }
+                    return own == true || replaced
                 }
                 if collides {
                     currentTaken.remove(integersIn: keyed.span.current)

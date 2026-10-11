@@ -5,7 +5,8 @@ import Foundation
 // As GUIs Devin.app e Devin - Next.app compartilham o mesmo motor e o mesmo
 // banco; os state.vscdb delas guardam apenas estado de extensoes.
 enum DevinLoader {
-    static let readerVersion = 3
+    /// 4: linha sem identidade deixou de ser reaproveitada pelo id (o cache v3 guardava id vazio).
+    static let readerVersion = 4
 
     struct Loaded {
         var events: [TokenEvent]

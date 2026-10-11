@@ -10,7 +10,7 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 ### Corrigido
 
 - Codex: os identificadores das cópias do histórico do pai que ainda não foram aposentadas no banco ficam pendentes entre recargas, e uma gravação que o banco não tomou como a mais recente (relógio que voltou, outra instância) não os descarta. Uma linha marcada como cópia que o leitor volta a trazer como consumo real volta a contar. `"forked_from_id": null` não torna a sessão filha.
-- Devin: linha cujo evento não tem identidade da fonte não é mais reaproveitada pelo id (a recarga refaz tudo nesse caso).
+- Devin: linha cujo evento não tem identidade da fonte não é mais reaproveitada pelo id (a recarga refaz tudo nesse caso); o cache anterior é descartado uma vez.
 - Auditoria: qualquer queda de tokens ou de eventos é anotada, sem limiar; uma consulta interrompida no meio não vira baseline parcial, e uma falha nela não impede a gravação do histórico.
 - Backup: o backup anterior também é guardado quando o total ativo de uma ferramenta cai sem que a contagem de linhas mude (linha marcada como substituída, tokens menores). A cópia semanal só é feita de um backup legível e só é publicada pronta.
 - Gravação: um trecho reaproveitado cujo evento repete a identidade de um evento reprocessado volta ao caminho completo.
