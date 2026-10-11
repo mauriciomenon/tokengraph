@@ -132,7 +132,7 @@ extension Aggregation {
     static func cachedNormalizedModel(_ event: TokenEvent, cache: inout [String: String]) -> String {
         let contextual = event.model.lowercased().contains("deepseek")
         let key = contextual ? [event.model, event.provider ?? "", event.qualifiedModel ?? "",
-                                event.metadata?.effectiveModel ?? "", event.metadata?.timePrecision ?? "",
+                                event.effectiveModel ?? "", event.timePrecision ?? "",
                                 String(Foundation.floor(event.date.timeIntervalSince1970 / 86_400))]
             .joined(separator: "\u{001F}") : event.model
         if let cached = cache[key] { return cached }

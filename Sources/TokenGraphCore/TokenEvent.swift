@@ -62,13 +62,37 @@ public struct TokenEvent: Sendable, Hashable, Codable {
     public var modelFallback: Bool?
     /// Identidade da resposta declarada pela fonte, usada para deduplicar copias.
     public var sourceEventID: String?
+
     private var metadataStorage: MetadataStorage?
+
+    /// Metadata completa. Nas telas o evento so carrega o modelo efetivo e a precisao do horario
+    /// (forma compacta, sem a caixa de ~430 B por evento); ler `metadata` monta a forma completa.
     public var metadata: UsageMetadata? {
-        get {
-            if case .value(let value)? = metadataStorage { return value }
-            return nil
-        }
+        get { metadataStorage?.materialized }
         set { metadataStorage = newValue.map(MetadataStorage.value) }
+    }
+
+    /// Modelo efetivo e precisao do horario sem montar a metadata completa.
+    var effectiveModel: String? {
+        switch metadataStorage {
+        case .value(let value)?: value.effectiveModel
+        case .display(let effective, _)?: effective
+        case nil: nil
+        }
+    }
+
+    var timePrecision: String? {
+        switch metadataStorage {
+        case .value(let value)?: value.timePrecision
+        case .display(_, let precision)?: precision
+        case nil: nil
+        }
+    }
+
+    /// Evento das telas: so os dois campos de metadata que a exibicao consulta.
+    mutating func setDisplayMetadata(effectiveModel: String?, timePrecision: String?) {
+        metadataStorage = (effectiveModel == nil && timePrecision == nil)
+            ? nil : .display(effectiveModel: effectiveModel, timePrecision: timePrecision)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -77,19 +101,34 @@ public struct TokenEvent: Sendable, Hashable, Codable {
         case metadataStorage = "metadata"
     }
 
-    // Indirecao conserva semantica de valor sem reservar metadata vazia por evento.
-    private indirect enum MetadataStorage: Sendable, Hashable, Codable {
-        case value(UsageMetadata)
+    // `value` fica em caixa (semantica de valor sem reservar metadata vazia por evento); `display` e
+    // pequeno e fica dentro do proprio evento. Duas formas do mesmo conteudo sao iguais.
+    private enum MetadataStorage: Sendable, Hashable, Codable {
+        indirect case value(UsageMetadata)
+        case display(effectiveModel: String?, timePrecision: String?)
+
+        var materialized: UsageMetadata {
+            switch self {
+            case .value(let value): return value
+            case .display(let effective, let precision):
+                var value = UsageMetadata()
+                value.effectiveModel = effective
+                value.timePrecision = precision
+                return value
+            }
+        }
 
         init(from decoder: Decoder) throws {
             self = .value(try UsageMetadata(from: decoder))
         }
 
         func encode(to encoder: Encoder) throws {
-            switch self {
-            case .value(let value): try value.encode(to: encoder)
-            }
+            try materialized.encode(to: encoder)
         }
+
+        static func == (lhs: Self, rhs: Self) -> Bool { lhs.materialized == rhs.materialized }
+
+        func hash(into hasher: inout Hasher) { materialized.hash(into: &hasher) }
     }
 
     /// Tira da memoria o JSON bruto da fonte (a maior parte do tamanho do evento).
@@ -121,5 +160,48 @@ public struct TokenEvent: Sendable, Hashable, Codable {
         self.modelFallback = modelFallback
         self.sourceEventID = sourceEventID
         self.metadataStorage = metadata.map(MetadataStorage.value)
+    }
+}
+
+/// Cada evento lido do banco traz copias proprias de textos que se repetem em dezenas de milhares
+/// de linhas (modelo, caminho da fonte, sessao). Guardar uma copia so por valor corta centenas de MB.
+struct StringInterner {
+    private var table: [String: String] = [:]
+
+    mutating func callAsFunction(_ text: String?) -> String? {
+        guard let text, text.utf8.count > 15 else { return text }  // ate 15 bytes o Swift guarda sem alocar
+        if let known = table[text] { return known }
+        table[text] = text
+        return text
+    }
+
+    mutating func callAsFunction(_ text: String) -> String { self(Optional(text)) ?? text }
+}
+
+extension TokenEvent {
+    mutating func intern(with interner: inout StringInterner) {
+        model = interner(model)
+        provider = interner(provider)
+        qualifiedModel = interner(qualifiedModel)
+        switch metadataStorage {
+        case nil: return
+        case .display(let effective, let precision)?:
+            metadataStorage = .display(effectiveModel: interner(effective), timePrecision: interner(precision))
+            return
+        case .value?: break
+        }
+        guard var value = metadata else { return }
+        value.reasoningEffort = interner(value.reasoningEffort)
+        value.requestedModel = interner(value.requestedModel)
+        value.sessionModel = interner(value.sessionModel)
+        value.effectiveModel = interner(value.effectiveModel)
+        value.modelOrigin = interner(value.modelOrigin)
+        value.sessionID = interner(value.sessionID)
+        value.threadID = interner(value.threadID)
+        value.sourcePath = interner(value.sourcePath)
+        value.timePrecision = interner(value.timePrecision)
+        value.eventDateField = interner(value.eventDateField)
+        value.currency = interner(value.currency)
+        metadata = value
     }
 }

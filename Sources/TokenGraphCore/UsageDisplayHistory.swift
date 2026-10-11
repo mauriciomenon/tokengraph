@@ -151,6 +151,7 @@ extension UsageArchive {
         defer { sqlite3_finalize(statement) }
         if let since { sqlite3_bind_int64(statement, 1, since) }
         var rows: [UsageDisplayHistory.Row] = []
+        var interner = StringInterner()
         while true {
             try Task.checkCancellation()
             guard ContinuousClock.now < deadline else { throw Failure.timeout("Tempo limite ao ler historico") }
@@ -163,23 +164,17 @@ extension UsageArchive {
             guard let tool = ToolID(rawValue: toolText) else {
                 throw Failure.sqlite("Ferramenta do historico nao suportada; arquivo preservado")
             }
-            var metadata: UsageMetadata?
             let effective = text(statement, 13)
             let precision = text(statement, 14)
-            if effective != nil || precision != nil {
-                var value = UsageMetadata()
-                value.effectiveModel = effective
-                value.timePrecision = precision
-                metadata = value
-            }
             let fallback = sqlite3_column_type(statement, 9) == SQLITE_NULL ? nil : sqlite3_column_int(statement, 9) != 0
-            let event = TokenEvent(
+            var event = TokenEvent(
                 date: Date(timeIntervalSinceReferenceDate: sqlite3_column_double(statement, 11)), tool: tool,
                 model: model, input: Int(sqlite3_column_int64(statement, 3)),
                 output: Int(sqlite3_column_int64(statement, 4)), cache: Int(sqlite3_column_int64(statement, 5)),
                 total: Int(sqlite3_column_int64(statement, 6)), provider: text(statement, 7),
-                qualifiedModel: text(statement, 8), modelFallback: fallback, sourceEventID: text(statement, 10),
-                metadata: metadata)
+                qualifiedModel: text(statement, 8), modelFallback: fallback, sourceEventID: text(statement, 10))
+            event.setDisplayMetadata(effectiveModel: effective, timePrecision: precision)
+            event.intern(with: &interner)
             rows.append(.init(
                 key: .init(tool: toolText, date: sqlite3_column_double(statement, 12), eventKey: key),
                 event: event, active: sqlite3_column_int(statement, 15) != 0))

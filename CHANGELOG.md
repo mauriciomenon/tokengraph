@@ -5,6 +5,12 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.197.0] - 2026-10-11
+
+### Corrigido
+
+- Memória: os eventos das telas guardam só o modelo efetivo e a precisão do horário dentro do próprio evento (antes cada um carregava uma caixa de metadata de ~430 B), e textos repetidos (modelo, caminho da fonte, sessão) passam a compartilhar uma cópia só. Telas 187 MB -> 91 MB, snapshot 329 MB -> 282 MB; o app aberto ocupa 685 MB (antes 860 MB; no início do dia 3,5 GB).
+
 ## [0.196.0] - 2026-10-11
 
 ### Corrigido

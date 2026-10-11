@@ -149,6 +149,7 @@ extension UsageArchive {
         if let bind { bindText(statement, 1, bind) }
         for (index, value) in bindings.enumerated() { bindText(statement, Int32(index + 1), value) }
         var events: [TokenEvent] = []
+        var interner = StringInterner()
         let decoder = JSONDecoder()
         while true {
             try Task.checkCancellation()
@@ -158,7 +159,9 @@ extension UsageArchive {
             let result = sqlite3_step(statement)
             if result == SQLITE_DONE { return events }
             guard result == SQLITE_ROW else { throw databaseError(database) }
-            let event = try readEvent(statement, decoder: decoder, metadata: scope)
+            var event = try readEvent(statement, decoder: decoder, metadata: scope)
+            // Leitura que fica na memoria (snapshot do cache): textos repetidos compartilham uma copia.
+            if scope == .withoutRawEvidence { event.intern(with: &interner) }
             if retainEvents { events.append(event) }
         }
     }
