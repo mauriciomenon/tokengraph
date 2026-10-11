@@ -10,6 +10,7 @@ func realCycleProbe() throws {
         let start = ContinuousClock.now
         let value = try body()
         print("CYCLE|\(name)|\(ContinuousClock.now - start)")
+        fflush(stdout)
         return value
     }
     let scan = try measure("carimbos (varredura das fontes)") {
@@ -27,7 +28,9 @@ func realCycleProbe() throws {
         try UsageDisplayHistory().read(at: AppPaths.archiveFile)
     }
     print("CYCLE|eventos das telas|\(display.count)")
-    for tool in ToolID.allCases {
+    fflush(stdout)
+    let only = ProcessInfo.processInfo.environment["TG_CYCLE_TOOL"].flatMap(ToolID.init(rawValue:))
+    for tool in ToolID.allCases where only == nil || only == tool {
         let start = ContinuousClock.now
         let result = UsageLoaders.load(tool, historicalEvents: reconciliation)
         let elapsed = ContinuousClock.now - start
