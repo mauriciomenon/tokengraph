@@ -28,8 +28,10 @@ extension UsageArchive {
 
     /// Uma copia por semana do backup que esta para ser substituido, ao lado dele (`usage-backup-semana-AAAA-Www`).
     /// O backup diario sempre sobrescreve o anterior; sem a copia semanal, um erro que passasse na validacao
-    /// contaminaria a unica copia. No APFS a copia e um clone: so ocupa o que mudar depois. Nunca e apagada
-    /// pelo app. Falha aqui nao impede o backup diario.
+    /// contaminaria a unica copia. E uma copia inteira (o backup diario e gravado como arquivo novo, entao a
+    /// copia nao compartilha blocos com ele): custa o tamanho do banco por semana, e o app nunca a apaga.
+    /// So guarda copia legivel (um backup corrompido nao ocupa o lugar da semana) e so a publica depois de
+    /// pronta. Falha aqui nao impede o backup diario.
     static func keepWeeklyCopy(of destination: URL, now: Date = Date()) {
         guard FileManager.default.fileExists(atPath: destination.path) else { return }
         var calendar = Calendar(identifier: .iso8601)
@@ -38,15 +40,21 @@ extension UsageArchive {
         guard let year = parts.yearForWeekOfYear, let week = parts.weekOfYear else { return }
         let name = destination.deletingPathExtension().lastPathComponent
             + "-semana-\(year)-W" + String(format: "%02d", week) + ".sqlite3"
-        let copy = destination.deletingLastPathComponent().appendingPathComponent(name)
+        let directory = destination.deletingLastPathComponent()
+        let copy = directory.appendingPathComponent(name)
         guard !FileManager.default.fileExists(atPath: copy.path) else { return }
+        let partial = directory.appendingPathComponent(name + ".parcial")
         do {
+            _ = try rowsByTool(at: destination)
+            try? FileManager.default.removeItem(at: partial)  // sobra de uma tentativa interrompida
             try withCoordination(destination, exclusive: false) {
-                try FileManager.default.copyItem(at: destination, to: copy)
+                try FileManager.default.copyItem(at: destination, to: partial)
             }
+            try FileManager.default.moveItem(at: partial, to: copy)
             AppLog.cache.notice("Copia semanal do backup guardada em \(copy.path, privacy: .public)")
         } catch {
-            AppLog.cache.error("Falha na copia semanal do backup: \(error.localizedDescription, privacy: .public)")
+            try? FileManager.default.removeItem(at: partial)
+            AppLog.cache.error("Copia semanal do backup nao guardada: \(error.localizedDescription, privacy: .public)")
         }
     }
 
@@ -56,13 +64,22 @@ extension UsageArchive {
     static func preserveBackupBeforeLoss(_ destination: URL, replacement: URL) throws {
         guard FileManager.default.fileExists(atPath: destination.path) else { return }
         let current: [String: Int]
+        let currentActive: [String: AuditTotal]
         do {
             current = try rowsByTool(at: destination)
+            currentActive = try activeTotalsByTool(at: destination)
         } catch where isCorruption(error) {
             return  // publishValidatedCopy guarda o arquivo corrompido antes de trocar
         }
         let incoming = try rowsByTool(at: replacement)
-        let lost = current.filter { incoming[$0.key, default: 0] < $0.value }.keys.sorted()
+        let incomingActive = try activeTotalsByTool(at: replacement)
+        // Contar linhas nao basta: linha marcada como substituida ou com menos tokens mantem a contagem.
+        let lostRows = current.filter { incoming[$0.key, default: 0] < $0.value }.keys
+        let lostActive = currentActive.filter { tool, total in
+            let now = incomingActive[tool] ?? AuditTotal(events: 0, tokens: 0)
+            return now.events < total.events || now.tokens < total.tokens
+        }.keys
+        let lost = Set(lostRows).union(lostActive).sorted()
         guard !lost.isEmpty else { return }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -77,6 +94,27 @@ extension UsageArchive {
             Backup novo perderia linhas de \(lost.joined(separator: ", "), privacy: .public); \
             anterior guardado em \(kept.path, privacy: .public)
             """)
+    }
+
+    /// Eventos e tokens ativos (`superseded_by IS NULL`, o que as telas somam) por ferramenta.
+    static func activeTotalsByTool(at url: URL) throws -> [String: AuditTotal] {
+        try withConnection(url, writing: false) { database, _ in
+            let statement = try prepare(database, """
+                SELECT tool,COUNT(*),COALESCE(SUM(total_tokens),0) FROM usage_events
+                WHERE superseded_by IS NULL GROUP BY tool
+                """)
+            defer { sqlite3_finalize(statement) }
+            var totals: [String: AuditTotal] = [:]
+            while true {
+                let step = sqlite3_step(statement)
+                if step == SQLITE_DONE { return totals }
+                guard step == SQLITE_ROW else { throw databaseError(database) }
+                if let tool = text(statement, 0) {
+                    totals[tool] = AuditTotal(
+                        events: Int(sqlite3_column_int64(statement, 1)), tokens: Int(sqlite3_column_int64(statement, 2)))
+                }
+            }
+        }
     }
 
     /// Linhas por ferramenta em todas as geracoes, inclusive historicas.

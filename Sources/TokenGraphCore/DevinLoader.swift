@@ -213,6 +213,9 @@ enum DevinLoader {
             id = parts[2]
         }
 
+        /// Evento sem identidade da fonte: so o id nao o reencontra no cache, entao a recarga refaz tudo.
+        static let withoutIdentity = "\u{1F}sem-id"
+
         static func encode(hash: String, flags: RowFlags, id: String?) -> String {
             "\(hash)|\(flags.rawValue)|\(id ?? "")"
         }
@@ -257,6 +260,7 @@ enum DevinLoader {
             for (position, row) in source.enumerated() {
                 guard let rowID = row["row_id"], let entry = previousEntries[rowID],
                       entry.hash == signatures[position] else { continue }
+                if entry.id == RowEntry.withoutIdentity { return nil }
                 unchanged.insert(position)
                 if !entry.id.isEmpty { unchangedCount[entry.id, default: 0] += 1 }
             }
@@ -287,7 +291,9 @@ enum DevinLoader {
             let built = try outcome(clean, source: database)
             flags.append(built.flags)
             if let rowID = row["row_id"] {
-                index[rowID] = RowEntry.encode(hash: signature, flags: built.flags, id: built.event?.sourceEventID)
+                index[rowID] = RowEntry.encode(
+                    hash: signature, flags: built.flags,
+                    id: built.event.map { $0.sourceEventID ?? RowEntry.withoutIdentity })
             }
             if let event = built.event {
                 // Linha nova repetindo a mensagem de uma linha reaproveitada.

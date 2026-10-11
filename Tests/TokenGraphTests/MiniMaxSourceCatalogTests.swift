@@ -13,7 +13,8 @@ struct MiniMaxSourceCatalogTests {
         #expect(UsageSources.accepts(session, tool: .minimax, in: root))
         #expect(UsageSources.accepts(snapshot, tool: .minimax, in: root))
         for noise in ["cache/models-dev-catalog.json", "mcp-runtime-names.json", "auth/prod/en/auth.json",
-                      "v2/workspaces/abc/prewarm/current/snapshot.json", "memory/tracking/2026-08-21.json"] {
+                      "v2/workspaces/abc/prewarm/current/snapshot.json", "memory/tracking/2026-08-21.json",
+                      "memory/notas.jsonl", "v2/workspaces/abc/log.jsonl"] {
             #expect(!UsageSources.accepts(root.appendingPathComponent(noise), tool: .minimax, in: root), "\(noise)")
         }
     }

@@ -21,7 +21,7 @@ func realCycleProbe() throws {
     print("CYCLE|eventos no snapshot|\(snapshot?.events.count ?? 0)")
     let reconciliation = try measure("historico para reconciliar (8 ferramentas)") {
         try UsageArchive.events(
-            at: AppPaths.archiveFile, tools: [.dsh, .copilot, .opencode, .qwen, .hermes, .zcode, .devin, .minimax])
+            at: AppPaths.archiveFile, tools: UsageRefresh.reconciledTools)
     }
     print("CYCLE|eventos para reconciliar|\(reconciliation.count)")
     let display = try measure("historico das telas (tudo)") {

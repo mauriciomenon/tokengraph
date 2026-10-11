@@ -129,12 +129,28 @@ public final class UsageStore {
             let displayHistory = UsageDisplayHistory()
             refreshIO.history = { _ in try displayHistory.read(at: AppPaths.archiveFile) }
             refreshIO.earlyDisplay = {
-                guard let descriptor = try? UsageArchive.loadDescriptorOnly(at: AppPaths.archiveFile),
-                    let events = try? displayHistory.read(at: AppPaths.archiveFile)
-                else { return nil }
-                return (
-                    events, UsageStore.makeDisplayStatuses(from: events, source: descriptor.statuses ?? []),
-                    descriptor.savedAt)
+                // Atalho de abertura: se falhar, a abertura normal le o banco de novo e mostra o erro.
+                do {
+                    guard let descriptor = try UsageArchive.loadDescriptorOnly(at: AppPaths.archiveFile) else {
+                        return nil
+                    }
+                    let events = try displayHistory.read(at: AppPaths.archiveFile)
+                    return (
+                        events, UsageStore.makeDisplayStatuses(from: events, source: descriptor.statuses ?? []),
+                        descriptor.savedAt)
+                } catch {
+                    AppLog.refresh.error(
+                        "Abertura rapida indisponivel: \(error.localizedDescription, privacy: .public)")
+                    return nil
+                }
+            }
+            refreshIO.saveApplied = { snapshot in
+                do {
+                    return try UsageArchive.loadDescriptorOnly(at: AppPaths.archiveFile)?.savedAt == snapshot.savedAt
+                } catch {
+                    AppLog.cache.error("Falha ao conferir a gravacao: \(error.localizedDescription, privacy: .public)")
+                    return false
+                }
             }
             refreshIO.archiveWarnings = { try UsageArchive.legacyWarnings(at: AppPaths.archiveFile) }
             refreshIO.reconciliationHistory = {

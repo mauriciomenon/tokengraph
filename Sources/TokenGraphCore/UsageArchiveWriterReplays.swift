@@ -10,7 +10,15 @@ extension UsageArchiveWriter {
     static let replayMarker = "codex-replay"
 
     func retireReplayedRecords() throws {
-        guard latest, legacyImport == nil, !snapshot.replayedCodexIDs.isEmpty else { return }
+        guard latest, legacyImport == nil else { return }
+        // A marca nao e definitiva: linha marcada que o leitor atual volta a trazer como consumo real
+        // (mudanca de regra do leitor) volta a contar.
+        try UsageArchive.execute(database, """
+            UPDATE usage_events SET superseded_by=NULL
+            WHERE superseded_by='codex-replay' AND tool='codex'
+              AND event_key IN (SELECT event_key FROM current_keys)
+            """)
+        guard !snapshot.replayedCodexIDs.isEmpty else { return }
         let retire = try UsageArchive.prepare(
             database,
             """

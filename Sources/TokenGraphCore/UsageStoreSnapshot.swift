@@ -52,7 +52,6 @@ extension UsageStore {
         let cached: UsageSnapshot?
         let clock = ContinuousClock()
         let started = clock.now
-        defer { AppLog.refresh.notice("abertura: leitura do banco concluida em \(started.duration(to: clock.now), privacy: .public)") }
         do { cached = try refresh.loadCache() } catch {
             return SnapshotRead(
                 error: "Falha ao carregar arquivo de uso: \(error.localizedDescription)", completed: false)

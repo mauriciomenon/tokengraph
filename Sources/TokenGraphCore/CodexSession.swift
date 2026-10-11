@@ -35,7 +35,10 @@ struct CodexSession {
 
     /// O primeiro `session_meta` aponta o pai: bifurcacao ou subagente gerado.
     private static func isChild(_ meta: [String: Any]) -> Bool {
-        if meta["forked_from_id"] != nil || meta["parent_thread_id"] != nil { return true }
+        // `"forked_from_id": null` nao e pai: so texto conta.
+        if JSONValue.string(meta["forked_from_id"]) != nil || JSONValue.string(meta["parent_thread_id"]) != nil {
+            return true
+        }
         let spawn = JSONValue.object(JSONValue.object(JSONValue.object(meta["source"])?["subagent"])?["thread_spawn"])
         return spawn?["parent_thread_id"] != nil
     }

@@ -17,6 +17,7 @@ extension RefreshTests {
         let store = UsageStore(settings: AppSettings(), installedTools: [])
         store.refreshIO = injected
         let opening = Task { await store.bootstrap() }
+        defer { release.signal() }  // libera o carregamento mesmo se uma expectativa falhar
         var waited = 0
         while store.events.isEmpty, waited < 500 {
             try await Task.sleep(for: .milliseconds(10))

@@ -12,7 +12,11 @@ struct DataAuditTests {
 
     @Test func variacaoNormalNaoEAnotada() {
         #expect(UsageArchive.auditAnomaly(tool: "codex", previous: total(100, 1_000_000), current: total(120, 1_200_000)) == nil)
-        #expect(UsageArchive.auditAnomaly(tool: "codex", previous: total(100, 1_000_000), current: total(100, 996_000)) == nil)
+        #expect(UsageArchive.auditAnomaly(tool: "codex", previous: total(100, 1_000_000), current: total(100, 1_000_000)) == nil)
+    }
+
+    @Test func qualquerQuedaDeTokensSemPerderEventoTambemEAnotada() {
+        #expect(UsageArchive.auditAnomaly(tool: "codex", previous: total(100, 1_000_000), current: total(100, 999_999)) != nil)
     }
 
     @Test func quedaESaltoSaoAnotados() {
@@ -45,21 +49,66 @@ struct DataAuditTests {
         }
     }
 
-    @Test func copiaSemanalCriaUmaVezPorSemanaSemSobrescrever() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("tg-semanal-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let backup = root.appendingPathComponent("usage-backup.sqlite3")
-        try Data("primeiro".utf8).write(to: backup)
-        let day = Date(timeIntervalSince1970: 1_791_000_000)
-        UsageArchive.keepWeeklyCopy(of: backup, now: day)
-        try Data("segundo".utf8).write(to: backup)
-        UsageArchive.keepWeeklyCopy(of: backup, now: day.addingTimeInterval(86_400))  // mesma semana
-        let copies = try FileManager.default.contentsOfDirectory(atPath: root.path).filter { $0.contains("-semana-") }
-        #expect(copies.count == 1)
-        let kept = try Data(contentsOf: root.appendingPathComponent(try #require(copies.first)))
-        #expect(kept == Data("primeiro".utf8))
-        UsageArchive.keepWeeklyCopy(of: backup, now: day.addingTimeInterval(8 * 86_400))  // semana seguinte
-        #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).filter { $0.contains("-semana-") }.count == 2)
+    @Test func copiaSemanalCriaUmaVezPorSemanaSemSobrescreverECopiaSoBancoLegivel() throws {
+        try fixture.fixture { root, archive, _ in
+            let one = TokenEvent(date: Date(timeIntervalSince1970: 1_700_000_000), tool: .codex, model: "m",
+                                 input: 1, output: 0, total: 1, sourceEventID: "a")
+            let two = TokenEvent(date: Date(timeIntervalSince1970: 1_700_000_001), tool: .claude, model: "m",
+                                 input: 1, output: 0, total: 1, sourceEventID: "b")
+            let backup = root.appendingPathComponent("usage-backup.sqlite3")
+            let first = root.appendingPathComponent("primeiro.sqlite3")
+            let second = root.appendingPathComponent("segundo.sqlite3")
+            try UsageArchive.save(fixture.snapshot([one], saved: 10), at: archive)
+            try UsageArchive.backup(from: archive, to: first)
+            try UsageArchive.save(fixture.snapshot([one, two], saved: 20), at: archive)
+            try UsageArchive.backup(from: archive, to: second)
+            try FileManager.default.copyItem(at: first, to: backup)
+            let day = Date(timeIntervalSince1970: 1_791_000_000)
+            UsageArchive.keepWeeklyCopy(of: backup, now: day)
+            try FileManager.default.removeItem(at: backup)
+            try FileManager.default.copyItem(at: second, to: backup)
+            UsageArchive.keepWeeklyCopy(of: backup, now: day.addingTimeInterval(86_400))  // mesma semana
+            func weekly() throws -> [String] {
+                try FileManager.default.contentsOfDirectory(atPath: root.path).filter { $0.contains("-semana-") }
+            }
+            let copies = try weekly()
+            #expect(copies.count == 1)
+            // A copia da semana e a do primeiro dia (so codex), nao a atual.
+            #expect(try UsageArchive.rowsByTool(at: root.appendingPathComponent(try #require(copies.first))) == ["codex": 1])
+            UsageArchive.keepWeeklyCopy(of: backup, now: day.addingTimeInterval(8 * 86_400))  // semana seguinte
+            #expect(try weekly().count == 2)
+            // Arquivo que nao e banco legivel nao ocupa o lugar da semana e nao deixa sobra parcial.
+            let broken = root.appendingPathComponent("quebrado.sqlite3")
+            try Data("nao e um banco".utf8).write(to: broken)
+            UsageArchive.keepWeeklyCopy(of: broken, now: day)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).filter { $0.hasPrefix("quebrado-semana") }.isEmpty)
+        }
+    }
+
+    @Test func gravacaoSemMudancaNaoRepeteALinhaDeAuditoriaEOAlertaExpiraEm24Horas() throws {
+        try fixture.fixture { _, archive, _ in
+            let events = (1...2).map {
+                TokenEvent(date: Date(timeIntervalSince1970: 1_700_000_000 + Double($0)), tool: .codex, model: "m",
+                           input: $0 * 2_000_000, output: 0, total: $0 * 2_000_000, sourceEventID: "e\($0)")
+            }
+            try UsageArchive.save(fixture.snapshot(events, saved: 10), at: archive)
+            try UsageArchive.save(fixture.snapshot(events, saved: 20), at: archive)
+            try fixture.sql(archive, "UPDATE usage_events SET superseded_by='teste' WHERE source_event_id='e2'")
+            try UsageArchive.save(fixture.snapshot(events, saved: 30), at: archive)
+            let (rows, recent, expired) = try UsageArchive.withDatabase(archive, writing: false) { database, _ in
+                var statement: OpaquePointer?
+                sqlite3_prepare_v2(database, "SELECT count(*) FROM usage_audit", -1, &statement, nil)
+                defer { sqlite3_finalize(statement) }
+                sqlite3_step(statement)
+                let count = Int(sqlite3_column_int64(statement, 0))
+                return (
+                    count, try UsageArchive.recentAuditAlerts(database),
+                    try UsageArchive.recentAuditAlerts(database, now: Date().addingTimeInterval(2 * 86_400)))
+            }
+            // Duas gravacoes com o mesmo total (so a primeira registra) e uma com queda (registra e alerta).
+            #expect(rows == 2)
+            #expect(recent.count == 1)
+            #expect(expired.isEmpty)
+        }
     }
 }

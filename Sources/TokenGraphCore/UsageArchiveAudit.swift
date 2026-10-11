@@ -6,8 +6,8 @@ import SQLite3
 /// apagadas, entao uma queda (linhas ou tokens que somem) ou um salto (inflacao, como a copia do
 /// historico do pai nas sessoes do Codex) nao pode passar despercebido.
 extension UsageArchive {
-    /// Variacao a partir da qual a gravacao e anotada como suspeita.
-    static let auditDropFraction = 0.005
+    /// Salto a partir do qual a gravacao e anotada como suspeita (so ferramenta com mais de 1 M de tokens).
+    /// Qualquer queda de tokens ou de eventos e suspeita, sem limiar: o historico so cresce.
     static let auditJumpFraction = 0.25
     /// Quanto tempo um alerta aparece nos erros do app.
     static let auditAlertWindow: TimeInterval = 86_400
@@ -20,9 +20,8 @@ extension UsageArchive {
     /// Mensagem em linguagem de gente para uma variacao suspeita; nil se a variacao e normal.
     static func auditAnomaly(tool: String, previous: AuditTotal, current: AuditTotal) -> String? {
         let lostEvents = previous.events - current.events
-        let drop = previous.tokens > 0 ? Double(previous.tokens - current.tokens) / Double(previous.tokens) : 0
         let jump = previous.tokens > 1_000_000 ? Double(current.tokens - previous.tokens) / Double(previous.tokens) : 0
-        if lostEvents > 0 || drop > auditDropFraction {
+        if lostEvents > 0 || current.tokens < previous.tokens {
             return "O total de \(tool) caiu nesta gravacao: \(previous.events) eventos e \(previous.tokens) tokens "
                 + "para \(current.events) eventos e \(current.tokens) tokens. As linhas continuam no banco "
                 + "(sao marcadas como substituidas, nunca apagadas); conferir se foi uma correcao esperada."
@@ -52,7 +51,11 @@ extension UsageArchive {
             WHERE seq IN (SELECT max(seq) FROM usage_audit GROUP BY tool)
             """)
         defer { sqlite3_finalize(last) }
-        while sqlite3_step(last) == SQLITE_ROW {
+        while true {
+            let result = sqlite3_step(last)
+            if result == SQLITE_DONE { break }
+            // Consulta interrompida (prazo, cancelamento) nao pode virar baseline parcial.
+            guard result == SQLITE_ROW else { try Task.checkCancellation(); throw databaseError(database) }
             if let tool = text(last, 0) {
                 latest[tool] = AuditTotal(events: Int(sqlite3_column_int64(last, 1)), tokens: Int(sqlite3_column_int64(last, 2)))
             }
@@ -63,7 +66,10 @@ extension UsageArchive {
             """)
         defer { sqlite3_finalize(current) }
         var totals: [String: AuditTotal] = [:]
-        while sqlite3_step(current) == SQLITE_ROW {
+        while true {
+            let result = sqlite3_step(current)
+            if result == SQLITE_DONE { break }
+            guard result == SQLITE_ROW else { try Task.checkCancellation(); throw databaseError(database) }
             if let tool = text(current, 0) {
                 totals[tool] = AuditTotal(events: Int(sqlite3_column_int64(current, 1)), tokens: Int(sqlite3_column_int64(current, 2)))
             }
@@ -102,9 +108,11 @@ extension UsageArchive {
         defer { sqlite3_finalize(statement) }
         sqlite3_bind_double(statement, 1, now.timeIntervalSince1970 - auditAlertWindow)
         var alerts: [String] = []
-        while sqlite3_step(statement) == SQLITE_ROW {
+        while true {
+            let result = sqlite3_step(statement)
+            if result == SQLITE_DONE { return alerts }
+            guard result == SQLITE_ROW else { throw databaseError(database) }
             if let detail = text(statement, 0) { alerts.append(detail) }
         }
-        return alerts
     }
 }

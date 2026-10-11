@@ -176,6 +176,8 @@ struct ArchivedSpanWriteTests {
             if let tamper { try fixture.sql(archive, tamper) }
             let control = root.appendingPathComponent("control.sqlite3")
             try FileManager.default.copyItem(at: archive, to: control)
+            try countMetadataRewrites(archive)
+            try countMetadataRewrites(control)
             var incremental = fixture.snapshot(next, saved: 20)
             incremental.archivedSpans = [.init(archived: 2..<6, current: 3..<7)]
             try UsageArchive.save(incremental, at: archive)
@@ -189,7 +191,33 @@ struct ArchivedSpanWriteTests {
             try expectSame(archive, control)
             let retired = try supersededBy(archive, sourceID: "c1")
             #expect(retired != nil)
+            // Reaproveitado: nenhuma linha do trecho foi regravada (o caminho completo regrava as que mudam de posicao).
+            let fast = try rewrites(archive); let full = try rewrites(control); #expect(fast == 0 && full > 0)
             #expect(retired == (try supersededBy(control, sourceID: "c1")))
+        }
+    }
+
+    @Test func identidadeSubstituidaQueChegaAgoraVoltaOTrechoAoCaminhoCompleto() throws {
+        // c2 declara que substitui c1, mas c1 so aparece agora (evento novo, fora do trecho). Se c2 fosse
+        // pulado, ninguem aposentaria c1 e ele contaria em dobro com c2.
+        var c2 = event(.codex, "c2", total: 4)
+        var metadata = UsageMetadata()
+        metadata.supersededSourceEventIDs = ["c1"]
+        c2.metadata = metadata
+        let old = [base[0], base[1], c2]
+        let next = [base[0], base[1], event(.codex, "c1", total: 3), c2]
+        try writeBoth(base: old, next: next, spans: [.init(archived: 2..<3, current: 3..<4)]) { archive, control in
+            try expectSame(archive, control)
+            #expect(try supersededBy(archive, sourceID: "c1") != nil)
+        }
+    }
+
+    @Test func linhaDoBancoComModeloOuDataDiferentesNaoEReaproveitada() throws {
+        for tamper in ["model='outro'", "reference_date=reference_date+60"] {
+            try writeReplacing(tamper: "UPDATE usage_events SET \(tamper) WHERE source_event_id='c2'") { archive, control in
+                // Se o trecho fosse reaproveitado, a linha adulterada ficaria como esta; o caminho completo a restaura.
+                try expectSame(archive, control)
+            }
         }
     }
 

@@ -5,18 +5,29 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.200.0] - 2026-10-11
+
+### Corrigido
+
+- Codex: os identificadores das cópias do histórico do pai que ainda não foram aposentadas no banco ficam pendentes entre recargas, e uma gravação que o banco não tomou como a mais recente (relógio que voltou, outra instância) não os descarta. Uma linha marcada como cópia que o leitor volta a trazer como consumo real volta a contar. `"forked_from_id": null` não torna a sessão filha.
+- Devin: linha cujo evento não tem identidade da fonte não é mais reaproveitada pelo id (a recarga refaz tudo nesse caso).
+- Auditoria: qualquer queda de tokens ou de eventos é anotada, sem limiar; uma consulta interrompida no meio não vira baseline parcial, e uma falha nela não impede a gravação do histórico.
+- Backup: o backup anterior também é guardado quando o total ativo de uma ferramenta cai sem que a contagem de linhas mude (linha marcada como substituída, tokens menores). A cópia semanal só é feita de um backup legível e só é publicada pronta.
+- Gravação: um trecho reaproveitado cujo evento repete a identidade de um evento reprocessado volta ao caminho completo.
+- Recarga: falha ao ler o histórico de reconciliação interrompe a passada na hora, e o histórico sai da memória antes da gravação. A abertura rápida registra o motivo quando falha e não reatribui eventos idênticos.
+
 ## [0.199.0] - 2026-10-11
 
 ### Adicionado
 
 - Auditoria do banco: a cada gravação, o total ativo por ferramenta (eventos e tokens) é guardado quando muda e comparado com o anterior. Queda de mais de 0,5% ou de qualquer evento, e salto de mais de 25% em uma gravação, aparecem nos erros do app por 24 h, em linguagem de gente, para pegar perda ou contagem em dobro (como a cópia do histórico do pai nas sessões do Codex) assim que acontecem.
-- Backup: uma cópia semanal do backup que está para ser substituído (`usage-backup-semana-AAAA-Www.sqlite3`, clone no APFS), para que um erro que passe na validação diária não contamine a única cópia. O app nunca apaga essas cópias.
+- Backup: uma cópia semanal do backup que está para ser substituído (`usage-backup-semana-AAAA-Www.sqlite3`, cópia inteira: custa o tamanho do banco por semana), para que um erro que passe na validação diária não contamine a única cópia. O app nunca apaga essas cópias.
 
 ## [0.198.0] - 2026-10-11
 
 ### Corrigido
 
-- Gravação: o reposicionamento de linhas reaproveitadas usa uma tabela temporária em vez de um UPDATE com uma cláusula por faixa, que falharia a cada recarga com mais de mil faixas deslocadas. A conferência das linhas reaproveitadas passa a comparar também data e modelo, e um trecho cujo evento substitui um identificador que chega por evento reprocessado volta ao caminho completo. Revisão independente do código de gravação, sem achado de perda de dados.
+- Gravação: o reposicionamento de linhas reaproveitadas usa uma tabela temporária em vez de um UPDATE com uma cláusula por faixa, que falharia a cada recarga com mais de mil faixas deslocadas. A conferência das linhas reaproveitadas passa a comparar também data e modelo, e um trecho cujo evento substitui um identificador que chega por evento reprocessado volta ao caminho completo.
 
 ## [0.197.0] - 2026-10-11
 

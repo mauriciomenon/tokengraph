@@ -11,7 +11,7 @@ import Testing
 @Test(.enabled(if: ProcessInfo.processInfo.environment["TG_DEVIN_INCREMENTAL"] == "1"))
 func realDevinIncremental() throws {
     let historical = try UsageArchive.events(
-        at: AppPaths.archiveFile, tools: [.dsh, .copilot, .opencode, .qwen, .hermes, .zcode, .devin, .minimax])
+        at: AppPaths.archiveFile, tools: UsageRefresh.reconciledTools)
     var clock = ContinuousClock.now
     let full = try DevinLoader.loadIncremental(historicalEvents: historical, previous: nil)
     let fullTime = ContinuousClock.now - clock
@@ -53,7 +53,7 @@ func realLoaderBaseline() throws {
     let name = try #require(ProcessInfo.processInfo.environment["TG_LOADER_BASELINE"])
     let tool = try #require(ToolID(rawValue: name))
     let historical = try UsageArchive.events(
-        at: AppPaths.archiveFile, tools: [.dsh, .copilot, .opencode, .qwen, .hermes, .zcode, .devin, .minimax])
+        at: AppPaths.archiveFile, tools: UsageRefresh.reconciledTools)
     let start = ContinuousClock.now
     let result = UsageLoaders.load(tool, historicalEvents: historical)
     print("BASELINE|\(name)|\(ContinuousClock.now - start)|\(result.events.count) eventos|aviso=\(result.status.warning ?? "-")")

@@ -48,4 +48,20 @@ struct BackupLossGuardTests {
             #expect(try UsageArchive.rowsByTool(at: backup) == ["claude": 1, "codex": 1])
         }
     }
+
+    @Test func backupGuardaOAnteriorQuandoLinhaPassaAContarMenosSemSumir() throws {
+        let fixture = ArchiveMigrationTests()
+        try fixture.fixture { root, archive, backup in
+            try UsageArchive.save(fixture.snapshot([claude("a"), claude("b")], saved: 10), at: archive)
+            try UsageArchive.backup(from: archive, to: backup)
+            #expect(try kept(in: root).isEmpty)
+            // Mesma contagem de linhas, mas uma delas sai da soma das telas: `COUNT(*)` nao ve isso.
+            try fixture.sql(archive, "UPDATE usage_events SET superseded_by='teste' WHERE source_event_id='b'")
+            try UsageArchive.backup(from: archive, to: backup)
+            let preserved = try kept(in: root)
+            #expect(preserved.count == 1)
+            let rows = try UsageArchive.rowsByTool(at: backup)
+            #expect(rows == ["claude": 2])
+        }
+    }
 }

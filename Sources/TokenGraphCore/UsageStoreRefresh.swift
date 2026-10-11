@@ -30,7 +30,8 @@ extension UsageStore {
         guard !Task.isCancelled, !refreshCancellationRequested else { return }
         if let cache = diskSnapshot {
             if let display = snapshotDisplayEvents {
-                events = display
+                // A abertura rapida ja publicou estes eventos; reatribuir refaz os caches das telas.
+                if events != display { events = display }
             } else if refreshIO.history == nil || events.isEmpty {
                 events = cache.events
             }
@@ -47,8 +48,8 @@ extension UsageStore {
         await drainRefreshQueue()
     }
 
-    /// A carga do snapshot completo (todas as linhas com metadata) leva ~10 s; as telas so
-    /// precisam do que exibem, que sai em ~1 s. Mostra isso primeiro; se a leitura rapida
+    /// A carga do snapshot completo (todas as linhas com metadata) leva alguns segundos; as telas so
+    /// precisam do que exibem, que sai bem antes. Mostra isso primeiro; se a leitura rapida
     /// falhar, a abertura segue so pelo caminho normal.
     private func showEarlyDisplay() async {
         guard let early = refreshIO.earlyDisplay, events.isEmpty, !didLoadSnapshot else { return }

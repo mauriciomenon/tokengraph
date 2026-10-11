@@ -18,7 +18,7 @@ extension UsageArchiveWriter {
     func reuseArchivedSpans() throws {
         guard latest, options.legacyImport == nil, !options.legacyReplay, !snapshot.archivedSpans.isEmpty,
               try !hasActiveLegacyRows() else { return }
-        _ = try hasAnonymousCounterpart(.codex)  // prepara o conjunto usado por `reusableParts`
+        try prepareAnonymousTools()
         let candidates = snapshot.archivedSpans.flatMap(reusableParts).sorted { $0.current.lowerBound < $1.current.lowerBound }
         var covered = IndexSet()
         for span in candidates { covered.insert(integersIn: span.current) }
@@ -50,6 +50,28 @@ extension UsageArchiveWriter {
             accepted.append(keyed)
             archivedTaken.insert(integersIn: span.archived)
             currentTaken.insert(integersIn: span.current)
+        }
+        // Trechos recusados tambem voltam ao caminho completo: se um deles repete a identidade de um
+        // evento de trecho aceito, o upsert sobrescreveria a linha reaproveitada sem a checagem de
+        // duplicata. Esse trecho aceito tambem volta, ate o conjunto ficar estavel.
+        var changed = true
+        while changed {
+            changed = false
+            var reprocessed = Set<String>()
+            for (order, event) in snapshot.events.enumerated() where !currentTaken.contains(order) {
+                if let id = event.sourceEventID { reprocessed.insert("\(event.tool.rawValue):id:\(id)") }
+            }
+            accepted.removeAll { keyed in
+                let collides = snapshot.events[keyed.span.current].contains { event in
+                    event.sourceEventID.map { reprocessed.contains("\(event.tool.rawValue):id:\($0)") } ?? false
+                }
+                if collides {
+                    currentTaken.remove(integersIn: keyed.span.current)
+                    archivedTaken.remove(integersIn: keyed.span.archived)
+                    changed = true
+                }
+                return collides
+            }
         }
         guard !accepted.isEmpty else { return }
         try moveArchivedRows(accepted)
@@ -195,7 +217,7 @@ extension UsageArchiveWriter {
     /// Marca as linhas como atuais e as leva para a chave nova. Trechos vizinhos
     /// com o mesmo deslocamento viram uma faixa; faixa sem deslocamento nao e
     /// tocada (cada linha carrega a metadata inteira, reescrever custa). As faixas
-    /// deslocadas mudam num unico UPDATE com CASE, avaliado sobre a chave original
+    /// deslocadas mudam num unico UPDATE (faixas em tabela temporaria), avaliado sobre a chave original
     /// de cada linha: nenhuma linha e movida duas vezes.
     private func moveArchivedRows(_ spans: [KeyedSpan]) throws {
         var runs: [(old: Range<Int64>, new: Range<Int64>)] = []

@@ -194,6 +194,8 @@ extension UsageArchiveWriter {
     /// Ferramentas que podem ter linha sem identidade para casar: as que ja tem no banco ou as que
     /// chegam sem identidade neste snapshot. Evento com identidade de outra ferramenta nao tem com
     /// quem casar, e as consultas de cobertura (que exigem `source_event_id IS NULL`) so custavam tempo.
+    func prepareAnonymousTools() throws { _ = try hasAnonymousCounterpart(.codex) }
+
     func hasAnonymousCounterpart(_ tool: ToolID) throws -> Bool {
         if anonymousTools == nil {
             var tools = Set(snapshot.events.lazy.filter { $0.sourceEventID == nil }.map(\.tool))

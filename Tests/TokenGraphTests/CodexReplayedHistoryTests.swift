@@ -102,4 +102,28 @@ struct CodexReplayedHistoryTests {
             #expect(linhas[1]["superseded_by"] == UsageArchiveWriter.replayMarker)
         }
     }
+
+    /// A marca `codex-replay` nao e definitiva: se o leitor volta a trazer o registro como consumo
+    /// real, ele volta a contar; o que o leitor continua descartando segue fora.
+    @Test func linhaMarcadaComoCopiaVoltaAContarQuandoOLeitorATrazDeNovo() throws {
+        let fixture = ArchiveMigrationTests()
+        try fixture.fixture { _, archive, _ in
+            func evento(_ id: String, total: Int) -> TokenEvent {
+                TokenEvent(
+                    date: Date(timeIntervalSince1970: 1_700_000_000), tool: .codex, model: "modelo",
+                    input: total, output: 0, total: total, sourceEventID: id)
+            }
+            let copia = evento("codex-legacy:\(filho):1788138112.1:0", total: 1_000)
+            let real = evento("codex-legacy:\(filho):1788138142:0", total: 600)
+            try UsageArchive.save(fixture.snapshot([copia, real], saved: 10), at: archive)
+            var descarta = fixture.snapshot([real], saved: 20)
+            descarta.replayedCodexIDs = [try #require(copia.sourceEventID)]
+            try UsageArchive.save(descarta, at: archive)
+            #expect(try UsageArchive.events(at: archive).map(\.total) == [600])
+
+            // Regra do leitor mudou: a mesma identidade volta como consumo real.
+            try UsageArchive.save(fixture.snapshot([copia, real], saved: 30), at: archive)
+            #expect(Set(try UsageArchive.events(at: archive).map(\.total)) == [600, 1_000])
+        }
+    }
 }

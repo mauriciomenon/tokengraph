@@ -15,8 +15,11 @@ struct UsageRefreshIO: Sendable {
     var reconciliationHistory: (@Sendable () throws -> [TokenEvent])?
     var archiveWarnings: (@Sendable () throws -> [String])?
     /// Dados das telas lidos antes do snapshot completo (eventos exibidos e estados das
-    /// ferramentas): a abertura mostra o historico em ~1 s em vez de esperar a carga inteira.
+    /// ferramentas): a abertura mostra o historico sem esperar a carga inteira.
     var earlyDisplay: (@Sendable () -> (events: [TokenEvent], statuses: [ToolStatus], savedAt: Date)?)?
+    /// O banco tomou este snapshot como o conjunto ativo (a gravacao mais recente)? Sem isso o app
+    /// supoe que sim.
+    var saveApplied: (@Sendable (UsageSnapshot) -> Bool)?
     var loadHistorical:
         (
             @Sendable (ToolID, UsageSnapshot?, [String: FileStamp], Bool, [URL], [TokenEvent]) ->
@@ -83,10 +86,12 @@ enum UsageRefresh {
                 policy: RefreshPolicy(
                     force: force, refreshRemote: refreshRemote, invalidIndex: invalidIndex),
                 storage: storage, historical: { history.events() })
-            let took = seconds(since: toolStart, clock: clock)
-            if took != "0.0" {
-                AppLog.refresh.notice("fases: \(tool.rawValue, privacy: .public) \(took, privacy: .public)s")
+            if toolStart.duration(to: clock.now) >= .milliseconds(100) {
+                AppLog.refresh.notice(
+                    "fases: \(tool.rawValue, privacy: .public) \(seconds(since: toolStart, clock: clock), privacy: .public)s")
             }
+            // Sem o historico os leitores restantes so produziriam resultado que sera descartado.
+            if history.failure != nil { break }
         }
         guard !Task.isCancelled else { return cancelled }
         switch history.failure {
@@ -99,6 +104,7 @@ enum UsageRefresh {
                 fromCache: true, cacheError: message, persisted: false)
         case nil: break
         }
+        history.release()  // ~41 mil eventos com metadata: nao ficam na memoria durante a gravacao
         let finishStart = clock.now
         let outcome = refresh.finish(storage: storage)
         AppLog.refresh.notice(
@@ -116,6 +122,8 @@ enum UsageRefresh {
         private(set) var failure: Failure?
 
         init(read: (@Sendable () throws -> [TokenEvent])?) { self.read = read }
+
+        func release() { loaded = nil }
 
         func events() -> [TokenEvent] {
             if let loaded { return loaded }
@@ -172,11 +180,15 @@ enum UsageRefresh {
         }
         // Gravado: o JSON bruto ja esta no banco e sai da memoria. Sem gravar, o
         // snapshot fica completo para a proxima tentativa nao perder evidencia.
+        // Gravacao que o banco nao tomou como a mais recente (relogio voltou, outra instancia) nao
+        // aposentou as copias do Codex nem virou o conjunto ativo: o snapshot guarda os ids e a
+        // evidencia ate uma gravacao valer de fato.
+        let applied = persisted && (storage.saveApplied?(snapshot) ?? true)
         var kept = snapshot
         kept.archivedSpans = []
-        if persisted { kept.replayedCodexIDs = [] }
-        kept.matchesArchive = persisted
-        if persisted {
+        if applied { kept.replayedCodexIDs = [] }
+        kept.matchesArchive = applied
+        if applied {
             for index in kept.events.indices { kept.events[index].dropRawEvidence() }
         }
         return RefreshOutcome(
@@ -227,6 +239,8 @@ private struct RefreshState {
         self.failedTools = failedTools
         self.oldStatuses = cache?.statuses ?? UsageStore.makeStatuses(from: cache?.events ?? [])
         self.cursorSavedAt = cache?.cursorSavedAt
+        // Ids de copia do pai ainda nao aposentados no banco continuam pendentes.
+        self.replayedCodexIDs = cache?.replayedCodexIDs ?? []
         self.acceptedStamps = stamps
         // Apenas intervalos: nao duplicar os eventos em vetores por ferramenta.
         var spans: [ToolID: [Range<Int>]] = [:]
@@ -375,7 +389,7 @@ private struct RefreshState {
         }
         if tool == .cursor { cursorSavedAt = now }
         if tool == .devin { devinRows = loaded.devinRows }
-        if tool == .codex { replayedCodexIDs = loaded.replayedIDs }
+        if tool == .codex { replayedCodexIDs = Array(Set(replayedCodexIDs).union(loaded.replayedIDs)) }
     }
 
     mutating func finish(storage: UsageRefreshIO) -> RefreshOutcome {

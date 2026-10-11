@@ -83,7 +83,19 @@ extension UsageArchive {
             try writer.recordLegacyImport()
             _ = try annotateModelResolutions(database, deadline: deadline)
             lap("modelos")
-            let anomalies = try recordAudit(database)
+            // A auditoria e uma conferencia: falha nela (tabela danificada) nao pode impedir a gravacao do
+            // historico. Cancelamento e prazo seguem como erro da gravacao.
+            var anomalies: [String] = []
+            try execute(database, "SAVEPOINT auditoria")
+            do {
+                anomalies = try recordAudit(database)
+                try execute(database, "RELEASE auditoria")
+            } catch let failure as Failure {
+                try execute(database, "ROLLBACK TO auditoria")
+                try execute(database, "RELEASE auditoria")
+                if case .timeout = failure { throw failure }
+                AppLog.cache.error("Auditoria nao gravada: \(failure.localizedDescription, privacy: .public)")
+            }
             lap("auditoria")
             try beforeCommit?()
             try Task.checkCancellation()
