@@ -13,7 +13,11 @@ struct CodexSession {
     var responses: [String: TokenEvent] = [:]
     var pending: [PendingResponse] = []
     var lastLegacy: (index: Int, cumulative: CodexUsage)?
+    /// Acumulados vistos em cada tipo de registro. Sao contadores diferentes: depois de uma
+    /// compactacao o da resposta (`thread_token_usage`) fica acima do do `token_count`, e
+    /// compara-los entre si fazia cada chamada parecer uma volta atras.
     var observedCumulative: CodexUsage?
+    var observedThread: CodexUsage?
     var sessionID: String?
     var selectedModel: String?
     var selectedContext: [String: Any] = [:]
@@ -97,6 +101,14 @@ struct CodexSession {
         replayedIDs.append("codex-legacy:\(sessionID ?? sourcePath):\(stamp):\(occurrence)")
     }
 
+    mutating func observeThread(_ cumulative: CodexUsage) {
+        if let observedThread, cumulative.rolledBack(from: observedThread) {
+            pending.removeAll()
+            lastLegacy = nil
+        }
+        observedThread = cumulative
+    }
+
     mutating func observe(_ cumulative: CodexUsage) {
         if let observedCumulative, cumulative.rolledBack(from: observedCumulative) {
             pending.removeAll()
@@ -130,7 +142,7 @@ struct CodexSession {
         }
         responses[id] = event
         if let cumulative {
-            observe(cumulative)
+            observeThread(cumulative)
         }
         if let cumulative, let legacy = lastLegacy, legacy.cumulative == cumulative,
             CodexUsage(event: events[legacy.index]).contains(usage) {
@@ -200,14 +212,15 @@ struct CodexSession {
         var unaccounted: [PendingResponse] = []
         var coveredResponses = Set<String>()
         for response in pending {
-            let covered: Bool
-            if let cumulative = response.cumulative, let totalUsage, let baseline {
+            var covered = response.usage == last
+            // Pelo acumulado: cobre varias respostas antes de um unico token_count. Depois de uma
+            // compactacao o acumulado da resposta (thread_token_usage) passa a ficar acima do do
+            // token_count, e so a igualdade do uso da chamada liga os dois registros.
+            if !covered, let cumulative = response.cumulative, let totalUsage, let baseline {
                 covered =
                     totalUsage.contains(cumulative)
                     && cumulative.contains(response.usage)
                     && cumulative.subtracting(response.usage).contains(baseline)
-            } else {
-                covered = response.usage == last
             }
             if covered, delta.contains(response.usage) {
                 delta = delta.subtracting(response.usage)

@@ -5,7 +5,9 @@ enum CodexLoader {
     /// uso bruto) nas linhas importadas antes da captura existir.
     /// 2: sessao filha (fork ou subagente) copia o historico do pai no inicio; a
     /// copia deixa de contar como consumo e as linhas ja gravadas dela saem.
-    static let readerVersion = 2
+    /// 3: depois de compactacao, resposta e token_count da mesma chamada deixavam de casar e
+    /// ela contava duas vezes.
+    static let readerVersion = 3
 
     struct LoadResult {
         var events: [TokenEvent]

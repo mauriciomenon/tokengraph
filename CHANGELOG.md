@@ -5,6 +5,12 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.194.0] - 2026-10-11
+
+### Corrigido
+
+- Codex: depois de uma compactação da conversa, cada chamada passava a ser contada duas vezes (o registro de resposta e o `token_count` da mesma chamada não casavam mais, porque os dois acumulados deixam de coincidir). Isso inflava 1,55 B de tokens em 12 mil chamadas. Agora o uso da chamada é o que liga os dois registros, e as linhas duplicadas já gravadas saem da contagem sem ser apagadas. O total do Codex passou de 26,63 B para 25,08 B; por arquivo, a soma dos eventos agora bate com a soma do uso reportado por chamada.
+
 ## [0.193.0] - 2026-10-11
 
 ### Corrigido
