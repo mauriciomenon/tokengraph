@@ -122,6 +122,27 @@ struct ArchivedSpanWriteTests {
         #expect(UsageArchive.orderKeys(for: swapped) == [0, 1, 2, 3])
     }
 
+    @Test func milharesDeFaixasDeslocadasGravamIgualAoCaminhoCompleto() throws {
+        // Um evento novo a cada dois: 1.500 faixas com deslocamentos diferentes. Um UPDATE com uma
+        // clausula por faixa estourava o limite de profundidade de expressao do SQLite.
+        let old = (0..<3000).map { event(.codex, "c\($0)", total: $0 + 1) }
+        var next: [TokenEvent] = []
+        var spans: [UsageSnapshot.ArchivedSpan] = []
+        for pair in 0..<1500 {
+            next.append(event(.codex, "n\(pair)", total: 9_000 + pair))
+            spans.append(.init(archived: (pair * 2)..<(pair * 2 + 2), current: next.count..<(next.count + 2)))
+            next.append(old[pair * 2])
+            next.append(old[pair * 2 + 1])
+        }
+        try writeBoth(base: old, next: next, spans: spans) { archive, control in
+            try expectSame(archive, control)
+            let loaded = try UsageArchive.load(at: archive)?.events
+            #expect(loaded?.count == 4500)
+            let fast = try rewrites(archive); let full = try rewrites(control); #expect(fast < full)
+            #expect(loaded == (try UsageArchive.load(at: control)?.events))
+        }
+    }
+
     @Test func trechoQueNaoConfereVoltaAoCaminhoCompleto() throws {
         let next = [base[0], base[1], event(.claude, "d", total: 7)] + base[2...5]
         // Posicoes antigas erradas (aponta para o Claude): a conferencia recusa.

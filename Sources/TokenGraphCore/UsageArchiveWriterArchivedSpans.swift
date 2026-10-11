@@ -38,7 +38,12 @@ extension UsageArchiveWriter {
                   !archivedTaken.intersects(integersIn: span.archived),
                   !currentTaken.intersects(integersIn: span.current),
                   !snapshot.events[span.current].contains(where: { event in
-                      event.sourceEventID.map { processedKeys.contains("\(event.tool.rawValue):id:\($0)") } ?? false
+                      // A identidade do evento ou uma que ele substitui chega por evento reprocessado:
+                      // a relacao (quem aposenta quem) so o caminho completo resolve.
+                      let own = event.sourceEventID.map { processedKeys.contains("\(event.tool.rawValue):id:\($0)") }
+                      let replaced = (event.metadata?.supersededSourceEventIDs ?? [])
+                          .contains { processedKeys.contains("\(event.tool.rawValue):id:\($0)") }
+                      return own == true || replaced
                   }),
                   try archivedRowsMatch(keyed)
             else { continue }
@@ -138,7 +143,7 @@ extension UsageArchiveWriter {
         let statement = try UsageArchive.prepare(
             database,
             """
-            SELECT active_order,tool,source_event_id,input_tokens,output_tokens,cache_tokens,total_tokens,event_key
+            SELECT active_order,tool,source_event_id,input_tokens,output_tokens,cache_tokens,total_tokens,event_key,reference_date,model
             FROM usage_events WHERE active_generation=? AND active_order BETWEEN ? AND ? ORDER BY active_order
             """)
         defer { sqlite3_finalize(statement) }
@@ -170,7 +175,9 @@ extension UsageArchiveWriter {
                   sqlite3_column_int64(statement, 3) == Int64(event.input),
                   sqlite3_column_int64(statement, 4) == Int64(event.output),
                   sqlite3_column_int64(statement, 5) == Int64(event.cache),
-                  sqlite3_column_int64(statement, 6) == Int64(event.total)
+                  sqlite3_column_int64(statement, 6) == Int64(event.total),
+                  abs(sqlite3_column_double(statement, 8) - event.date.timeIntervalSinceReferenceDate) <= 0.000002,
+                  UsageArchive.text(statement, 9) == event.model
             else { return false }
             for replaced in event.metadata?.supersededSourceEventIDs ?? [] where replaced != event.sourceEventID {
                 guard let key = UsageArchive.text(statement, 7) else { return false }
@@ -217,31 +224,41 @@ extension UsageArchiveWriter {
         }
         let shifted = runs.filter { $0.old.lowerBound != $0.new.lowerBound }
         guard !shifted.isEmpty else { return }
-        let branches = Array(repeating: "WHEN active_order BETWEEN ? AND ? THEN active_order+?", count: shifted.count)
-        let ranges = Array(repeating: "active_order BETWEEN ? AND ?", count: shifted.count)
+        // Faixas numa tabela temporaria (lo e a chave primaria): o UPDATE procura a faixa de cada linha
+        // por chave, sem montar uma expressao com uma clausula por faixa (o SQLite recusa mais de 1000
+        // niveis e a gravacao falharia a cada recarga).
+        try UsageArchive.execute(database, """
+            DROP TABLE IF EXISTS temp.order_moves;
+            CREATE TEMP TABLE order_moves(lo INTEGER PRIMARY KEY,hi INTEGER NOT NULL,delta INTEGER NOT NULL);
+            """)
+        let insertMove = try UsageArchive.prepare(database, "INSERT INTO temp.order_moves VALUES(?,?,?)")
+        do {
+            defer { sqlite3_finalize(insertMove) }
+            for run in shifted {
+                UsageArchive.reset(insertMove)
+                sqlite3_bind_int64(insertMove, 1, run.old.lowerBound)
+                sqlite3_bind_int64(insertMove, 2, run.old.upperBound - 1)
+                sqlite3_bind_int64(insertMove, 3, run.new.lowerBound - run.old.lowerBound)
+                try UsageArchive.stepDone(database, insertMove)
+            }
+        }
         let move = try UsageArchive.prepare(
             database,
             """
-            UPDATE usage_events SET active_order=CASE \(branches.joined(separator: " ")) END
-            WHERE active_generation=? AND (\(ranges.joined(separator: " OR ")))
+            UPDATE usage_events SET active_order=active_order+(
+              SELECT delta FROM temp.order_moves
+              WHERE lo=(SELECT max(lo) FROM temp.order_moves WHERE lo<=usage_events.active_order)
+                AND hi>=usage_events.active_order)
+            WHERE active_generation=? AND EXISTS(
+              SELECT 1 FROM temp.order_moves
+              WHERE lo=(SELECT max(lo) FROM temp.order_moves WHERE lo<=usage_events.active_order)
+                AND hi>=usage_events.active_order)
             """)
-        defer { sqlite3_finalize(move) }
-        var index: Int32 = 1
-        func bind(_ value: Int64) {
-            sqlite3_bind_int64(move, index, value)
-            index += 1
+        do {
+            defer { sqlite3_finalize(move) }
+            UsageArchive.bindText(move, 1, generation)
+            try UsageArchive.stepDone(database, move)
         }
-        for run in shifted {
-            bind(run.old.lowerBound)
-            bind(run.old.upperBound - 1)
-            bind(run.new.lowerBound - run.old.lowerBound)
-        }
-        UsageArchive.bindText(move, index, generation)
-        index += 1
-        for run in shifted {
-            bind(run.old.lowerBound)
-            bind(run.old.upperBound - 1)
-        }
-        try UsageArchive.stepDone(database, move)
+        try UsageArchive.execute(database, "DROP TABLE temp.order_moves")
     }
 }

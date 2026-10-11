@@ -5,6 +5,12 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.198.0] - 2026-10-11
+
+### Corrigido
+
+- Gravação: o reposicionamento de linhas reaproveitadas usa uma tabela temporária em vez de um UPDATE com uma cláusula por faixa, que falharia a cada recarga com mais de mil faixas deslocadas. A conferência das linhas reaproveitadas passa a comparar também data e modelo, e um trecho cujo evento substitui um identificador que chega por evento reprocessado volta ao caminho completo. Revisão independente do código de gravação, sem achado de perda de dados.
+
 ## [0.197.0] - 2026-10-11
 
 ### Corrigido
