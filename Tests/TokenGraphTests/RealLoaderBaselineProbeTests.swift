@@ -32,6 +32,22 @@ func realDevinIncremental() throws {
     #expect(same)
 }
 
+/// Sonda opt-in (TG_CODEX_REPLAY=1): relê o Codex real e compara com o banco: quanto
+/// a copia do historico do pai inflava, e se sobra evento enorme.
+@Test(.enabled(if: ProcessInfo.processInfo.environment["TG_CODEX_REPLAY"] == "1"))
+func realCodexReplay() throws {
+    let start = ContinuousClock.now
+    let loaded = try CodexLoader.load(previous: nil, stamps: [:], force: true, roots: ToolID.codex.sessionRoots)
+    let total = loaded.events.reduce(0) { $0 + $1.total }
+    let biggest = loaded.events.map(\.total).max() ?? 0
+    let over2M = loaded.events.filter { $0.total > 2_000_000 }
+    print("CODEXREPLAY|tempo=\(ContinuousClock.now - start)|eventos=\(loaded.events.count)|total=\(total)|maior=\(biggest)|acima2M=\(over2M.count)|descartados=\(loaded.replayedIDs.count)")
+    for event in over2M.prefix(5) {
+        print("CODEXREPLAY|grande|\(event.total)|\(event.sourceEventID ?? "-")|\(event.metadata?.sourcePath ?? "-")")
+    }
+    fflush(stdout)
+}
+
 @Test(.enabled(if: ProcessInfo.processInfo.environment["TG_LOADER_BASELINE"] != nil))
 func realLoaderBaseline() throws {
     let name = try #require(ProcessInfo.processInfo.environment["TG_LOADER_BASELINE"])

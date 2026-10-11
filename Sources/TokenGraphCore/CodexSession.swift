@@ -20,12 +20,31 @@ struct CodexSession {
     var sessionContext: [String: Any] = [:]
     let sourcePath: String
     var legacyOccurrences: [Double: Int] = [:]
+    /// Identidades dos registros de uso copiados do pai (ver `discardReplayed`).
+    var replayedIDs: [String] = []
+    private var sawMeta = false
+    private var childStart: Date?
+    /// Sessao filha (fork ou subagente) grava no inicio uma copia do historico do
+    /// pai, com todos os horarios reescritos para o instante da criacao. Chamada
+    /// de modelo real leva mais que isso para terminar.
+    static let replayWindow: TimeInterval = 1
+
+    /// O primeiro `session_meta` aponta o pai: bifurcacao ou subagente gerado.
+    private static func isChild(_ meta: [String: Any]) -> Bool {
+        if meta["forked_from_id"] != nil || meta["parent_thread_id"] != nil { return true }
+        let spawn = JSONValue.object(JSONValue.object(JSONValue.object(meta["source"])?["subagent"])?["thread_spawn"])
+        return spawn?["parent_thread_id"] != nil
+    }
 
     mutating func append(_ object: [String: Any]) throws {
         let type = JSONValue.string(object["type"])
         var payload = JSONValue.object(object["payload"]) ?? [:]
         payload["timestamp"] = object["timestamp"]
         if type == "session_meta" {
+            if !sawMeta {
+                sawMeta = true
+                if Self.isChild(payload) { childStart = JSONValue.date(object["timestamp"]) }
+            }
             sessionID = JSONValue.string(payload["id"])
             // Projeto, git e cliente da sessao acompanham cada evento. Sessao
             // bifurcada repete o meta da origem depois do proprio: vale o primeiro.
@@ -54,8 +73,28 @@ struct CodexSession {
                 }
                 return
             }
-            try appendLegacy(payload, date: date)
+            if let childStart, date.timeIntervalSince(childStart) < Self.replayWindow {
+                try discardReplayed(payload, date: date)
+            } else {
+                try appendLegacy(payload, date: date)
+            }
         }
+    }
+
+    /// Registro copiado do pai: nao e consumo da sessao filha (o pai ja o tem).
+    /// Atualiza so o acumulado de referencia, para a primeira chamada real da filha
+    /// contar apenas o que ela mesma gastou, e guarda a identidade que as leituras
+    /// anteriores davam a ele, para aposentar a linha ja gravada.
+    private mutating func discardReplayed(_ payload: [String: Any], date: Date) throws {
+        let stamp = date.timeIntervalSince1970
+        let occurrence = legacyOccurrences[stamp, default: 0]
+        legacyOccurrences[stamp] = occurrence + 1
+        let info = JSONValue.object(payload["info"]) ?? [:]
+        let last = try CodexUsage.parse(JSONValue.object(info["last_token_usage"]), preserveZero: true)
+        let totalUsage = try CodexUsage.parse(JSONValue.object(info["total_token_usage"]))
+        _ = try legacyDelta(last: last, cumulative: totalUsage)
+        lastLegacy = nil
+        replayedIDs.append("codex-legacy:\(sessionID ?? sourcePath):\(stamp):\(occurrence)")
     }
 
     mutating func observe(_ cumulative: CodexUsage) {

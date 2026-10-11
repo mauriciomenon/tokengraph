@@ -58,6 +58,7 @@ extension UsageArchive {
             try writer.appendEvents()
             try writer.retireUnverifiedCursorRows()
             try writer.retireLegacyEvents()
+            try writer.retireReplayedRecords()
             try writer.replaceSourceIdentities()
             try writer.replaceLegacyFingerprints()
             if writer.modernRepresentation { try reconcileLegacyScopes(database) }

@@ -51,6 +51,9 @@ struct UsageSnapshot: Codable, Sendable {
     /// Assinatura por linha da fonte do Devin (`row_id` -> "hash|marcas|id"): a proxima
     /// recarga reaproveita o evento das linhas que nao mudaram. Vai para o descritor.
     var devinRows: [String: String]?
+    /// Identidades de registros copiados do pai por sessoes filhas do Codex, vistos nesta
+    /// leitura: a gravacao aposenta as linhas antigas delas. Nao vai para o disco.
+    var replayedCodexIDs: [String] = []
     /// Os eventos vieram das linhas ativas do banco, na ordem de `active_order`
     /// (lido do banco ou recem-gravado). O gravador ainda confere posicao e
     /// identidade de cada trecho antes de reaproveitar; nao vai para o disco.

@@ -3,7 +3,9 @@ import Foundation
 enum CodexLoader {
     /// 1: releitura completa para gravar metadados (reasoning, sessao, turno,
     /// uso bruto) nas linhas importadas antes da captura existir.
-    static let readerVersion = 1
+    /// 2: sessao filha (fork ou subagente) copia o historico do pai no inicio; a
+    /// copia deixa de contar como consumo e as linhas ja gravadas dela saem.
+    static let readerVersion = 2
 
     struct LoadResult {
         var events: [TokenEvent]
@@ -11,6 +13,8 @@ enum CodexLoader {
         var modernFiles: Set<String>
         /// Arquivos reaproveitados do snapshot anterior sem nenhum evento alterado.
         var archivedSpans: [UsageSnapshot.ArchivedSpan] = []
+        /// Identidades dos registros copiados do pai, descartados nesta leitura.
+        var replayedIDs: [String] = []
     }
 
     static func load() throws -> [TokenEvent] {
@@ -41,13 +45,14 @@ enum CodexLoader {
 
     static func loadFiles(
         _ files: [URL], previous: UsageSnapshot?, stamps: [String: FileStamp],
-        parse: (URL) throws -> [TokenEvent] = events(in:)
+        parse: (URL) throws -> FileParse = parseFile
     ) throws -> LoadResult {
         var events: [TokenEvent] = []
         var ranges: [String: Range<Int>] = [:]
         var responses: [String: TokenEvent] = [:]
         var modernFiles: Set<String> = []
         var archivedSpans: [UsageSnapshot.ArchivedSpan] = []
+        var replayedIDs: [String] = []
         let previousModernFiles = previous?.codexModernFiles ?? []
         let currentFiles = Set(files.map(\.path))
         let canReuseModern = previousModernFiles.allSatisfy { path in
@@ -67,7 +72,9 @@ enum CodexLoader {
                 if previousModernFiles.contains(file.path) { modernFiles.insert(file.path) }
             } else {
                 let before = UsageCache.stamp(for: file)
-                loaded = try parse(file)[...]
+                let parsed = try parse(file)
+                loaded = parsed.events[...]
+                replayedIDs += parsed.replayedIDs
                 guard let before, before == UsageCache.stamp(for: file) else {
                     throw LoaderError.message(
                         "Sessao Codex mudou durante a leitura: \(file.lastPathComponent). Atualize novamente.")
@@ -84,7 +91,9 @@ enum CodexLoader {
                 archivedSpans.append(.init(archived: reusedRange, current: start..<events.count))
             }
         }
-        return LoadResult(events: events, fileRanges: ranges, modernFiles: modernFiles, archivedSpans: archivedSpans)
+        return LoadResult(
+            events: events, fileRanges: ranges, modernFiles: modernFiles, archivedSpans: archivedSpans,
+            replayedIDs: replayedIDs)
     }
 
     /// Mesma identidade em dois arquivos vira um evento so; copia divergente
@@ -139,7 +148,26 @@ enum CodexLoader {
         }
     }
 
+    /// Eventos de um arquivo e as identidades dos registros copiados do pai
+    /// (sessao filha) que ele descartou.
+    struct FileParse {
+        var events: [TokenEvent]
+        var replayedIDs: [String] = []
+    }
+
     static func events(in file: URL) throws -> [TokenEvent] {
+        try parseFile(file).events
+    }
+
+    /// Leitor so de eventos (injecao em testes): sem registros copiados do pai.
+    static func loadFiles(
+        _ files: [URL], previous: UsageSnapshot?, stamps: [String: FileStamp],
+        parseEvents: (URL) throws -> [TokenEvent]
+    ) throws -> LoadResult {
+        try loadFiles(files, previous: previous, stamps: stamps) { FileParse(events: try parseEvents($0)) }
+    }
+
+    static func parseFile(_ file: URL) throws -> FileParse {
         var session = CodexSession(sourcePath: file.path)
         let parse: (String) throws -> Void = { line in
             guard let object = JSONValue.object(try JSONSerialization.jsonObject(with: Data(line.utf8))) else { return }
@@ -155,11 +183,12 @@ enum CodexLoader {
         // caminho registrado e o da sessao, sem `.zst`, para casar com as linhas
         // ja gravadas quando o arquivo ainda era texto.
         let sessionPath = file.pathExtension == "zst" ? file.deletingPathExtension().path : file.path
-        return session.finish().map { event in
+        let events = session.finish().map { event in
             var event = event
             event.metadata?.sourcePath = sessionPath
             return event
         }
+        return FileParse(events: events, replayedIDs: session.replayedIDs)
     }
 
     static func isNonUsageRecord(_ prefix: Data) -> Bool {

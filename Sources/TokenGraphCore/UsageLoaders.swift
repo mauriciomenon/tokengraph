@@ -9,6 +9,8 @@ struct UsageLoadResult: Sendable {
     var archivedSpans: [UsageSnapshot.ArchivedSpan] = []
     /// Assinaturas por linha do Devin para a proxima recarga (so o proprio Devin preenche).
     var devinRows: [String: String]?
+    /// Registros copiados do pai por sessoes filhas do Codex, descartados nesta leitura.
+    var replayedIDs: [String] = []
 }
 
 enum UsageLoaders {
@@ -48,7 +50,8 @@ enum UsageLoaders {
             fileRanges: loaded.fileRanges,
             codexModernFiles: loaded.codexModernFiles,
             archivedSpans: loaded.archivedSpans,
-            devinRows: loaded.devinRows
+            devinRows: loaded.devinRows,
+            replayedIDs: loaded.replayedIDs
         )
     }
 
@@ -66,6 +69,7 @@ enum UsageLoaders {
         var codexModernFiles: Set<String> = []
         var archivedSpans: [UsageSnapshot.ArchivedSpan] = []
         var devinRows: [String: String]?
+        var replayedIDs: [String] = []
         var customRootsCovered = false
     }
 
@@ -205,7 +209,8 @@ enum UsageLoaders {
             roots: UsageSources.stampRoots(for: tool, custom: context.customRoots))
         return CollectedLoad(
             events: loaded.events, fileRanges: loaded.fileRanges,
-            codexModernFiles: loaded.modernFiles, archivedSpans: loaded.archivedSpans, customRootsCovered: true)
+            codexModernFiles: loaded.modernFiles, archivedSpans: loaded.archivedSpans,
+            replayedIDs: loaded.replayedIDs, customRootsCovered: true)
     }
 
     private static func databaseBackedEvents(_ tool: ToolID) throws -> ([TokenEvent], String?) {

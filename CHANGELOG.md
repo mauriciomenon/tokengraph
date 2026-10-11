@@ -5,6 +5,13 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.193.0] - 2026-10-11
+
+### Corrigido
+
+- Codex: o consumo estava inflado em 71 B de tokens. Sessões filhas (subagentes e bifurcações) gravam no início uma cópia do histórico do pai, todas no mesmo instante, e cada uma era contada como consumo novo com o acumulado inteiro do pai (um único evento chegava a 1,36 B). A cópia agora é descartada, e as 53.494 linhas já gravadas dela saem da contagem. Nenhuma linha foi apagada; elas ficam no banco marcadas como `codex-replay`. O total do Codex passou de 105,7 B para 26,6 B, igual ao que as sessões realmente consumiram.
+- Devin: a recarga reaproveita o que não mudou (de 21,8 s para 1,9 s no banco real).
+
 ## [0.192.0] - 2026-10-10
 
 ### Corrigido

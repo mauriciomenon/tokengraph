@@ -122,6 +122,7 @@ enum UsageRefresh {
         // snapshot fica completo para a proxima tentativa nao perder evidencia.
         var kept = snapshot
         kept.archivedSpans = []
+        if persisted { kept.replayedCodexIDs = [] }
         kept.matchesArchive = persisted
         if persisted {
             for index in kept.events.indices { kept.events[index].dropRawEvidence() }
@@ -160,6 +161,7 @@ private struct RefreshState {
     var archivedSpans: [UsageSnapshot.ArchivedSpan] = []
     /// Assinaturas por linha do Devin: do cache quando ele nao recarrega, do carregador quando recarrega.
     var devinRows: [String: String]?
+    var replayedCodexIDs: [String] = []
     var acceptedStamps: [String: FileStamp]
 
     init(
@@ -321,6 +323,7 @@ private struct RefreshState {
         }
         if tool == .cursor { cursorSavedAt = now }
         if tool == .devin { devinRows = loaded.devinRows }
+        if tool == .codex { replayedCodexIDs = loaded.replayedIDs }
     }
 
     mutating func finish(storage: UsageRefreshIO) -> RefreshOutcome {
@@ -331,6 +334,7 @@ private struct RefreshState {
             codexModernFiles: codexModernFiles)
         snapshot.archivedSpans = archivedSpans
         snapshot.devinRows = devinRows
+        snapshot.replayedCodexIDs = replayedCodexIDs
         if !snapshot.hasValidFileRanges {
             snapshot.fileRanges = nil
             diagnostics.append(
