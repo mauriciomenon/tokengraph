@@ -26,8 +26,7 @@ extension UsageArchive {
             """ : ""
         let selection = try prepare(database, """
             SELECT \(eventColumns),event_key FROM usage_events
-            WHERE (lower(model) LIKE '%deepseek%' OR lower(effective_model) LIKE '%deepseek%'
-              OR lower(qualified_model) LIKE '%deepseek%')\(missing)
+            WHERE (\(deepseekCriterion))\(missing)
             """)
         defer { sqlite3_finalize(selection) }
         let decoder = JSONDecoder()

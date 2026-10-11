@@ -86,6 +86,7 @@ extension UsageArchiveWriter {
     func promoteIdentity(_ event: TokenEvent, identity: EventIdentity) throws -> TokenEvent? {
         // Mensagens com identidade canonica aposentam copias somente pela prova declarada da fonte.
         if event.tool == .devin || event.tool == .minimax, UsageIdentity.hasMessageIdentity(event) { return nil }
+        guard try hasAnonymousCounterpart(event.tool) else { return nil }
         if let coverLegacy, let retireAnonymousLegacy {
             try UsageArchive.coverAnonymousLegacy(
                 database, candidate: coverLegacy, retire: retireAnonymousLegacy,
@@ -160,7 +161,12 @@ extension UsageArchiveWriter {
         }
         if latest {
             let canonical = UsageIdentity.hasMessageIdentity(event)
-            for oldFingerprint in event.metadata?.supersededLegacyFingerprints ?? []
+            // Aposentar copias legadas so atinge linhas sem identidade (`source_event_id IS NULL`):
+            // ferramenta sem nenhuma delas nao tem o que aposentar, e eram dezenas de milhares de
+            // consultas vazias a cada gravacao.
+            let legacyFingerprints = try hasAnonymousCounterpart(event.tool)
+                ? event.metadata?.supersededLegacyFingerprints ?? [] : []
+            for oldFingerprint in legacyFingerprints
             where oldFingerprint != fingerprint || ((event.tool == .devin || event.tool == .minimax) && canonical) {
                 if event.tool == .minimax, canonical {
                     guard oldFingerprint == fingerprint, event.metadata?.sourcePath?.isEmpty == false else { continue }
@@ -181,5 +187,27 @@ extension UsageArchiveWriter {
                 replacements.append(Replacement(key: key, tool: event.tool.rawValue, replaced: replaced))
             }
         }
+    }
+}
+
+extension UsageArchiveWriter {
+    /// Ferramentas que podem ter linha sem identidade para casar: as que ja tem no banco ou as que
+    /// chegam sem identidade neste snapshot. Evento com identidade de outra ferramenta nao tem com
+    /// quem casar, e as consultas de cobertura (que exigem `source_event_id IS NULL`) so custavam tempo.
+    func hasAnonymousCounterpart(_ tool: ToolID) throws -> Bool {
+        if anonymousTools == nil {
+            var tools = Set(snapshot.events.lazy.filter { $0.sourceEventID == nil }.map(\.tool))
+            let statement = try UsageArchive.prepare(
+                database, "SELECT DISTINCT tool FROM usage_events WHERE source_event_id IS NULL")
+            defer { sqlite3_finalize(statement) }
+            while true {
+                let result = sqlite3_step(statement)
+                if result == SQLITE_DONE { break }
+                guard result == SQLITE_ROW else { throw UsageArchive.databaseError(database) }
+                if let text = UsageArchive.text(statement, 0), let tool = ToolID(rawValue: text) { tools.insert(tool) }
+            }
+            anonymousTools = tools
+        }
+        return anonymousTools?.contains(tool) ?? true
     }
 }

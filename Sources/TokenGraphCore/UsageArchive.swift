@@ -32,6 +32,16 @@ enum UsageArchive {
         provider,qualified_model,model_fallback,source_event_id,metadata_json,event_date
         """
 
+    /// As mesmas colunas, com a evidencia bruta (`rawUsageJSON`, `sourceUsageJSON`: 70% do metadata)
+    /// removida pelo proprio SQLite. Leitura que descarta a evidencia nao a traz para o Swift
+    /// decodificar. JSON invalido segue intacto para o decodificador acusar a corrupcao como antes.
+    static let leanEventColumns = eventColumns.replacingOccurrences(
+        of: "metadata_json",
+        with: """
+            CASE WHEN json_valid(metadata_json)
+              THEN json_remove(metadata_json,'$.rawUsageJSON','$.sourceUsageJSON') ELSE metadata_json END
+            """)
+
     static func isCorruption(_ error: Error) -> Bool {
         if let decoding = error as? DecodingError {
             if case .dataCorrupted(let context) = decoding { return context.codingPath.isEmpty }

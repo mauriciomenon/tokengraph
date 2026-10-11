@@ -10,7 +10,10 @@ enum ClaudeLoader {
         var records: [ClaudeResponseCopies.Record] = []
         for root in roots where FileManager.default.fileExists(atPath: root.path) {
             for file in try FileWalker.filesChecked(in: root, extensions: ["jsonl"]) {
-                try FileWalker.forEachJSONL(in: file) { line in
+                // So linha com `message.usage` vira evento, e o Claude grava a chave sem escape:
+                // 5 em cada 6 linhas (prompts, resultados de ferramenta) saem antes de virar
+                // String e de passar pelo parse do JSON, que eram o custo da leitura.
+                try FileWalker.forEachJSONL(in: file, requiring: Data("\"usage\"".utf8)) { line in
                     guard let object = JSONValue.object(try JSONSerialization.jsonObject(with: Data(line.utf8))) else {
                         return
                     }

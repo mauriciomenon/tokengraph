@@ -128,12 +128,20 @@ public final class UsageStore {
             }
             let displayHistory = UsageDisplayHistory()
             refreshIO.history = { _ in try displayHistory.read(at: AppPaths.archiveFile) }
+            refreshIO.earlyDisplay = {
+                guard let descriptor = try? UsageArchive.loadDescriptorOnly(at: AppPaths.archiveFile),
+                    let events = try? displayHistory.read(at: AppPaths.archiveFile)
+                else { return nil }
+                return (
+                    events, UsageStore.makeDisplayStatuses(from: events, source: descriptor.statuses ?? []),
+                    descriptor.savedAt)
+            }
             refreshIO.archiveWarnings = { try UsageArchive.legacyWarnings(at: AppPaths.archiveFile) }
             refreshIO.reconciliationHistory = {
                 guard FileManager.default.fileExists(atPath: AppPaths.archiveFile.path) else { return [] }
                 return try UsageArchive.events(
                     at: AppPaths.archiveFile,
-                    tools: [.dsh, .copilot, .opencode, .qwen, .hermes, .zcode, .devin, .minimax]
+                    tools: UsageRefresh.reconciledTools
                 )
             }
             refreshIO.loadHistorical = { tool, previous, stamps, force, roots, historical in

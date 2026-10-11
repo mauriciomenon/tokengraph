@@ -18,6 +18,7 @@ extension UsageArchiveWriter {
     func reuseArchivedSpans() throws {
         guard latest, options.legacyImport == nil, !options.legacyReplay, !snapshot.archivedSpans.isEmpty,
               try !hasActiveLegacyRows() else { return }
+        _ = try hasAnonymousCounterpart(.codex)  // prepara o conjunto usado por `reusableParts`
         let candidates = snapshot.archivedSpans.flatMap(reusableParts).sorted { $0.current.lowerBound < $1.current.lowerBound }
         var covered = IndexSet()
         for span in candidates { covered.insert(integersIn: span.current) }
@@ -110,9 +111,14 @@ extension UsageArchiveWriter {
         }
         for index in span.current {
             let event = snapshot.events[index]
+            // Copias legadas (sem identidade) so existem em algumas ferramentas: sem elas a relacao
+            // nao tem o que aposentar. As identidades listadas (`supersededSourceEventIDs`) nao cortam
+            // o trecho: `archivedRowsMatch` confere no banco que a aposentadoria ja foi feita.
+            let hasLegacyCounterpart = anonymousTools?.contains(event.tool) ?? true
             let linked = event.metadata.map {
-                $0.supersededSourceEventIDs != nil || $0.supersededLegacyFingerprints != nil
-                    || $0.supersededLegacySourcePaths != nil || $0.reconciledResidual != nil
+                (hasLegacyCounterpart
+                    && ($0.supersededLegacyFingerprints != nil || $0.supersededLegacySourcePaths != nil))
+                    || $0.reconciledResidual != nil
             } ?? false
             if let begin = start, snapshot.events[begin].tool != event.tool { close(at: index) }
             if linked {
@@ -132,10 +138,21 @@ extension UsageArchiveWriter {
         let statement = try UsageArchive.prepare(
             database,
             """
-            SELECT active_order,tool,source_event_id,input_tokens,output_tokens,cache_tokens,total_tokens
+            SELECT active_order,tool,source_event_id,input_tokens,output_tokens,cache_tokens,total_tokens,event_key
             FROM usage_events WHERE active_generation=? AND active_order BETWEEN ? AND ? ORDER BY active_order
             """)
         defer { sqlite3_finalize(statement) }
+        // A linha trocada por outra (`supersededSourceEventIDs`) ja esta aposentada por este evento e nao
+        // aposenta ninguem por conta propria? Entao regravar o evento nao mudaria nada no banco.
+        let pending = try UsageArchive.prepare(
+            database,
+            """
+            SELECT EXISTS(SELECT 1 FROM usage_events AS replaced
+              WHERE replaced.tool=?1 AND replaced.source_event_id=?2 AND replaced.event_key!=?3
+                AND (replaced.superseded_by IS NOT ?3
+                  OR EXISTS(SELECT 1 FROM usage_events AS hidden WHERE hidden.superseded_by=replaced.event_key)))
+            """)
+        defer { sqlite3_finalize(pending) }
         UsageArchive.bindText(statement, 1, generation)
         sqlite3_bind_int64(statement, 2, keyed.old.lowerBound)
         sqlite3_bind_int64(statement, 3, keyed.old.upperBound - 1)
@@ -155,6 +172,15 @@ extension UsageArchiveWriter {
                   sqlite3_column_int64(statement, 5) == Int64(event.cache),
                   sqlite3_column_int64(statement, 6) == Int64(event.total)
             else { return false }
+            for replaced in event.metadata?.supersededSourceEventIDs ?? [] where replaced != event.sourceEventID {
+                guard let key = UsageArchive.text(statement, 7) else { return false }
+                UsageArchive.reset(pending)
+                UsageArchive.bindText(pending, 1, event.tool.rawValue)
+                UsageArchive.bindText(pending, 2, replaced)
+                UsageArchive.bindText(pending, 3, key)
+                guard sqlite3_step(pending) == SQLITE_ROW else { throw UsageArchive.databaseError(database) }
+                if sqlite3_column_int(pending, 0) != 0 { return false }
+            }
             offset += 1
         }
     }

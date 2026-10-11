@@ -5,6 +5,16 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.196.0] - 2026-10-11
+
+### Corrigido
+
+- Abertura: as telas aparecem com o histórico em cerca de 2 s, antes de o banco terminar de carregar para a recarga. A carga do banco caiu de 10 s para 4,6 s: o SQLite tira a evidência bruta (70% do metadata) antes de entregá-la, e a conferência dela roda no próprio SQLite.
+- Recarga: a leitura do histórico para reconciliar (2 s) só roda quando uma ferramenta que reconcilia com ele é recarregada. O MiniMax deixou de ser relido a cada recarga: só `v2/sessions` é fonte (credenciais, catálogo e memória da pasta são regravados pelo app o tempo todo).
+- Gravação: eventos que substituem outras linhas (26 mil do Codex, 20 mil do Devin) são reaproveitados quando o banco já mostra a substituição feita; consultas de cobertura legada só rodam em ferramentas que têm linhas sem identidade; a anotação de modelos DeepSeek usa índice em vez de varrer a tabela.
+- Claude: a leitura descarta antes de montar texto as linhas sem `usage` (5 em cada 6), e a captura de metadata guarda o veredito por nome de campo. A soma continua igual à das transcrições (4.686 chamadas, 1.680.128.267 tokens).
+- Resultado medido no app: recarga de 12,2 s para 5,4 s (gravação 6,4 s para 2,8 s); no banco real o caminho incremental grava em 2,1 s contra 11,7 s do completo, com tabelas idênticas.
+
 ## [0.195.0] - 2026-10-11
 
 ### Corrigido

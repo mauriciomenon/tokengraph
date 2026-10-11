@@ -17,7 +17,8 @@ extension RefreshTests {
             return UsageLoadResult(events: [], status: ToolStatus(tool: tool, available: false, eventCount: 0))
         }
         injectedIO.loadHistorical = { tool, _, _, _, _, historical in
-            #expect(historical == archived)
+            // So as ferramentas que reconciliam recebem o historico; as outras nao pagam a leitura.
+            #expect(historical == (UsageRefresh.reconciledTools.contains(tool) ? archived : []))
             calls.withLock { $0 += 1 }
             return UsageLoadResult(events: [], status: ToolStatus(tool: tool, available: false, eventCount: 0))
         }
@@ -35,6 +36,9 @@ extension RefreshTests {
         injectedIO.loadCache = { old }
         injectedIO.save = { _ in saves.withLock { $0 += 1 } }
         injectedIO.reconciliationHistory = { throw Failure.history }
+        injectedIO.loadHistorical = { tool, _, _, _, _, _ in
+            UsageLoadResult(events: [], status: ToolStatus(tool: tool, available: false, eventCount: 0))
+        }
         let store = UsageStore(settings: AppSettings(), installedTools: [])
         store.refreshIO = injectedIO
         await store.bootstrap()

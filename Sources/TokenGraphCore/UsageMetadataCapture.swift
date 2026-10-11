@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 enum UsageMetadataCapture {
     static let rawUsageLimit = 64 * 1024
@@ -200,18 +201,34 @@ enum UsageMetadataCapture {
         }
     }
 
+    private static let sensitiveKeys: Set<String> = [
+        "content", "text", "prompt", "messages", "apikey", "token", "authorization", "accesstoken",
+        "refreshtoken", "password", "passwd", "secret", "secrets", "credentials", "cookie", "cookies",
+        "customername", "email", "phone"
+    ]
+
+    /// Os nomes de campo se repetem em todos os registros (`input_tokens`, `cache_read_input_tokens`...):
+    /// normalizar letra a letra cada um deles a cada registro era o maior custo da captura.
+    private static let sensitiveKeyVerdicts = OSAllocatedUnfairLock(initialState: [String: Bool]())
+
+    private static func isSensitiveKey(_ key: String) -> Bool {
+        if let known = sensitiveKeyVerdicts.withLock({ $0[key] }) { return known }
+        let normalized = key.lowercased().filter { $0.isLetter || $0.isNumber }
+        let verdict = sensitiveKeys.contains(normalized)
+        sensitiveKeyVerdicts.withLock { verdicts in
+            // Chaves vem de arquivos de terceiros: o cache nao pode crescer sem limite.
+            if verdicts.count < 4096 { verdicts[key] = verdict }
+        }
+        return verdict
+    }
+
     private static func sanitized(_ value: Any) -> Any {
         if let date = value as? Date {
             let timestamp = date.timeIntervalSince1970
             return timestamp.isFinite ? timestamp : String(timestamp)
         }
         if let object = value as? [String: Any] {
-            return object.filter {
-                let key = $0.key.lowercased().filter { $0.isLetter || $0.isNumber }
-                return !["content", "text", "prompt", "messages", "apikey", "token", "authorization", "accesstoken",
-                         "refreshtoken", "password", "passwd", "secret", "secrets", "credentials", "cookie", "cookies",
-                         "customername", "email", "phone"].contains(key)
-            }.mapValues(sanitized)
+            return object.filter { !isSensitiveKey($0.key) }.mapValues(sanitized)
         }
         if let values = value as? [Any] { return values.map(sanitized) }
         return value

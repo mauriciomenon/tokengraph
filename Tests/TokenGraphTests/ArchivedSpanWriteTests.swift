@@ -131,16 +131,52 @@ struct ArchivedSpanWriteTests {
         }
     }
 
-    @Test func trechoComEventoQueAposentaOutrasLinhasSoReprocessaEsseEvento() throws {
+    private func supersededBy(_ url: URL, sourceID: String) throws -> String? {
+        var database: OpaquePointer?
+        sqlite3_open_v2(url.path, &database, SQLITE_OPEN_READONLY, nil)
+        defer { sqlite3_close(database) }
+        var statement: OpaquePointer?
+        sqlite3_prepare_v2(database, "SELECT superseded_by FROM usage_events WHERE source_event_id=?", -1, &statement, nil)
+        defer { sqlite3_finalize(statement) }
+        sqlite3_bind_text(statement, 1, sourceID, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+        guard sqlite3_step(statement) == SQLITE_ROW, let text = sqlite3_column_text(statement, 0) else { return nil }
+        return String(cString: text)
+    }
+
+    /// c2 aposenta c1. Grava o banco base, aplica `tamper` e depois grava `next` com e sem trechos.
+    private func writeReplacing(tamper: String?, body: (URL, URL) throws -> Void) throws {
         var linked = base
         var metadata = UsageMetadata()
-        metadata.supersededSourceEventIDs = ["antigo"]
+        metadata.supersededSourceEventIDs = ["c1"]
         linked[3].metadata = metadata
         let next = [linked[0], linked[1], event(.codex, "c0", total: 7)] + linked[2...5]
-        try writeBoth(base: linked, next: next, spans: [.init(archived: 2..<6, current: 3..<7)]) { archive, control in
+        try fixture.fixture { root, archive, _ in
+            try UsageArchive.save(fixture.snapshot(linked, saved: 10), at: archive)
+            if let tamper { try fixture.sql(archive, tamper) }
+            let control = root.appendingPathComponent("control.sqlite3")
+            try FileManager.default.copyItem(at: archive, to: control)
+            var incremental = fixture.snapshot(next, saved: 20)
+            incremental.archivedSpans = [.init(archived: 2..<6, current: 3..<7)]
+            try UsageArchive.save(incremental, at: archive)
+            try UsageArchive.save(fixture.snapshot(next, saved: 20), at: control)
+            try body(archive, control)
+        }
+    }
+
+    @Test func eventoQueJaAposentouAOutraLinhaEReaproveitadoSemRegravar() throws {
+        try writeReplacing(tamper: nil) { archive, control in
             try expectSame(archive, control)
-            // So o evento com relacao passa pelo caminho completo; o resto do trecho e reaproveitado.
-            let fast = try rewrites(archive); let full = try rewrites(control); #expect(fast == 1 && full == 4)
+            let retired = try supersededBy(archive, sourceID: "c1")
+            #expect(retired != nil)
+            #expect(retired == (try supersededBy(control, sourceID: "c1")))
+        }
+    }
+
+    @Test func aposentadoriaPerdidaVoltaAoCaminhoCompletoERefeita() throws {
+        // Alguem reativou c1 no banco: o evento que a aposenta nao pode ser pulado.
+        try writeReplacing(tamper: "UPDATE usage_events SET superseded_by=NULL WHERE source_event_id='c1'") { archive, control in
+            try expectSame(archive, control)
+            #expect(try supersededBy(archive, sourceID: "c1") != nil)
         }
     }
 

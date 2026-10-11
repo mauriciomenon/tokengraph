@@ -14,6 +14,9 @@ struct UsageRefreshIO: Sendable {
     var history: (@Sendable (UsageSnapshot) throws -> [TokenEvent])?
     var reconciliationHistory: (@Sendable () throws -> [TokenEvent])?
     var archiveWarnings: (@Sendable () throws -> [String])?
+    /// Dados das telas lidos antes do snapshot completo (eventos exibidos e estados das
+    /// ferramentas): a abertura mostra o historico em ~1 s em vez de esperar a carga inteira.
+    var earlyDisplay: (@Sendable () -> (events: [TokenEvent], statuses: [ToolStatus], savedAt: Date)?)?
     var loadHistorical:
         (
             @Sendable (ToolID, UsageSnapshot?, [String: FileStamp], Bool, [URL], [TokenEvent]) ->
@@ -42,6 +45,9 @@ struct RefreshOutcome: Sendable {
 }
 
 enum UsageRefresh {
+    /// Ferramentas cujos leitores reconciliam com o historico ja gravado no banco.
+    static let reconciledTools: Set<ToolID> = [.dsh, .copilot, .opencode, .qwen, .hermes, .zcode, .devin, .minimax]
+
     static func run(
         previous: UsageSnapshot?, stamps: [String: FileStamp], failedTools: Set<ToolID> = [],
         force: Bool,
@@ -63,19 +69,9 @@ enum UsageRefresh {
             return RefreshOutcome(snapshot: reused, fromCache: true)
         }
         let clock = ContinuousClock()
-        let historyStart = clock.now
-        let historical: [TokenEvent]
-        do { historical = try storage.reconciliationHistory?() ?? [] } catch is CancellationError {
-            return cancelled
-        } catch {
-            let message = "Falha ao ler historico para reconciliar fontes: \(error.localizedDescription)"
-            AppLog.refresh.error("\(message, privacy: .public)")
-            return RefreshOutcome(
-                snapshot: previous ?? UsageSnapshot(savedAt: now, stamps: [:], events: []),
-                fromCache: true, cacheError: message, persisted: false)
-        }
-        AppLog.refresh.notice(
-            "fases: historico para reconciliar \(seconds(since: historyStart, clock: clock), privacy: .public)s")
+        // O historico para reconciliar custa ~2 s (41 mil eventos com metadata): so e lido
+        // quando uma ferramenta que reconcilia com ele vai ser recarregada de fato.
+        let history = ReconciliationHistory(read: storage.reconciliationHistory)
         var refresh = RefreshState(
             cache: cache, stamps: stamps, now: now, diagnostics: diagnostics, failedTools: failedTools)
         refresh.events.reserveCapacity(cache?.events.count ?? 0)
@@ -86,18 +82,56 @@ enum UsageRefresh {
                 tool,
                 policy: RefreshPolicy(
                     force: force, refreshRemote: refreshRemote, invalidIndex: invalidIndex),
-                storage: storage, historical: historical)
+                storage: storage, historical: { history.events() })
             let took = seconds(since: toolStart, clock: clock)
             if took != "0.0" {
                 AppLog.refresh.notice("fases: \(tool.rawValue, privacy: .public) \(took, privacy: .public)s")
             }
         }
         guard !Task.isCancelled else { return cancelled }
+        switch history.failure {
+        case .cancelled: return cancelled
+        case .failed(let error):
+            let message = "Falha ao ler historico para reconciliar fontes: \(error.localizedDescription)"
+            AppLog.refresh.error("\(message, privacy: .public)")
+            return RefreshOutcome(
+                snapshot: previous ?? UsageSnapshot(savedAt: now, stamps: [:], events: []),
+                fromCache: true, cacheError: message, persisted: false)
+        case nil: break
+        }
         let finishStart = clock.now
         let outcome = refresh.finish(storage: storage)
         AppLog.refresh.notice(
             "fases: finalizar (reconciliar, gravar, ler telas) \(seconds(since: finishStart, clock: clock), privacy: .public)s")
         return outcome
+    }
+
+    /// Leitura unica e sob demanda do historico das ferramentas que reconciliam. Falha
+    /// nao interrompe a passada no meio: fica registrada e a recarga inteira devolve o
+    /// cache anterior sem gravar (os leitores recebem lista vazia ate la).
+    private final class ReconciliationHistory {
+        enum Failure { case cancelled, failed(Error) }
+        private let read: (@Sendable () throws -> [TokenEvent])?
+        private var loaded: [TokenEvent]?
+        private(set) var failure: Failure?
+
+        init(read: (@Sendable () throws -> [TokenEvent])?) { self.read = read }
+
+        func events() -> [TokenEvent] {
+            if let loaded { return loaded }
+            guard failure == nil else { return [] }
+            let start = ContinuousClock.now
+            do {
+                loaded = try read?() ?? []
+                AppLog.refresh.notice("fases: historico para reconciliar \(start.duration(to: .now), privacy: .public)")
+                return loaded ?? []
+            } catch is CancellationError {
+                failure = .cancelled
+            } catch {
+                failure = .failed(error)
+            }
+            return []
+        }
     }
 
     private static func seconds(since start: ContinuousClock.Instant, clock: ContinuousClock) -> String {
@@ -210,7 +244,7 @@ private struct RefreshState {
     }
 
     mutating func load(
-        _ tool: ToolID, policy: RefreshPolicy, storage: UsageRefreshIO, historical: [TokenEvent]
+        _ tool: ToolID, policy: RefreshPolicy, storage: UsageRefreshIO, historical: () -> [TokenEvent]
     ) {
         let force = policy.force
         let refreshRemote = policy.refreshRemote
@@ -255,7 +289,7 @@ private struct RefreshState {
         if reuse {
             loaded = nil
         } else if let loader = storage.loadHistorical {
-            loaded = loader(tool, cache, stamps, toolForce, storage.customRoots[tool] ?? [], historical)
+            loaded = loader(tool, cache, stamps, toolForce, storage.customRoots[tool] ?? [], UsageRefresh.reconciledTools.contains(tool) ? historical() : [])
         } else {
             loaded = storage.load(tool, cache, stamps, toolForce, storage.customRoots[tool] ?? [])
         }

@@ -28,6 +28,7 @@ final class UsageArchiveWriter {
     var duplicateIdentities = false
     /// Posicoes do snapshot reaproveitadas do banco (`reuseArchivedSpans`).
     var reused = IndexSet()
+    var anonymousTools: Set<ToolID>?
     /// Chave de `active_order` de cada posicao do snapshot (`UsageArchive.orderKeys`).
     lazy var orderKeys: [Int64] = UsageArchive.orderKeys(for: snapshot.events)
     var legacyRetirements: [(key: String, scope: String)] = []

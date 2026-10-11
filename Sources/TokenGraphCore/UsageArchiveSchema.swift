@@ -72,7 +72,21 @@ extension UsageArchive {
             """)
         try prepareMetadataColumns(database)
         try prepareChangeTracking(database)
+        // A anotacao de modelos DeepSeek rodava a cada gravacao varrendo a tabela inteira com
+        // `LIKE '%deepseek%'` em tres colunas (0,8 s). O indice parcial guarda so as linhas do
+        // criterio; a consulta usa o mesmo termo, entao o SQLite so visita essas linhas.
+        try execute(database, """
+            CREATE INDEX IF NOT EXISTS usage_deepseek_models ON usage_events(event_key)
+              WHERE (\(deepseekCriterion));
+            """)
     }
+
+    /// Mesmo termo na consulta de `annotateModelResolutions`: o planejador so usa o indice
+    /// parcial quando o termo da consulta e identico ao do indice.
+    static let deepseekCriterion = """
+        lower(model) LIKE '%deepseek%' OR lower(effective_model) LIKE '%deepseek%'
+          OR lower(qualified_model) LIKE '%deepseek%'
+        """
 
     /// Campos que as telas leem; mudanca real em qualquer um deles marca a linha.
     static let displayedColumns = [

@@ -104,6 +104,15 @@ enum UsageSources {
             return ext != "zst" || file.deletingPathExtension().pathExtension == "jsonl"
         case .claude, .piCLI:
             return true
+        case .minimax:
+            // Consumo so nas sessoes (`messages.jsonl` e `snapshots/g*.jsonl`). O resto da pasta
+            // (credenciais, catalogo de modelos, memoria) o app regrava o tempo todo e nao tem
+            // tokens; contar isso como fonte fazia o MiniMax reler a cada recarga.
+            // Origem customizada continua aceita pelo catalogo generico.
+            if tool.sessionRoots.contains(where: { $0.resolvingSymlinksInPath().path == root.path }) {
+                return ext == "jsonl" && relative.contains("sessions")
+            }
+            return ExtraJSONLLoader.isUsageFile(file, in: root)
         default:
             return ExtraJSONLLoader.isUsageFile(file, in: root)
         }

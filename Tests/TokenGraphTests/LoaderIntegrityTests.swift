@@ -43,6 +43,18 @@ struct LoaderIntegrityTests {
         }
     }
 
+    @Test func filtroPorBytesDescartaLinhaSemOTrechoAntesDeMontarATexto() throws {
+        // A linha do meio tem UTF-8 invalido e nao traz o trecho: e descartada sem erro; as demais passam.
+        var data = Data("{\"usage\":1}\n".utf8)
+        data.append(contentsOf: [0xFF, 0xFE, 0x0A])
+        data.append(Data("  {\"x\":0}\r\n{\"usage\":2}".utf8))
+        try withFile(data) { file in
+            var lines: [String] = []
+            try FileWalker.forEachJSONL(in: file, requiring: Data("\"usage\"".utf8)) { lines.append($0) }
+            #expect(lines == ["{\"usage\":1}", "{\"usage\":2}"])
+        }
+    }
+
     @Test func linhaEUtf8AtravessamBlocos() throws {
         let line = String(repeating: "a", count: 256 * 1024 - 1) + "\u{00e9}"
         try withFile(Data((line + "\nfim").utf8)) { file in

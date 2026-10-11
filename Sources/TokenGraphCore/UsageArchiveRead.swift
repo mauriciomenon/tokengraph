@@ -34,14 +34,39 @@ extension UsageArchive {
             snapshot.events = try readEvents(
                 database,
                 sql: """
-                    SELECT \(eventColumns) FROM usage_events WHERE active_generation=? ORDER BY active_order
+                    SELECT \(leanEventColumns) FROM usage_events WHERE active_generation=? ORDER BY active_order
                     """, bind: descriptor.1, deadline: deadline, metadata: .withoutRawEvidence)
             if let expected = snapshot.activeEventCount, expected != snapshot.events.count {
                 throw Failure.corrupt("Contagem do snapshot diverge do descritor")
             }
+            try requireValidRawEvidence(database, generation: descriptor.1)
             snapshot.matchesArchive = snapshot.version == UsageSnapshot.currentVersion
             return snapshot
         }
+    }
+
+    /// A evidencia bruta (`rawUsageJSON`, `sourceUsageJSON`) e texto JSON que tem de ser um
+    /// objeto. A abertura do banco nao devolve esses textos, entao a conferencia roda no
+    /// proprio SQLite (em C, sem materializar cada linha em Swift) em vez de interpretar o
+    /// JSON de 240 mil linhas so para descarta-lo.
+    static func requireValidRawEvidence(_ database: OpaquePointer, generation: String?) throws {
+        func broken(_ field: String) -> String {
+            let text = "json_extract(metadata_json,'$.\(field)')"
+            return """
+                (\(text) IS NOT NULL
+                  AND CASE WHEN json_valid(\(text)) THEN json_type(\(text))!='object' ELSE 1 END)
+                """
+        }
+        let statement = try prepare(
+            database,
+            """
+            SELECT EXISTS(SELECT 1 FROM usage_events WHERE active_generation=?
+              AND (\(broken("rawUsageJSON")) OR \(broken("sourceUsageJSON"))))
+            """)
+        defer { sqlite3_finalize(statement) }
+        bindText(statement, 1, generation)
+        guard sqlite3_step(statement) == SQLITE_ROW else { throw databaseError(database) }
+        if sqlite3_column_int(statement, 0) != 0 { throw Failure.invalidEvent }
     }
 
     static func events(
@@ -133,16 +158,14 @@ extension UsageArchive {
             let result = sqlite3_step(statement)
             if result == SQLITE_DONE { return events }
             guard result == SQLITE_ROW else { throw databaseError(database) }
-            var event = try readEvent(statement, decoder: decoder)
-            switch scope {
-            case .full: break
-            case .withoutRawEvidence: event.dropRawEvidence()
-            }
+            let event = try readEvent(statement, decoder: decoder, metadata: scope)
             if retainEvents { events.append(event) }
         }
     }
 
-    static func readEvent(_ statement: OpaquePointer, decoder: JSONDecoder) throws -> TokenEvent {
+    static func readEvent(
+        _ statement: OpaquePointer, decoder: JSONDecoder, metadata scope: MetadataScope = .full
+    ) throws -> TokenEvent {
         guard let toolText = text(statement, 1), let model = text(statement, 2) else {
             throw Failure.invalidEvent
         }
@@ -175,11 +198,15 @@ extension UsageArchive {
         let fallback =
             sqlite3_column_type(statement, 9) == SQLITE_NULL
             ? nil : sqlite3_column_int(statement, 9) != 0
-        let event = TokenEvent(
+        var event = TokenEvent(
             date: date, tool: tool, model: model,
             input: input, output: output, cache: cache, total: total, provider: text(statement, 7),
             qualifiedModel: text(statement, 8), modelFallback: fallback,
             sourceEventID: text(statement, 10), metadata: metadata)
+        // Evidencia que a leitura nao vai devolver nao precisa ser interpretada de novo: ja foi
+        // validada na gravacao, e ler o JSON bruto de cada linha era mais da metade do tempo de
+        // abrir o banco. O que a leitura devolve continua validado.
+        if scope == .withoutRawEvidence { event.dropRawEvidence() }
         try UsageEventValidation.validate(event)
         return event
     }
@@ -194,4 +221,17 @@ extension UsageArchive {
         }
     }
 
+}
+
+extension UsageArchive {
+    /// So o descritor do banco (estados das ferramentas, data da gravacao), sem ler as
+    /// centenas de milhares de linhas. Serve para a tela abrir com dados enquanto o
+    /// snapshot completo ainda carrega.
+    static func loadDescriptorOnly(at url: URL) throws -> UsageSnapshot? {
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        return try withDatabase(url, writing: false) { database, _ in
+            guard let descriptor = try descriptor(database) else { return nil }
+            return try decodeDescriptor(descriptor.0)
+        }
+    }
 }

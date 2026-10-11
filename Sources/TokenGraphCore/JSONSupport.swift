@@ -199,7 +199,8 @@ enum FileWalker {
     // Memoria limitada por linha. O filtro pode descartar corpos sem consumo pelo cabecalho.
     static func forEachJSONL(
         in file: URL, maxBytes: Int = 16 * 1024 * 1024,
-        skipping skipRecord: ((Data) -> Bool)? = nil, _ body: (String) throws -> Void
+        skipping skipRecord: ((Data) -> Bool)? = nil, requiring needle: Data? = nil,
+        _ body: (String) throws -> Void
     ) throws {
         try Task.checkCancellation()
         guard maxBytes > 0 else { throw JSONLError.invalidLimit }
@@ -211,6 +212,7 @@ enum FileWalker {
             }
         }
         var reader = JSONLReader(file: file, maxBytes: maxBytes, skipRecord: skipRecord)
+        reader.needle = needle
         while try autoreleasepool(invoking: {
             try Task.checkCancellation()
             guard let chunk = try handle.read(upToCount: 256 * 1024), !chunk.isEmpty else {
@@ -232,6 +234,9 @@ enum FileWalker {
         var lineNumber = 1
         var skipping = false
         var prefixChecked = false
+        /// Linha sem esses bytes e descartada antes de virar `String` (validar UTF-8 e copiar 190 MB
+        /// de transcricoes so para ignorar 5 em cada 6 linhas era a maior parte da leitura do Claude).
+        var needle: Data?
 
         init(file: URL, maxBytes: Int, skipRecord: ((Data) -> Bool)? = nil) {
             self.file = file
@@ -274,7 +279,7 @@ enum FileWalker {
         }
         mutating func emitLine(_ body: (String) throws -> Void) throws {
             try Task.checkCancellation()
-            if !skipping {
+            if !skipping, needle.map({ leftover.range(of: $0) == nil }) != true {
                 guard let line = String(data: leftover, encoding: .utf8) else {
                     throw JSONLError.invalidUTF8(file, lineNumber)
                 }

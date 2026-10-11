@@ -25,6 +25,7 @@ extension UsageStore {
         isRefreshingDisk = true
         defer { finishRefresh() }
         async let detection: Void = refreshToolDetection()
+        await showEarlyDisplay()
         await loadSnapshotIfNeeded()
         guard !Task.isCancelled, !refreshCancellationRequested else { return }
         if let cache = diskSnapshot {
@@ -44,6 +45,21 @@ extension UsageStore {
         guard !Task.isCancelled, !refreshCancellationRequested else { return }
         seedPanelsIfNeeded()
         await drainRefreshQueue()
+    }
+
+    /// A carga do snapshot completo (todas as linhas com metadata) leva ~10 s; as telas so
+    /// precisam do que exibem, que sai em ~1 s. Mostra isso primeiro; se a leitura rapida
+    /// falhar, a abertura segue so pelo caminho normal.
+    private func showEarlyDisplay() async {
+        guard let early = refreshIO.earlyDisplay, events.isEmpty, !didLoadSnapshot else { return }
+        let display = await Task.detached(priority: .userInitiated) { early() }.value
+        guard let display, !Task.isCancelled, !refreshCancellationRequested, events.isEmpty else { return }
+        events = display.events
+        statuses = display.statuses
+        loadedFromCache = true
+        lastDiskRead = display.savedAt
+        seedPanelsIfNeeded()
+        AppLog.refresh.notice("abertura: telas com \(display.events.count, privacy: .public) eventos antes do snapshot completo")
     }
 
     public func refreshFromDisk(force: Bool, refreshRemote: Bool = false) async {
