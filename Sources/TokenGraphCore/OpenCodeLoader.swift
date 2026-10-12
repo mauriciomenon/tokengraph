@@ -178,8 +178,8 @@ enum OpenCodeLoader {
             }
             let originalFingerprint = try UsageIdentity.fingerprint(
                 TokenEvent(
-                    date: date, tool: .opencode,
-                    model: row["model"] ?? "", input: input, output: output, cache: cache, total: total))
+                    date: date, tool: .opencode, model: ModelNameCheck.name(fromRaw: row["model"] ?? ""),
+                    input: input, output: output, cache: cache, total: total))
             let measured = (groups[id] ?? []).filter { $0.date <= date }
             let indices = events.indices.filter { events[$0].metadata?.sessionID == id && events[$0].date <= date }
             let usedInput = try DatabaseUsage.sum(measured.map(\.input))
@@ -203,7 +203,7 @@ enum OpenCodeLoader {
                 originalFingerprint: originalFingerprint)
             events.append(
                 TokenEvent(
-                    date: date, tool: .opencode, model: row["model"] ?? "",
+                    date: date, tool: .opencode, model: ModelNameCheck.name(fromRaw: row["model"] ?? ""),
                     input: input - usedInput, output: output - usedOutput, cache: cache - usedCache,
                     total: total - usedTotal,
                     sourceEventID: "session:\(id)", metadata: metadata))
@@ -215,7 +215,7 @@ enum OpenCodeLoader {
         ) throws -> UsageMetadata {
             var metadata = try UsageMetadataCapture.capture(
                 usage: row.filter { $0.key.hasPrefix("tokens_") || $0.key == "cost" },
-                record: row, model: row["model"] ?? "",
+                record: row, model: ModelNameCheck.name(fromRaw: row["model"] ?? ""),
                 precision: "session", dateField: "time_updated")
             if !measured.isEmpty { metadata.supersededLegacyFingerprints = [originalFingerprint] }
             metadata.reconciledResidual = !measured.isEmpty

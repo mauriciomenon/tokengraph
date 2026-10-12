@@ -60,14 +60,16 @@ enum AntigravityCLILoader {
     private static func conversationEvents(_ transcript: URL, session conversa: String) throws -> [TokenEvent] {
         var events: [TokenEvent] = []
         var modelo = ""
+        // O que a leitura antiga (primeiro " to " do texto) teria gravado: ver `modeloLegadoDaNota`.
+        var modeloLegado = ""
         try FileWalker.forEachJSONL(in: transcript) { linha in
             guard
                 let objeto = JSONValue.object(
                     try JSONSerialization.jsonObject(with: Data(linha.utf8)))
             else { return }
-            if let texto = JSONValue.string(objeto["content"]),
-                let trocado = Self.modeloDaNota(texto) {
-                modelo = trocado
+            if let texto = JSONValue.string(objeto["content"]) {
+                if let trocado = Self.modeloDaNota(texto) { modelo = trocado }
+                if let legado = Self.modeloLegadoDaNota(texto) { modeloLegado = legado }
             }
             guard
                 var evento = try TokenExtractor.checkedEvent(
@@ -78,9 +80,22 @@ enum AntigravityCLILoader {
             evento.metadata?.modelOrigin = modelo.isEmpty ? nil : "selected"
             evento.metadata?.sessionID = conversa
             evento.metadata?.sourcePath = transcript.path
+            try Self.aposentarLinhaComModeloErrado(&evento, legado: modeloLegado)
             events.append(evento)
         }
         return events
+    }
+
+    /// Evento gravado antes da correcao tem o modelo errado na identidade (o modelo entra no fingerprint) e
+    /// nao tem id da fonte: sem isto o corrigido entraria como linha nova e a antiga continuaria contando.
+    /// O fingerprint da versao errada vai em `supersededLegacyFingerprints` e o gravador a aposenta.
+    static func aposentarLinhaComModeloErrado(_ evento: inout TokenEvent, legado: String) throws {
+        guard !legado.isEmpty, legado != evento.model else { return }
+        var errado = evento
+        errado.model = legado
+        let antigo = try UsageIdentity.fingerprint(errado, normalizedModel: Aggregation.normalizedModel(legado))
+        guard antigo != (try UsageIdentity.fingerprint(evento)) else { return }
+        evento.metadata?.supersededLegacyFingerprints = [antigo]
     }
 
     /// Modelo a partir da nota de configuracao do transcript:
@@ -88,14 +103,35 @@ enum AntigravityCLILoader {
     /// Flash (High)." O nome legivel vai ate o fim da FRASE — o corte e em ponto
     /// seguido de espaco, porque o nome tem ponto de versao ("3.8") no meio. O
     /// agrupamento de variantes do app cuida do sufixo de esforco.
+    ///
+    /// So vale a nota que o proprio CLI acrescenta no fim da mensagem, dentro do ultimo bloco
+    /// `<USER_SETTINGS_CHANGE>`, e a frase exata "`Model Selection` from X to Y". O pedido do usuario pode
+    /// citar esses marcadores e conter " to " (era o caso de um pedido que mandava ler este repositorio).
     static func modeloDaNota(_ texto: String) -> String? {
+        guard let abre = texto.range(of: "<USER_SETTINGS_CHANGE>", options: .backwards) else { return nil }
+        var bloco = texto[abre.upperBound...]
+        if let fecha = bloco.range(of: "</USER_SETTINGS_CHANGE>") { bloco = bloco[..<fecha.lowerBound] }
+        guard let marca = bloco.range(of: "`Model Selection` from "),
+            let faixa = bloco[marca.upperBound...].range(of: " to ")
+        else { return nil }
+        let nome = nomeAteOFimDaFrase(bloco[faixa.upperBound...])
+        guard !nome.isEmpty, nome.lowercased() != "none", ModelNameCheck.isPlausible(nome) else { return nil }
+        return nome
+    }
+
+    private static func nomeAteOFimDaFrase(_ resto: Substring) -> String {
+        let frase = resto.components(separatedBy: ". ").first ?? ""
+        let linha = frase.split(separator: "\n").first.map(String.init) ?? frase
+        return linha.trimmingCharacters(in: CharacterSet(charactersIn: " ."))
+    }
+
+    /// Leitura ANTERIOR a correcao (primeiro " to " depois dos marcadores, em qualquer lugar do texto). So
+    /// serve para reencontrar a identidade das linhas ja gravadas com o modelo errado.
+    static func modeloLegadoDaNota(_ texto: String) -> String? {
         guard texto.contains("<USER_SETTINGS_CHANGE>"), texto.contains("Model Selection"),
             let faixa = texto.range(of: " to ")
         else { return nil }
-        let resto = texto[faixa.upperBound...]
-        let frase = resto.components(separatedBy: ". ").first ?? ""
-        let linha = frase.split(separator: "\n").first.map(String.init) ?? frase
-        let nome = linha.trimmingCharacters(in: CharacterSet(charactersIn: " ."))
+        let nome = nomeAteOFimDaFrase(texto[faixa.upperBound...])
         guard !nome.isEmpty, nome.lowercased() != "none" else { return nil }
         return nome
     }

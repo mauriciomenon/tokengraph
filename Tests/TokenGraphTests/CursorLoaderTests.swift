@@ -22,8 +22,12 @@ struct CursorLoaderTests {
     @Test func csvSupportsEscapedQuotesMultilineAndCRLF() throws {
         let csv = header + "\r\n2026-09-06T10:00:00Z,\"modelo \"\"A\"\"\nB\",10,20,30,4,64\r\n"
         let export = try CursorLoader.parseCSV(csv)
-        #expect(export.events.first?.model == "modelo \"A\"\nB")
+        // O campo com quebra de linha e lido como UMA linha do CSV (um evento); como nome de modelo ele e
+        // descartado pelo filtro de `TokenEvent` (modelo nao tem quebra de linha).
         #expect(export.events.count == 1)
+        #expect(export.events.first?.model.isEmpty == true)
+        let aspas = header + "\r\n2026-09-06T10:00:00Z,\"modelo \"\"A\"\" B\",10,20,30,4,64\r\n"
+        #expect(try CursorLoader.parseCSV(aspas).events.first?.model == "modelo \"A\" B")
     }
 
     @Test func csvAcceptsBOMBeforeQuotedHeader() throws {

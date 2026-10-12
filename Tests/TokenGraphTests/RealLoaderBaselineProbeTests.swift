@@ -43,6 +43,21 @@ func realDevinIncremental() throws {
     #expect(same)
 }
 
+/// Sonda opt-in (TG_AGY_MODELS=1): modelos que o leitor do Agy produz nos transcripts reais e as identidades
+/// (fingerprints) das linhas antigas com modelo errado que ele manda aposentar, gravadas em
+/// .build/agy_fingerprints.txt para conferir contra o banco.
+@Test(.enabled(if: ProcessInfo.processInfo.environment["TG_AGY_MODELS"] == "1"))
+func realAgyModels() throws {
+    let loaded = try AntigravityCLILoader.load()
+    var porModelo: [String: Int] = [:]
+    for event in loaded.events { porModelo[event.model, default: 0] += 1 }
+    let aposentar = loaded.events.flatMap { $0.metadata?.supersededLegacyFingerprints ?? [] }
+    print("AGYMODELOS|eventos=\(loaded.events.count)|aposentar=\(aposentar.count)|modelos=\(porModelo)")
+    let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().appendingPathComponent(".build/agy_fingerprints.txt")
+    try aposentar.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
+}
+
 /// Sonda opt-in (TG_CODEX_REPLAY=1): relê o Codex real e compara com o banco: quanto
 /// a copia do historico do pai inflava, e se sobra evento enorme.
 @Test(.enabled(if: ProcessInfo.processInfo.environment["TG_CODEX_REPLAY"] == "1"))

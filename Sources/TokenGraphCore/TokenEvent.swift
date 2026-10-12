@@ -222,7 +222,15 @@ public struct TokenEvent: Sendable, Hashable, Codable {
     ) {
         self.date = date
         self.tool = tool
-        self.model = model
+        // Texto de prompt ou JSON como "modelo" e erro do leitor: modelo desconhecido fica vazio.
+        if ModelNameCheck.isPlausible(model) {
+            self.model = model
+        } else {
+            self.model = ""
+            let amostra = String(model.prefix(60))
+            AppLog.loader.error(
+                "\(tool.rawValue, privacy: .public): nome de modelo descartado: \(amostra, privacy: .public)")
+        }
         self.input = input
         self.output = output
         self.cache = cache

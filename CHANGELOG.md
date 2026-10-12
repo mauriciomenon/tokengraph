@@ -5,6 +5,13 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+### Corrigido
+
+- Nome de modelo com texto de prompt. O leitor do Agy pegava o texto depois do primeiro " to " de qualquer mensagem que citasse os marcadores de troca de modelo (um pedido que mandava ler este repositório os cita), e 34 eventos de 12/10 ficaram com "establish a solid understanding of the relevant components..." como modelo em vez de "Gemini 3.1 Pro (High)", que estava no fim da mesma mensagem. Agora só vale a nota do próprio CLI (último bloco `<USER_SETTINGS_CHANGE>`, frase exata). As 34 linhas antigas são aposentadas pela identidade da versão errada, sem contar em dobro (conferido no banco real: as 34 identidades casam com as 34 linhas).
+- OpenCode: 2 eventos de junho tinham o objeto `{"id":"big-pickle","providerID":...}` como nome de modelo; agora vale o `id`.
+- Trava geral em `TokenEvent`: nome de modelo com quebra de linha, JSON, mais de 8 palavras ou mais de 100 caracteres é descartado (modelo desconhecido fica vazio) e registrado no log, em qualquer ferramenta.
+- Mapa de calor: o cartão de detalhes tem a largura do conteúdo, então um nome de modelo comprido esticava o cartão. O nome é cortado em 40 caracteres e o inteiro fica na dica.
+
 ## [0.205.0] - 2026-10-12
 
 ### Adicionado
