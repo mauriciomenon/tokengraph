@@ -219,6 +219,52 @@ extension CodexLoaderTests {
         }
     }
 
+    @Test func modernoQueSoCresceNaoForcaReleituraDosIrmaos() throws {
+        try withFiles { files in
+            let mirrored = response("r1", input: 10, output: 0, cached: 0)
+            try mirrored.write(to: files[0], atomically: true, encoding: .utf8)
+            try mirrored.write(to: files[1], atomically: true, encoding: .utf8)
+            try record(total: 7).write(to: files[2], atomically: true, encoding: .utf8)
+            let fileStamps = try stamps(files)
+            let first = try CodexLoader.loadFiles(files, previous: nil, stamps: fileStamps)
+            let snapshot = UsageSnapshot(savedAt: Date(), stamps: fileStamps, events: first.events,
+                                         fileRanges: first.fileRanges, codexModernFiles: first.modernFiles)
+            try (mirrored + response("r2", input: 5, output: 0, cached: 0))
+                .write(to: files[0], atomically: true, encoding: .utf8)
+            var parsed: [String] = []
+            let updated = try CodexLoader.loadFiles(files, previous: snapshot, stamps: stamps(files)) { file in
+                parsed.append(file.lastPathComponent)
+                return try CodexLoader.events(in: file)
+            }
+            #expect(parsed == ["a.jsonl"])
+            // Igual a uma leitura completa, sem reaproveitar nada.
+            let full = try CodexLoader.loadFiles(files, previous: nil, stamps: stamps(files))
+            #expect(updated.events == full.events)
+            #expect(updated.fileRanges == full.fileRanges)
+            #expect(updated.modernFiles == full.modernFiles)
+        }
+    }
+
+    @Test func modernoQueDeixaDeTerUmIdDevolveOEventoAoIrmao() throws {
+        try withFiles { files in
+            let mirrored = response("r1", input: 10, output: 0, cached: 0)
+            try mirrored.write(to: files[0], atomically: true, encoding: .utf8)
+            try mirrored.write(to: files[1], atomically: true, encoding: .utf8)
+            let fileStamps = try stamps(Array(files.prefix(2)))
+            let first = try CodexLoader.loadFiles(Array(files.prefix(2)), previous: nil, stamps: fileStamps)
+            let snapshot = UsageSnapshot(savedAt: Date(), stamps: fileStamps, events: first.events,
+                                         fileRanges: first.fileRanges, codexModernFiles: first.modernFiles)
+            #expect(first.events.map(\.total) == [10])
+            try response("r2", input: 5, output: 0, cached: 0).write(to: files[0], atomically: true, encoding: .utf8)
+            let next = Array(files.prefix(2))
+            let updated = try CodexLoader.loadFiles(next, previous: snapshot, stamps: stamps(next))
+            let full = try CodexLoader.loadFiles(next, previous: nil, stamps: stamps(next))
+            #expect(updated.events.map(\.total) == [5, 10])
+            #expect(updated.events == full.events)
+            #expect(updated.fileRanges == full.fileRanges)
+        }
+    }
+
     @Test func modernoAlteradoReleIrmaosMasPreservaLegado() throws {
         try withFiles { files in
             let mirrored = response("r1", input: 10, output: 0, cached: 0)
@@ -236,7 +282,7 @@ extension CodexLoaderTests {
                 parsed.append(file.lastPathComponent)
                 return try CodexLoader.events(in: file)
             }
-            #expect(parsed == ["a.jsonl", "b.jsonl"])
+            #expect(parsed == ["a.jsonl"])
             #expect(updated.events.map(\.total) == [10, 5, 7])
             #expect(updated.modernFiles == first.modernFiles)
         }

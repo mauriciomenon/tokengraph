@@ -5,6 +5,12 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.207.0] - 2026-10-12
+
+### Alterado
+
+- Codex: quando uma sessão moderna muda (a que está em uso), as outras deixam de ser relidas. Antes bastava um arquivo mudar para os 389 serem relidos (cerca de 8 s por recarga). Só o arquivo alterado é lido, e a leitura completa continua sendo feita se ele perder algum id de resposta que entregava antes, se algum arquivo moderno sumir ou se a ferramenta for forçada. Conferido nos dados reais (184.514 eventos): trocar o primeiro, o do meio e o último arquivo moderno dá o mesmo resultado da leitura completa, evento a evento, em 0,25 a 0,4 s contra 46 a 49 s.
+
 ## [0.206.0] - 2026-10-12
 
 ### Corrigido

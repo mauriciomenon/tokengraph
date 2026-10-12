@@ -61,9 +61,9 @@ enum CodexLoader {
         var replayedIDs: [String] = []
         let previousModernFiles = previous?.codexModernFiles ?? []
         let currentFiles = Set(files.map(\.path))
-        let canReuseModern = previousModernFiles.allSatisfy { path in
-            currentFiles.contains(path) && stamps[path] != nil && stamps[path] == previous?.stamps[path]
-        }
+        let plan = try modernReusePlan(files, previous: previous, stamps: stamps, parse: parse)
+        let canReuseModern = plan.canReuse
+        let preparsed = plan.preparsed
         for file in files.sorted(by: { $0.path < $1.path }) {
             let start = events.count
             let loaded: ArraySlice<TokenEvent>
@@ -77,14 +77,9 @@ enum CodexLoader {
                 reusedRange = range
                 if previousModernFiles.contains(file.path) { modernFiles.insert(file.path) }
             } else {
-                let before = UsageCache.stamp(for: file)
-                let parsed = try parse(file)
+                let parsed = try preparsed[file.path] ?? parseGuarded(file, parse: parse)
                 loaded = parsed.events[...]
                 replayedIDs += parsed.replayedIDs
-                guard let before, before == UsageCache.stamp(for: file) else {
-                    throw LoaderError.message(
-                        "Sessao Codex mudou durante a leitura: \(file.lastPathComponent). Atualize novamente.")
-                }
             }
             for event in loaded {
                 if event.sourceEventID?.hasPrefix("codex-response:") == true { modernFiles.insert(file.path) }
@@ -100,6 +95,44 @@ enum CodexLoader {
         return LoadResult(
             events: events, fileRanges: ranges, modernFiles: modernFiles, archivedSpans: archivedSpans,
             replayedIDs: replayedIDs)
+    }
+
+    /// Le o arquivo e confere que ele nao mudou durante a leitura.
+    private static func parseGuarded(_ file: URL, parse: (URL) throws -> FileParse) throws -> FileParse {
+        let before = UsageCache.stamp(for: file)
+        let parsed = try parse(file)
+        guard let before, before == UsageCache.stamp(for: file) else {
+            throw LoaderError.message(
+                "Sessao Codex mudou durante a leitura: \(file.lastPathComponent). Atualize novamente.")
+        }
+        return parsed
+    }
+
+    /// O cache de cada arquivo guarda os eventos DEPOIS da deduplicacao entre arquivos (dono = primeiro por
+    /// caminho). Um arquivo moderno inalterado so pode ser reaproveitado se nenhum id que um arquivo alterado
+    /// entregava antes sumiu dele: sumir um id pode devolver o evento a um irmao que o havia descartado como
+    /// copia. Id novo nao quebra nada, a deduplicacao do laco o resolve. Os arquivos alterados ja lidos aqui
+    /// seguem em `preparsed` para nao serem lidos duas vezes.
+    private static func modernReusePlan(
+        _ files: [URL], previous: UsageSnapshot?, stamps: [String: FileStamp], parse: (URL) throws -> FileParse
+    ) throws -> (canReuse: Bool, preparsed: [String: FileParse]) {
+        let previousModern = previous?.codexModernFiles ?? []
+        let currentFiles = Set(files.map(\.path))
+        guard let previous, previousModern.allSatisfy({ currentFiles.contains($0) && stamps[$0] != nil }) else {
+            return (previousModern.isEmpty, [:])
+        }
+        var preparsed: [String: FileParse] = [:]
+        for path in previousModern.sorted() where stamps[path] != previous.stamps[path] {
+            guard let url = files.first(where: { $0.path == path }) else { return (false, preparsed) }
+            let parsed = try parseGuarded(url, parse: parse)
+            preparsed[path] = parsed
+            guard let range = previous.fileRanges?[path], range.lowerBound >= 0,
+                  range.upperBound <= previous.events.count,
+                  Set(previous.events[range].compactMap(\.sourceEventID))
+                      .isSubset(of: Set(parsed.events.compactMap(\.sourceEventID)))
+            else { return (false, preparsed) }
+        }
+        return (true, preparsed)
     }
 
     /// Mesma identidade em dois arquivos vira um evento so; copia divergente
