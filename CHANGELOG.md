@@ -5,6 +5,14 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+### Adicionado
+
+- Adicionar um gráfico que já está aberto (barra lateral e menus) agora avisa: "Este gráfico já está aberto. Adicionar outro igual?", com "Adicionar mesmo assim" e "Não adicionar". Sem confirmar, nada é duplicado e a tela rola até o gráfico existente. Quando há mais de um painel do mesmo tipo, cada um mostra no cabeçalho um rótulo discreto ("2 deste tipo").
+
+### Corrigido
+
+- Registro de erros: o alerta da auditoria do banco (total de uma ferramenta que variou de forma suspeita) aparecia como "Falha ao ler ou gravar os dados do próprio TokenGraph" e voltava a cada abertura do app por 24 h, mesmo depois de o total já ter normalizado. Agora tem origem e frase próprias ("Conferência do banco"), entra no registro uma vez só, e deixa de acender o indicador assim que uma gravação posterior daquela ferramenta tem total normal. O alerta continua gravado em `usage_audit_alerts`. Falha de leitura de verdade segue com o texto e a regra de antes.
+
 ## [0.204.0] - 2026-10-12
 
 ### Adicionado

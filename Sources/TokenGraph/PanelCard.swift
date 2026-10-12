@@ -47,6 +47,14 @@ struct PanelCard: View {
                     .font(.headline)
                     .textFieldStyle(.plain)
                     .frame(minWidth: 80, maxWidth: .infinity)
+                if let repetido = store.repeatedLabel(for: panel) {
+                    Text(repetido)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .help("Há mais de um gráfico deste tipo aberto")
+                }
                 if panel.kind != .heatmap && !panel.kind.isSkills {
                     ViewThatFits(in: .horizontal) {
                         headerMetrics

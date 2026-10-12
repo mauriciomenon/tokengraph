@@ -28,19 +28,19 @@ struct TokenGraphApp: App {
                 }
             }
             CommandMenu("Gráfico") {
-                Button("Novo mapa de calor") { store.addPanelOnce(kind: .heatmap) }
-                Button("Nova linha por ferramenta") { store.addPanelOnce(kind: .line) }
-                Button("Novas barras por ferramenta") { store.addPanelOnce(kind: .bar) }
-                Button("Novo acumulado") { store.addPanelOnce(kind: .cumulative) }
-                Button("Novo empilhamento por ferramenta") { store.addPanelOnce(kind: .stackedTools) }
-                Button("Novas barras por modelo") { store.addPanelOnce(kind: .models) }
-                Button("Novas barras verticais por modelo") { store.addPanelOnce(kind: .modelsVertical) }
-                Button("Novas barras verticais por ferramenta") { store.addPanelOnce(kind: .toolsVertical) }
-                Button("Novas linhas por modelo") { store.addPanelOnce(kind: .modelLines) }
-                Button("Nova skills por chamada") { store.addPanelOnce(kind: .skillUsage) }
-                Button("Nova skills por ferramenta") { store.addPanelOnce(kind: .skillByTool) }
-                Button("Nova skills por modelo") { store.addPanelOnce(kind: .skillByModel) }
-                Button("Novo empilhamento por modelo") { store.addPanelOnce(kind: .stackedModels) }
+                Button("Novo mapa de calor") { store.requestPanel(kind: .heatmap) }
+                Button("Nova linha por ferramenta") { store.requestPanel(kind: .line) }
+                Button("Novas barras por ferramenta") { store.requestPanel(kind: .bar) }
+                Button("Novo acumulado") { store.requestPanel(kind: .cumulative) }
+                Button("Novo empilhamento por ferramenta") { store.requestPanel(kind: .stackedTools) }
+                Button("Novas barras por modelo") { store.requestPanel(kind: .models) }
+                Button("Novas barras verticais por modelo") { store.requestPanel(kind: .modelsVertical) }
+                Button("Novas barras verticais por ferramenta") { store.requestPanel(kind: .toolsVertical) }
+                Button("Novas linhas por modelo") { store.requestPanel(kind: .modelLines) }
+                Button("Nova skills por chamada") { store.requestPanel(kind: .skillUsage) }
+                Button("Nova skills por ferramenta") { store.requestPanel(kind: .skillByTool) }
+                Button("Nova skills por modelo") { store.requestPanel(kind: .skillByModel) }
+                Button("Novo empilhamento por modelo") { store.requestPanel(kind: .stackedModels) }
                 Divider()
                 Button("Organizar paineis") { store.organizePanels() }
                     .disabled(store.panels.isEmpty)

@@ -59,6 +59,13 @@ extension UsageStore {
             let warning = "Falha ao ler avisos do arquivo de uso: \(error.localizedDescription)"
             result.cacheError = [result.cacheError, warning].compactMap { $0 }.joined(separator: "\n")
         }
+        do {
+            result.auditAlerts = try refresh.auditAlerts?() ?? []
+        } catch {
+            // Ler a auditoria falhou: isso sim e falha de leitura dos dados do proprio app.
+            let warning = "Falha ao ler a auditoria do arquivo de uso: \(error.localizedDescription)"
+            result.cacheError = [result.cacheError, warning].compactMap { $0 }.joined(separator: "\n")
+        }
     }
 
     nonisolated static func includeDisplayHistory(

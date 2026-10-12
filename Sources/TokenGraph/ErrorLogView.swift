@@ -8,6 +8,15 @@ struct TitleStatusView: View {
     let store: UsageStore
     @State private var showingLog = false
 
+    /// Leitura que falhou e conferencia do banco (total que variou) sao coisas diferentes.
+    private var helpText: String {
+        if store.activeErrors.isEmpty { return "Registro de erros" }
+        if store.activeErrors.allSatisfy({ $0.source == ErrorLog.auditSource }) {
+            return "Conferência do banco: clique para ver"
+        }
+        return "Erro na leitura de dados: clique para ver"
+    }
+
     var body: some View {
         Button {
             showingLog.toggle()
@@ -25,7 +34,7 @@ struct TitleStatusView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(store.activeErrors.isEmpty ? "Registro de erros" : "Erro na leitura de dados: clique para ver")
+        .help(helpText)
         .accessibilityLabel(store.activeErrors.isEmpty
             ? "TokenGraph, registro de erros" : "TokenGraph, \(store.activeErrors.count) erro(s) ativo(s)")
         .popover(isPresented: $showingLog, arrowEdge: .bottom) {

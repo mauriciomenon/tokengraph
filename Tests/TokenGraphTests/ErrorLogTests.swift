@@ -21,6 +21,23 @@ struct ErrorLogTests {
         #expect(log.entries.count == 2)
     }
 
+    @Test func alertaDaAuditoriaTemOrigemPropriaEEntraUmaVezSoEntreAberturas() {
+        let alerta = ErrorLog.auditEntries(["O total de codex caiu"], date: Date(timeIntervalSince1970: 0))
+        #expect(alerta.first?.source == ErrorLog.auditSource)
+        #expect(alerta.first?.message.contains("Falha ao ler") == false)
+        var log = ErrorLog()
+        log.record(alerta, previouslyActive: [])
+        // Novo lancamento do app: nada ativo antes, mas o alerta ja esta no registro.
+        log.record(alerta, previouslyActive: [])
+        #expect(log.entries.count == 1)
+        // Falha de leitura de verdade continua voltando a cada nova ocorrencia.
+        let leitura = entrada("Devin", "Tempo limite")
+        log.record([leitura], previouslyActive: [])
+        log.record([], previouslyActive: [leitura])
+        log.record([leitura], previouslyActive: [])
+        #expect(log.entries.count == 3)
+    }
+
     @Test func capacidadeDescartaOsMaisAntigos() {
         var log = ErrorLog()
         for indice in 0..<(ErrorLog.capacity + 5) {

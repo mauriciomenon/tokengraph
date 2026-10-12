@@ -14,6 +14,8 @@ struct UsageRefreshIO: Sendable {
     var history: (@Sendable (UsageSnapshot) throws -> [TokenEvent])?
     var reconciliationHistory: (@Sendable () throws -> [TokenEvent])?
     var archiveWarnings: (@Sendable () throws -> [String])?
+    /// Variacoes suspeitas de total apontadas pela auditoria do banco (nao sao falha de leitura).
+    var auditAlerts: (@Sendable () throws -> [String])?
     /// Dados das telas lidos antes do snapshot completo (eventos exibidos e estados das
     /// ferramentas): a abertura mostra o historico sem esperar a carga inteira.
     var earlyDisplay: (@Sendable () -> (events: [TokenEvent], statuses: [ToolStatus], savedAt: Date)?)?
@@ -41,6 +43,7 @@ struct RefreshOutcome: Sendable {
     var snapshot: UsageSnapshot
     var fromCache: Bool
     var cacheError: String?
+    var auditAlerts: [String] = []
     var cancelled = false
     var persisted = true
     var displayEvents: [TokenEvent]?

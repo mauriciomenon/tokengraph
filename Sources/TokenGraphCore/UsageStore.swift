@@ -91,6 +91,8 @@ public final class UsageStore {
     public var redrawToken = UUID()
     public var showingAbout = false
     public var lastAddedPanelID: UUID?
+    /// Tipo que o usuario pediu e que ja esta aberto: a tela pergunta se quer outro igual.
+    public var pendingRepeatedKind: ChartKind?
     var isRefreshingDetection = false
     var didSeedPanels = false
     var userChangedPanels = false
@@ -153,6 +155,7 @@ public final class UsageStore {
                 }
             }
             refreshIO.archiveWarnings = { try UsageArchive.legacyWarnings(at: AppPaths.archiveFile) }
+            refreshIO.auditAlerts = { try UsageArchive.auditAlerts(at: AppPaths.archiveFile) }
             refreshIO.reconciliationHistory = {
                 guard FileManager.default.fileExists(atPath: AppPaths.archiveFile.path) else { return [] }
                 return try UsageArchive.events(

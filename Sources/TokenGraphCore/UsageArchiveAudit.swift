@@ -100,11 +100,19 @@ extension UsageArchive {
         return anomalies
     }
 
-    /// Alertas de auditoria recentes, para os erros do app.
+    /// Alertas de auditoria ainda em aberto, para os erros do app: dentro da janela de 24 h e sem uma
+    /// gravacao posterior daquela ferramenta (o total so e gravado na auditoria quando muda; uma
+    /// linha mais nova sem alerta e a prova de que o total voltou a variar normalmente). O alerta
+    /// continua na tabela como historico.
     static func recentAuditAlerts(_ database: OpaquePointer, now: Date = Date()) throws -> [String] {
         guard try tableExists(database, "usage_audit_alerts") else { return [] }
         let statement = try prepare(
-            database, "SELECT detail FROM usage_audit_alerts WHERE at>=? ORDER BY seq")
+            database, """
+            SELECT detail FROM usage_audit_alerts AS alert
+            WHERE at>=? AND NOT EXISTS(
+              SELECT 1 FROM usage_audit AS later WHERE later.tool=alert.tool AND later.at>alert.at)
+            ORDER BY seq
+            """)
         defer { sqlite3_finalize(statement) }
         sqlite3_bind_double(statement, 1, now.timeIntervalSince1970 - auditAlertWindow)
         var alerts: [String] = []

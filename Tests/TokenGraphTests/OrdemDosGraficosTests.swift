@@ -89,18 +89,40 @@ struct OrdemDosGraficosTests {
 }
 
 extension OrdemDosGraficosTests {
-    @Test @MainActor func nenhumaAcaoDeAdicionarDuplicaGrafico() {
-        // Nenhuma opcao pode abrir um segundo painel do mesmo tipo: com o tipo
-        // ja aberto, adicionar leva ao painel existente (mesmo id).
+    @Test @MainActor func adicionarGraficoJaAbertoPerguntaEsoDuplicaSeConfirmado() {
+        // Com o tipo ja aberto, o pedido nao abre outro painel sozinho: rola ate o existente e pergunta.
         let store = UsageStore(settings: AppSettings(), installedTools: [])
         let antes = store.panels.count
         for kind in ChartKind.allCases {
-            store.addPanelOnce(kind: kind)
+            store.requestPanel(kind: kind)
+            store.cancelRepeatedPanel()
         }
-        #expect(store.panels.count == antes)
+        // Tipos ainda nao abertos entram uma vez; nenhum vira duplicata sem confirmacao.
         for kind in ChartKind.allCases {
             #expect(store.panels.filter { $0.kind == kind }.count == 1, "duplicou \(kind.rawValue)")
         }
+        #expect(store.panels.count >= antes)
+        #expect(store.pendingRepeatedKind == nil)
+        let existente = store.panels.first { $0.kind == .models }
+        store.requestPanel(kind: .models)
+        #expect(store.pendingRepeatedKind == .models)
+        #expect(store.lastAddedPanelID == existente?.id)
+        #expect(store.panels.filter { $0.kind == .models }.count == 1)
+        #expect(existente.flatMap(store.repeatedLabel) == nil)
+        // Confirmado: entra o segundo e os dois passam a mostrar o rotulo discreto.
+        let total = store.panels.count
+        store.confirmRepeatedPanel()
+        #expect(store.panels.count == total + 1)
+        #expect(store.pendingRepeatedKind == nil)
+        let iguais = store.panels.filter { $0.kind == .models }
+        #expect(iguais.count == 2)
+        #expect(iguais.allSatisfy { store.repeatedLabel(for: $0) == "2 deste tipo" })
+        // Recusado: nada entra.
+        store.requestPanel(kind: .heatmap)
+        let comDois = store.panels.count
+        store.cancelRepeatedPanel()
+        #expect(store.panels.count == comDois)
+        #expect(store.pendingRepeatedKind == nil)
         // Abrir os principais tambem nao duplica, com paineis fechados no meio.
         if let painel = store.panels.first(where: { $0.kind == .modelsVertical }) {
             store.closePanel(painel.id)

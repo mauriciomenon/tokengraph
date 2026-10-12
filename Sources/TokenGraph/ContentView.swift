@@ -37,6 +37,18 @@ public struct ContentView: View {
                 }
             }
         }
+        .alert(
+            "Este gráfico já está aberto",
+            isPresented: Binding(
+                get: { store.pendingRepeatedKind != nil },
+                set: { if !$0 { store.cancelRepeatedPanel() } }),
+            presenting: store.pendingRepeatedKind
+        ) { _ in
+            Button("Adicionar mesmo assim") { store.confirmRepeatedPanel() }
+            Button("Não adicionar", role: .cancel) {}
+        } message: { kind in
+            Text("\(kind.title) já existe. Adicionar outro igual?")
+        }
         .background(store.settings.theme.background)
         .preferredColorScheme(store.settings.theme.colorScheme)
         .modifier(HideSystemTitle())
@@ -100,7 +112,7 @@ public struct ContentView: View {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     ForEach(ChartKind.allCases) { kind in
-                        Button(kind.title) { store.addPanelOnce(kind: kind) }
+                        Button(kind.title) { store.requestPanel(kind: kind) }
                     }
                     Divider()
                     Menu("Reabrir") {

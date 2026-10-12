@@ -16,14 +16,33 @@ extension UsageStore {
         lastAddedPanelID = panel.id
     }
 
-    /// Adiciona painel so se ainda nao existir um do mesmo tipo; se
-    /// existir, rola ate ele em vez de duplicar.
-    public func addPanelOnce(kind: ChartKind) {
+    /// Pedido de painel novo (barra lateral e menus). Tipo ainda nao aberto: adiciona. Tipo ja aberto:
+    /// nao adiciona sozinho, rola ate o existente e deixa a pergunta em `pendingRepeatedKind`; quem
+    /// decide e o usuario (`confirmRepeatedPanel` ou `cancelRepeatedPanel`).
+    public func requestPanel(kind: ChartKind) {
         if let existing = panels.first(where: { $0.kind == kind }) {
             lastAddedPanelID = existing.id
+            pendingRepeatedKind = kind
             return
         }
         addPanel(kind: kind)
+    }
+
+    /// O usuario quis outro painel do mesmo tipo mesmo assim.
+    public func confirmRepeatedPanel() {
+        guard let kind = pendingRepeatedKind else { return }
+        pendingRepeatedKind = nil
+        addPanel(kind: kind)
+    }
+
+    public func cancelRepeatedPanel() {
+        pendingRepeatedKind = nil
+    }
+
+    /// Rotulo discreto para painel cujo tipo aparece mais de uma vez entre os abertos ("2 deste tipo").
+    public func repeatedLabel(for panel: ChartPanel) -> String? {
+        let count = panels.filter { $0.kind == panel.kind }.count
+        return count > 1 ? "\(count) deste tipo" : nil
     }
 
     public func movePanelUp(_ id: UUID) {

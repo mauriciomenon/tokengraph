@@ -85,22 +85,27 @@ extension UsageArchive {
             if try columns(database, table: "usage_legacy_conflicts").contains("diagnostic") {
                 queries.append("SELECT diagnostic FROM usage_legacy_conflicts")
             }
-            // Variacoes suspeitas de total vistas pela auditoria nas ultimas 24 h.
-            let audit = try recentAuditAlerts(database)
-            guard !queries.isEmpty else { return audit }
+            guard !queries.isEmpty else { return [] }
             let statement = try prepare(database, queries.joined(separator: " UNION "))
             defer { sqlite3_finalize(statement) }
             var warnings: [String] = []
             while true {
                 try Task.checkCancellation()
                 let result = sqlite3_step(statement)
-                if result == SQLITE_DONE { return warnings + audit }
+                if result == SQLITE_DONE { return warnings }
                 guard result == SQLITE_ROW, let warning = text(statement, 0) else {
                     throw databaseError(database)
                 }
                 warnings.append(warning)
             }
         }
+    }
+
+    /// Variacoes suspeitas de total da auditoria ainda em aberto. Nao sao falha de leitura: vao ao
+    /// registro de erros com origem e frase proprias.
+    static func auditAlerts(at url: URL) throws -> [String] {
+        guard FileManager.default.fileExists(atPath: url.path) else { return [] }
+        return try withDatabase(url, writing: false) { database, _ in try recentAuditAlerts(database) }
     }
 
     static func recordLegacyFailure(

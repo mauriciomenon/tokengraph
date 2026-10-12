@@ -24,7 +24,8 @@ Regras que valem daqui em diante. Pendencias abertas em `RECOVERY_BACKLOG.md`.
 - Auditoria no banco: queda de eventos ou tokens, ou salto acima de 25% (ferramenta com mais de 1 M tokens), vira alerta nos erros por 24 h; o backup `-antes-perda` e feito antes de uma gravacao que perde dados.
 - `sourceUsageJSON` igual a `rawUsageJSON` nao e gravado (null ou ausente = igual); colunas derivadas leem `COALESCE(source, raw)`. Ao fundir dois brutos diferentes, gravar o original explicitamente.
 - Codex: copia do historico do pai descartada pela janela de 1 s; usar o arquivo do pai como prova e proibido (inflou 21 B tokens).
-- Suite completa verde (1.026 testes). SwiftLint estrito NAO esta zerado: 87 avisos antigos (ex.: `DataAuditTests`, `ArchivedSpanWriteTests`, `UsageRefresh`, `UsageArchiveBackup`); os arquivos da 0.204 estao limpos. Conferir com `swiftlint lint --strict`.
+- Erros (ainda sem versao): alerta da auditoria NAO e falha de leitura. Tem origem "Conferencia do banco" (`ErrorLog.auditSource`) e canal proprio (`RefreshOutcome.auditAlerts`, `UsageArchive.auditAlerts`); entra no registro uma vez (`ErrorLog.record`) e so fica ativo enquanto nao houver gravacao posterior da ferramenta na tabela `usage_audit`. `legacyWarnings` so devolve falha da importacao legada. O registro `erros.json` antigo nao foi apagado.
+- Suite completa verde (1.028 testes). SwiftLint estrito NAO esta zerado: 87 avisos antigos (ex.: `DataAuditTests`, `ArchivedSpanWriteTests`, `UsageRefresh`, `UsageArchiveBackup`); os arquivos da 0.204 estao limpos. Conferir com `swiftlint lint --strict`.
 - Claude: arquivos lidos em paralelo (`ClaudeLoader` + `ParallelSlices`), unidos na ordem da lista; recarga 2,6 s -> 1,7 s no historico real (5.734 eventos, mesmo total). Sonda: `TG_CLAUDE_PROBE=1 TG_CLAUDE_ROUNDS=3 swift test -c release --filter realClaudeLoadProbe` (imprime a soma dos totais para comparar antes e depois).
 - Tags anotadas `v0.159.0` a `v0.202.0` criadas no ultimo commit em que `version.env` tinha cada versao (`.build/mapa_versoes.sh`, `.build/criar_tags.sh`), publicadas em GitHub e GitLab. `0.158.0` nao tem tag: nunca teve commit proprio. A `v0.76` local difere da remota e nao foi tocada.
 - Copia das fontes do Claude antes de apagar: `.build/backup/2026-10-12T132500-claude-projects.zip` (405 arquivos, conferido).
@@ -517,7 +518,7 @@ open TokenGraph.app
 - REESCRITO SkillUsageLoader: cache persistente em ~/.tokengraph/skill-usage-cache.json (stamps por arquivo + eventos); primeira varredura integral (assincrona em .utility), subsequentes SO leem arquivos novos/alterados (soft start). Leitura em chunks de 10 MB via FileHandle (nao forEachJSONL).
 - SkillEvent (Codable): skill, model (extraido do model.modelId do rollout), date. Ferramenta derivada do prefixo (superpowers:xxx = superpowers; sem prefixo = zcode).
 - TRES graficos no menu Grafico: Skills por chamada (puro), Skills por ferramenta (agregado por prefixo), Skills por modelo (agregado por modelId). Todos com cores por item (Palette.distinctHexes + degradue).
-- addPanelOnce(kind): menu nao duplica painel de skills existente; rola ate ele.
+- `requestPanel(kind:)` (substitui `addPanelOnce`, ainda sem versao): tipo ja aberto nao duplica sozinho; rola ate o existente e a tela pergunta "Adicionar mesmo assim / Nao adicionar" (`pendingRepeatedKind`, `confirmRepeatedPanel`, `cancelRepeatedPanel`). Painel de tipo repetido mostra o rotulo discreto "N deste tipo" (`repeatedLabel(for:)`). `openMainPanels` continua sem duplicar.
 - Controles de painel escondidos para os 3 tipos de skill (sem Cores/Periodo proprio/Log/Esconder zerados/metricas IN-OUT-TOTAL).
 
 ## Skills chart: assincrono e com limite 0.76 (b92)

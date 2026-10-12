@@ -105,7 +105,7 @@ struct SidebarView: View {
 
     private func addChartButton(_ kind: ChartKind) -> some View {
         Button {
-            store.addPanelOnce(kind: kind)
+            store.requestPanel(kind: kind)
         } label: {
             Label {
                 // Espaco de reserva no fim: o rotulo nunca encosta na borda e a

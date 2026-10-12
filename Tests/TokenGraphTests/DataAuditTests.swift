@@ -30,6 +30,34 @@ struct DataAuditTests {
         #expect(UsageArchive.auditAnomaly(tool: "grok", previous: total(1, 1_000), current: total(10, 100_000)) == nil)
     }
 
+    @Test func alertaSaiDeAbertoQuandoUmaGravacaoPosteriorTemTotalNormal() throws {
+        try fixture.fixture { _, archive, _ in
+            var events = (1...3).map {
+                TokenEvent(date: Date(timeIntervalSince1970: 1_700_000_000 + Double($0)), tool: .codex, model: "m",
+                           input: $0 * 1_000_000, output: 0, total: $0 * 1_000_000, sourceEventID: "e\($0)")
+            }
+            try UsageArchive.save(fixture.snapshot(events, saved: 10), at: archive)
+            try fixture.sql(archive, "UPDATE usage_events SET superseded_by='teste' WHERE source_event_id='e3'")
+            try UsageArchive.save(fixture.snapshot(events, saved: 20), at: archive)
+            let emAberto = { try UsageArchive.auditAlerts(at: archive) }
+            #expect(try emAberto().count == 1)
+            // Crescimento normal depois do alerta: o alerta deixa de estar em aberto, mas continua gravado.
+            events.append(TokenEvent(
+                date: Date(timeIntervalSince1970: 1_700_000_100), tool: .codex, model: "m",
+                input: 100_000, output: 0, total: 100_000, sourceEventID: "e4"))
+            try UsageArchive.save(fixture.snapshot(events, saved: 30), at: archive)
+            #expect(try emAberto().isEmpty)
+            let guardados = try UsageArchive.withDatabase(archive, writing: false) { database, _ in
+                var statement: OpaquePointer?
+                sqlite3_prepare_v2(database, "SELECT count(*) FROM usage_audit_alerts", -1, &statement, nil)
+                defer { sqlite3_finalize(statement) }
+                sqlite3_step(statement)
+                return Int(sqlite3_column_int64(statement, 0))
+            }
+            #expect(guardados == 1)
+        }
+    }
+
     @Test func gravacaoRegistraTotaisEAlertaQuandoLinhaSomeDaContagem() throws {
         try fixture.fixture { _, archive, _ in
             let events = (1...3).map {
@@ -44,8 +72,9 @@ struct DataAuditTests {
             }
             #expect(alerts.count == 1)
             #expect(alerts.first?.contains("codex") == true)
-            let warnings = try UsageArchive.legacyWarnings(at: archive)
-            #expect(warnings == alerts)
+            // Alerta de auditoria nao e falha da importacao legada: tem canal proprio.
+            #expect(try UsageArchive.legacyWarnings(at: archive).isEmpty)
+            #expect(try UsageArchive.auditAlerts(at: archive) == alerts)
         }
     }
 

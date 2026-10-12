@@ -10,7 +10,7 @@ extension UsageStore {
         // ("Falha sem detalhe").
         let current = ErrorLog.entries(
             failedTools: outcome.snapshot.failedTools, statuses: outcome.snapshot.statuses ?? statuses,
-            other: other, date: now)
+            other: other, date: now) + ErrorLog.auditEntries(outcome.auditAlerts, date: now)
         errorLog.record(current, previouslyActive: activeErrors)
         activeErrors = current
         saveErrorLog()

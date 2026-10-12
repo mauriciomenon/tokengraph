@@ -28,9 +28,24 @@ public struct ErrorLog: Codable, Sendable, Equatable {
         self.entries = Array(entries.suffix(Self.capacity))
     }
 
-    /// Acrescenta somente erros que nao estavam ativos na recarga anterior.
+    /// Origem dos alertas da auditoria do banco (variacao suspeita de total; nao e falha de leitura).
+    public static let auditSource = "Conferência do banco"
+
+    /// Alertas da auditoria em aberto, com frase propria em vez do titulo de falha de leitura.
+    static func auditEntries(_ alerts: [String], date: Date) -> [ErrorLogEntry] {
+        alerts.map {
+            ErrorLogEntry(
+                date: date, source: auditSource,
+                message: "A conferência dos totais do banco apontou uma variação suspeita.", detail: $0)
+        }
+    }
+
+    /// Acrescenta somente erros que nao estavam ativos na recarga anterior. Um alerta da auditoria e
+    /// um fato unico (o total mudou naquela gravacao): se ja esta no registro, nao entra de novo a
+    /// cada abertura do app.
     mutating func record(_ current: [ErrorLogEntry], previouslyActive: [ErrorLogEntry]) {
-        let known = Set(previouslyActive.map(\.key))
+        let audited = entries.filter { $0.source == Self.auditSource }
+        let known = Set((previouslyActive + audited).map(\.key))
         entries.append(contentsOf: current.filter { !known.contains($0.key) })
         if entries.count > Self.capacity { entries.removeFirst(entries.count - Self.capacity) }
     }
