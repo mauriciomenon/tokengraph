@@ -5,6 +5,12 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.208.0] - 2026-10-12
+
+### Alterado
+
+- Zcode: os 69 transcripts (563 MB) passam a ser lidos em paralelo. A leitura da ferramenta cai de 6,7 s para 3,7 s no histórico real, com a mesma saída evento a evento (18.047 eventos); a junção e a deduplicação entre arquivos seguem a ordem por caminho.
+
 ## [0.207.0] - 2026-10-12
 
 ### Alterado

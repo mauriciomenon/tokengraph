@@ -13,32 +13,17 @@ enum ZcodeLoader {
         var exactIDs = Set<String>()
         var exactEvents: [TokenEvent] = []
         var transcripts: [String: [TokenEvent]] = [:]
-        for file in try FileWalker.filesChecked(in: agents, extensions: ["jsonl"]).sorted(by: { $0.path < $1.path }) {
-            var currentModel = ""
-            try FileWalker.forEachJSONL(in: file) { line in
-                guard let object = JSONValue.object(JSONValue.parse(Data(line.utf8))) else {
-                    throw LoaderError.message("Zcode: transcript com JSON invalido.")
-                }
-                guard var event = try process(line: object, currentModel: &currentModel) else { return }
-                let payload = JSONValue.object(object["payload"]) ?? [:]
-                let message =
-                    JSONValue.string(payload["assistantMessageId"])
-                    ?? JSONValue.string(payload["assistant_message_id"])
-                    ?? JSONValue.string(object["assistantMessageId"])
-                    ?? JSONValue.string(object["assistant_message_id"])
-                let session = JSONValue.string(object["sessionId"]) ?? "arquivo:" + file.path
-                event.metadata?.sessionID = JSONValue.string(object["sessionId"])
-                event.metadata?.sourcePath = file.path
-                event.sourceEventID = message ?? JSONValue.string(object["id"]).map { "\(session):\($0)" }
-                if let id = JSONValue.string(object["id"]) {
-                    guard transcriptIDs.insert("\(session)/\(id)").inserted else { return }
-                }
-                if let message {
-                    exactIDs.insert(message)
-                    if messageIDs.insert(message).inserted { exactEvents.append(event) }
-                } else {
-                    transcripts[session, default: []].append(event)
-                }
+        // Um arquivo por tarefa; a juncao (e a deduplicacao entre arquivos) segue a ordem por caminho,
+        // igual a leitura serial.
+        for entry in try parseTranscripts(agents: agents).joined() {
+            if let id = entry.transcriptKey {
+                guard transcriptIDs.insert(id).inserted else { continue }
+            }
+            if let message = entry.message {
+                exactIDs.insert(message)
+                if messageIDs.insert(message).inserted { exactEvents.append(entry.event) }
+            } else {
+                transcripts[entry.session, default: []].append(entry.event)
             }
         }
         return try reconcile(
