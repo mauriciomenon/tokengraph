@@ -12,6 +12,7 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ### Alterado
 
+- Devin: a recarga deixa de ler o banco inteiro (2,5 GB, ~92 mil linhas) a cada vez. Ela guarda a marca de cada sessão (`last_activity_at`, modelo, pasta, modo, backend) e o maior `row_id`, e relê só as linhas novas e as das sessões que mudaram; o resto vem do cache. No histórico real: leitura completa 18,6 s, incremental 0,37 s, com o mesmo resultado (20.411 eventos, comparado evento a evento numa cópia estática). Linha apagada, sessão sem registro, marca antiga ou mais de 24 h desde a última leitura completa voltam à leitura completa.
 - Nunca dois painéis do mesmo tipo, também ao trocar o tipo: o seletor "Tipo" lista só os tipos que nenhum outro painel usa, e o app recusa a troca para um tipo já aberto.
 - O item "Excluir configuração do painel" passou a "Excluir este painel", com a explicação na dica: remove o painel de vez (título, cores, período); os dados de uso não são apagados; para só esconder, o X.
 

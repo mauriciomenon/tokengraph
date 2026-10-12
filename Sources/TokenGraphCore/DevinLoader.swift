@@ -32,7 +32,7 @@ enum DevinLoader {
     static func loadIncremental(
         database: URL = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".local/share/devin/cli/sessions.db"),
-        historicalEvents: [TokenEvent] = [], previous: UsageSnapshot?
+        historicalEvents: [TokenEvent] = [], previous: UsageSnapshot?, now: Date = Date()
     ) throws -> Loaded {
         guard FileManager.default.fileExists(atPath: database.path) else {
             return Loaded(events: [], detail: "Banco Devin ausente.", rows: [:])
@@ -40,14 +40,27 @@ enum DevinLoader {
         // Banco grande e frequentemente vivo: leitura direta primeiro e, em
         // falha, copia consistente, com prazo proporcional ao tamanho.
         return try SQLite.withSnapshot(of: database) { snapshot in
-            let source = try readRows(snapshot)
             var loaded: Loaded
-            if let cache = reusableCache(previous),
+            if let cache = reusableCache(previous), let plan = try deltaPlan(snapshot, cache: cache, now: now),
                let fast = try assemble(
-                   source, database: database, historicalEvents: historicalEvents, cache: cache) {
+                   try readRows(snapshot, filter: plan.filter, shadows: plan.shadows),
+                   database: database, historicalEvents: historicalEvents, cache: cache) {
+                // So o que mudou foi lido; as marcas novas substituem as antigas.
                 loaded = fast
+                loaded.rows.merge(plan.state.encoded()) { _, new in new }
             } else {
-                loaded = try assemble(source, database: database, historicalEvents: historicalEvents, cache: nil)!
+                // Leitura completa. As marcas sao capturadas antes, e a leitura para no maior id capturado:
+                // o que o Devin gravar depois entra na proxima recarga.
+                let state = try captureState(snapshot, fullAt: now.timeIntervalSince1970)
+                let source = try readRows(snapshot, filter: RowFilter(maxRowID: state?.maxRowID))
+                if let cache = reusableCache(previous),
+                   let fast = try assemble(
+                       source, database: database, historicalEvents: historicalEvents, cache: cache) {
+                    loaded = fast
+                } else {
+                    loaded = try assemble(source, database: database, historicalEvents: historicalEvents, cache: nil)!
+                }
+                if let state { loaded.rows.merge(state.encoded()) { _, new in new } }
             }
             let reconciled = Set(loaded.events.flatMap { $0.metadata?.supersededLegacyFingerprints ?? [] })
             var unresolved = 0
@@ -70,28 +83,15 @@ enum DevinLoader {
         }
     }
 
-    private static func readRows(_ snapshot: SQLite.ReadSession) throws -> [[String: String]] {
-        let messageColumns = Set(
-            try SQLite.query(snapshot, sql: "PRAGMA table_info(message_nodes)").compactMap { $0["name"] })
-        let sessionColumns = Set(
-            try SQLite.query(snapshot, sql: "PRAGMA table_info(sessions)").compactMap { $0["name"] })
-        guard messageColumns.isSuperset(of: ["session_id", "chat_message", "created_at"]),
-            sessionColumns.isSuperset(of: ["id", "model"])
-        else {
-            throw LoaderError.message("Devin: schema do banco nao suportado.")
-        }
-        let identityColumn =
-            ["id", "node_id"].first(where: messageColumns.contains).map { "m.\($0)" } ?? "NULL"
-        // Chave estavel da linha para a assinatura incremental; sem ela, so o caminho completo.
-        let rowColumn = messageColumns.contains("row_id") ? "m.row_id" : "NULL"
-        // Contexto da sessao, quando o schema traz: pasta, modo do agente e backend.
-        let sessionContext = [("working_directory", "cwd"), ("agent_mode", "agent_mode"),
-                              ("backend_type", "backend_type")]
-            .map { column, alias in sessionColumns.contains(column) ? "s.\(column) AS \(alias)," : "" }
-            .joined(separator: " ")
-        let nodeMetadata = messageColumns.contains("metadata")
-            ? "CASE WHEN json_valid(m.metadata) THEN json_remove(m.metadata,'$.extensions') END" : "NULL"
-        return try SQLite.query(
+    private static func readRows(
+        _ snapshot: SQLite.ReadSession, filter: RowFilter = RowFilter(), shadows: [[String: String]] = []
+    ) throws -> [[String: String]] {
+        let columns = try rowColumns(snapshot)
+        let (identityColumn, rowColumn, sessionContext, nodeMetadata) =
+            (columns.identity, columns.row, columns.sessionContext, columns.nodeMetadata)
+        let (restriction, bind) = rowColumn == "NULL" ? ("", []) : filter.clause()
+        let ordering = rowColumn == "NULL" ? "" : " ORDER BY m.row_id"
+        let fresh = try SQLite.query(
             snapshot,
             sql: """
                 SELECT \(rowColumn) AS row_id, \(identityColumn) AS source_id, m.session_id AS session_id,
@@ -120,8 +120,9 @@ enum DevinLoader {
                 s.model AS session_model
                 FROM message_nodes m LEFT JOIN sessions s ON s.id = m.session_id
                 WHERE json_valid(m.chat_message)
-                AND json_extract(m.chat_message, '$.metadata.metrics') IS NOT NULL
-                """)
+                AND json_extract(m.chat_message, '$.metadata.metrics') IS NOT NULL\(restriction)\(ordering)
+                """, bind: bind)
+        return merged(shadows: shadows, fresh: fresh)
     }
 
     /// O papel auxiliar nao comprova o modelo da sessao.
@@ -201,7 +202,7 @@ enum DevinLoader {
         return previous
     }
 
-    private struct RowEntry {
+    struct RowEntry {
         let hash: Substring
         let flags: RowFlags
         let id: Substring
@@ -223,7 +224,7 @@ enum DevinLoader {
     }
 
     /// 64 bits do SHA-256 dos campos da linha (sem `row_id`), em ordem de chave.
-    private static func signature(_ row: [String: String]) -> String {
+    static func signature(_ row: [String: String]) -> String {
         var hasher = SHA256()
         for key in row.keys.sorted() where key != "row_id" {
             hasher.update(data: Data(key.utf8))
@@ -244,7 +245,7 @@ enum DevinLoader {
         var previousCount: [Substring: Int] = [:]
         if let cache, let stored = cache.devinRows {
             guard source.allSatisfy({ $0["row_id"] != nil }) else { return nil }
-            for (key, text) in stored {
+            for (key, text) in stored where !key.hasPrefix(marksPrefix) {
                 guard let entry = RowEntry(text) else { return nil }
                 previousEntries[key] = entry
                 if !entry.id.isEmpty { previousCount[entry.id, default: 0] += 1 }
@@ -253,7 +254,7 @@ enum DevinLoader {
                 if let id = event.sourceEventID { cachedIndex[Substring(id)] = index }
             }
         }
-        let signatures = source.map(signature)
+        let signatures = source.map { $0[shadowSignatureKey] ?? signature($0) }
         // Linhas sem alteracao e a quantidade de copias por mensagem.
         var unchanged = Set<Int>()
         var unchangedCount: [Substring: Int] = [:]

@@ -8,12 +8,16 @@ import Testing
 /// do carregador nao mudou nada nos dados reais.
 /// Sonda opt-in (TG_DEVIN_INCREMENTAL=1): no banco real do Devin, a leitura
 /// incremental (com o cache da completa) tem de dar o mesmo resultado, mais rapido.
+/// O Devin grava enquanto a sonda roda: para comparar sem corrida, TG_DEVIN_DB aponta para uma copia
+/// consistente (`sqlite3 sessions.db ".backup copia.db"`).
 @Test(.enabled(if: ProcessInfo.processInfo.environment["TG_DEVIN_INCREMENTAL"] == "1"))
 func realDevinIncremental() throws {
     let historical = try UsageArchive.events(
         at: AppPaths.archiveFile, tools: UsageRefresh.reconciledTools)
+    let database = ProcessInfo.processInfo.environment["TG_DEVIN_DB"].map { URL(fileURLWithPath: $0) }
+        ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/share/devin/cli/sessions.db")
     var clock = ContinuousClock.now
-    let full = try DevinLoader.loadIncremental(historicalEvents: historical, previous: nil)
+    let full = try DevinLoader.loadIncremental(database: database, historicalEvents: historical, previous: nil)
     let fullTime = ContinuousClock.now - clock
     func slim(_ events: [TokenEvent]) -> [TokenEvent] {
         events.map { event in
@@ -25,10 +29,17 @@ func realDevinIncremental() throws {
     var cache = UsageSnapshot(savedAt: Date(), stamps: [:], events: slim(full.events))
     cache.devinRows = full.rows
     clock = ContinuousClock.now
-    let fast = try DevinLoader.loadIncremental(historicalEvents: historical, previous: cache)
+    let fast = try DevinLoader.loadIncremental(database: database, historicalEvents: historical, previous: cache)
     let fastTime = ContinuousClock.now - clock
-    let same = slim(fast.events) == slim(full.events) && fast.detail == full.detail && fast.rows == full.rows
-    print("DEVININC|completo=\(fullTime)|incremental=\(fastTime)|eventos=\(full.events.count)|linhas=\(full.rows.count)|identico=\(same)")
+    let same = slim(fast.events) == slim(full.events) && fast.detail == full.detail
+        && DevinLoader.withoutMarks(fast.rows) == DevinLoader.withoutMarks(full.rows)
+    let marks = DevinLoader.SourceState(full.rows)
+        .map { "sessoes=\($0.sessions.count) maxRow=\($0.maxRowID)" } ?? "sem marcas"
+    // O caminho incremental preserva a hora da leitura completa; a leitura completa a renova.
+    let usouDelta = DevinLoader.SourceState(fast.rows)?.fullAt == DevinLoader.SourceState(full.rows)?.fullAt
+    print(
+        "DEVININC|completo=\(fullTime)|incremental=\(fastTime)|eventos=\(full.events.count)"
+            + "|linhas=\(full.rows.count)|\(marks)|usouDelta=\(usouDelta)|identico=\(same)")
     #expect(same)
 }
 
