@@ -5,6 +5,8 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.204.0] - 2026-10-12
+
 ### Adicionado
 
 - Barra lateral, seção Adicionar: botões de Skills por chamada e Skills por ferramenta (12 botões, 6 linhas). Skills por modelo continua só no menu do app.
