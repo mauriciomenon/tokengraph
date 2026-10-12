@@ -7,47 +7,81 @@ enum ClaudeLoader {
             FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/claude/projects")
         ]
     ) throws -> [TokenEvent] {
-        var records: [ClaudeResponseCopies.Record] = []
+        var found: [URL] = []
         for root in roots where FileManager.default.fileExists(atPath: root.path) {
-            for file in try FileWalker.filesChecked(in: root, extensions: ["jsonl"]) {
-                // So linha com `message.usage` vira evento, e o Claude grava a chave sem escape:
-                // 5 em cada 6 linhas (prompts, resultados de ferramenta) saem antes de virar
-                // String e de passar pelo parse do JSON, que eram o custo da leitura.
-                try FileWalker.forEachJSONL(in: file, requiring: Data("\"usage\"".utf8)) { line in
-                    guard let object = JSONValue.object(try JSONSerialization.jsonObject(with: Data(line.utf8))) else {
-                        return
-                    }
-                    guard let message = JSONValue.object(object["message"]),
-                        let usage = JSONValue.object(message["usage"])
-                    else { return }
-                    let cacheRead = try DatabaseUsage.count(usage["cache_read_input_tokens"])
-                    let cacheWrite = try DatabaseUsage.count(usage["cache_creation_input_tokens"])
-                    let input = try DatabaseUsage.sum([
-                        DatabaseUsage.count(usage["input_tokens"]), cacheRead, cacheWrite
-                    ])
-                    let output = try DatabaseUsage.count(usage["output_tokens"])
-                    let total = try DatabaseUsage.sum([input, output])
-                    guard total > 0 else { return }
-                    guard let date = JSONValue.date(object["timestamp"]) else {
-                        throw LoaderError.message("Claude: consumo sem data valida.")
-                    }
-                    let event = TokenEvent(
-                        date: date,
-                        tool: .claude,
-                        model: JSONValue.string(message["model"]) ?? "",
-                        input: input,
-                        output: output,
-                        cache: try DatabaseUsage.sum([cacheRead, cacheWrite]),
-                        total: total, sourceEventID: JSONValue.string(message["id"]),
-                        metadata: try UsageMetadataCapture.capture(
-                            usage: usage, record: message.merging(object) { _, rhs in rhs },
-                            model: JSONValue.string(message["model"]) ?? "", source: file, dateField: "timestamp")
-                    )
-                    records.append(try ClaudeResponseCopies.Record(event: event, usage: usage, object: object))
-                }
-            }
+            found += try FileWalker.filesChecked(in: root, extensions: ["jsonl"])
         }
-        return try ClaudeResponseCopies.events(records)
+        let files = found
+        // Um arquivo por tarefa. Cada fatia guarda o resultado do seu arquivo e a juncao segue a ordem
+        // da lista, entao `ClaudeResponseCopies` recebe os registros na mesma sequencia da leitura serial.
+        try Task.checkCancellation()
+        let slices = ParallelSlices<[ClaudeResponseCopies.Record]>(count: files.count)
+        DispatchQueue.concurrentPerform(iterations: files.count) { index in
+            slices.store(Result { try records(in: files[index]) }, at: index)
+        }
+        try Task.checkCancellation()
+        return try ClaudeResponseCopies.events(try slices.values().flatMap { $0 })
+    }
+
+    private static func records(in file: URL) throws -> [ClaudeResponseCopies.Record] {
+        var records: [ClaudeResponseCopies.Record] = []
+        // So linha com `message.usage` vira evento, e o Claude grava a chave sem escape:
+        // 5 em cada 6 linhas (prompts, resultados de ferramenta) saem antes de virar
+        // String e de passar pelo parse do JSON, que eram o custo da leitura.
+        try FileWalker.forEachJSONL(in: file, requiring: Data("\"usage\"".utf8)) { line in
+            guard let object = JSONValue.object(try JSONSerialization.jsonObject(with: Data(line.utf8))) else {
+                return
+            }
+            guard let message = JSONValue.object(object["message"]),
+                let usage = JSONValue.object(message["usage"])
+            else { return }
+            let cacheRead = try DatabaseUsage.count(usage["cache_read_input_tokens"])
+            let cacheWrite = try DatabaseUsage.count(usage["cache_creation_input_tokens"])
+            let input = try DatabaseUsage.sum([
+                DatabaseUsage.count(usage["input_tokens"]), cacheRead, cacheWrite
+            ])
+            let output = try DatabaseUsage.count(usage["output_tokens"])
+            let total = try DatabaseUsage.sum([input, output])
+            guard total > 0 else { return }
+            guard let date = JSONValue.date(object["timestamp"]) else {
+                throw LoaderError.message("Claude: consumo sem data valida.")
+            }
+            let event = TokenEvent(
+                date: date,
+                tool: .claude,
+                model: JSONValue.string(message["model"]) ?? "",
+                input: input,
+                output: output,
+                cache: try DatabaseUsage.sum([cacheRead, cacheWrite]),
+                total: total, sourceEventID: JSONValue.string(message["id"]),
+                metadata: try UsageMetadataCapture.capture(
+                    usage: usage, record: message.merging(object) { _, rhs in rhs },
+                    model: JSONValue.string(message["model"]) ?? "", source: file, dateField: "timestamp")
+            )
+            records.append(try ClaudeResponseCopies.Record(event: event, usage: usage, object: object))
+        }
+        return records
+    }
+}
+
+/// Resultados por indice, gravados de varias threads (uma posicao por tarefa) e lidos em ordem.
+final class ParallelSlices<Value: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var slots: [Result<Value, Error>?]
+
+    init(count: Int) { slots = Array(repeating: nil, count: count) }
+
+    func store(_ result: Result<Value, Error>, at index: Int) {
+        lock.lock()
+        defer { lock.unlock() }
+        slots[index] = result
+    }
+
+    /// Valores na ordem dos indices; o primeiro erro (por indice) interrompe, como na leitura serial.
+    func values() throws -> [Value] {
+        lock.lock()
+        defer { lock.unlock() }
+        return try slots.map { try $0!.get() }
     }
 }
 

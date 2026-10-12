@@ -1,0 +1,44 @@
+import Foundation
+import Testing
+@testable import TokenGraphCore
+
+struct ParallelSlicesTests {
+    private struct Falha: Error, Equatable { let indice: Int }
+
+    @Test func valoresSaemNaOrdemDosIndicesMesmoComTarefasConcorrentes() throws {
+        let fatias = ParallelSlices<Int>(count: 500)
+        DispatchQueue.concurrentPerform(iterations: 500) { indice in
+            fatias.store(.success(indice * 2), at: indice)
+        }
+        #expect(try fatias.values() == (0..<500).map { $0 * 2 })
+    }
+
+    @Test func primeiroErroPorIndiceInterrompeComoNaLeituraSerial() {
+        let fatias = ParallelSlices<Int>(count: 4)
+        for indice in [3, 1, 0, 2] {
+            fatias.store(indice == 1 || indice == 3 ? .failure(Falha(indice: indice)) : .success(indice), at: indice)
+        }
+        #expect(throws: Falha(indice: 1)) { try fatias.values() }
+    }
+
+    @Test func leituraDoClaudeComArquivosCompartilhandoIdEIgualEmCadaExecucao() throws {
+        let raiz = FileManager.default.temporaryDirectory
+            .appendingPathComponent("tg-claude-paralelo-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: raiz) }
+        try FileManager.default.createDirectory(at: raiz, withIntermediateDirectories: true)
+        for arquivo in 0..<12 {
+            // Mesmo message.id em todos os arquivos: a copia que vence depende da ordem de juncao.
+            let linhas = (0..<5).map { n in
+                let id = n == 0 ? "msg_compartilhada" : "msg_\(arquivo)_\(n)"
+                return #"{"timestamp":"2026-10-12T10:0\#(n):00Z","uuid":"u\#(arquivo)\#(n)","message":{"id":"\#(id)","model":"m","usage":{"input_tokens":\#(10 + arquivo),"output_tokens":\#(n + 1)}}}"#
+            }
+            try linhas.joined(separator: "\n").write(
+                to: raiz.appendingPathComponent("s\(arquivo).jsonl"), atomically: true, encoding: .utf8)
+        }
+        let primeira = try ClaudeLoader.load(roots: [raiz])
+        let segunda = try ClaudeLoader.load(roots: [raiz])
+        #expect(!primeira.isEmpty)
+        #expect(primeira.map(\.total) == segunda.map(\.total))
+        #expect(primeira.map(\.sourceEventID) == segunda.map(\.sourceEventID))
+    }
+}
