@@ -1,6 +1,6 @@
 # Handoff TokenGraph (branch dev)
 
-Plano obrigatorio `docs/PLANO_ARQUITETURA.md` (banco e a verdade; usuario vai apagar as fontes). Publicado (push): so ate 0.203.0. Na dev, SEM push: 0.204 a 0.206. A 0.206.0 (build 258, commit 8e24544, tag local `v0.206.0`) esta empacotada em `TokenGraph.app` na raiz do repo e testada no app real; /Applications ainda tem a 0.204.0.
+Plano obrigatorio `docs/PLANO_ARQUITETURA.md` (banco e a verdade; usuario vai apagar as fontes). Publicado (push, 12/10 ~17:20): dev ate 9400409 e tags v0.204.0 a v0.206.0 em GitHub e GitLab. Na dev, SEM push: 0.207.0 (build 259, commits 20a1aa7 e 4492b23, tag local `v0.207.0` em 20a1aa7); proximo push so depois de 18:20 (1 por hora). A 0.207.0 esta empacotada em `TokenGraph.app` na raiz do repo e testada no app real (ciclo normal 2,7 s); /Applications ainda tem a 0.204.0.
 
 Instalar (o guard barra `mv` em /Applications e a linha em `plugins/synced/.../hooks/allowlist.conf` nao entrou): o usuario roda
 `! mv /Applications/TokenGraph.app ~/.Trash/TokenGraph-0.204.0.app && ditto ~/git/tokengrafos/TokenGraph.app /Applications/TokenGraph.app`
@@ -10,7 +10,7 @@ Medido no app real (pacote 0.206.0, 12/10 16:15): ciclo normal 2,7 s (antes 20 a
 Revisoes feitas (somente leitura, saidas em `.build/revisoes/`): Codex gpt-6-astra max (9 achados, aceitos e corrigidos: 8; o de "Reabrir ignora o organizador" ficou por decisao), Hermes, omp; Devin swe-2-max nao entregou relatorio; pi falhou com 429 do provedor. Limite aceito e documentado: edicao de linha antiga do Devin sem mexer em `last_activity_at` so e pega na leitura completa de 24 h (que agora invalida o cache).
 
 Proximo, em ordem de ganho (custos medidos):
-1. Codex 8 s quando um arquivo moderno muda: trava `canReuseModern` em `CodexLoader.loadFiles` (cache guarda trechos DEPOIS da deduplicacao entre arquivos). So liberar com prova de equivalencia nos dados reais (`TG_LOADER_BASELINE=codex`, completo 44 s).
+1. (feito na 0.207) Codex incremental: so o arquivo moderno alterado e relido; prova real em `TG_CODEX_INCREMENTAL=1`. Rotulos Luna do Devin conferidos (vem da fonte).
 2. Claude 1,8 a 2 s (le os 228 arquivos a cada mudanca; ids repetidos entre arquivos impedem reaproveitar por arquivo), OpenCode 2,5 a 3 s, Zcode 6,7 s e Cursor 3,7 s (releitura completa da ferramenta quando muda), carga do snapshot 4 s na abertura.
 3. Rotulos de modelo que ficaram: "Compactor (Luna)" (Devin, 138 eventos) e "GPT-5.6 Luna Medium Thinking" (4): conferir se sao rotulo legitimo. Agy: sessao sem nota de troca de modelo fica com modelo vazio (correto, nao inventar).
 4. Conferencia visual no app (nao vista renderizada): eixo X do grafico por modelo com colunas estreitas, botoes de Skills, organizador nos tres pontos, cartao do mapa de calor.
