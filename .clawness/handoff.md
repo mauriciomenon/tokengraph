@@ -1,6 +1,6 @@
 # Handoff TokenGraph (branch dev)
 
-Plano obrigatorio `docs/PLANO_ARQUITETURA.md` (banco e a verdade; usuario vai apagar as fontes). Ultima release publicada: 0.203.0. Em andamento na dev: 0.204 (Claude em paralelo, botoes de Skills).
+Plano obrigatorio `docs/PLANO_ARQUITETURA.md` (banco e a verdade; usuario vai apagar as fontes). Ultima release publicada (push): 0.203.0. 0.204.0 (build 256) instalada em /Applications (assinatura e hash conferidos contra o pacote), commit d67acc9, tag `v0.204.0` so local, SEM push. Backup do app antigo: `.build/backup/2026-10-12T143000-TokenGraph-0.203.0.app`. Testada no app real (dois ciclos): Claude 1,7 s na recarga, Codex 25.086.980.619 tokens (184.469 eventos), sem salto novo. Os 2 avisos novos no `erros.json` sao o alerta de 11/10 20:02 do Codex (revert da 0.202) repetido a cada recarga ate 12/10 ~20:02; nao e contagem nova.
 
 Feito em 2026-10-12:
 - Tags anotadas `v0.159.0` a `v0.202.0` (ultimo commit de cada versao em `version.env`), publicadas em GitHub e GitLab. `0.158.0` nao existe em `version.env`, ficou sem tag. `v0.76` local difere da remota; nao tocar sem pedido.
