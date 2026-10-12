@@ -1,5 +1,33 @@
 import Foundation
 
+/// Criterio do organizador automatico de paineis.
+public enum PanelOrganization: String, CaseIterable, Identifiable, Sendable {
+    /// Ordem das Configuracoes (personalizada ou padrao).
+    case settings
+    /// Por forma: mapa de calor, barras, empilhados, linhas, skills.
+    case form
+    /// Por natureza dos dados: ferramenta, modelo, skills.
+    case data
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .settings: "Pela ordem das Configurações"
+        case .form: "Por forma (barras, empilhados, linhas)"
+        case .data: "Por dados (ferramenta, modelo, skills)"
+        }
+    }
+
+    func order(settingsOrder: [ChartKind]) -> [ChartKind] {
+        switch self {
+        case .settings: settingsOrder
+        case .form: ChartKind.formOrder
+        case .data: ChartKind.dataOrder
+        }
+    }
+}
+
 extension UsageStore {
     /// Ordem de organizacao em vigor: a personalizada do usuario (Settings),
     /// completada com os tipos que ela nao citar, na ordem padrao. Nenhum tipo
@@ -17,8 +45,8 @@ extension UsageStore {
 
     /// Paineis na ordem de organizacao; empate mantem a posicao atual. Unica
     /// conta de ordem para abertos, fechados e o menu Reabrir.
-    func organized(_ list: [ChartPanel]) -> [ChartPanel] {
-        let order = organizationOrder
+    func organized(_ list: [ChartPanel], by order: [ChartKind]? = nil) -> [ChartPanel] {
+        let order = order ?? organizationOrder
         let rank = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($1, $0) })
         return list.enumerated().sorted { first, second in
             let firstRank = rank[first.element.kind] ?? order.count
@@ -36,10 +64,11 @@ extension UsageStore {
 
     /// Reordena os paineis abertos (e os fechados, para o menu Reabrir) pela
     /// ordem de organizacao.
-    public func organizePanels() {
+    public func organizePanels(by criterion: PanelOrganization = .settings) {
+        let order = criterion.order(settingsOrder: organizationOrder)
         perform {
-            panels = organized(panels)
-            closedPanels = organized(closedPanels)
+            panels = organized(panels, by: order)
+            closedPanels = organized(closedPanels, by: order)
         }
     }
 

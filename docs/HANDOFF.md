@@ -518,7 +518,8 @@ open TokenGraph.app
 - REESCRITO SkillUsageLoader: cache persistente em ~/.tokengraph/skill-usage-cache.json (stamps por arquivo + eventos); primeira varredura integral (assincrona em .utility), subsequentes SO leem arquivos novos/alterados (soft start). Leitura em chunks de 10 MB via FileHandle (nao forEachJSONL).
 - SkillEvent (Codable): skill, model (extraido do model.modelId do rollout), date. Ferramenta derivada do prefixo (superpowers:xxx = superpowers; sem prefixo = zcode).
 - TRES graficos no menu Grafico: Skills por chamada (puro), Skills por ferramenta (agregado por prefixo), Skills por modelo (agregado por modelId). Todos com cores por item (Palette.distinctHexes + degradue).
-- `requestPanel(kind:)` (substitui `addPanelOnce`, ainda sem versao): tipo ja aberto nao duplica sozinho; rola ate o existente e a tela pergunta "Adicionar mesmo assim / Nao adicionar" (`pendingRepeatedKind`, `confirmRepeatedPanel`, `cancelRepeatedPanel`). Painel de tipo repetido mostra o rotulo discreto "N deste tipo" (`repeatedLabel(for:)`). `openMainPanels` continua sem duplicar.
+- Nunca dois paineis do mesmo tipo (ordem do usuario, 12/10, reafirmada): `addPanelOnce` rola ate o existente; o seletor Tipo usa `kindsAvailable(for:)` e `editPanel` recusa trocar para tipo ja aberto. Tentou-se um aviso "adicionar mesmo assim" e foi revertido a pedido.
+- Organizador automatico nos tres pontos do painel: `PanelOrganization` (`.settings`, `.form`, `.data`), ordens explicitas `ChartKind.formOrder` e `ChartKind.dataOrder` (cada tipo uma vez, teste). Seta para baixo: `movePanelDown`. O item de excluir agora e "Excluir este painel" (`removePanel`: apaga o painel e a configuracao dele, nao os dados; o X so fecha e o Reabrir do menu Paineis traz de volta).
 - Controles de painel escondidos para os 3 tipos de skill (sem Cores/Periodo proprio/Log/Esconder zerados/metricas IN-OUT-TOTAL).
 
 ## Skills chart: assincrono e com limite 0.76 (b92)

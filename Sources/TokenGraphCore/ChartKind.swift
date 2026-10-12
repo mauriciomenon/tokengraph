@@ -103,6 +103,25 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         .cumulative, .bar
     ]
 
+    /// Organizar por forma do grafico: mapa de calor, barras, empilhados, linhas e, por fim, skills.
+    /// Dentro de cada familia, ferramenta antes de modelo.
+    public static let formOrder: [ChartKind] = [
+        .heatmap,
+        .toolsVertical, .modelsVertical, .models, .bar,
+        .stackedTools, .stackedModels,
+        .line, .modelLines, .cumulative,
+        .skillUsage, .skillByTool, .skillByModel
+    ]
+
+    /// Organizar pela natureza dos dados: visao geral, depois tudo que fala de ferramenta, tudo que
+    /// fala de modelo e as skills. Dentro de cada grupo: barras, empilhados e linhas.
+    public static let dataOrder: [ChartKind] = [
+        .heatmap,
+        .toolsVertical, .bar, .stackedTools, .line, .cumulative,
+        .modelsVertical, .models, .stackedModels, .modelLines,
+        .skillUsage, .skillByTool, .skillByModel
+    ]
+
     /// Botoes da secao Adicionar da barra lateral, em pares (grade de 2 colunas). Skills por modelo
     /// fica so no menu do app: com 13 botoes a grade perderia o ultimo.
     public static let sidebarAddOrder: [ChartKind] = [

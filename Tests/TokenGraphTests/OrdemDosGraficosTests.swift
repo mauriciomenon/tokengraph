@@ -89,40 +89,18 @@ struct OrdemDosGraficosTests {
 }
 
 extension OrdemDosGraficosTests {
-    @Test @MainActor func adicionarGraficoJaAbertoPerguntaEsoDuplicaSeConfirmado() {
-        // Com o tipo ja aberto, o pedido nao abre outro painel sozinho: rola ate o existente e pergunta.
+    @Test @MainActor func nenhumaAcaoDeAdicionarDuplicaGrafico() {
+        // Nenhuma opcao pode abrir um segundo painel do mesmo tipo: com o tipo
+        // ja aberto, adicionar leva ao painel existente (mesmo id).
         let store = UsageStore(settings: AppSettings(), installedTools: [])
         let antes = store.panels.count
         for kind in ChartKind.allCases {
-            store.requestPanel(kind: kind)
-            store.cancelRepeatedPanel()
+            store.addPanelOnce(kind: kind)
         }
-        // Tipos ainda nao abertos entram uma vez; nenhum vira duplicata sem confirmacao.
+        #expect(store.panels.count == antes)
         for kind in ChartKind.allCases {
             #expect(store.panels.filter { $0.kind == kind }.count == 1, "duplicou \(kind.rawValue)")
         }
-        #expect(store.panels.count >= antes)
-        #expect(store.pendingRepeatedKind == nil)
-        let existente = store.panels.first { $0.kind == .models }
-        store.requestPanel(kind: .models)
-        #expect(store.pendingRepeatedKind == .models)
-        #expect(store.lastAddedPanelID == existente?.id)
-        #expect(store.panels.filter { $0.kind == .models }.count == 1)
-        #expect(existente.flatMap(store.repeatedLabel) == nil)
-        // Confirmado: entra o segundo e os dois passam a mostrar o rotulo discreto.
-        let total = store.panels.count
-        store.confirmRepeatedPanel()
-        #expect(store.panels.count == total + 1)
-        #expect(store.pendingRepeatedKind == nil)
-        let iguais = store.panels.filter { $0.kind == .models }
-        #expect(iguais.count == 2)
-        #expect(iguais.allSatisfy { store.repeatedLabel(for: $0) == "2 deste tipo" })
-        // Recusado: nada entra.
-        store.requestPanel(kind: .heatmap)
-        let comDois = store.panels.count
-        store.cancelRepeatedPanel()
-        #expect(store.panels.count == comDois)
-        #expect(store.pendingRepeatedKind == nil)
         // Abrir os principais tambem nao duplica, com paineis fechados no meio.
         if let painel = store.panels.first(where: { $0.kind == .modelsVertical }) {
             store.closePanel(painel.id)
@@ -131,5 +109,64 @@ extension OrdemDosGraficosTests {
         #expect(store.panels.filter { $0.kind == .modelsVertical }.count == 1)
         #expect(store.panels.filter { $0.kind == .heatmap }.count == 1)
         #expect(store.closedPanels.filter { $0.kind == .modelsVertical }.isEmpty)
+    }
+
+    @Test @MainActor func trocarOTipoParaUmJaAbertoNaoDuplica() throws {
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        let modelos = try #require(store.panels.first { $0.kind == .models })
+        // Com todos os tipos abertos, o painel so pode ficar com o proprio tipo.
+        #expect(store.kindsAvailable(for: modelos.id) == [.models])
+        store.editPanel(modelos.id, keyPath: \.kind, value: .heatmap)
+        #expect(store.panels.first { $0.id == modelos.id }?.kind == .models)
+        #expect(store.panels.filter { $0.kind == .heatmap }.count == 1)
+        // Fechar e excluir outro painel libera o tipo dele.
+        let mapa = try #require(store.panels.first { $0.kind == .heatmap })
+        store.removePanel(mapa.id)
+        #expect(store.kindsAvailable(for: modelos.id).contains(.heatmap))
+        store.editPanel(modelos.id, keyPath: \.kind, value: .heatmap)
+        #expect(store.panels.first { $0.id == modelos.id }?.kind == .heatmap)
+    }
+
+    @Test @MainActor func setaParaBaixoTrocaComOVizinhoESaiDoLimite() throws {
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        let ids = store.panels.map(\.id)
+        try #require(ids.count >= 3)
+        store.movePanelDown(ids[0])
+        #expect(store.panels.map(\.id).prefix(3) == [ids[1], ids[0], ids[2]])
+        store.movePanelUp(ids[0])
+        #expect(store.panels.map(\.id) == ids)
+        let ultimo = try #require(ids.last)
+        store.movePanelDown(ultimo)
+        #expect(store.panels.map(\.id) == ids)
+    }
+
+    @Test func ordensDoOrganizadorTrazemCadaTipoUmaVezSo() {
+        #expect(Set(ChartKind.formOrder) == Set(ChartKind.allCases))
+        #expect(ChartKind.formOrder.count == ChartKind.allCases.count)
+        #expect(Set(ChartKind.dataOrder) == Set(ChartKind.allCases))
+        #expect(ChartKind.dataOrder.count == ChartKind.allCases.count)
+    }
+
+    @Test @MainActor func organizadorAgrupaPorFormaEPorDadosEDesfaz() {
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        let original = store.panels.map(\.kind)
+        store.organizePanels(by: .form)
+        #expect(store.panels.map(\.kind) == ChartKind.formOrder.filter(original.contains))
+        store.organizePanels(by: .data)
+        #expect(store.panels.map(\.kind) == ChartKind.dataOrder.filter(original.contains))
+        // Por dados: tudo de ferramenta antes de tudo de modelo.
+        let tipos = store.panels.map(\.kind)
+        let ultimaFerramenta = tipos.lastIndex { $0.usesTools } ?? -1
+        let primeiroModelo = tipos.firstIndex { $0.usesModels } ?? Int.max
+        #expect(ultimaFerramenta < primeiroModelo)
+        // Por forma: as barras vem juntas, antes dos empilhados e das linhas.
+        store.organizePanels(by: .form)
+        let forma = store.panels.map(\.kind)
+        let barras = forma.indices.filter { [.toolsVertical, .modelsVertical, .models, .bar].contains(forma[$0]) }
+        let primeiroEmpilhado = forma.firstIndex { $0 == .stackedTools || $0 == .stackedModels } ?? Int.max
+        #expect((barras.max() ?? -1) < primeiroEmpilhado)
+        #expect(barras.count == (barras.max() ?? 0) - (barras.min() ?? 0) + 1)
+        store.undo()
+        #expect(store.panels.map(\.kind) == ChartKind.dataOrder.filter(original.contains))
     }
 }

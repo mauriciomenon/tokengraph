@@ -32,6 +32,8 @@ struct SelectionContractTests {
 
     @Test @MainActor func skillsNaoHerdamPeriodoOcultoAoTrocarTipo() throws {
         let store = UsageStore(settings: AppSettings(), installedTools: [.codex])
+        // Nao existem dois paineis do mesmo tipo: so este fica, para poder assumir cada tipo de skills.
+        for outro in store.panels.dropFirst() { store.removePanel(outro.id) }
         let original = try #require(store.panels.first)
         store.editPanel(original.id, keyPath: \.usesCustomScale, value: true)
         store.editPanel(original.id, keyPath: \.scalePreset, value: .custom)

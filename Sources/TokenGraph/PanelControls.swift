@@ -7,7 +7,8 @@ extension PanelCard {
     var panelPickers: some View {
         HStack(spacing: 12) {
             Picker("Tipo", selection: edit(\.kind)) {
-                ForEach(ChartKind.allCases) { Text($0.title).tag($0) }
+                // So tipos que nenhum outro painel usa: nao existem dois paineis do mesmo tipo.
+                ForEach(store.kindsAvailable(for: panel.id)) { Text($0.title).tag($0) }
             }
             if panel.kind.usesModels {
                 ModelPinMenu(store: store, panel: panel, range: panelRange)

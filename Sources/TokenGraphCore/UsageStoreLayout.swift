@@ -109,6 +109,11 @@ extension UsageStore {
             applied = value
         }
         guard panels[index][keyPath: keyPath] != applied else { return }
+        // Nunca dois paineis do mesmo tipo: trocar o tipo para um que outro painel ja usa nao vale.
+        if keyPath == \ChartPanel.kind, let newKind = applied as? ChartKind,
+            panels.contains(where: { $0.id != id && $0.kind == newKind }) {
+            return
+        }
         perform(recordUndo: captureUndo) {
             applyPanelEdit(index: index, keyPath: keyPath, value: applied, now: now)
         }

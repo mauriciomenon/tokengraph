@@ -143,6 +143,8 @@ struct SelectionOwnPeriodTests {
 
     @Test @MainActor func voltarDeSkillsSincronizaPeriodoProprioPreservado() throws {
         let store = makeStore()
+        // Nao existem dois paineis do mesmo tipo: so este fica, para poder assumir o tipo de skills.
+        for outro in store.panels.dropFirst() { store.removePanel(outro.id) }
         let panel = try #require(store.panels.first)
         store.editPanel(panel.id, keyPath: \.kind, value: .skillByTool, now: end)
         store.editPanel(panel.id, keyPath: \.usesCustomScale, value: true, now: end)

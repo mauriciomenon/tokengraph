@@ -47,14 +47,6 @@ struct PanelCard: View {
                     .font(.headline)
                     .textFieldStyle(.plain)
                     .frame(minWidth: 80, maxWidth: .infinity)
-                if let repetido = store.repeatedLabel(for: panel) {
-                    Text(repetido)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .fixedSize()
-                        .help("Há mais de um gráfico deste tipo aberto")
-                }
                 if panel.kind != .heatmap && !panel.kind.isSkills {
                     ViewThatFits(in: .horizontal) {
                         headerMetrics
@@ -72,16 +64,24 @@ struct PanelCard: View {
                         exportar(modo: .transparent)
                     }
                     Divider()
-                    Button("Excluir configuracao do painel", systemImage: "trash", role: .destructive) {
+                    Menu("Organizar todos os painéis", systemImage: "rectangle.3.group") {
+                        ForEach(PanelOrganization.allCases) { criterio in
+                            Button(criterio.title) { store.organizePanels(by: criterio) }
+                        }
+                    }
+                    Divider()
+                    Button("Excluir este painel", systemImage: "trash", role: .destructive) {
                         store.removePanel(panel.id)
                     }
-                    .help("Exclui apenas a configuracao deste painel. Dados de uso sao preservados.")
+                    .help(
+                        "Remove este painel de vez, com título, cores e período. Os dados de uso não são apagados. "
+                            + "Para só esconder, use o X.")
                 } label: {
                     Image(systemName: "ellipsis")
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
-                .help("Exportar ou excluir apenas a configuracao do painel")
+                .help("Exportar, organizar os painéis ou excluir este painel")
                 Button {
                     store.movePanelUp(panel.id)
                 } label: {
@@ -91,6 +91,15 @@ struct PanelCard: View {
                 .disabled(store.panels.first?.id == panel.id)
                 .opacity(store.panels.first?.id == panel.id ? 0.3 : 1)
                 .help("Mover grafico para cima")
+                Button {
+                    store.movePanelDown(panel.id)
+                } label: {
+                    Image(systemName: "arrow.down")
+                }
+                .buttonStyle(.borderless)
+                .disabled(store.panels.last?.id == panel.id)
+                .opacity(store.panels.last?.id == panel.id ? 0.3 : 1)
+                .help("Mover grafico para baixo")
                 Button {
                     store.closePanel(panel.id)
                 } label: {

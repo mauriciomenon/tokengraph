@@ -7,7 +7,13 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ### Adicionado
 
-- Adicionar um gráfico que já está aberto (barra lateral e menus) agora avisa: "Este gráfico já está aberto. Adicionar outro igual?", com "Adicionar mesmo assim" e "Não adicionar". Sem confirmar, nada é duplicado e a tela rola até o gráfico existente. Quando há mais de um painel do mesmo tipo, cada um mostra no cabeçalho um rótulo discreto ("2 deste tipo").
+- Seta para mover o gráfico para baixo, ao lado da que já subia.
+- Organizador automático no menu dos três pontos de cada painel ("Organizar todos os painéis"): pela ordem das Configurações, por forma (mapa de calor, barras, empilhados, linhas, skills) ou por dados (ferramenta, modelo, skills). Desfazer volta a ordem anterior.
+
+### Alterado
+
+- Nunca dois painéis do mesmo tipo, também ao trocar o tipo: o seletor "Tipo" lista só os tipos que nenhum outro painel usa, e o app recusa a troca para um tipo já aberto.
+- O item "Excluir configuração do painel" passou a "Excluir este painel", com a explicação na dica: remove o painel de vez (título, cores, período); os dados de uso não são apagados; para só esconder, o X.
 
 ### Corrigido
 
