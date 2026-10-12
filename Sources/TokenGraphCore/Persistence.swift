@@ -44,6 +44,7 @@ struct UsageSnapshot: Codable, Sendable {
     var codexModernFiles: Set<String>?
     var devinReaderVersion: Int? = DevinLoader.readerVersion
     var piReaderVersion: Int? = PiLoader.readerVersion
+    var agyReaderVersion: Int? = AntigravityCLILoader.readerVersion
     var dshReaderVersion: Int? = DSHLoader.readerVersion
     var codexReaderVersion: Int? = CodexLoader.readerVersion
     // Manifesto do descritor SQLite; ausente nos caches anteriores.
@@ -73,7 +74,7 @@ struct UsageSnapshot: Codable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case version, savedAt, stamps, events, failedTools, statuses, cursorSavedAt, fileRanges
         case codexModernFiles, devinReaderVersion, piReaderVersion, dshReaderVersion, codexReaderVersion
-        case activeEventCount, devinRows
+        case agyReaderVersion, activeEventCount, devinRows
     }
 
     var hasValidFileRanges: Bool {

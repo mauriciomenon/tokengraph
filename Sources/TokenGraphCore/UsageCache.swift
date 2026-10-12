@@ -89,6 +89,7 @@ enum UsageCache {
             && snapshot.devinReaderVersion == DevinLoader.readerVersion
             && !DevinLoader.safetyReadDue(snapshot, now: now)
             && snapshot.piReaderVersion == PiLoader.readerVersion
+            && snapshot.agyReaderVersion == AntigravityCLILoader.readerVersion
             && snapshot.dshReaderVersion == DSHLoader.readerVersion
             && snapshot.codexReaderVersion == CodexLoader.readerVersion
             && snapshot.stamps == stamps
@@ -111,6 +112,7 @@ enum UsageCache {
         if tool == .devin, snapshot.devinReaderVersion != DevinLoader.readerVersion { return false }
         if tool == .devin, DevinLoader.safetyReadDue(snapshot, now: now) { return false }
         if tool == .piCLI, snapshot.piReaderVersion != PiLoader.readerVersion { return false }
+        if tool == .agy, snapshot.agyReaderVersion != AntigravityCLILoader.readerVersion { return false }
         if tool == .dsh, snapshot.dshReaderVersion != DSHLoader.readerVersion { return false }
         if tool == .codex, snapshot.codexReaderVersion != CodexLoader.readerVersion { return false }
         if tool == .cursor && !cursorIsFresh(snapshot, now: now) { return false }

@@ -59,6 +59,15 @@ struct ModelNameGuardTests {
         #expect(AntigravityCLILoader.modeloDaNota(simples) == "Gemini 3.8 Flash (High)")
     }
 
+    @Test func cacheSemVersaoDoLeitorDoAgyFazSoOAgyReler() {
+        var snapshot = UsageSnapshot(savedAt: Date(), stamps: [:], events: [])
+        #expect(UsageCache.canReuseTool(.agy, snapshot: snapshot, stamps: [:], now: Date()))
+        snapshot.agyReaderVersion = nil  // cache gravado antes da correcao
+        #expect(!UsageCache.canReuseTool(.agy, snapshot: snapshot, stamps: [:], now: Date()))
+        #expect(UsageCache.canReuseTool(.codex, snapshot: snapshot, stamps: [:], now: Date()))
+        #expect(!UsageCache.canReuse(snapshot, stamps: [:]))
+    }
+
     private func agyEvent(model: String, second: Int) -> TokenEvent {
         var event = TokenEvent(
             date: Date(timeIntervalSince1970: 1_700_000_000 + Double(second)), tool: .agy, model: "x",

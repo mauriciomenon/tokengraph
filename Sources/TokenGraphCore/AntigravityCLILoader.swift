@@ -14,6 +14,10 @@ import Foundation
 /// `cache_read_tokens` SEPARADO do input, como Claude e Pi — o cache entra no IN
 /// pelo `TokenExtractor`.
 enum AntigravityCLILoader {
+    /// 1: a nota de troca de modelo passou a valer so no ultimo bloco `<USER_SETTINGS_CHANGE>` (antes, o primeiro
+    /// " to " da mensagem). Um cache sem esta versao faz so o Agy ser relido; as linhas antigas saem por identidade.
+    static let readerVersion = 1
+
     static func load(
         root: URL = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".gemini/antigravity-cli")

@@ -26,9 +26,15 @@ extension UsageArchive {
                 + "para \(current.events) eventos e \(current.tokens) tokens. As linhas continuam no banco "
                 + "(sao marcadas como substituidas, nunca apagadas); conferir se foi uma correcao esperada."
         }
-        if jump > auditJumpFraction {
+        // Uso novo de verdade traz eventos novos: o total sobe junto com a contagem. Inflacao (a copia do historico
+        // do pai no Codex) sobe os tokens SEM eventos na mesma proporcao, entao a media por evento dispara.
+        let averageBefore = previous.events > 0 ? Double(previous.tokens) / Double(previous.events) : 0
+        let averageNow = current.events > 0 ? Double(current.tokens) / Double(current.events) : 0
+        let perEventJump = averageBefore > 0 ? (averageNow - averageBefore) / averageBefore : jump
+        if jump > auditJumpFraction, perEventJump > auditJumpFraction {
             return "O total de \(tool) subiu \(Int((jump * 100).rounded()))% em uma gravacao: "
-                + "\(previous.tokens) para \(current.tokens) tokens. Conferir se nao ha contagem em dobro."
+                + "\(previous.tokens) para \(current.tokens) tokens, com media por evento "
+                + "\(Int((perEventJump * 100).rounded()))% maior. Conferir se nao ha contagem em dobro."
         }
         return nil
     }

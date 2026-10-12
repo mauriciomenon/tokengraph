@@ -5,6 +5,8 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.206.0] - 2026-10-12
+
 ### Corrigido
 
 - Nome de modelo com texto de prompt. O leitor do Agy pegava o texto depois do primeiro " to " de qualquer mensagem que citasse os marcadores de troca de modelo (um pedido que mandava ler este repositório os cita), e 34 eventos de 12/10 ficaram com "establish a solid understanding of the relevant components..." como modelo em vez de "Gemini 3.1 Pro (High)", que estava no fim da mesma mensagem. Agora só vale a nota do próprio CLI (último bloco `<USER_SETTINGS_CHANGE>`, frase exata). As 34 linhas antigas são aposentadas pela identidade da versão errada, sem contar em dobro (conferido no banco real: as 34 identidades casam com as 34 linhas).

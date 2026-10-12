@@ -19,6 +19,17 @@ struct DataAuditTests {
         #expect(UsageArchive.auditAnomaly(tool: "codex", previous: total(100, 1_000_000), current: total(100, 999_999)) != nil)
     }
 
+    @Test func saltoComEventosNovosNaMesmaProporcaoNaoEAlerta() {
+        // Agy de 12/10: 90 -> 249 eventos e 4,9 M -> 16,5 M tokens e uso novo de verdade, nao inflacao.
+        #expect(UsageArchive.auditAnomaly(
+            tool: "agy", previous: total(90, 4_896_120), current: total(249, 16_490_795)) == nil)
+        // Inflacao do Codex (copia do pai): eventos +5%, tokens +83%: a media por evento dispara.
+        let inflado = UsageArchive.auditAnomaly(
+            tool: "codex", previous: total(184_392, 25_082_304_769), current: total(194_017, 46_025_822_119))
+        #expect(inflado?.contains("subiu") == true)
+        #expect(inflado?.contains("media por evento") == true)
+    }
+
     @Test func quedaESaltoSaoAnotados() {
         let drop = UsageArchive.auditAnomaly(tool: "codex", previous: total(100, 1_000_000), current: total(99, 1_000_000))
         #expect(drop?.contains("caiu") == true)
