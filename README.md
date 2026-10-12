@@ -32,6 +32,7 @@ O script gera `TokenGraph.app` na raiz do repositorio. Se houver mais de uma ins
 | `~/Library/Application Support/TokenGraph/settings.json` | Preferencias de interface, ferramentas e paineis. |
 | `~/Library/Application Support/TokenGraph/usage.sqlite3` | Historico de consumo e metadados, indice das fontes e registro das migracoes. |
 | `~/.tokengraph/usage-backup.sqlite3` | Backup consistente do historico, atualizado quando ausente ou com pelo menos 24 h. |
+| `~/.tokengraph/usage-backup-semana-*.sqlite3.lzfse` e `...-antes-perda-*.sqlite3.lzfse` | Copias comprimidas: as 8 ultimas semanais e as 4 ultimas feitas antes de uma perda detectada. Restaurar: `compression_tool -decode -a lzfse -i <copia>.lzfse -o usage.sqlite3`. |
 | `usage-cache.plist` e `usage-cache.json` nos diretorios atuais e antigos | Fontes legadas preservadas; seus registros sao incorporados ao SQLite. |
 
 `~` representa a pasta pessoal do usuario. Os historicos originais permanecem nos diretorios de cada ferramenta.

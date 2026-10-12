@@ -21,7 +21,10 @@ Regras que valem daqui em diante. Pendencias abertas em `RECOVERY_BACKLOG.md`.
 - Erros de leitura aparecem no titulo da barra (bola vermelha a esquerda de TokenGraph; clique abre o registro circular de ate 300 erros, `~/Library/Application Support/TokenGraph/erros.json`). So erros, em linguagem de gente; aviso temporal continua proibido. Tempo limite tem segunda tentativa automatica antes de virar erro.
 - Backups internos do projeto ficam em `.build/backup/` (ignorado pelo Git), com timestamp ISO no nome. Nunca apagar dados fora do repositorio.
 - Antes de apagar fontes para liberar disco: abrir uma vez um build a partir de `5b0745b` e esperar a recarga terminar (a primeira rele o Codex inteiro, ~8 min) e conferir que nenhuma ferramenta ficou com falha. Depois disso o consumo e os metadados ficam no SQLite. Ficam fora dele: skills (`~/.tokengraph/skill-usage-cache.json`, retido mesmo sem fonte) e Cursor (vem da API). O backup `~/.tokengraph/usage-backup.sqlite3` so e renovado a cada 24 h.
-- SwiftLint (config do repo) zerado em Sources e Tests; suite completa verde (906 testes).
+- Auditoria no banco: queda de eventos ou tokens, ou salto acima de 25% (ferramenta com mais de 1 M tokens), vira alerta nos erros por 24 h; o backup `-antes-perda` e feito antes de uma gravacao que perde dados.
+- `sourceUsageJSON` igual a `rawUsageJSON` nao e gravado (null ou ausente = igual); colunas derivadas leem `COALESCE(source, raw)`. Ao fundir dois brutos diferentes, gravar o original explicitamente.
+- Codex: copia do historico do pai descartada pela janela de 1 s; usar o arquivo do pai como prova e proibido (inflou 21 B tokens).
+- SwiftLint (config do repo) zerado em Sources e Tests; suite completa verde (1.023 testes).
 - Detalhe de cada rodada: historico do Git ate a tag `claude-inicio`.
 
 ## Rodada local 0.160
