@@ -5,8 +5,13 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+### Adicionado
+
+- Barra lateral, seção Adicionar: botões de Skills por chamada e Skills por ferramenta (12 botões, 6 linhas). Skills por modelo continua só no menu do app.
+
 ### Alterado
 
+- Rótulo curto do botão Skills por ferramenta: "Skills ferram." (com ponto, como os demais abreviados).
 - Claude: os arquivos de transcrição passam a ser lidos em paralelo, um por tarefa, e unidos na ordem original. A recarga do Claude caiu de 2,6 s para 1,7 s no histórico real (5.734 eventos, mesmo total antes e depois); o restante é o maior arquivo (54 MB), lido por uma thread só.
 
 ## [0.203.0] - 2026-10-11

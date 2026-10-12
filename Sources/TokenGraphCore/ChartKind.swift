@@ -40,8 +40,8 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         case .modelLines: "Linha modelo"
         case .stackedModels: "Empilh. modelo"
         case .toolsVertical: "Ferram. vert."
-        case .skillUsage: "Skills"
-        case .skillByTool: "Skills ferram"
+        case .skillUsage: "Skills chamada"
+        case .skillByTool: "Skills ferram."
         case .skillByModel: "Skills modelo"
         }
     }
@@ -101,6 +101,17 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         .stackedTools, .stackedModels,
         .line, .modelLines,
         .cumulative, .bar
+    ]
+
+    /// Botoes da secao Adicionar da barra lateral, em pares (grade de 2 colunas). Skills por modelo
+    /// fica so no menu do app: com 13 botoes a grade perderia o ultimo.
+    public static let sidebarAddOrder: [ChartKind] = [
+        .heatmap, .modelsVertical,
+        .stackedModels, .stackedTools,
+        .cumulative, .models,
+        .toolsVertical, .modelLines,
+        .line, .bar,
+        .skillUsage, .skillByTool
     ]
 
     /// Graficos principais: o conjunto que a acao "Abrir graficos principais"

@@ -24,7 +24,11 @@ Regras que valem daqui em diante. Pendencias abertas em `RECOVERY_BACKLOG.md`.
 - Auditoria no banco: queda de eventos ou tokens, ou salto acima de 25% (ferramenta com mais de 1 M tokens), vira alerta nos erros por 24 h; o backup `-antes-perda` e feito antes de uma gravacao que perde dados.
 - `sourceUsageJSON` igual a `rawUsageJSON` nao e gravado (null ou ausente = igual); colunas derivadas leem `COALESCE(source, raw)`. Ao fundir dois brutos diferentes, gravar o original explicitamente.
 - Codex: copia do historico do pai descartada pela janela de 1 s; usar o arquivo do pai como prova e proibido (inflou 21 B tokens).
-- SwiftLint (config do repo) zerado em Sources e Tests; suite completa verde (1.023 testes).
+- Suite completa verde (1.026 testes). SwiftLint estrito NAO esta zerado: 87 avisos antigos (ex.: `DataAuditTests`, `ArchivedSpanWriteTests`, `UsageRefresh`, `UsageArchiveBackup`); os arquivos da 0.204 estao limpos. Conferir com `swiftlint lint --strict`.
+- Claude: arquivos lidos em paralelo (`ClaudeLoader` + `ParallelSlices`), unidos na ordem da lista; recarga 2,6 s -> 1,7 s no historico real (5.734 eventos, mesmo total). Sonda: `TG_CLAUDE_PROBE=1 TG_CLAUDE_ROUNDS=3 swift test -c release --filter realClaudeLoadProbe` (imprime a soma dos totais para comparar antes e depois).
+- Tags anotadas `v0.159.0` a `v0.202.0` criadas no ultimo commit em que `version.env` tinha cada versao (`.build/mapa_versoes.sh`, `.build/criar_tags.sh`), publicadas em GitHub e GitLab. `0.158.0` nao tem tag: nunca teve commit proprio. A `v0.76` local difere da remota e nao foi tocada.
+- Copia das fontes do Claude antes de apagar: `.build/backup/2026-10-12T132500-claude-projects.zip` (405 arquivos, conferido).
+- Pendente de conferencia visual (so no app aberto): eixo X do grafico por modelo com colunas estreitas. A exportacao PNG nao mede a largura, entao nao reproduz o caso.
 - Detalhe de cada rodada: historico do Git ate a tag `claude-inicio`.
 
 ## Rodada local 0.160
@@ -634,7 +638,7 @@ open TokenGraph.app
 
 ## Abreviacoes no Adicionar e vertical por ferramenta 0.62
 
-- Grade Adicionar 5x2 na ORDEM confirmada pelo usuario: Heatmap | Modelo (B.v.) / Token (mod.) | Ferramenta (B) / Acumulado | Modelo (B) / Ferramenta (B.v.) | Linha (mod.) / Linha (F.) | Barras (F.). Rotulos curtos via ChartKind.shortTitle; mouse over = kind.title completo; sem celula largona (10 itens). Ordem explicita no array da grade (NAO eh allCases).
+- Grade Adicionar 5x2 na ORDEM confirmada pelo usuario: Heatmap | Modelo (B.v.) / Token (mod.) | Ferramenta (B) / Acumulado | Modelo (B) / Ferramenta (B.v.) | Linha (mod.) / Linha (F.) | Barras (F.). Rotulos curtos via ChartKind.shortTitle; mouse over = kind.title completo; sem celula largona. Ordem explicita em `ChartKind.sidebarAddOrder` (NAO eh allCases). Desde a 0.204 sao 12 botoes (6 linhas): entram Skills por chamada ("Skills chamada") e Skills por ferramenta ("Skills ferram."); Skills por modelo fica so no menu do app porque 13 botoes perderiam o ultimo na grade de 2 colunas. Proximo item combinado: Acumulado por modelo (por ultimo).
 - Titulos com dimensao descrita: .line = "Linha por ferramenta", .bar = "Barras por ferramenta", .stackedTools = "Empilhado por ferramenta" (decisao do usuario no AskUserQuestion). defaultPanelTitle mantem o painel empilhado como "Tokens por ferramenta". Migracao no restore (normalizePanelTitles): paineis com titulo padrao antigo (Linha/Barras/Barras por ferramenta) migram por kind; titulos personalizados nao sao tocados.
 - NOVO ChartKind.toolsVertical "Barras verticais por ferramenta" (Ferramenta (B.v.), symbol chart.bar.fill, logScale default ON como o vertical de modelo, usesModels false): VerticalToolBarChart em VerticalCharts.swift — coluna por ferramenta em ordem de uso (plottedTools + totalsByTool), cor por ferramenta (color.gradient), chip de valor, legenda manual; sem corte de 1% nem limite de modelos.
 - Nao reordenar a grade nem voltar aos rotulos longos sem pedido.

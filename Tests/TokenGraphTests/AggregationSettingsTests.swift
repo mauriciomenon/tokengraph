@@ -53,8 +53,15 @@ extension AggregationTests {
         // Ponto final so quando a ultima palavra e abreviacao.
         let completos: Set<ChartKind> = [
             .heatmap, .cumulative, .models, .modelLines, .stackedModels,
-            .skillUsage, .skillByTool, .skillByModel
+            .skillUsage, .skillByModel
         ]
+        #expect(ChartKind.skillByTool.shortTitle == "Skills ferram.")
+        // A barra lateral monta a grade de 2 colunas: numero par, sem repetir tipo, e so Skills por
+        // modelo (que continua no menu do app) fica de fora.
+        let barra = ChartKind.sidebarAddOrder
+        #expect(barra.count.isMultiple(of: 2))
+        #expect(Set(barra).count == barra.count)
+        #expect(Set(ChartKind.allCases).subtracting(barra) == [.skillByModel])
         for kind in ChartKind.allCases {
             #expect(kind.shortTitle.hasSuffix(".") != completos.contains(kind))
             #expect(!kind.shortTitle.isEmpty)

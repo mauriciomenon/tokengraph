@@ -28,9 +28,12 @@ struct ParallelSlicesTests {
         try FileManager.default.createDirectory(at: raiz, withIntermediateDirectories: true)
         for arquivo in 0..<12 {
             // Mesmo message.id em todos os arquivos: a copia que vence depende da ordem de juncao.
-            let linhas = (0..<5).map { n in
-                let id = n == 0 ? "msg_compartilhada" : "msg_\(arquivo)_\(n)"
-                return #"{"timestamp":"2026-10-12T10:0\#(n):00Z","uuid":"u\#(arquivo)\#(n)","message":{"id":"\#(id)","model":"m","usage":{"input_tokens":\#(10 + arquivo),"output_tokens":\#(n + 1)}}}"#
+            let linhas = (0..<5).map { posicao in
+                let id = posicao == 0 ? "msg_compartilhada" : "msg_\(arquivo)_\(posicao)"
+                let uso = #"{"input_tokens":\#(10 + arquivo),"output_tokens":\#(posicao + 1)}"#
+                let mensagem = #"{"id":"\#(id)","model":"m","usage":\#(uso)}"#
+                let envelope = #""timestamp":"2026-10-12T10:0\#(posicao):00Z","uuid":"u\#(arquivo)\#(posicao)""#
+                return "{\(envelope),\"message\":\(mensagem)}"
             }
             try linhas.joined(separator: "\n").write(
                 to: raiz.appendingPathComponent("s\(arquivo).jsonl"), atomically: true, encoding: .utf8)
