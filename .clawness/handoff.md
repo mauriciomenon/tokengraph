@@ -1,23 +1,23 @@
 # Handoff TokenGraph (branch dev)
 
-Plano obrigatorio `docs/PLANO_ARQUITETURA.md` (banco e a verdade; usuario vai apagar as fontes). Ultima release publicada (push): 0.203.0. 0.204.0 (build 256) instalada em /Applications (assinatura e hash conferidos contra o pacote), commit d67acc9, tag `v0.204.0` so local, SEM push. Backup do app antigo: `.build/backup/2026-10-12T143000-TokenGraph-0.203.0.app`. Testada no app real (dois ciclos): Claude 1,7 s na recarga, Codex 25.086.980.619 tokens (184.469 eventos), sem salto novo. Os 2 avisos novos no `erros.json` sao o alerta de 11/10 20:02 do Codex (revert da 0.202) repetido a cada recarga ate 12/10 ~20:02; nao e contagem nova.
+Plano obrigatorio `docs/PLANO_ARQUITETURA.md` (banco e a verdade; usuario vai apagar as fontes). Ultima release publicada (push): 0.203.0. Na dev, SEM push: 0.204.0 (instalada em /Applications) e 0.205.0 (build 257, commit 693ba5d, tag local `v0.205.0`, pacote `TokenGraph.app` na raiz do repo, NAO instalada).
 
-Feito em 2026-10-12:
-- Tags anotadas `v0.159.0` a `v0.202.0` (ultimo commit de cada versao em `version.env`), publicadas em GitHub e GitLab. `0.158.0` nao existe em `version.env`, ficou sem tag. `v0.76` local difere da remota; nao tocar sem pedido.
-- Zip das fontes do Claude: `.build/backup/2026-10-12T132500-claude-projects.zip` (405 arquivos, conferido contra a pasta).
-- Claude 2,6 s -> 1,7 s por recarga: leitura em paralelo (`ParallelSlices`), mesma ordem e mesmo total (5.734 eventos). O arquivo de 54 MB limita o ganho.
-- Barra lateral, Adicionar: Skills por chamada e Skills por ferramenta (`ChartKind.sidebarAddOrder`, 12 botoes). Skills por modelo so no menu do app.
-- Docs corrigidos: HANDOFF, PLANO, CHANGELOG. Suite: 1.026 testes verdes.
+Medido no app real (pacote 0.205.0, 12/10 15:30): regime normal = recarga de 5,5 s (antes 20 a 30 s). Primeiro ciclo da versao nova 21,5 s, uma vez (Devin cria as marcas).
 
-Pendente:
-- Conferencia visual do eixo X do grafico por modelo com colunas estreitas (so no app aberto; PNG nao reproduz).
-- Janela de 1 s do Codex: sem sinal de erro (184.392 eventos, 25.082.304.769 tokens, igual ao documentado); so uma comparacao com as fontes prova os limites.
-- SwiftLint estrito tem 87 avisos antigos (o handoff dizia zerado, estava errado). Arquivos novos limpos.
-- Acumulado por modelo (novo `ChartKind`): por ultimo, combinado com o usuario.
-- Proximas acoes do plano: passo 4 (reconciliacao so com colunas e janelas necessarias) e passo 5 (graficos por SQL agregado, memoria).
-- Push: GitHub e GitLab por SSH, 1 por hora; conferir hash nos dois.
+Feito em 12/10: Devin incremental por sessao (18,6 s -> 0,37 s, identico); alerta de auditoria com canal proprio; Skills por chamada e por ferramenta na barra Adicionar; seta para baixo e organizador (tres pontos do painel: Configuracoes, por forma, por dados); nunca dois paineis do mesmo tipo (tambem no seletor Tipo); "Excluir este painel"; Claude em paralelo (1,7 s); tags v0.159.0 a v0.202.0 publicadas; zip das fontes do Claude em `.build/backup/`. Suite 1.040 testes (rodar `swift test --no-parallel`: em paralelo, com a maquina carregada, os testes de cancelamento de recarga falham por tempo).
 
-Validacao: suite, `.build/revalida.sh` + `.build/evidencia.sql`, `.build/claude_fonte.sh`, `erros.json` sem erro novo. Medicao: `.build/dois_ciclos.sh`, `TG_CLAUDE_PROBE=1 TG_CLAUDE_ROUNDS=3 swift test -c release --filter realClaudeLoadProbe`.
+Instalar a 0.205.0 (o guard barra o `mv` em /Applications; a linha de liberacao em `plugins/synced/.../hooks/allowlist.conf` NAO entrou): o usuario roda `! mv /Applications/TokenGraph.app ~/.Trash/TokenGraph-0.204.0.app && ditto ~/git/tokengrafos/TokenGraph.app /Applications/TokenGraph.app`.
+
+Pendente, em ordem de ganho (custos medidos no app):
+1. Gravacao 3 a 9 s: no primeiro ciclo ~32 mil eventos fora do reaproveitamento (`Gravacao: 210253 de 242735`); no segundo 6 mil. Entender o que impede o reaproveitamento (eventos com relacao de substituicao: Codex ~26 mil, Devin).
+2. Codex 8 s sempre que um arquivo moderno muda: trava `canReuseModern` em `CodexLoader.loadFiles` (todos os modernos sao relidos) porque o cache guarda os trechos DEPOIS da deduplicacao entre arquivos. Liberar so com prova de equivalencia nos dados reais (sonda `TG_LOADER_BASELINE=codex`, completo 44 s).
+3. OpenCode 2,5 s, historico para reconciliar 2 s, carga do snapshot 4 s na abertura, Zcode 6,7 s e Cursor 3,7 s (completos), Claude 1,7 s (maior arquivo 54 MB).
+4. Agy: o campo `model` dos eventos novos vem com texto de prompt ("establish a solid understanding of the relevant components, systems, dependencies, and architecture"), 34 eventos de hoje 15:22. Defeito de leitura do modelo no loader do Agy (nota de configuracao, 0.157). Corrigir e conferir os 56 antigos.
+5. Auditoria: salto de tokens com eventos crescendo junto (Agy 56 -> 90 eventos, 63%) vira alerta falso. So alertar se a media de tokens por evento saltar, ou se os eventos nao crescerem.
+6. Conferencia visual no app: eixo X do grafico por modelo com colunas estreitas; botoes de Skills e o organizador (nao vistos renderizados).
+7. SwiftLint estrito: 86 avisos antigos. Acumulado por modelo (novo ChartKind) por ultimo. Push (GitHub e GitLab, branch e tags) sem pedido ainda; `v0.76` local difere da remota, nao tocar.
+
+Validacao: `swift test --no-parallel`, `.build/dois_ciclos_pacote.sh` (abre o pacote duas vezes), `.build/revalida.sh`, `erros.json`, probes `TG_DEVIN_INCREMENTAL=1 TG_DEVIN_DB=<copia>` / `TG_CYCLE_PROBE=1`.
 
 Open questions: none.
 
