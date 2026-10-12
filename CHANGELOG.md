@@ -5,6 +5,8 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.205.0] - 2026-10-12
+
 ### Adicionado
 
 - Seta para mover o gráfico para baixo, ao lado da que já subia.
