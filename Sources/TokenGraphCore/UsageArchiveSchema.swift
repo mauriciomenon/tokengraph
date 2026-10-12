@@ -72,6 +72,7 @@ extension UsageArchive {
             """)
         try prepareMetadataColumns(database)
         try prepareChangeTracking(database)
+        try dedupeSourceEvidence(database)
         // A anotacao de modelos DeepSeek rodava a cada gravacao varrendo a tabela inteira com
         // `LIKE '%deepseek%'` em tres colunas (0,8 s). O indice parcial guarda so as linhas do
         // criterio; a consulta usa o mesmo termo, entao o SQLite so visita essas linhas.
@@ -150,6 +151,30 @@ extension UsageArchive {
             """)
     }
 
+    /// Uma vez por banco: linhas gravadas antes de `UsageMetadata` omitir `sourceUsageJSON` igual ao bruto
+    /// perdem a copia (as colunas derivadas leem o bruto quando ela falta). Nada se perde: a condicao e a
+    /// igualdade exata dos dois textos. Roda depois de `prepareMetadataColumns`, que ja trocou as expressoes.
+    static func dedupeSourceEvidence(_ database: OpaquePointer) throws {
+        let marker = "dedupe-source-usage-json"
+        try execute(database, "CREATE TABLE IF NOT EXISTS usage_migrations(name TEXT PRIMARY KEY)")
+        let done = try prepare(database, "SELECT 1 FROM usage_migrations WHERE name=?")
+        defer { sqlite3_finalize(done) }
+        bindText(done, 1, marker)
+        let result = sqlite3_step(done)
+        guard result == SQLITE_ROW || result == SQLITE_DONE else { throw databaseError(database) }
+        if result == SQLITE_ROW { return }
+        try execute(database, "BEGIN IMMEDIATE")
+        var committed = false
+        defer { if !committed { rollback(database) } }
+        try execute(database, """
+            UPDATE usage_events SET metadata_json=json_remove(metadata_json,'$.sourceUsageJSON')
+            WHERE json_extract(metadata_json,'$.sourceUsageJSON') IS NOT NULL
+              AND json_extract(metadata_json,'$.sourceUsageJSON') IS json_extract(metadata_json,'$.rawUsageJSON')
+            """)
+        try execute(database, "INSERT INTO usage_migrations VALUES('\(marker)'); COMMIT")
+        committed = true
+    }
+
     static func prepareMetadataColumns(_ database: OpaquePointer) throws {
         let definitions: [(String, (String, String))] = [
             ("reasoning_tokens", ("INTEGER", "reasoningTokens")),
@@ -168,7 +193,6 @@ extension UsageArchive {
             ("source_path", ("TEXT", "sourcePath")), ("time_precision", ("TEXT", "timePrecision")),
             ("event_date_field", ("TEXT", "eventDateField")),
             ("source_timestamps_json", ("TEXT", "sourceTimestampsJSON")),
-            ("source_usage_json", ("TEXT", "sourceUsageJSON")),
             ("duration_milliseconds", ("REAL", "durationMilliseconds")),
             ("cost", ("TEXT", "cost")), ("currency", ("TEXT", "currency"))
         ]
@@ -176,12 +200,12 @@ extension UsageArchive {
         let columnsToAdd = definitions.map { column, definition in
             DerivedColumn(name: column, type: definition.0,
                           expression: "json_extract(metadata_json,'$.\(definition.1)')")
-        } + sourceFieldColumns
+        } + [sourceUsageColumn] + sourceFieldColumns
         let missing = columnsToAdd.filter { !present.contains($0.name) }
         // Coluna virtual nao guarda dado: expressao alterada (apelido novo)
         // e recriada; sem isso o banco antigo ficaria com a definicao velha.
         let tableSQL = try tableDefinition(database, table: "usage_events")
-        let stale = sourceFieldColumns.filter { present.contains($0.name) && !tableSQL.contains($0.expression) }
+        let stale = ([sourceUsageColumn] + sourceFieldColumns).filter { present.contains($0.name) && !tableSQL.contains($0.expression) }
         guard !missing.isEmpty || !stale.isEmpty else { return }
         try execute(database, "BEGIN IMMEDIATE")
         var committed = false
@@ -207,6 +231,14 @@ extension UsageArchive {
         let type: String
         let expression: String
     }
+
+    /// Registro original da fonte. Igual ao bruto, ele nao e gravado de novo (`UsageMetadata.encode`): ausente
+    /// no JSON vale o `rawUsageJSON`.
+    static let sourceUsageExpression = """
+        COALESCE(json_extract(metadata_json,'$.sourceUsageJSON'),json_extract(metadata_json,'$.rawUsageJSON'))
+        """
+    static let sourceUsageColumn = DerivedColumn(
+        name: "source_usage_json", type: "TEXT", expression: sourceUsageExpression)
 
     static let sourceFieldColumns: [DerivedColumn] = [
         ("context_window", "INTEGER", ["recordMetadata.model_context_window", "recordMetadata.context_window",
@@ -240,7 +272,7 @@ extension UsageArchive {
         ("agent_name", "TEXT", ["recordMetadata.agentName"]),
         ("agent_mode", "TEXT", ["recordMetadata.agent_mode", "recordMetadata.agent", "recordMetadata.mode"])
     ].map { column, type, paths in
-        let source = "json_extract(metadata_json,'$.sourceUsageJSON')"
+        let source = "(\(sourceUsageExpression))"
         let options = paths.map { "json_extract(\(source),'$.\($0)')" }
         let value = options.count == 1 ? options[0] : "COALESCE(\(options.joined(separator: ",")))"
         return DerivedColumn(name: column, type: type,

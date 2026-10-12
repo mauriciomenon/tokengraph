@@ -24,6 +24,8 @@ enum UsageMetadataCapture {
                 let raw = mergingRaw(olderRaw, newerRaw)
                 merged["rawUsageJSON"] = String(
                     data: try JSONSerialization.data(withJSONObject: raw, options: [.sortedKeys]), encoding: .utf8)
+                // O registro original nao e o JSON mesclado: sem a chave explicita, `UsageMetadata` leria o bruto.
+                merged["sourceUsageJSON"] = current.sourceUsageJSON ?? current.rawUsageJSON
             }
             return try JSONDecoder().decode(UsageMetadata.self, from: JSONSerialization.data(withJSONObject: merged))
         }

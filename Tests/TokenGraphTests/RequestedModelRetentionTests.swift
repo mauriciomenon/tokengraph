@@ -40,7 +40,8 @@ struct RequestedModelRetentionTests {
                 var old = UsageMetadata()
                 old.requestedModel = "sessao"
                 let proof = "{\"recordMetadata\":{\"\(key)\":\"pedido\",\"session_model\":\"sessao\"}}"
-                if origin == "raw" { old.rawUsageJSON = proof } else { old.sourceUsageJSON = proof }
+                // Registro lido de uma fonte traz os dois iguais; so a origem "source" guarda apenas o original.
+                if origin == "raw" { old.rawUsageJSON = proof; old.sourceUsageJSON = proof } else { old.sourceUsageJSON = proof }
                 if origin == "conflict" {
                     old.rawUsageJSON = proof.replacingOccurrences(of: "pedido", with: "pedido-enriquecido")
                 }
@@ -55,10 +56,11 @@ struct RequestedModelRetentionTests {
         var current = UsageMetadata()
         current.sessionModel = "sessao"
         current.rawUsageJSON = "{\"input_tokens\":10}"
+        current.sourceUsageJSON = current.rawUsageJSON
         let merged = try #require(try UsageMetadataCapture.preservingMetadata(previous, current: current))
         #expect(merged.requestedModel == "pedido")
         #expect(merged.sessionModel == "sessao")
-        #expect(merged.sourceUsageJSON == previous.sourceUsageJSON)
+        #expect(merged.sourceUsageJSON == current.sourceUsageJSON)
         if let raw = previous.rawUsageJSON {
             let original = try #require(JSONValue.object(JSONValue.parse(Data(raw.utf8)))?["recordMetadata"])
             let stored = try #require(merged.rawUsageJSON.flatMap { JSONValue.parse(Data($0.utf8)) }
@@ -79,6 +81,7 @@ struct RequestedModelRetentionTests {
             var current = UsageMetadata()
             current.sessionModel = "sessao"
             current.rawUsageJSON = "{\"input_tokens\":10}"
+            current.sourceUsageJSON = current.rawUsageJSON
             event.metadata = current
             for step in 2...3 {
                 try UsageArchive.save(UsageSnapshot(savedAt: Date(timeIntervalSince1970: Double(step)), stamps: [:],
@@ -86,7 +89,7 @@ struct RequestedModelRetentionTests {
                 let persisted = try #require(try UsageArchive.events(at: archive).first)
                 #expect(persisted.metadata?.requestedModel == "pedido")
                 #expect(persisted.metadata?.sessionModel == "sessao")
-                #expect(persisted.metadata?.sourceUsageJSON == previous.sourceUsageJSON)
+                #expect(persisted.metadata?.sourceUsageJSON == current.sourceUsageJSON)
                 #expect(persisted.total == 12)
                 if let raw = previous.rawUsageJSON {
                     let original = try #require(JSONValue.object(JSONValue.parse(Data(raw.utf8)))?["recordMetadata"])
@@ -151,6 +154,7 @@ struct RequestedModelRetentionTests {
         var current = UsageMetadata()
         current.sessionModel = "sessao"
         current.rawUsageJSON = "{\"input_tokens\":10}"
+        current.sourceUsageJSON = current.rawUsageJSON
         let merged = try #require(try UsageMetadataCapture.preservingMetadata(previous, current: current))
         #expect(merged.requestedModel == nil)
         #expect(merged.rawUsageJSON?.contains("future") == true)

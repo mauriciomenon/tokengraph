@@ -101,7 +101,9 @@ final class UsageArchiveWriter {
                 THEN json_patch(?,COALESCE(metadata_json,'{}'))
                 WHEN json_valid(json_extract(metadata_json,'$.rawUsageJSON'))
                   AND json_valid(json_extract(?,'$.rawUsageJSON'))
-                THEN json_set(json_patch(?,COALESCE(metadata_json,'{}')),'$.rawUsageJSON',
+                THEN json_set(json_patch(?,COALESCE(metadata_json,'{}')),
+                  '$.sourceUsageJSON',COALESCE(json_extract(metadata_json,'$.sourceUsageJSON'),
+                    json_extract(metadata_json,'$.rawUsageJSON')),'$.rawUsageJSON',
                   tg_raw_usage_merge(json_extract(?,'$.rawUsageJSON'),
                 json_extract(metadata_json,'$.rawUsageJSON')) || '')
                 ELSE json_patch(?,COALESCE(metadata_json,'{}')) END

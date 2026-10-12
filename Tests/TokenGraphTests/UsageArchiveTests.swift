@@ -74,6 +74,7 @@ struct UsageArchiveTests {
             metadata.cost = "0.123456789"
             metadata.currency = "USD"
             metadata.rawUsageJSON = "{\"unknown_future_counter\":4}"
+            metadata.sourceUsageJSON = metadata.rawUsageJSON
             modern.metadata = metadata
             try UsageArchive.save(
                 UsageSnapshot(

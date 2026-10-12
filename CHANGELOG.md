@@ -5,6 +5,13 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.203.0] - 2026-10-11
+
+### Alterado
+
+- Banco: o original da fonte (`sourceUsageJSON`) igual ao JSON bruto (`rawUsageJSON`) em todo registro lido de uma fonte deixa de ser gravado duas vezes. Ao abrir, o app remove a cópia igual das linhas antigas (uma vez, marcada em `usage_migrations`); as colunas derivadas leem o bruto quando o original não está lá e as duas informações voltam ao ler. No banco real: 282.780 linhas deduplicadas, as 24.707 em que o original difere (Claude e Devin) mantidas. Comparação linha a linha com o backup anterior: zero diferenças em original, bruto, resto do metadata, totais e colunas derivadas. Com um `VACUUM` depois, o arquivo foi de 1,39 GB para 892 MB.
+- Regravar um evento cujo original agora é igual ao bruto substitui o original antigo diferente, como a gravação anterior fazia; a fusão de dois brutos diferentes continua guardando o original do evento novo sem o JSON mesclado.
+
 ## [0.202.0] - 2026-10-11
 
 ### Corrigido

@@ -32,8 +32,8 @@ extension UsageArchiveWriter {
             AND json_extract(?9,'$.sourcePath')='\(CursorLoader.exportSourcePath)'
             AND json_extract(?9,'$.eventDateField')='Date'
             AND json_extract(?9,'$.timePrecision')='event'
-            AND json_valid(json_extract(?9,'$.sourceUsageJSON'))
-            AND json_type(json_extract(?9,'$.sourceUsageJSON'),'$.Date')='text'))
+            AND json_valid(COALESCE(json_extract(?9,'$.sourceUsageJSON'),json_extract(?9,'$.rawUsageJSON')))
+            AND json_type(COALESCE(json_extract(?9,'$.sourceUsageJSON'),json_extract(?9,'$.rawUsageJSON')),'$.Date')='text'))
           AND (?3 OR legacy_import IS NULL)
           AND (?11 OR NOT EXISTS(SELECT 1 FROM current_keys WHERE current_keys.event_key=usage_events.event_key))
           AND NOT EXISTS(SELECT 1 FROM usage_events AS identified
@@ -83,6 +83,8 @@ extension UsageArchiveWriter {
         WHEN json_valid(json_extract(usage_events.metadata_json,'$.rawUsageJSON'))
           AND json_valid(json_extract(excluded.metadata_json,'$.rawUsageJSON'))
         THEN json_set(json_patch(COALESCE(usage_events.metadata_json,'{}'),excluded.metadata_json),
+            '$.sourceUsageJSON',COALESCE(json_extract(excluded.metadata_json,'$.sourceUsageJSON'),
+              json_extract(excluded.metadata_json,'$.rawUsageJSON')),
             '$.rawUsageJSON',tg_raw_usage_merge(json_extract(usage_events.metadata_json,'$.rawUsageJSON'),
             json_extract(excluded.metadata_json,'$.rawUsageJSON')) || '')
         ELSE json_patch(COALESCE(usage_events.metadata_json,'{}'),excluded.metadata_json) END
@@ -96,8 +98,8 @@ extension UsageArchiveWriter {
               AND json_extract(excluded.metadata_json,'$.sourcePath')='\(CursorLoader.exportSourcePath)'
               AND json_extract(excluded.metadata_json,'$.eventDateField')='Date'
               AND json_extract(excluded.metadata_json,'$.timePrecision')='event'
-              AND json_valid(json_extract(excluded.metadata_json,'$.sourceUsageJSON'))
-              AND json_type(json_extract(excluded.metadata_json,'$.sourceUsageJSON'),'$.Date')='text')
+              AND json_valid(COALESCE(json_extract(excluded.metadata_json,'$.sourceUsageJSON'),json_extract(excluded.metadata_json,'$.rawUsageJSON')))
+              AND json_type(COALESCE(json_extract(excluded.metadata_json,'$.sourceUsageJSON'),json_extract(excluded.metadata_json,'$.rawUsageJSON')),'$.Date')='text')
             """
         return """
             INSERT INTO usage_events(event_key,fingerprint,event_date,tool,model,input_tokens,output_tokens,

@@ -29,6 +29,78 @@ public struct UsageMetadata: Sendable, Hashable, Codable {
     public var reconciledResidual: Bool?
 
     public init() {}
+
+    private enum CodingKeys: String, CodingKey {
+        case reasoningTokens, reasoningEffort, cacheReadTokens, cacheWriteTokens, requestedModel, sessionModel, effectiveModel, modelOrigin, modelResolution, sessionID, threadID, turnID, requestID, sourcePath, timePrecision, eventDateField, sourceTimestampsJSON, durationMilliseconds, cost, currency, rawUsageJSON, sourceUsageJSON, supersededSourceEventIDs, supersededLegacyFingerprints, supersededLegacySourcePaths, reconciledResidual
+    }
+
+    /// `sourceUsageJSON` igual a `rawUsageJSON` (todo registro lido de uma fonte) e gravado so uma vez:
+    /// `null` ou ausente no JSON significa igual ao bruto. Ler restaura os dois campos.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        reasoningTokens = try container.decodeIfPresent(Int.self, forKey: .reasoningTokens)
+        reasoningEffort = try container.decodeIfPresent(String.self, forKey: .reasoningEffort)
+        cacheReadTokens = try container.decodeIfPresent(Int.self, forKey: .cacheReadTokens)
+        cacheWriteTokens = try container.decodeIfPresent(Int.self, forKey: .cacheWriteTokens)
+        requestedModel = try container.decodeIfPresent(String.self, forKey: .requestedModel)
+        sessionModel = try container.decodeIfPresent(String.self, forKey: .sessionModel)
+        effectiveModel = try container.decodeIfPresent(String.self, forKey: .effectiveModel)
+        modelOrigin = try container.decodeIfPresent(String.self, forKey: .modelOrigin)
+        modelResolution = try container.decodeIfPresent(ModelResolution.self, forKey: .modelResolution)
+        sessionID = try container.decodeIfPresent(String.self, forKey: .sessionID)
+        threadID = try container.decodeIfPresent(String.self, forKey: .threadID)
+        turnID = try container.decodeIfPresent(String.self, forKey: .turnID)
+        requestID = try container.decodeIfPresent(String.self, forKey: .requestID)
+        sourcePath = try container.decodeIfPresent(String.self, forKey: .sourcePath)
+        timePrecision = try container.decodeIfPresent(String.self, forKey: .timePrecision)
+        eventDateField = try container.decodeIfPresent(String.self, forKey: .eventDateField)
+        sourceTimestampsJSON = try container.decodeIfPresent(String.self, forKey: .sourceTimestampsJSON)
+        durationMilliseconds = try container.decodeIfPresent(Double.self, forKey: .durationMilliseconds)
+        cost = try container.decodeIfPresent(String.self, forKey: .cost)
+        currency = try container.decodeIfPresent(String.self, forKey: .currency)
+        rawUsageJSON = try container.decodeIfPresent(String.self, forKey: .rawUsageJSON)
+        sourceUsageJSON = try container.decodeIfPresent(String.self, forKey: .sourceUsageJSON) ?? rawUsageJSON
+        supersededSourceEventIDs = try container.decodeIfPresent([String].self, forKey: .supersededSourceEventIDs)
+        supersededLegacyFingerprints = try container.decodeIfPresent([String].self, forKey: .supersededLegacyFingerprints)
+        supersededLegacySourcePaths = try container.decodeIfPresent([String].self, forKey: .supersededLegacySourcePaths)
+        reconciledResidual = try container.decodeIfPresent(Bool.self, forKey: .reconciledResidual)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(reasoningTokens, forKey: .reasoningTokens)
+        try container.encodeIfPresent(reasoningEffort, forKey: .reasoningEffort)
+        try container.encodeIfPresent(cacheReadTokens, forKey: .cacheReadTokens)
+        try container.encodeIfPresent(cacheWriteTokens, forKey: .cacheWriteTokens)
+        try container.encodeIfPresent(requestedModel, forKey: .requestedModel)
+        try container.encodeIfPresent(sessionModel, forKey: .sessionModel)
+        try container.encodeIfPresent(effectiveModel, forKey: .effectiveModel)
+        try container.encodeIfPresent(modelOrigin, forKey: .modelOrigin)
+        try container.encodeIfPresent(modelResolution, forKey: .modelResolution)
+        try container.encodeIfPresent(sessionID, forKey: .sessionID)
+        try container.encodeIfPresent(threadID, forKey: .threadID)
+        try container.encodeIfPresent(turnID, forKey: .turnID)
+        try container.encodeIfPresent(requestID, forKey: .requestID)
+        try container.encodeIfPresent(sourcePath, forKey: .sourcePath)
+        try container.encodeIfPresent(timePrecision, forKey: .timePrecision)
+        try container.encodeIfPresent(eventDateField, forKey: .eventDateField)
+        try container.encodeIfPresent(sourceTimestampsJSON, forKey: .sourceTimestampsJSON)
+        try container.encodeIfPresent(durationMilliseconds, forKey: .durationMilliseconds)
+        try container.encodeIfPresent(cost, forKey: .cost)
+        try container.encodeIfPresent(currency, forKey: .currency)
+        try container.encodeIfPresent(rawUsageJSON, forKey: .rawUsageJSON)
+        // Igual ao bruto vira `null`, nao ausente: ao fundir com a linha ja gravada (json_patch ou mescla em
+        // memoria) o `null` apaga um original antigo diferente, como a gravacao anterior substituia o texto.
+        if let raw = rawUsageJSON, sourceUsageJSON == raw {
+            try container.encodeNil(forKey: .sourceUsageJSON)
+        } else {
+            try container.encodeIfPresent(sourceUsageJSON, forKey: .sourceUsageJSON)
+        }
+        try container.encodeIfPresent(supersededSourceEventIDs, forKey: .supersededSourceEventIDs)
+        try container.encodeIfPresent(supersededLegacyFingerprints, forKey: .supersededLegacyFingerprints)
+        try container.encodeIfPresent(supersededLegacySourcePaths, forKey: .supersededLegacySourcePaths)
+        try container.encodeIfPresent(reconciledResidual, forKey: .reconciledResidual)
+    }
 }
 
 public struct ModelResolution: Sendable, Hashable, Codable {

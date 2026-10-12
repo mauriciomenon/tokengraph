@@ -257,7 +257,7 @@ enum DevinLoader {
         // Linhas sem alteracao e a quantidade de copias por mensagem.
         var unchanged = Set<Int>()
         var unchangedCount: [Substring: Int] = [:]
-        if let cache {
+        if cache != nil {
             for (position, row) in source.enumerated() {
                 guard let rowID = row["row_id"], let entry = previousEntries[rowID],
                       entry.hash == signatures[position] else { continue }
