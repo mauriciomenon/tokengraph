@@ -227,9 +227,9 @@ public struct TokenEvent: Sendable, Hashable, Codable {
             self.model = model
         } else {
             self.model = ""
-            let amostra = String(model.prefix(60))
+            // O texto descartado pode ser prompt do usuario: o log leva so o tamanho, nunca o conteudo.
             AppLog.loader.error(
-                "\(tool.rawValue, privacy: .public): nome de modelo descartado: \(amostra, privacy: .public)")
+                "\(tool.rawValue, privacy: .public): nome de modelo descartado (\(model.count, privacy: .public) caracteres)")
         }
         self.input = input
         self.output = output
