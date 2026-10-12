@@ -111,6 +111,30 @@ extension OrdemDosGraficosTests {
         #expect(store.closedPanels.filter { $0.kind == .modelsVertical }.isEmpty)
     }
 
+    @Test @MainActor func fecharEAdicionarOMesmoTipoReabreEmVezDeCriarOutro() throws {
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        let mapa = try #require(store.panels.first { $0.kind == .heatmap })
+        store.closePanel(mapa.id)
+        #expect(store.closedPanelsInOrganizationOrder.contains { $0.kind == .heatmap })
+        store.addPanelOnce(kind: .heatmap)
+        #expect(store.panels.filter { $0.kind == .heatmap }.map(\.id) == [mapa.id])
+        #expect(store.closedPanels.isEmpty)
+        // Painel do mesmo tipo criado por outro caminho enquanto este esta fechado: reabrir nao duplica
+        // e o menu Reabrir nao oferece o tipo que ja esta aberto.
+        store.closePanel(mapa.id)
+        store.addPanel(kind: .heatmap)
+        store.reopenPanel(mapa.id)
+        #expect(store.panels.filter { $0.kind == .heatmap }.count == 1)
+        #expect(!store.closedPanelsInOrganizationOrder.contains { $0.kind == .heatmap })
+    }
+
+    @Test @MainActor func layoutAntigoComDoisDoMesmoTipoNaoEsvaziaOSeletor() throws {
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.addPanel(kind: .models)  // caminho antigo: duplicata
+        let primeiro = try #require(store.panels.first { $0.kind == .models })
+        #expect(store.kindsAvailable(for: primeiro.id) == [.models])
+    }
+
     @Test @MainActor func trocarOTipoParaUmJaAbertoNaoDuplica() throws {
         let store = UsageStore(settings: AppSettings(), installedTools: [])
         let modelos = try #require(store.panels.first { $0.kind == .models })

@@ -1,6 +1,9 @@
 import Foundation
 
 enum ClaudeLoader {
+    /// Arquivos por lote da leitura paralela (granularidade do cancelamento).
+    static let readBatch = 64
+
     static func load(
         roots: [URL] = [
             FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/projects"),
@@ -14,10 +17,21 @@ enum ClaudeLoader {
         let files = found
         // Um arquivo por tarefa. Cada fatia guarda o resultado do seu arquivo e a juncao segue a ordem
         // da lista, entao `ClaudeResponseCopies` recebe os registros na mesma sequencia da leitura serial.
-        try Task.checkCancellation()
         let slices = ParallelSlices<[ClaudeResponseCopies.Record]>(count: files.count)
-        DispatchQueue.concurrentPerform(iterations: files.count) { index in
-            slices.store(Result { try records(in: files[index]) }, at: index)
+        // Lotes: nas threads do GCD a Task chamadora nao existe, entao so entre os lotes o cancelamento vale.
+        // Os maiores arquivos entram primeiro (cada lote espera o mais lento); o resultado segue a ordem da lista.
+        let sizes = files.map { (try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0 }
+        let order = files.indices.sorted { sizes[$0] > sizes[$1] }
+        var start = 0
+        while start < order.count {
+            try Task.checkCancellation()
+            let base = start
+            let end = min(base + readBatch, order.count)
+            DispatchQueue.concurrentPerform(iterations: end - base) { offset in
+                let index = order[base + offset]
+                slices.store(Result { try records(in: files[index]) }, at: index)
+            }
+            start = end
         }
         try Task.checkCancellation()
         return try ClaudeResponseCopies.events(try slices.values().flatMap { $0 })

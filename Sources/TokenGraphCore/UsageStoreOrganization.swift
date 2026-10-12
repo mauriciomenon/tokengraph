@@ -59,7 +59,8 @@ extension UsageStore {
     /// Paineis fechados na ordem de organizacao: o menu Reabrir lista na mesma
     /// sequencia dos paineis abertos.
     public var closedPanelsInOrganizationOrder: [ChartPanel] {
-        organized(closedPanels)
+        // Tipo que ja esta aberto nao volta (nunca dois do mesmo tipo): nao entra no menu Reabrir.
+        organized(closedPanels.filter { closed in !panels.contains { $0.kind == closed.kind } })
     }
 
     /// Reordena os paineis abertos (e os fechados, para o menu Reabrir) pela

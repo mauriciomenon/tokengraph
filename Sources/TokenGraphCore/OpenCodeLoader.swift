@@ -176,10 +176,14 @@ enum OpenCodeLoader {
             guard let date = DatabaseUsage.date(row["time_updated"]) else {
                 throw LoaderError.message("Agregado OpenCode sem data valida.")
             }
+            // A identidade ja gravada usou o modelo COMO ESTAVA na fonte (o objeto JSON inteiro, quando era o
+            // caso); so o evento novo usa o nome extraido (`id`). Por isso o fingerprint antigo parte do bruto.
+            let rawModel = row["model"] ?? ""
             let originalFingerprint = try UsageIdentity.fingerprint(
                 TokenEvent(
-                    date: date, tool: .opencode, model: ModelNameCheck.name(fromRaw: row["model"] ?? ""),
-                    input: input, output: output, cache: cache, total: total))
+                    date: date, tool: .opencode, model: ModelNameCheck.name(fromRaw: rawModel),
+                    input: input, output: output, cache: cache, total: total),
+                normalizedModel: Aggregation.normalizedModel(rawModel))
             let measured = (groups[id] ?? []).filter { $0.date <= date }
             let indices = events.indices.filter { events[$0].metadata?.sessionID == id && events[$0].date <= date }
             let usedInput = try DatabaseUsage.sum(measured.map(\.input))

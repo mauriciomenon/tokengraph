@@ -64,12 +64,11 @@ extension HeatmapView {
                     HStack(spacing: 6) {
                         SeriesDot(color: Color(hex: store.modelHex(modelo.name)))
                         // O cartao tem a largura do conteudo: um nome comprido (dado ruim da fonte) nao pode
-                        // esticar o cartao; o nome inteiro fica na dica.
+                        // esticar o cartao. A camada dele nao recebe o mouse, entao nao ha dica com o nome inteiro.
                         Text(modelo.name.count > 42 ? String(modelo.name.prefix(40)) + "…" : modelo.name)
                             .font(.system(size: 11))
                             .foregroundStyle(settings.theme.text)
                             .lineLimit(1).fixedSize(horizontal: true, vertical: false)
-                            .help(modelo.name)
                         Spacer(minLength: 8)
                         Text(compact(modelo.tokens)).font(.system(size: 11))
                     }

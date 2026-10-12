@@ -206,6 +206,10 @@ extension UsageArchive {
             input: input, output: output, cache: cache, total: total, provider: text(statement, 7),
             qualifiedModel: text(statement, 8), modelFallback: fallback,
             sourceEventID: text(statement, 10), metadata: metadata)
+        // O que esta gravado vale como esta: o filtro de nome de modelo do `init` e para leitores de fonte.
+        // Trocar o modelo aqui mudaria a identidade (fingerprint) da linha e quebraria o reaproveitamento e a
+        // aposentadoria das linhas antigas. As telas (`UsageDisplayHistory`) mantem o filtro.
+        event.model = model
         // Evidencia que a leitura nao vai devolver nao precisa ser interpretada de novo: ja foi
         // validada na gravacao, e ler o JSON bruto de cada linha era mais da metade do tempo de
         // abrir o banco. O que a leitura devolve continua validado.

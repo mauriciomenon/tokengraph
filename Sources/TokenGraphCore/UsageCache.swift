@@ -84,9 +84,10 @@ enum UsageCache {
     /// do Cursor): o cache do Cursor vencido nao barra, porque o TTL de 300 s
     /// dele sempre vence o piso de 10 min do timer. O prazo do Cursor vale por
     /// ferramenta em `canReuseTool`.
-    static func canReuse(_ snapshot: UsageSnapshot, stamps: [String: FileStamp]) -> Bool {
+    static func canReuse(_ snapshot: UsageSnapshot, stamps: [String: FileStamp], now: Date = Date()) -> Bool {
         snapshot.version == UsageSnapshot.currentVersion && snapshot.failedTools.isEmpty
             && snapshot.devinReaderVersion == DevinLoader.readerVersion
+            && !DevinLoader.safetyReadDue(snapshot, now: now)
             && snapshot.piReaderVersion == PiLoader.readerVersion
             && snapshot.dshReaderVersion == DSHLoader.readerVersion
             && snapshot.codexReaderVersion == CodexLoader.readerVersion
@@ -108,6 +109,7 @@ enum UsageCache {
             return false
         }
         if tool == .devin, snapshot.devinReaderVersion != DevinLoader.readerVersion { return false }
+        if tool == .devin, DevinLoader.safetyReadDue(snapshot, now: now) { return false }
         if tool == .piCLI, snapshot.piReaderVersion != PiLoader.readerVersion { return false }
         if tool == .dsh, snapshot.dshReaderVersion != DSHLoader.readerVersion { return false }
         if tool == .codex, snapshot.codexReaderVersion != CodexLoader.readerVersion { return false }

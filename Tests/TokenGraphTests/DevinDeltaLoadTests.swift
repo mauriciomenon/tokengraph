@@ -167,6 +167,23 @@ struct DevinDeltaLoadTests {
         }
     }
 
+    @Test func leituraDeSegurancaVencidaInvalidaOReaproveitamentoDoCache() throws {
+        try withDatabase { url, _ in
+            let snapshot = cache(from: try DevinLoader.loadIncremental(database: url, previous: nil, now: inicio))
+            let fresco = inicio.addingTimeInterval(3_600)
+            let vencido = inicio.addingTimeInterval(DevinLoader.fullReadInterval + 1)
+            #expect(!DevinLoader.safetyReadDue(snapshot, now: fresco))
+            #expect(DevinLoader.safetyReadDue(snapshot, now: vencido))
+            #expect(UsageCache.canReuse(snapshot, stamps: snapshot.stamps, now: fresco))
+            #expect(!UsageCache.canReuse(snapshot, stamps: snapshot.stamps, now: vencido))
+            #expect(!UsageCache.canReuseTool(.devin, snapshot: snapshot, stamps: snapshot.stamps, now: vencido))
+            // Cache sem marcas (banco sem as colunas): nada vence.
+            var semMarcas = snapshot
+            semMarcas.devinRows = DevinLoader.withoutMarks(snapshot.devinRows ?? [:])
+            #expect(!DevinLoader.safetyReadDue(semMarcas, now: vencido))
+        }
+    }
+
     @Test func marcasNaoVazamParaOIndiceDeLinhas() throws {
         try withDatabase { url, _ in
             let first = try DevinLoader.loadIncremental(database: url, previous: nil, now: inicio)
@@ -174,6 +191,11 @@ struct DevinDeltaLoadTests {
                 database: url, previous: cache(from: first), now: inicio.addingTimeInterval(60))
             #expect(DevinLoader.withoutMarks(again.rows) == DevinLoader.withoutMarks(first.rows))
             #expect(DevinLoader.SourceState(again.rows)?.fullAt == inicio.timeIntervalSince1970)
+            // Direto no que sai: toda chave que nao e reservada e um row_id numerico, e as reservadas so sao
+            // a marca geral e uma por sessao (6 linhas + 1 + 2 sessoes).
+            let proprias = again.rows.keys.filter { !$0.hasPrefix(DevinLoader.marksPrefix) }
+            #expect(proprias.count == 6 && proprias.allSatisfy { Int($0) != nil })
+            #expect(again.rows.count == 6 + 1 + 2)
         }
     }
 }

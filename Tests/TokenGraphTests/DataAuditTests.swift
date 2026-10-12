@@ -30,23 +30,50 @@ struct DataAuditTests {
         #expect(UsageArchive.auditAnomaly(tool: "grok", previous: total(1, 1_000), current: total(10, 100_000)) == nil)
     }
 
-    @Test func alertaSaiDeAbertoQuandoUmaGravacaoPosteriorTemTotalNormal() throws {
+    @Test func saltoSaiDeAbertoNaGravacaoSeguinteEComHoraNoTexto() throws {
         try fixture.fixture { _, archive, _ in
-            var events = (1...3).map {
-                TokenEvent(date: Date(timeIntervalSince1970: 1_700_000_000 + Double($0)), tool: .codex, model: "m",
-                           input: $0 * 1_000_000, output: 0, total: $0 * 1_000_000, sourceEventID: "e\($0)")
-            }
+            var events = [TokenEvent(
+                date: Date(timeIntervalSince1970: 1_700_000_001), tool: .codex, model: "m",
+                input: 10_000_000, output: 0, total: 10_000_000, sourceEventID: "j1")]
             try UsageArchive.save(fixture.snapshot(events, saved: 10), at: archive)
-            try fixture.sql(archive, "UPDATE usage_events SET superseded_by='teste' WHERE source_event_id='e3'")
-            try UsageArchive.save(fixture.snapshot(events, saved: 20), at: archive)
-            let emAberto = { try UsageArchive.auditAlerts(at: archive) }
-            #expect(try emAberto().count == 1)
-            // Crescimento normal depois do alerta: o alerta deixa de estar em aberto, mas continua gravado.
             events.append(TokenEvent(
-                date: Date(timeIntervalSince1970: 1_700_000_100), tool: .codex, model: "m",
-                input: 100_000, output: 0, total: 100_000, sourceEventID: "e4"))
+                date: Date(timeIntervalSince1970: 1_700_000_002), tool: .codex, model: "m",
+                input: 30_000_000, output: 0, total: 30_000_000, sourceEventID: "j2"))
+            try UsageArchive.save(fixture.snapshot(events, saved: 20), at: archive)
+            let aberto = try UsageArchive.auditAlerts(at: archive)
+            #expect(aberto.count == 1)
+            #expect(aberto.first?.contains("subiu") == true)
+            #expect(aberto.first?.contains("(alerta de ") == true)
+            events.append(TokenEvent(
+                date: Date(timeIntervalSince1970: 1_700_000_003), tool: .codex, model: "m",
+                input: 1_000, output: 0, total: 1_000, sourceEventID: "j3"))
             try UsageArchive.save(fixture.snapshot(events, saved: 30), at: archive)
+            #expect(try UsageArchive.auditAlerts(at: archive).isEmpty)
+        }
+    }
+
+    @Test func quedaSoSaiDeAbertoQuandoOTotalVoltaAoQueEra() throws {
+        try fixture.fixture { _, archive, _ in
+            func evento(_ numero: Int, tokens: Int) -> TokenEvent {
+                TokenEvent(
+                    date: Date(timeIntervalSince1970: 1_700_000_000 + Double(numero)), tool: .codex, model: "m",
+                    input: tokens, output: 0, total: tokens, sourceEventID: "e\(numero)")
+            }
+            var events = (1...10).map { evento($0, tokens: 10_000_000) }  // 100 M
+            try UsageArchive.save(fixture.snapshot(events, saved: 10), at: archive)
+            try fixture.sql(archive, "UPDATE usage_events SET superseded_by='teste' WHERE source_event_id='e10'")
+            try UsageArchive.save(fixture.snapshot(events, saved: 20), at: archive)  // queda para 90 M
+            func emAberto() throws -> [String] { try UsageArchive.auditAlerts(at: archive) }
+            #expect(try emAberto().count == 1)
+            // Crescimento parcial (91 M, antes eram 100 M) NAO resolve a queda: a perda continua.
+            events.append(evento(11, tokens: 1_000_000))
+            try UsageArchive.save(fixture.snapshot(events, saved: 30), at: archive)
+            #expect(try emAberto().count == 1)
+            // O total volta ao que era antes da queda (100 M): so ai a queda deixa de estar em aberto.
+            events.append(evento(12, tokens: 9_000_000))
+            try UsageArchive.save(fixture.snapshot(events, saved: 40), at: archive)
             #expect(try emAberto().isEmpty)
+            // E continua gravada como historico.
             let guardados = try UsageArchive.withDatabase(archive, writing: false) { database, _ in
                 var statement: OpaquePointer?
                 sqlite3_prepare_v2(database, "SELECT count(*) FROM usage_audit_alerts", -1, &statement, nil)

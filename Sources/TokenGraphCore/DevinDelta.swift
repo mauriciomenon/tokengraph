@@ -56,6 +56,13 @@ extension DevinLoader {
         }
     }
 
+    /// A leitura completa de seguranca venceu? O cache so deixa o carregador rodar quando a fonte mudou; sem
+    /// isto o prazo so seria conferido na proxima mudanca da fonte, que pode demorar.
+    static func safetyReadDue(_ snapshot: UsageSnapshot, now: Date) -> Bool {
+        guard let state = SourceState(snapshot.devinRows) else { return false }
+        return now.timeIntervalSince1970 - state.fullAt >= fullReadInterval
+    }
+
     /// Linhas e marcas separadas: o indice por linha nao carrega as chaves reservadas.
     static func withoutMarks(_ rows: [String: String]) -> [String: String] {
         rows.filter { !$0.key.hasPrefix(marksPrefix) }

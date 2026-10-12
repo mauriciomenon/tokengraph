@@ -10,7 +10,13 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 - Nome de modelo com texto de prompt. O leitor do Agy pegava o texto depois do primeiro " to " de qualquer mensagem que citasse os marcadores de troca de modelo (um pedido que mandava ler este repositório os cita), e 34 eventos de 12/10 ficaram com "establish a solid understanding of the relevant components..." como modelo em vez de "Gemini 3.1 Pro (High)", que estava no fim da mesma mensagem. Agora só vale a nota do próprio CLI (último bloco `<USER_SETTINGS_CHANGE>`, frase exata). As 34 linhas antigas são aposentadas pela identidade da versão errada, sem contar em dobro (conferido no banco real: as 34 identidades casam com as 34 linhas).
 - OpenCode: 2 eventos de junho tinham o objeto `{"id":"big-pickle","providerID":...}` como nome de modelo; agora vale o `id`.
 - Trava geral em `TokenEvent`: nome de modelo com quebra de linha, JSON, mais de 8 palavras ou mais de 100 caracteres é descartado (modelo desconhecido fica vazio) e registrado no log, em qualquer ferramenta.
-- Mapa de calor: o cartão de detalhes tem a largura do conteúdo, então um nome de modelo comprido esticava o cartão. O nome é cortado em 40 caracteres e o inteiro fica na dica.
+- Revisão por Codex (gpt-6-astra, esforço máximo), Hermes e omp (Devin SWE-2 não entregou relatório), cada achado conferido no código:
+  - Auditoria: o alerta de queda não some mais na gravação seguinte. Ele só sai de aberto quando o total volta ao que era antes da queda (antes, 6 M para 3 M para 3,1 M apagava o alerta com 2,9 M ainda faltando). Salto continua saindo na gravação seguinte. O texto passa a trazer a hora ("alerta de 12/10 15:30"), o que distingue duas quedas iguais.
+  - O prazo de 24 h da leitura completa do Devin agora invalida o reaproveitamento do cache; antes só era conferido quando a fonte mudava.
+  - A leitura de linhas do banco preserva o nome de modelo gravado (o filtro vale só para leitores de fonte e telas), para não mudar a identidade de linhas já gravadas. A identidade antiga dos agregados do OpenCode parte do modelo bruto.
+  - Fechar um painel e adicionar o mesmo tipo reabre o fechado, em vez de criar outro; reabrir com o tipo já aberto só leva até ele, e o menu Reabrir não oferece tipo já aberto. O seletor "Tipo" mantém sempre o tipo do próprio painel.
+  - A leitura paralela do Claude roda em lotes, com os maiores arquivos primeiro, e confere o cancelamento entre os lotes (custo de cerca de 0,2 s).
+- Mapa de calor: o cartão de detalhes tem a largura do conteúdo, então um nome de modelo comprido esticava o cartão. O nome é cortado em 40 caracteres.
 
 ## [0.205.0] - 2026-10-12
 

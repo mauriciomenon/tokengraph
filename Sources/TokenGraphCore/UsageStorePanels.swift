@@ -23,13 +23,20 @@ extension UsageStore {
             lastAddedPanelID = existing.id
             return
         }
+        // Painel fechado do mesmo tipo volta com a configuracao dele, em vez de nascer um segundo.
+        if let closed = closedPanels.first(where: { $0.kind == kind }) {
+            reopenPanel(closed.id)
+            return
+        }
         addPanel(kind: kind)
     }
 
     /// Tipos que o painel pode assumir no seletor "Tipo": o proprio e os que nenhum outro painel usa.
     public func kindsAvailable(for panelID: UUID) -> [ChartKind] {
         let usedByOthers = Set(panels.filter { $0.id != panelID }.map(\.kind))
-        return ChartKind.allCases.filter { !usedByOthers.contains($0) }
+        let own = panels.first { $0.id == panelID }?.kind
+        // O proprio tipo sempre vale (layout antigo com dois do mesmo tipo nao pode esvaziar o seletor).
+        return ChartKind.allCases.filter { !usedByOthers.contains($0) || $0 == own }
     }
 
     public func movePanelUp(_ id: UUID) {
@@ -49,6 +56,11 @@ extension UsageStore {
 
     public func reopenPanel(_ id: UUID) {
         guard let index = closedPanels.firstIndex(where: { $0.id == id }) else { return }
+        // Nunca dois paineis do mesmo tipo: com o tipo ja aberto, so leva ate ele.
+        if let open = panels.first(where: { $0.kind == closedPanels[index].kind }) {
+            lastAddedPanelID = open.id
+            return
+        }
         perform {
             var panel = closedPanels.remove(at: index)
             if !panels.isEmpty { panel.tools = sharedTools }
