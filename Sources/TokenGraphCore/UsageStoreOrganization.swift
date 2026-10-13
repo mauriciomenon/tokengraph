@@ -46,7 +46,7 @@ extension UsageStore {
     /// Paineis na ordem de organizacao; empate mantem a posicao atual. Unica
     /// conta de ordem para abertos, fechados e o menu Reabrir.
     func organized(_ list: [ChartPanel], by order: [ChartKind]? = nil) -> [ChartPanel] {
-        let order = order ?? organizationOrder
+        let order = order ?? panelOrganization.order(settingsOrder: organizationOrder)
         let rank = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($1, $0) })
         return list.enumerated().sorted { first, second in
             let firstRank = rank[first.element.kind] ?? order.count
@@ -68,6 +68,7 @@ extension UsageStore {
     public func organizePanels(by criterion: PanelOrganization = .settings) {
         let order = criterion.order(settingsOrder: organizationOrder)
         perform {
+            panelOrganization = criterion
             panels = organized(panels, by: order)
             closedPanels = organized(closedPanels, by: order)
         }
@@ -100,6 +101,7 @@ extension UsageStore {
     public func setCustomPanelOrder(_ order: [ChartKind]) {
         let raw = order.map(\.rawValue)
         guard raw != settings.customPanelOrder else { return }
+        panelOrganization = .settings
         settings.customPanelOrder = raw
     }
 

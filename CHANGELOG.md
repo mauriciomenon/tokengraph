@@ -5,6 +5,17 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.210.0] - 2026-10-12
+
+### Corrigido
+
+- Menu Reabrir e abertos seguem o critério escolhido em "Organizar" (por forma, por dados ou pelas Configurações), inclusive para painel fechado depois de organizar. Mexer na ordem das Configurações volta ao critério delas.
+- Devin: a releitura completa de segurança passa de 24 h para 6 h. Uma edição externa em linha antiga, sem mexer na atividade da sessão, fica no máximo 6 h sem aparecer (antes 24 h). Não há sinal barato para detectar antes: a coluna da mensagem tem 1,9 GB e até medir o tamanho dela leva 10 a 19 s.
+
+### Adicionado
+
+- `Scripts/codex_replay_window.py`: mede nas sessões reais do Codex quanto da cópia do histórico do pai cabe na janela de 1 s. Resultado atual (1.149 sessões filhas): toda a cópia (cerca de 63 mil registros de contagem) cai em menos de 1 s, e a primeira chamada real da filha chega a 2 s ou mais. Rode depois de atualizar o Codex.
+
 ## [0.209.0] - 2026-10-12
 
 ### Adicionado

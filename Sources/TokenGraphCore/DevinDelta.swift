@@ -9,8 +9,10 @@ import Foundation
 /// O resto vem do cache. Qualquer sinal de remocao, sessao sem registro ou marca antiga demais volta a
 /// leitura completa. As marcas ficam em `devinRows` sob chaves reservadas (prefixo U+001F).
 extension DevinLoader {
-    /// Releitura completa de seguranca: confirma que nada mudou fora do que a atividade das sessoes indica.
-    static let fullReadInterval: TimeInterval = 86_400
+    /// Releitura completa de seguranca: confirma que nada mudou fora do que a atividade das sessoes indica. Nao
+    /// existe sinal barato de edicao em linha antiga (a coluna da mensagem tem ~1,9 GB; ate medir o tamanho
+    /// de todas custa 10 a 19 s), entao o prazo e o limite de quanto tempo uma edicao externa pode passar.
+    static let fullReadInterval: TimeInterval = 21_600
     /// Acima disso a lista de sessoes ou de linhas sem identidade nao compensa: leitura completa.
     static let deltaListLimit = 400
 

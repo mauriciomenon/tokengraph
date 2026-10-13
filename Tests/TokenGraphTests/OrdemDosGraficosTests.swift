@@ -171,6 +171,23 @@ extension OrdemDosGraficosTests {
         #expect(ChartKind.dataOrder.count == ChartKind.allCases.count)
     }
 
+    @Test @MainActor func menuReabrirSegueOCriterioEscolhidoNoOrganizador() {
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        for kind in [ChartKind.line, .skillUsage, .heatmap] {
+            if let panel = store.panels.first(where: { $0.kind == kind }) { store.closePanel(panel.id) }
+        }
+        store.organizePanels(by: .form)
+        let porForma = ChartKind.formOrder.filter { kind in store.closedPanels.contains { $0.kind == kind } }
+        #expect(store.closedPanelsInOrganizationOrder.map(\.kind) == porForma)
+        // Fechado depois do organizar tambem entra na ordem do criterio, nao no fim.
+        if let barras = store.panels.first(where: { $0.kind == .toolsVertical }) { store.closePanel(barras.id) }
+        let depois = ChartKind.formOrder.filter { kind in store.closedPanels.contains { $0.kind == kind } }
+        #expect(store.closedPanelsInOrganizationOrder.map(\.kind) == depois)
+        // Mexer na ordem das Configuracoes volta ao criterio das Configuracoes.
+        store.setCustomPanelOrder(ChartKind.dataOrder)
+        #expect(store.panelOrganization == .settings)
+    }
+
     @Test @MainActor func organizadorAgrupaPorFormaEPorDadosEDesfaz() {
         let store = UsageStore(settings: AppSettings(), installedTools: [])
         let original = store.panels.map(\.kind)

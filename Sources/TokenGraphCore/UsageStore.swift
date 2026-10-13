@@ -56,6 +56,8 @@ public final class UsageStore {
     /// Registro circular dos erros e os erros ativos da ultima recarga.
     public internal(set) var errorLog = ErrorLog()
     public internal(set) var activeErrors: [ErrorLogEntry] = []
+    /// Criterio do ultimo "Organizar": abertos, fechados e o menu Reabrir seguem o mesmo.
+    public internal(set) var panelOrganization: PanelOrganization = .settings
     /// Nil em testes: o registro nao toca o disco do usuario.
     @ObservationIgnored var errorLogURL: URL?
     @ObservationIgnored var settingsReadError: String?
