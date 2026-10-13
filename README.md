@@ -10,7 +10,8 @@ O aplicativo le os historicos das ferramentas instaladas e consulta os dados de 
 - Mapa de calor para identificar dias e horarios de maior uso.
 - Filtros por ferramenta e periodo, com totais IN, OUT e TOTAL.
 - Paineis configuraveis e exportacao de graficos.
-- Indicadores de fontes disponiveis e avisos de leitura.
+- Indicadores de fontes disponiveis.
+- Registro de erros no titulo da janela: lista os erros de leitura e as variacoes suspeitas de total apontadas pela conferencia do banco, com Copiar tudo, Exportar para arquivo de texto e Marcar como conferido.
 
 ## Compilar e executar
 
@@ -31,6 +32,7 @@ O script gera `TokenGraph.app` na raiz do repositorio. Se houver mais de uma ins
 | --- | --- |
 | `~/Library/Application Support/TokenGraph/settings.json` | Preferencias de interface, ferramentas e paineis. |
 | `~/Library/Application Support/TokenGraph/usage.sqlite3` | Historico de consumo e metadados, indice das fontes e registro das migracoes. |
+| `~/Library/Application Support/TokenGraph/erros.json` | Registro circular dos ultimos 300 erros. |
 | `~/.tokengraph/usage-backup.sqlite3` | Backup consistente do historico, atualizado quando ausente ou com pelo menos 24 h. |
 | `~/.tokengraph/usage-backup-semana-*.sqlite3.lzfse` e `...-antes-perda-*.sqlite3.lzfse` | Copias comprimidas: as 8 ultimas semanais e as 4 ultimas feitas antes de uma perda detectada. Restaurar: `compression_tool -decode -a lzfse -i <copia>.lzfse -o usage.sqlite3`. |
 | `usage-cache.plist` e `usage-cache.json` nos diretorios atuais e antigos | Fontes legadas preservadas; seus registros sao incorporados ao SQLite. |
