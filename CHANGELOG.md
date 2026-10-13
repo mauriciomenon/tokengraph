@@ -5,6 +5,13 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.209.0] - 2026-10-12
+
+### Adicionado
+
+- Registro de erros (clique em TokenGraph na barra): botões **Copiar tudo** (todo o registro, do mais recente ao mais antigo, com origem, frase e detalhe) e **Exportar…** (grava um .txt). Todo o texto do registro passa a poder ser selecionado.
+- **Marcar como conferido**: aparece quando há alerta da conferência do banco e apaga a bola vermelha dele. O alerta fica no histórico do banco e um alerta novo volta a acender. Falha de leitura não é afetada.
+
 ## [0.208.0] - 2026-10-12
 
 ### Alterado

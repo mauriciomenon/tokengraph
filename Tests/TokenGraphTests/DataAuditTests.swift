@@ -41,6 +41,38 @@ struct DataAuditTests {
         #expect(UsageArchive.auditAnomaly(tool: "grok", previous: total(1, 1_000), current: total(10, 100_000)) == nil)
     }
 
+    @Test func alertaConferidoNaoAcendeMasUmNovoAcende() throws {
+        try fixture.fixture { _, archive, _ in
+            var events = [TokenEvent(
+                date: Date(timeIntervalSince1970: 1_700_000_001), tool: .codex, model: "m",
+                input: 10_000_000, output: 0, total: 10_000_000, sourceEventID: "k1")]
+            try UsageArchive.save(fixture.snapshot(events, saved: 10), at: archive)
+            events.append(TokenEvent(
+                date: Date(timeIntervalSince1970: 1_700_000_002), tool: .codex, model: "m",
+                input: 30_000_000, output: 0, total: 30_000_000, sourceEventID: "k2"))
+            try UsageArchive.save(fixture.snapshot(events, saved: 20), at: archive)
+            #expect(try UsageArchive.auditAlerts(at: archive).count == 1)
+            try UsageArchive.acknowledgeAuditAlerts(at: archive)
+            #expect(try UsageArchive.auditAlerts(at: archive).isEmpty)
+            // Conferir nao apaga o historico.
+            let historico = try UsageArchive.withDatabase(archive, writing: false) { database, _ in
+                var statement: OpaquePointer?
+                sqlite3_prepare_v2(database, "SELECT count(*) FROM usage_audit_alerts", -1, &statement, nil)
+                defer { sqlite3_finalize(statement) }
+                sqlite3_step(statement)
+                return Int(sqlite3_column_int64(statement, 0))
+            }
+            #expect(historico == 1)
+            events.append(TokenEvent(
+                date: Date(timeIntervalSince1970: 1_700_000_003), tool: .codex, model: "m",
+                input: 200_000_000, output: 0, total: 200_000_000, sourceEventID: "k3"))
+            try UsageArchive.save(fixture.snapshot(events, saved: 30), at: archive)
+            let novo = try UsageArchive.auditAlerts(at: archive)
+            #expect(novo.count == 1)
+            #expect(novo.first?.contains("subiu") == true)
+        }
+    }
+
     @Test func saltoSaiDeAbertoNaGravacaoSeguinteEComHoraNoTexto() throws {
         try fixture.fixture { _, archive, _ in
             var events = [TokenEvent(

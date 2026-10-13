@@ -21,8 +21,13 @@ extension UsageArchive {
 
     static func recentAuditAlerts(_ database: OpaquePointer, now: Date = Date()) throws -> [String] {
         guard try tableExists(database, "usage_audit_alerts") else { return [] }
-        let statement = try prepare(
-            database, "SELECT at, tool, detail FROM usage_audit_alerts WHERE at>=? ORDER BY seq")
+        let acknowledged = try tableExists(database, "usage_audit_ack")
+            ? "AND seq NOT IN (SELECT alert_seq FROM usage_audit_ack)" : ""
+        // Alerta que o usuario marcou como conferido (`acknowledgeAuditAlerts`) nao volta a acender.
+        let statement = try prepare(database, """
+            SELECT at, tool, detail FROM usage_audit_alerts
+            WHERE at>=? \(acknowledged) ORDER BY seq
+            """)
         defer { sqlite3_finalize(statement) }
         sqlite3_bind_double(statement, 1, now.timeIntervalSince1970 - auditAlertWindow)
         var found: [OpenCandidate] = []
@@ -40,6 +45,19 @@ extension UsageArchive {
             open.append("\(alert.detail) (alerta de \(label(alert.moment)))")
         }
         return open
+    }
+
+    /// O usuario conferiu os alertas atuais: ficam no historico (`usage_audit_alerts`), mas deixam de acender
+    /// o indicador. Alerta novo, de outra gravacao, volta a acender normalmente.
+    static func acknowledgeAuditAlerts(at url: URL) throws {
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        try withDatabase(url, writing: true) { database, _ in
+            guard try tableExists(database, "usage_audit_alerts") else { return }
+            try execute(database, """
+                CREATE TABLE IF NOT EXISTS usage_audit_ack(alert_seq INTEGER PRIMARY KEY);
+                INSERT OR IGNORE INTO usage_audit_ack(alert_seq) SELECT seq FROM usage_audit_alerts;
+                """)
+        }
     }
 
     private static func isOpen(_ database: OpaquePointer, tool: String, moment: Double) throws -> Bool {

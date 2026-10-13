@@ -16,6 +16,19 @@ extension UsageStore {
         saveErrorLog()
     }
 
+    /// "Marcar como conferido": os alertas da conferencia do banco deixam de acender o indicador.
+    /// Falha de leitura continua ativa; o historico guarda tudo.
+    public func acknowledgeAuditAlerts() {
+        guard activeErrors.contains(where: { $0.source == ErrorLog.auditSource }) else { return }
+        do {
+            try UsageArchive.acknowledgeAuditAlerts(at: AppPaths.archiveFile)
+            activeErrors.removeAll { $0.source == ErrorLog.auditSource }
+        } catch {
+            AppLog.refresh.error(
+                "falha ao marcar alertas como conferidos: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
     func loadErrorLog() {
         guard let url = errorLogURL else { return }
         do {

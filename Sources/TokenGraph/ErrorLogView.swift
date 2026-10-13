@@ -48,7 +48,16 @@ struct ErrorLogView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Registro de erros").font(.headline)
+            HStack {
+                Text("Registro de erros").font(.headline)
+                Spacer()
+                if store.activeErrors.contains(where: { $0.source == ErrorLog.auditSource }) {
+                    Button("Marcar como conferido") { store.acknowledgeAuditAlerts() }
+                }
+                Button("Copiar tudo") { copyAll() }
+                Button("Exportar…") { export() }
+            }
+            .disabled(store.errorLog.entries.isEmpty)
             if store.activeErrors.isEmpty && store.errorLog.entries.isEmpty {
                 Text("Nenhum erro registrado.").foregroundStyle(.secondary)
             }
@@ -67,8 +76,27 @@ struct ErrorLogView: View {
                 .frame(maxHeight: 320)
             }
         }
+        .textSelection(.enabled)
         .padding(14)
         .frame(width: 440)
+    }
+
+    private func copyAll() {
+        let board = NSPasteboard.general
+        board.clearContents()
+        board.setString(store.errorLog.exportText(), forType: .string)
+    }
+
+    private func export() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.plainText]
+        panel.nameFieldStringValue = "TokenGraph-erros-\(Date.now.formatted(.iso8601.year().month().day())).txt"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try store.errorLog.exportText().write(to: url, atomically: true, encoding: .utf8)
+        } catch {
+            NSAlert(error: error).runModal()
+        }
     }
 }
 

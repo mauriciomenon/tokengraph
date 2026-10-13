@@ -10,6 +10,26 @@ struct ErrorLogTests {
         ErrorLogEntry(date: Date(timeIntervalSince1970: 0), source: origem, message: "m", detail: detalhe)
     }
 
+    @Test func textoExportadoTrazTudoDoMaisRecenteAoMaisAntigo() throws {
+        let utc = try #require(TimeZone(identifier: "UTC"))
+        var log = ErrorLog()
+        #expect(log.exportText(timeZone: utc) == "Nenhum erro registrado.\n")
+        log.record([entrada("Devin", "Tempo limite")], previouslyActive: [])
+        log.record([entrada("Codex", "Arquivo ilegivel\nlinha 2")], previouslyActive: [])
+        let text = log.exportText(timeZone: utc)
+        #expect(text == """
+            [01/01/1970 00:00:00] Codex
+            m
+            Arquivo ilegivel
+            linha 2
+
+            [01/01/1970 00:00:00] Devin
+            m
+            Tempo limite
+
+            """)
+    }
+
     @Test func erroAtivoNaoRepeteEVoltaAoReaparecer() {
         var log = ErrorLog()
         let devin = entrada("Devin", "Tempo limite")

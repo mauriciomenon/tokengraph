@@ -28,6 +28,21 @@ public struct ErrorLog: Codable, Sendable, Equatable {
         self.entries = Array(entries.suffix(Self.capacity))
     }
 
+    /// Texto completo do registro, do mais recente ao mais antigo, para copiar ou gravar em arquivo.
+    public func exportText(timeZone: TimeZone = .current) -> String {
+        guard !entries.isEmpty else { return "Nenhum erro registrado.\n" }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = timeZone
+        formatter.locale = Locale(identifier: "pt_BR")
+        formatter.dateFormat = "dd/MM/yyyy HH:mm:ss"
+        return entries.reversed().map {
+            "[\(formatter.string(from: $0.date))] \($0.source)\n\($0.message)\n\($0.detail)\n"
+        }.joined(separator: "\n")
+    }
+
     /// Origem dos alertas da auditoria do banco (variacao suspeita de total; nao e falha de leitura).
     public static let auditSource = "Conferência do banco"
 
