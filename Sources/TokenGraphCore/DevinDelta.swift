@@ -1,24 +1,29 @@
 import Foundation
 
 /// Recarga do Devin sem reler o banco inteiro (2,5 GB, ~92 mil linhas, aberto e em uso). Cada sessao tem
-/// `last_activity_at`, que acompanha todas as mensagens dela (conferido: nenhuma sessao tem mensagem mais
-/// nova que a atividade). Com as marcas da leitura anterior, so se relem:
+/// `last_activity_at`, que acompanha todas as mensagens dela. Com as marcas da leitura anterior, so se relem:
 ///   - linhas com `row_id` acima do maior visto (autoincrement: nunca reaparece id menor);
 ///   - todas as linhas das sessoes cuja marca mudou (atividade, modelo, pasta, modo, backend);
+///   - linhas cuja impressao digital do conteudo bruto mudou (`tg_fp`, ver `SQLiteFingerprint`): pega edicao em
+///     linha antiga mesmo sem mexer na atividade da sessao;
 ///   - linhas que o cache nao reencontra por identidade.
-/// O resto vem do cache. Qualquer sinal de remocao, sessao sem registro ou marca antiga demais volta a
-/// leitura completa. As marcas ficam em `devinRows` sob chaves reservadas (prefixo U+001F).
+/// O resto vem do cache. Qualquer sinal de remocao, sessao sem registro, cache sem impressoes digitais ou marca
+/// antiga demais volta a leitura completa. Marcas e impressoes ficam em `devinRows` sob chaves reservadas
+/// (prefixo U+001F).
 extension DevinLoader {
-    /// Releitura completa de seguranca: confirma que nada mudou fora do que a atividade das sessoes indica. Nao
-    /// existe sinal barato de edicao em linha antiga (a coluna da mensagem tem ~1,9 GB; ate medir o tamanho
-    /// de todas custa 10 a 19 s), entao o prazo e o limite de quanto tempo uma edicao externa pode passar.
-    static let fullReadInterval: TimeInterval = 21_600
+    /// Releitura completa de seguranca, so como cinto e suspensorio: a edicao de linha antiga ja e pega a cada
+    /// recarga pela impressao digital do conteudo.
+    static let fullReadInterval: TimeInterval = 86_400
     /// Acima disso a lista de sessoes ou de linhas sem identidade nao compensa: leitura completa.
     static let deltaListLimit = 400
 
     static let marksPrefix = "\u{1F}"
     private static let marksKey = "\u{1F}marks"
     private static let sessionPrefix = "\u{1F}s:"
+    private static let fingerprintPrefix = "\u{1F}fp:"
+    private static let fingerprintMarker = "\u{1F}fp:v"
+    /// Linhas por pedaco gravado (cada pedaco e uma chave de `devinRows`).
+    private static let fingerprintChunk = 1_024
     /// Chave auxiliar de linha-sombra: assinatura que veio do cache, sem os campos da fonte.
     static let shadowSignatureKey = "\u{1F}hash"
 
@@ -29,18 +34,30 @@ extension DevinLoader {
         var sessions: [String: String]
         /// Quando a ultima leitura COMPLETA aconteceu (segundos desde 1970).
         var fullAt: Double
+        /// Impressao digital do conteudo bruto de cada linha (`row_id` -> `tg_fp`).
+        var fingerprints: [Int: UInt64] = [:]
 
         func encoded() -> [String: String] {
             var out = [DevinLoader.marksKey: "\(maxRowID)|\(nodeCount)|\(fullAt)"]
             for (id, mark) in sessions { out[DevinLoader.sessionPrefix + id] = mark }
+            out[DevinLoader.fingerprintMarker] = "1"
+            var chunks: [Int: [String]] = [:]
+            for (row, value) in fingerprints {
+                chunks[row / DevinLoader.fingerprintChunk, default: []].append("\(row):\(String(value, radix: 16))")
+            }
+            for (chunk, items) in chunks {
+                out[DevinLoader.fingerprintPrefix + String(chunk)] = items.joined(separator: ",")
+            }
             return out
         }
 
-        init(maxRowID: Int, nodeCount: Int, sessions: [String: String], fullAt: Double) {
+        init(maxRowID: Int, nodeCount: Int, sessions: [String: String], fullAt: Double,
+             fingerprints: [Int: UInt64] = [:]) {
             self.maxRowID = maxRowID
             self.nodeCount = nodeCount
             self.sessions = sessions
             self.fullAt = fullAt
+            self.fingerprints = fingerprints
         }
 
         init?(_ rows: [String: String]?) {
@@ -54,6 +71,19 @@ extension DevinLoader {
             sessions = [:]
             for (key, value) in rows where key.hasPrefix(DevinLoader.sessionPrefix) {
                 sessions[String(key.dropFirst(DevinLoader.sessionPrefix.count))] = value
+            }
+            // Cache sem impressoes digitais (versao anterior): sem como vigiar edicao, leitura completa.
+            guard rows[DevinLoader.fingerprintMarker] != nil else { return nil }
+            fingerprints = [:]
+            for (key, value) in rows where key.hasPrefix(DevinLoader.fingerprintPrefix)
+                && key != DevinLoader.fingerprintMarker {
+                for item in value.split(separator: ",") {
+                    let parts = item.split(separator: ":")
+                    guard parts.count == 2, let row = Int(parts[0]), let hash = UInt64(parts[1], radix: 16) else {
+                        return nil
+                    }
+                    fingerprints[row] = hash
+                }
             }
         }
     }
@@ -96,7 +126,27 @@ extension DevinLoader {
         let orphan = try SQLite.query(
             snapshot, sql: "SELECT 1 AS x FROM message_nodes WHERE session_id NOT IN (SELECT id FROM sessions) LIMIT 1")
         guard orphan.isEmpty else { return nil }
-        return SourceState(maxRowID: top, nodeCount: total, sessions: sessions, fullAt: fullAt)
+        // Nomes de coluna vao entre aspas na consulta: so os simples (o schema real so tem esses).
+        let fingerprintColumns = messageColumns.subtracting(["row_id"]).sorted()
+        guard !fingerprintColumns.isEmpty,
+              fingerprintColumns.allSatisfy({ $0.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" } })
+        else { return nil }
+        var fingerprints: [Int: UInt64] = [:]
+        let arguments = fingerprintColumns.map { "\"\($0)\"" }.joined(separator: ", ")
+        try SQLite.forEachRow(
+            snapshot,
+            sql: """
+                SELECT row_id AS r, \(SQLite.fingerprintFunction)(\(arguments)) AS f
+                FROM message_nodes WHERE row_id <= CAST(? AS INTEGER)
+                """,
+            bind: [String(top)]
+        ) { row in
+            if let id = row["r"].flatMap(Int.init), let value = row["f"].flatMap(Int64.init) {
+                fingerprints[id] = UInt64(bitPattern: value)
+            }
+        }
+        return SourceState(
+            maxRowID: top, nodeCount: total, sessions: sessions, fullAt: fullAt, fingerprints: fingerprints)
     }
 
     /// O que o plano incremental manda reler alem das linhas novas.
@@ -167,12 +217,18 @@ extension DevinLoader {
             snapshot, sql: "SELECT COUNT(*) AS n FROM message_nodes WHERE row_id <= CAST(? AS INTEGER)",
             bind: [String(old.maxRowID)]).first?["n"].flatMap(Int.init)
         guard oldCount == old.nodeCount else { return nil }
+        // Linha trocada por outra (apagada e reinserida com id baixo) e linha cujo conteudo mudou: relidas.
+        guard old.fingerprints.keys.allSatisfy({ current.fingerprints[$0] != nil }) else { return nil }
+        let edited = Set(
+            current.fingerprints.filter { $0.key <= old.maxRowID && old.fingerprints[$0.key] != $0.value }
+                .map { String($0.key) })
+        guard edited.count <= deltaListLimit else { return nil }
         let changed = current.sessions.filter { old.sessions[$0.key] != $0.value }.map(\.key).sorted()
         let withoutIdentity = stored.filter { RowEntry($0.value)?.id == Substring(RowEntry.withoutIdentity) }
             .map(\.key).sorted()
         guard changed.count <= deltaListLimit, withoutIdentity.count <= deltaListLimit else { return nil }
         // Linhas de sessoes alteradas e linhas sem identidade voltam da fonte; o resto vira linha-sombra.
-        var reread = Set(withoutIdentity)
+        var reread = Set(withoutIdentity).union(edited)
         for session in changed {
             let ids = try SQLite.query(
                 snapshot,
@@ -184,9 +240,10 @@ extension DevinLoader {
             guard !reread.contains(key), let entry = RowEntry(text) else { return nil }
             return ["row_id": key, shadowSignatureKey: String(entry.hash)]
         }
+        let rowIDs = Array(Set(withoutIdentity).union(edited)).sorted()
         let filter = RowFilter(
             maxRowID: current.maxRowID,
-            delta: RowDelta(afterRowID: old.maxRowID, sessions: changed, rowIDs: withoutIdentity))
+            delta: RowDelta(afterRowID: old.maxRowID, sessions: changed, rowIDs: rowIDs))
         return DeltaPlan(state: current, filter: filter, shadows: shadows)
     }
 

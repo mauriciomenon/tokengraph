@@ -5,6 +5,16 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.211.0] - 2026-10-12
+
+### Corrigido
+
+- Devin: edição de uma linha antiga (sem mexer na atividade da sessão) agora é detectada em toda recarga, não só na releitura de segurança. O app registra uma impressão digital do conteúdo bruto de cada linha (função `tg_fp` dentro do SQLite, sem interpretar JSON) e relê só as linhas que mudaram, além de voltar à leitura completa se uma linha for apagada e outra entrar com o mesmo id. A releitura completa de segurança volta a 24 h. No banco real: leitura completa 22,3 s, incremental 1,2 s, resultado idêntico. A primeira recarga depois da atualização lê tudo uma vez para gravar as impressões digitais.
+
+### Verificado, sem mudança
+
+- Codex, cópia do histórico do pai: a janela de 1 s continua. Foi testada a alternativa de provar a cópia por identidade do uso (mesmo último registro e mesmo acumulado do pai) nas 1.149 sessões filhas: 16% das cópias (10.050 de 62.830) não existem no arquivo do pai porque ele compactou o histórico, e 16 chamadas reais de subagentes repetem exatamente o uso do pai (herdam o mesmo contexto), então a identidade descartaria consumo verdadeiro. Com a janela, não há erro conhecido nos dados reais.
+
 ## [0.210.0] - 2026-10-12
 
 ### Corrigido

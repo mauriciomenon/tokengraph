@@ -143,19 +143,66 @@ struct DevinDeltaLoadTests {
         }
     }
 
-    @Test func leituraCompletaDeSegurancaPassadoOIntervalo() throws {
+    @Test func linhaAntigaEditadaSemMexerNaAtividadeEPegaNaProximaRecarga() throws {
         try withDatabase { url, connection in
             var previous = cache(from: try DevinLoader.loadIncremental(database: url, previous: nil, now: inicio))
-            // Linha alterada sem mexer na atividade da sessao: so a leitura completa de seguranca a pega.
             try run(connection, """
                 UPDATE message_nodes SET chat_message=json_set(chat_message,'$.metadata.metrics.input_tokens',77)
                 WHERE row_id=1
                 """)
             for index in previous.events.indices { previous.events[index].model = "adulterado" }
             let dentro = try DevinLoader.loadIncremental(
-                database: url, previous: previous, now: inicio.addingTimeInterval(3_600))
-            #expect(dentro.events.allSatisfy { $0.model == "adulterado" })
-            #expect(!dentro.events.contains { $0.total == 78 })
+                database: url, previous: previous, now: inicio.addingTimeInterval(60))
+            // So a linha editada foi relida; as outras 5 seguem do cache.
+            #expect(dentro.events.contains { $0.sourceEventID == "a:message:a1" && $0.total == 78 })
+            #expect(dentro.events.filter { $0.model == "adulterado" }.count == 5)
+            let fullAtSeguiu = DevinLoader.SourceState(dentro.rows)?.fullAt == inicio.timeIntervalSince1970
+            #expect(fullAtSeguiu)
+        }
+    }
+
+    @Test func edicaoQueNaoMudaOQueSeLeResultaIgualAoCompleto() throws {
+        try withDatabase { url, connection in
+            let previous = cache(from: try DevinLoader.loadIncremental(database: url, previous: nil, now: inicio))
+            try run(connection, """
+                UPDATE message_nodes SET chat_message=json_set(chat_message,'$.texto_qualquer','x') WHERE row_id=2
+                """)
+            try expectDeltaMatchesFull(url, cache: previous, now: inicio.addingTimeInterval(60))
+        }
+    }
+
+    @Test func linhaApagadaEOutraInseridaComIdBaixoVoltaALeituraCompleta() throws {
+        try withDatabase { url, connection in
+            let previous = cache(from: try DevinLoader.loadIncremental(database: url, previous: nil, now: inicio))
+            // Mesma contagem, mas a linha 3 sumiu e entrou outra no lugar dela (id reaproveitado).
+            try run(connection, "DELETE FROM message_nodes WHERE row_id=3")
+            try run(connection, """
+                INSERT INTO message_nodes(row_id,session_id,node_id,chat_message,created_at) VALUES(3,'a',99,
+                '{"role":"assistant","message_id":"novo","metadata":{"request_id":"req-novo",
+                "metrics":{"input_tokens":5,"output_tokens":1}}}',1789481219)
+                """)
+            try expectDeltaMatchesFull(url, cache: previous, now: inicio.addingTimeInterval(60))
+        }
+    }
+
+    @Test func cacheSemImpressaoDigitalNaoEIncremental() throws {
+        try withDatabase { url, _ in
+            let first = cache(from: try DevinLoader.loadIncremental(database: url, previous: nil, now: inicio))
+            var antigo = first
+            antigo.devinRows = antigo.devinRows?.filter { !$0.key.hasPrefix("\u{1F}fp:") }
+            #expect(DevinLoader.SourceState(antigo.devinRows) == nil)
+            try expectDeltaMatchesFull(url, cache: antigo, now: inicio.addingTimeInterval(60))
+        }
+    }
+
+    @Test func leituraCompletaDeSegurancaPassadoOIntervalo() throws {
+        try withDatabase { url, connection in
+            var previous = cache(from: try DevinLoader.loadIncremental(database: url, previous: nil, now: inicio))
+            try run(connection, """
+                UPDATE message_nodes SET chat_message=json_set(chat_message,'$.metadata.metrics.input_tokens',77)
+                WHERE row_id=1
+                """)
+            for index in previous.events.indices { previous.events[index].model = "adulterado" }
             let depois = try DevinLoader.loadIncremental(
                 database: url, previous: previous,
                 now: inicio.addingTimeInterval(DevinLoader.fullReadInterval + 1))
@@ -192,10 +239,10 @@ struct DevinDeltaLoadTests {
             #expect(DevinLoader.withoutMarks(again.rows) == DevinLoader.withoutMarks(first.rows))
             #expect(DevinLoader.SourceState(again.rows)?.fullAt == inicio.timeIntervalSince1970)
             // Direto no que sai: toda chave que nao e reservada e um row_id numerico, e as reservadas so sao
-            // a marca geral e uma por sessao (6 linhas + 1 + 2 sessoes).
+            // a marca geral, uma por sessao e as impressoes digitais (marcador + 1 pedaco): 6 linhas + 1 + 2 + 2.
             let proprias = again.rows.keys.filter { !$0.hasPrefix(DevinLoader.marksPrefix) }
             #expect(proprias.count == 6 && proprias.allSatisfy { Int($0) != nil })
-            #expect(again.rows.count == 6 + 1 + 2)
+            #expect(again.rows.count == 6 + 1 + 2 + 2)
         }
     }
 }

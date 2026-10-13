@@ -202,6 +202,7 @@ enum SQLite {
             sqlite3_close(database)
             throw SQLiteError.open(path.lastPathComponent)
         }
+        registerFingerprint(database)
         let session = ReadSession(database: database, deadline: deadline, path: path)
         let context = Unmanaged.passUnretained(session).toOpaque()
         sqlite3_progress_handler(
