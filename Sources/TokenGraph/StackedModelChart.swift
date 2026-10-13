@@ -45,10 +45,10 @@ struct StackedModelChart: View {
             points, date: \.date, tokens: \.tokens, interval: barInterval, combine: +)
         // O eixo acompanha a barra do primeiro e do ultimo bloco: os dois sao
         // desenhados inteiros, mesmo caindo em parte fora do periodo.
-        let dominioX = Aggregation.xDomainWithPadding(
-            Aggregation.drawnRange(
-                buckets: Array(Set(points.map(\.date))), interval: barInterval, range: range),
-            points: 8, plotWidth: plotWidth)
+        // O eixo rotula pela faixa desenhada; a folga das pontas so vale para a escala (ver TimeCharts).
+        let faixaDesenhada = Aggregation.drawnRange(
+            buckets: Array(Set(points.map(\.date))), interval: barInterval, range: range)
+        let dominioX = Aggregation.xDomainWithPadding(faixaDesenhada, points: 8, plotWidth: plotWidth)
         // Quartos medidos no dominio DESENHADO: dominioX pode ser mais largo que o
         // periodo (bloco parcial inteiro), e os quartos do periodo nao seriam os do
         // grafico.
@@ -129,7 +129,7 @@ struct StackedModelChart: View {
         // mesmo chart se sobrescrevem.
         .modifier(
             ChartTimeAxis(
-                range: dominioX, interval: barInterval,
+                range: faixaDesenhada, interval: barInterval,
                 larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200))
     }
 

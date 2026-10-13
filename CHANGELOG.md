@@ -5,6 +5,12 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.213.0] - 2026-10-12
+
+### Corrigido
+
+- Eixo X dos gráficos de barra por tempo (barras por ferramenta, empilhado por ferramenta e empilhado por modelo): com "Hoje" e barra de 6 h aparecia um "18:00" do dia anterior e um "13/10" depois do período. A folga das pontas, que só serve para a escala, cruzava a fronteira do bloco e o eixo rotulava os blocos vizinhos; rótulos e grade agora seguem só a faixa desenhada (12/10, 06:00, 12:00, 18:00). Conferido no app aberto.
+
 ## [0.212.0] - 2026-10-12
 
 ### Corrigido

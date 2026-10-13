@@ -48,10 +48,10 @@ struct StackedToolChart: View {
         // visivel), nao pelo inicio do bloco.
         let peaks = Aggregation.drawnPeaks(
             points, date: \.date, tokens: \.tokens, interval: intervalo, combine: +)
-        let dominioX = Aggregation.xDomainWithPadding(
-            Aggregation.drawnRange(
-                buckets: Array(Set(points.map(\.date))), interval: intervalo, range: range),
-            points: 8, plotWidth: plotWidth)
+        // O eixo rotula pela faixa desenhada; a folga das pontas so vale para a escala (ver TimeCharts).
+        let faixaDesenhada = Aggregation.drawnRange(
+            buckets: Array(Set(points.map(\.date))), interval: intervalo, range: range)
+        let dominioX = Aggregation.xDomainWithPadding(faixaDesenhada, points: 8, plotWidth: plotWidth)
         let legendPlacement = ChartInlineLegendPlacement.forSeries(
             peaks, date: { $0.date }, tokens: { $0.tokens }, range: dominioX
         )
@@ -122,7 +122,7 @@ struct StackedToolChart: View {
         }
         .modifier(
             ChartTimeAxis(
-                range: dominioX, interval: barInterval,
+                range: faixaDesenhada, interval: barInterval,
                 larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200)
         )
         .modifier(

@@ -53,12 +53,16 @@ struct SeriesChart: View {
             }
         // No modo barra o eixo acompanha a barra do primeiro e do ultimo bloco,
         // que sao desenhados inteiros mesmo caindo em parte fora do periodo.
+        // Rotulos e grade do eixo usam a faixa DESENHADA (sem a folga das pontas): a folga cruza a fronteira do
+        // bloco e o eixo passava a rotular o bloco do dia anterior e o do dia seguinte ("18:00" e "13/10").
+        let faixaDesenhada =
+            mark == .bar
+            ? Aggregation.drawnRange(
+                buckets: Array(Set(points.map(\.date))), interval: intervalo, range: range)
+            : range
         let dominioX =
             mark == .bar
-            ? Aggregation.xDomainWithPadding(
-                Aggregation.drawnRange(
-                    buckets: Array(Set(points.map(\.date))), interval: intervalo, range: range),
-                points: 8, plotWidth: plotWidth)
+            ? Aggregation.xDomainWithPadding(faixaDesenhada, points: 8, plotWidth: plotWidth)
             : range
         let legendPlacement = ChartInlineLegendPlacement.forSeries(
             peaks, date: { $0.date }, tokens: { $0.tokens }, range: range
@@ -181,7 +185,7 @@ struct SeriesChart: View {
         )
         .modifier(
             ChartTimeAxis(
-                range: dominioX, interval: mark == .bar ? intervalo : nil,
+                range: faixaDesenhada, interval: mark == .bar ? intervalo : nil,
                 larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200))
     }
 
