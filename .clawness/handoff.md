@@ -1,9 +1,9 @@
 # Handoff TokenGraph (branch dev)
 
-Plano obrigatorio `docs/PLANO_ARQUITETURA.md` (banco e a verdade; usuario vai apagar as fontes). Publicado (push, 12/10 ~17:20): dev ate 9400409 e tags v0.204.0 a v0.206.0 em GitHub e GitLab. Na dev, SEM push: 0.207.0 (build 259, commits 20a1aa7 e 4492b23, tag local `v0.207.0` em 20a1aa7); proximo push so depois de 18:20 (1 por hora). A 0.207.0 esta empacotada em `TokenGraph.app` na raiz do repo e testada no app real (ciclo normal 2,7 s); /Applications ainda tem a 0.204.0.
+Plano obrigatorio `docs/PLANO_ARQUITETURA.md` (banco e a verdade; usuario vai apagar as fontes). Publicado (push, 21:57): dev ate 3a504bc e tags ate v0.209.0 em GitHub e GitLab. SEM push: 0.210.0 e 0.211.0 (commits ate 64fbbdb, tags locais v0.210.0 e v0.211.0); proximo push so a partir de 22:57 (1 por hora). A 0.211.0 esta empacotada em `TokenGraph.app` na raiz do repo; /Applications tem a 0.210.0.
 
 Instalar (o guard barra `mv` em /Applications e a linha em `plugins/synced/.../hooks/allowlist.conf` nao entrou): o usuario roda
-`! mv /Applications/TokenGraph.app ~/.Trash/TokenGraph-0.204.0.app && ditto ~/git/tokengrafos/TokenGraph.app /Applications/TokenGraph.app`
+`! mv /Applications/TokenGraph.app ~/.Trash/TokenGraph-0.210.0.app && ditto ~/git/tokengrafos/TokenGraph.app /Applications/TokenGraph.app` (sem ponto no fim; o `!` so vale no inicio da mensagem)
 
 Medido no app real (pacote 0.206.0, 12/10 16:15): ciclo normal 2,7 s (antes 20 a 30 s); primeiro ciclo da versao 14,8 s. Banco: Agy sem texto de prompt como modelo (34 linhas antigas aposentadas, 0 modelos com texto/JSON ativos); backup antes: `.build/backup/2026-10-12T161500-usage-antes-agy-modelo.sqlite3`.
 
