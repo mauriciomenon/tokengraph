@@ -48,16 +48,18 @@ struct ErrorLogView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            Text("Registro de erros").font(.headline)
+            // Linha propria: no mesmo nivel do titulo, "Marcar como conferido" aparecia cortado.
             HStack {
-                Text("Registro de erros").font(.headline)
-                Spacer()
                 if store.activeErrors.contains(where: { $0.source == ErrorLog.auditSource }) {
                     Button("Marcar como conferido") { store.acknowledgeAuditAlerts() }
                 }
                 Button("Copiar tudo") { copyAll() }
+                    .disabled(store.errorLog.entries.isEmpty)
                 Button("Exportar…") { export() }
+                    .disabled(store.errorLog.entries.isEmpty)
             }
-            .disabled(store.errorLog.entries.isEmpty)
+            .fixedSize()
             if store.activeErrors.isEmpty && store.errorLog.entries.isEmpty {
                 Text("Nenhum erro registrado.").foregroundStyle(.secondary)
             }
@@ -103,12 +105,16 @@ struct ErrorLogView: View {
 private struct ErrorRow: View {
     let entry: ErrorLogEntry
 
+    /// Interface em pt-BR: a data nao segue o idioma do sistema ("12 Oct 2026 at 16:15").
+    static let dateStyle = Date.FormatStyle(date: .abbreviated, time: .shortened)
+        .locale(Locale(identifier: "pt_BR"))
+
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack {
                 Text(entry.source).font(.callout.weight(.semibold))
                 Spacer()
-                Text(entry.date.formatted(date: .abbreviated, time: .shortened))
+                Text(entry.date.formatted(Self.dateStyle))
                     .font(.caption).foregroundStyle(.secondary)
             }
             Text(entry.message).fixedSize(horizontal: false, vertical: true)

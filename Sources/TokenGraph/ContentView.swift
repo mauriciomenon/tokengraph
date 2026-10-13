@@ -118,6 +118,15 @@ public struct ContentView: View {
         .task {
             store.startBackgroundRefresh()
         }
+        .task {
+            // O macOS entrega o foco inicial ao primeiro campo de texto da janela (o titulo do primeiro
+            // painel): qualquer tecla digitada ao abrir editava o titulo (nasceu assim o "Mapa de"). A janela
+            // abre sem campo em edicao.
+            try? await Task.sleep(for: .milliseconds(400))
+            if let window = NSApp.keyWindow, window.firstResponder is NSTextView {
+                window.makeFirstResponder(nil)
+            }
+        }
         .task(id: store.settings.autoRefreshMinutes) {
             // Atualizacao automatica leve: recarga por stamps em intervalo
             // configuravel (piso 10 min; adaptativo pela duracao medida).

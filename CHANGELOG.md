@@ -5,6 +5,18 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.212.0] - 2026-10-12
+
+### Corrigido
+
+- Ao abrir o app, o título do primeiro painel entrava em edição (o macOS dava o foco ao primeiro campo de texto), e qualquer tecla digitada editava o título; foi assim que o "Mapa de calor" ficou "Mapa de". A janela agora abre sem campo em edição.
+- Registro de erros: as datas saíam no idioma do sistema ("12 Oct 2026 at 16:15") e agora seguem pt-BR ("12 de out. de 2026, 16:15"), também na janela Indicadores.
+- Registro de erros: o botão "Marcar como conferido" aparecia cortado; os botões ficaram numa linha própria abaixo do título.
+
+### Verificado no app aberto (0.212.0)
+
+- Registro de erros: Copiar tudo copia o registro inteiro (89 linhas, mais recente primeiro) e Exportar… aparece; botões de Skills da barra lateral, menu de organizar painéis, cartão "Mais usados" do mapa de calor, eixo X do gráfico por modelo com 10 colunas (sem sobreposição) e cartão do gráfico de barras ao passar o mouse.
+
 ## [0.211.0] - 2026-10-12
 
 ### Corrigido

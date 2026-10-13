@@ -24,7 +24,9 @@ struct IndicatorsView: View {
                     Text(store.loadedFromCache ? "cache" : "disco e APIs")
                 }
                 LabeledContent("Última leitura") {
-                    Text(store.lastDiskRead?.formatted(date: .abbreviated, time: .shortened) ?? "nenhuma")
+                    Text(store.lastDiskRead?.formatted(
+                        Date.FormatStyle(date: .abbreviated, time: .shortened).locale(Locale(identifier: "pt_BR")))
+                        ?? "nenhuma")
                 }
                 LabeledContent("Duração") {
                     Text(scanDurationCaption)
