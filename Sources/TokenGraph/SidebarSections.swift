@@ -303,7 +303,7 @@ struct SidebarOriginsSection: View {
             .labelsHidden()
             .toggleStyle(.switch)
             .controlSize(.mini)
-            .tint(Color(hex: kind.hex))
+            .tint(Color(hex: store.originHex(kind.title)))
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(kind.title).lineLimit(1)

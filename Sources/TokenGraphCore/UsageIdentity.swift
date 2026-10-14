@@ -107,7 +107,7 @@ enum UsageIdentity {
             var littleEndian = number.littleEndian
             withUnsafeBytes(of: &littleEndian) { payload.append(contentsOf: $0) }
         }
-        for value in [event.tool.rawValue, normalizedModel ?? Aggregation.normalizedModel(event.model)] {
+        for value in [event.tool.rawValue, normalizedModel ?? Aggregation.identityModel(event.model)] {
             var length = UInt64(value.utf8.count).littleEndian
             withUnsafeBytes(of: &length) { payload.append(contentsOf: $0) }
             payload.append(contentsOf: value.utf8)

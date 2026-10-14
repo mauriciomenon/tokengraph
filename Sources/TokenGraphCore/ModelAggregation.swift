@@ -57,7 +57,31 @@ extension Aggregation {
         "low", "medium", "high", "xhigh", "fast", "slow", "max", "thinking", "rapido"
     ]
 
+    /// Nome exibido e agrupado: a identidade (`identityModel`) mais o fornecedor
+    /// separado por ponto, como o Bito grava (`moonshotai.kimi-k2.5` vira `kimi-k2.5`).
     static func normalizedModel(_ name: String) -> String {
+        let base = identityModel(name)
+        if base.hasPrefix(fireworksPath) { return String(base.dropFirst(fireworksPath.count)) }
+        for separator in ["/", "."] {
+            guard let cut = base.range(of: separator) else { continue }
+            let prefix = String(base[..<cut.lowerBound])
+            let remainder = String(base[cut.upperBound...])
+            guard modelProviderPrefixes.contains(prefix) || displayProviderPrefixes.contains(prefix),
+                  !modelGenericRemainders.contains(remainder) else { continue }
+            return remainder
+        }
+        return base
+    }
+
+    /// Fornecedores que so saem do nome exibido. Ficam fora de `modelProviderPrefixes` de proposito:
+    /// aquela lista entra no fingerprint (`identityModel`) e mudar a identidade duplicaria linhas.
+    private static let displayProviderPrefixes: Set<String> = ["meituan", "stepfun", "moonshot"]
+    private static let fireworksPath = "accounts/fireworks/models/"
+
+    /// Nome que entra no fingerprint do evento. NAO MUDAR: linha sem id da fonte (Bito, por exemplo)
+    /// tem a chave pelo fingerprint, e nome novo deixaria a linha antiga no historico em dobro.
+    /// Ajuste de exibicao vai em `normalizedModel`.
+    static func identityModel(_ name: String) -> String {
         var text = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if let slash = text.firstIndex(of: "/") {
             let prefix = text[..<slash].lowercased()

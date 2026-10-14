@@ -3,7 +3,7 @@ import Foundation
 extension UsageStore {
     /// Chaves que dependem so de eventos e filtros, nao do periodo nem do relogio.
     private static let eventFilterKeys: Set<String> = [
-        "toolEvents", "activeEvents", "modelEvents", "disabledModels", "modelHexes"
+        "toolEvents", "activeEvents", "modelEvents", "disabledModels", "modelHexes", "originHexes"
     ]
 
     /// Invalida as agregacoes de uma vez. So roda em acoes e recargas (didSet

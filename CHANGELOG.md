@@ -5,6 +5,13 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.217.0] - 2026-10-14
+
+### Corrigido
+
+- Nome do modelo do Bito: `moonshotai.kimi-k2.5` aparece como `kimi-k2.5`, no mesmo padrão dos outros Kimi (`kimi-k2.7-code`, `kimi-k3`). Também saem do nome exibido os fornecedores `meituan/`, `stepfun/` e o caminho `accounts/fireworks/models/`. Só muda o nome exibido; a identidade dos registros no banco é a mesma.
+- Gráficos de origem: as cores seguem a mesma regra das séries de modelo (tons distintos entre si), no lugar de tons fixos parecidos. O preset detalhado usa nomes curtos: Automação Cursor, Automação Codex, Automação Claude, Automação Grok, Proxy OpenCodex, Proxy claude-tap.
+
 ## [0.216.0] - 2026-10-14
 
 ### Adicionado

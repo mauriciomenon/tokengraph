@@ -46,7 +46,7 @@ struct UsageOriginTests {
         let ambos = event(
             .codex, raw: #"{"recordMetadata":{"model_provider":"claude-tap-openai","originator":"codex_exec"}}"#)
         #expect(UsageOrigin.classify(ambos).kind == .proxyAutomation)
-        #expect(UsageOrigin.classify(ambos).detailTitle == "Proxy claude-tap + Codex exec")
+        #expect(UsageOrigin.classify(ambos).detailTitle == "Proxy claude-tap + Automação Codex")
     }
 
     @Test func cacheSemVersaoDosLeitoresNovosReleSoGrokCCMirrorEQoder() {
@@ -123,6 +123,9 @@ struct UsageOriginTests {
         #expect(store.originTotals(range: range)[.automation]?.total == 30)
         store.setOriginEnabled(.automation, enabled: true)
         #expect(store.activeEvents.count == 2)
+        // Cores pela regra das series de modelo: classes e detalhes com tons distintos entre si.
+        let nomes = ["Uso direto", "Automação", "Automação Cursor", "Proxy", "Proxy + automação"]
+        #expect(Set(nomes.map(store.originHex)).count == nomes.count)
     }
 
     @Test func seriesSimplesEDetalhadasSomamOTotal() {
@@ -144,8 +147,10 @@ struct UsageOriginTests {
         #expect(simples.reduce(0) { $0 + $1.tokens } == 36)
         #expect(detalhado.reduce(0) { $0 + $1.tokens } == 36)
         #expect(Aggregation.originLegendOrder(detalhado)
-            == ["Uso direto", "Automação: Claude SDK", "Automação: Codex exec", "Proxy: OpenCodex"])
-        #expect(Aggregation.originHex("Automação") == UsageOrigin.Kind.automation.hex)
+            == ["Uso direto", "Automação Claude", "Automação Codex", "Proxy OpenCodex"])
+        #expect(UsageOrigin(automation: "Cursor Cloud Agent").detailTitle == "Automação Cursor")
+        #expect(UsageOrigin.kind(ofSeries: "Proxy + automação") == .proxyAutomation)
+        #expect(UsageOrigin.kind(ofSeries: "Proxy OpenCodex") == .proxy)
     }
 
     @Test func leitorNovoDoCCMirrorAposentaLinhaDoLeitorGenerico() throws {

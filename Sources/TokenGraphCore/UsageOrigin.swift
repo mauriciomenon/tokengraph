@@ -30,15 +30,6 @@ public struct UsageOrigin: Hashable, Sendable {
             }
         }
 
-        /// Cores fixas da classe (independem da paleta de modelos).
-        public var hex: UInt32 {
-            switch self {
-            case .direct: 0x3B82F6
-            case .automation: 0xF59E0B
-            case .proxy: 0x8B5CF6
-            case .proxyAutomation: 0xEF4444
-            }
-        }
     }
 
     /// Proxy local por onde o pedido passou (OpenCodex, claude-tap, VibeProxy...).
@@ -62,14 +53,25 @@ public struct UsageOrigin: Hashable, Sendable {
         }
     }
 
-    /// Rotulo do preset detalhado: a classe e o nome de cada parte.
+    /// Rotulo do preset detalhado, curto: "Automação Cursor", "Proxy OpenCodex". A automacao
+    /// aparece pela ferramenta (primeira palavra do valor gravado: "Cursor Automation" e
+    /// "Cursor Cloud Agent" somam em "Automação Cursor"); o detalhe completo fica no banco.
     public var detailTitle: String {
+        let tool = automation?.split(separator: " ").first.map(String.init) ?? ""
         switch kind {
-        case .direct: Kind.direct.title
-        case .automation: "Automação: \(automation ?? "")"
-        case .proxy: "Proxy: \(proxy ?? "")"
-        case .proxyAutomation: "Proxy \(proxy ?? "") + \(automation ?? "")"
+        case .direct: return Kind.direct.title
+        case .automation: return "Automação \(tool)"
+        case .proxy: return "Proxy \(proxy ?? "")"
+        case .proxyAutomation: return "Proxy \(proxy ?? "") + Automação \(tool)"
         }
+    }
+
+    /// Classe de um rotulo de serie (simples ou detalhado), para ordenar a legenda.
+    public static func kind(ofSeries name: String) -> Kind {
+        if name == Kind.direct.title { return .direct }
+        if name.hasPrefix("Proxy"), name.lowercased().contains("automação") { return .proxyAutomation }
+        if name.hasPrefix("Proxy") { return .proxy }
+        return .automation
     }
 
     /// Forma gravada; `nil` para uso direto.

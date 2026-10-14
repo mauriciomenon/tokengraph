@@ -147,7 +147,7 @@ struct StackedModelChart: View {
 
     /// Cor da faixa: a do modelo, ou a da origem nos graficos de origem.
     private func seriesHex(_ name: String) -> UInt32 {
-        originDetailed == nil ? store.modelHex(name) : Aggregation.originHex(name)
+        originDetailed == nil ? store.modelHex(name) : store.originHex(name)
     }
 
     /// Largura da barra empilhada: regra unica em `Aggregation.larguraBarraEmpilhada`,

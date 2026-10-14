@@ -56,9 +56,7 @@ extension Aggregation {
         var byName: [String: Int] = [:]
         for point in points { byName[point.model, default: 0] += point.tokens }
         func rank(_ name: String) -> Int {
-            UsageOrigin.Kind.allCases.firstIndex { kind in
-                name == kind.title || name.hasPrefix(kind == .proxyAutomation ? "Proxy " : kind.title + ":")
-            } ?? 0
+            UsageOrigin.Kind.allCases.firstIndex(of: UsageOrigin.kind(ofSeries: name)) ?? 0
         }
         return byName.keys.sorted {
             let left = rank($0), right = rank($1)
@@ -68,24 +66,6 @@ extension Aggregation {
         }
     }
 
-    /// Cor da faixa: a da classe; no detalhado, um tom da classe por nome
-    /// (estavel entre execucoes, sem depender da ordem de chegada).
-    public static func originHex(_ name: String) -> UInt32 {
-        let kind = UsageOrigin.Kind.allCases.first { name == $0.title }
-            ?? (name.hasPrefix("Automação:") ? .automation
-                : name.hasPrefix("Proxy:") ? .proxy
-                : name.hasPrefix("Proxy ") ? .proxyAutomation : .direct)
-        guard name != kind.title else { return kind.hex }
-        let shades: [UsageOrigin.Kind: [UInt32]] = [
-            .automation: [0xF59E0B, 0xD97706, 0xFBBF24, 0xB45309, 0xFCD34D],
-            .proxy: [0x8B5CF6, 0x7C3AED, 0xA78BFA, 0x6D28D9, 0xC4B5FD],
-            .proxyAutomation: [0xEF4444, 0xDC2626, 0xF87171, 0xB91C1C, 0xFCA5A5]
-        ]
-        let palette = shades[kind] ?? [kind.hex]
-        var hash: UInt32 = 2_166_136_261
-        for byte in name.utf8 { hash = (hash ^ UInt32(byte)) &* 16_777_619 }
-        return palette[Int(hash % UInt32(palette.count))]
-    }
 }
 
 extension Aggregation {

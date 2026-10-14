@@ -12,7 +12,7 @@ extension UsageCache {
 
         init(_ event: TokenEvent, includeScope: Bool = true) {
             tool = event.tool
-            model = Aggregation.normalizedModel(event.model)
+            model = Aggregation.identityModel(event.model)
             input = event.input
             output = event.output
             cache = event.cache

@@ -293,4 +293,24 @@ extension AggregationTests {
         ])
         #expect(ordem == ["gama", "alfa", "beta"])
     }
+
+    @Test func fornecedorSeparadoPorPontoSaiDoNomeSemMudarIdentidade() throws {
+        #expect(Aggregation.normalizedModel("moonshotai.kimi-k2.5") == "kimi-k2.5")
+        #expect(Aggregation.identityModel("moonshotai.kimi-k2.5") == "moonshotai.kimi-k2.5")
+        #expect(Aggregation.normalizedModel("moonshotai/kimi-k2.7-code") == "kimi-k2.7-code")
+        #expect(Aggregation.normalizedModel("qwen3.5-plus") == "qwen3.5-plus")
+        #expect(Aggregation.normalizedModel("Gemini 3.1 Pro (High)") == "gemini 3.1 pro")
+        #expect(Aggregation.normalizedModel("deepseek-v4.1-flash") == "deepseek-v4.1-flash")
+        #expect(Aggregation.normalizedModel("meituan/longcat-2.5-preview:free") == "longcat-2.5-preview")
+        #expect(Aggregation.normalizedModel("stepfun/step-3.7-flash:free") == "step-3.7-flash")
+        #expect(Aggregation.normalizedModel("accounts/fireworks/models/glm-5p1") == "glm-5p1")
+        #expect(Aggregation.normalizedModel("cursor/auto") == "cursor/auto")
+        #expect(Aggregation.normalizedModel("~typesafe/jev-latest") == "~typesafe/jev-latest")
+        // Linha do Bito sem id da fonte: a chave e o fingerprint, que nao pode mudar.
+        let bito = TokenEvent(
+            date: Date(timeIntervalSince1970: 1_791_000_000), tool: .bito, model: "moonshotai.kimi-k2.5",
+            input: 10, output: 2, total: 12)
+        #expect(try UsageIdentity.fingerprint(bito)
+            == UsageIdentity.fingerprint(bito, normalizedModel: "moonshotai.kimi-k2.5"))
+    }
 }

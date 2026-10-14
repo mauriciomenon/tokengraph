@@ -97,7 +97,7 @@ enum AntigravityCLILoader {
         guard !legado.isEmpty, legado != evento.model else { return }
         var errado = evento
         errado.model = legado
-        let antigo = try UsageIdentity.fingerprint(errado, normalizedModel: Aggregation.normalizedModel(legado))
+        let antigo = try UsageIdentity.fingerprint(errado, normalizedModel: Aggregation.identityModel(legado))
         guard antigo != (try UsageIdentity.fingerprint(evento)) else { return }
         evento.metadata?.supersededLegacyFingerprints = [antigo]
     }

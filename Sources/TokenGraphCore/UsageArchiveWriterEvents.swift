@@ -16,7 +16,7 @@ extension UsageArchiveWriter {
                 throw UsageArchive.Failure.timeout("Tempo limite ao gravar historico")
             }
             try validate(event)
-            let normalized = normalizedModels[event.model] ?? Aggregation.normalizedModel(event.model)
+            let normalized = normalizedModels[event.model] ?? Aggregation.identityModel(event.model)
             normalizedModels[event.model] = normalized
             let planned = anonymousPlan.removeValue(forKey: order)
             let fingerprint = try planned?.fingerprint ?? UsageIdentity.fingerprint(event, normalizedModel: normalized)

@@ -183,7 +183,7 @@ enum OpenCodeLoader {
                 TokenEvent(
                     date: date, tool: .opencode, model: ModelNameCheck.name(fromRaw: rawModel),
                     input: input, output: output, cache: cache, total: total),
-                normalizedModel: Aggregation.normalizedModel(rawModel))
+                normalizedModel: Aggregation.identityModel(rawModel))
             let measured = (groups[id] ?? []).filter { $0.date <= date }
             let indices = events.indices.filter { events[$0].metadata?.sessionID == id && events[$0].date <= date }
             let usedInput = try DatabaseUsage.sum(measured.map(\.input))

@@ -22,6 +22,27 @@ extension UsageStore {
         }
     }
 
+    /// Cor de uma serie de origem pela MESMA regra das series de modelo (`Palette.distinctHexes`,
+    /// com a protecao contra tons parecidos). A ordem canonica e a do historico inteiro, do maior
+    /// para o menor consumo, com as series simples e as detalhadas juntas: a cor nao muda com o
+    /// periodo nem com o preset.
+    public func originHex(_ name: String) -> UInt32 {
+        let table = memoized("originHexes") { () -> [String: UInt32] in
+            var totals: [String: Int] = [:]
+            for event in events {
+                let origin = event.usageOrigin
+                totals[origin.kind.title, default: 0] += event.total
+                totals[origin.detailTitle, default: 0] += event.total
+            }
+            for kind in UsageOrigin.Kind.allCases { totals[kind.title, default: 0] += 0 }
+            let order = totals.keys.sorted {
+                totals[$0] != totals[$1] ? totals[$0]! > totals[$1]! : $0 < $1
+            }
+            return Palette.distinctHexes(for: order)
+        }
+        return table[name] ?? Palette.distinctHexes(for: [name])[name] ?? Palette.fallbackModelHex
+    }
+
     public func originBuckets(
         range: ClosedRange<Date>, tools: Set<ToolID>, detailed: Bool, interval: SampleInterval? = nil
     ) -> [ModelPoint] {
