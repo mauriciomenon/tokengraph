@@ -41,6 +41,8 @@ struct TokenGraphApp: App {
                 Button("Nova skills por ferramenta") { store.addPanelOnce(kind: .skillByTool) }
                 Button("Nova skills por modelo") { store.addPanelOnce(kind: .skillByModel) }
                 Button("Novo empilhamento por modelo") { store.addPanelOnce(kind: .stackedModels) }
+                Button("Novo empilhamento por origem") { store.addPanelOnce(kind: .stackedOrigins) }
+                Button("Novo empilhamento por origem detalhada") { store.addPanelOnce(kind: .stackedOriginDetails) }
                 Divider()
                 Button("Organizar paineis") { store.organizePanels() }
                     .disabled(store.panels.isEmpty)

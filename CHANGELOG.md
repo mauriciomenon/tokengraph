@@ -5,6 +5,20 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.214.0] - 2026-10-14
+
+### Adicionado
+
+- Origem do uso: cada consumo agora é classificado como uso direto, automação, proxy ou proxy + automação, sem mudar a ferramenta (a automação do Cursor continua no Cursor). Automação: Cursor Automation e Cloud Agent, Claude SDK (`sdk-py`, `sdk-cli`, `sdk-ts`), Codex exec e Grok headless. Proxy: pedidos que passaram por OpenCodex, claude-tap, VibeProxy, Claude Code Router ou ProxyPal. O histórico inteiro é classificado com a evidência já gravada no banco, sem reler as fontes.
+- Seção Origem na barra lateral: liga e desliga cada classe em todos os gráficos, com TOTAL, IN, OUT e eventos do período (a classe desligada continua mostrando quanto pesa).
+- Gráficos "Empilhamento por origem" (uso direto, automação, proxy, proxy + automação) e "Empilhamento por origem detalhada" (qual automação e qual proxy).
+
+### Corrigido
+
+- DeepSeek V4.1 Flash aparecia duas vezes nos gráficos de modelo: a rota Devin grava `deepseek-v4-1-flash` (hífen no lugar do ponto) e o nome não era reconhecido como `deepseek-v4.1-flash`.
+- Kiro, Continue, Augment e outras ferramentas apareciam como instaladas só porque um gerenciador de skills criou `~/.<ferramenta>/skills`. Pasta que só guarda skills e plugins não conta mais como ferramenta presente.
+- CC Mirror e Qoder passam a ser lidos no formato do Claude Code: cada resposta conta uma vez, mesmo gravada em vários blocos, e o mesmo id de mensagem em pedidos diferentes não se perde.
+
 ## [0.213.0] - 2026-10-12
 
 ### Corrigido

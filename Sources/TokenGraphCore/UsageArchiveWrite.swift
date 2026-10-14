@@ -82,6 +82,7 @@ extension UsageArchive {
             lap("totais")
             try writer.recordLegacyImport()
             _ = try annotateModelResolutions(database, deadline: deadline)
+            _ = try annotateUsageOrigins(database, deadline: deadline)
             lap("modelos")
             // A auditoria e uma conferencia: falha nela (tabela danificada) nao pode impedir a gravacao do
             // historico. Cancelamento e prazo seguem como erro da gravacao.

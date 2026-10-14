@@ -40,6 +40,7 @@ extension UsageStore {
             enabledTools: settings.enabledTools,
             disabledTools: settings.disabledTools,
             disabledModels: settings.disabledModels,
+            disabledOrigins: settings.disabledOrigins,
             knownAvailableTools: knownAvailableTools,
             panels: panels,
             preset: preset,
@@ -76,6 +77,7 @@ extension UsageStore {
         restored.enabledTools = snapshot.enabledTools
         restored.disabledTools = snapshot.disabledTools
         restored.disabledModels = snapshot.disabledModels
+        restored.disabledOrigins = snapshot.disabledOrigins
         restored.toolVisibleCount = snapshot.toolVisibleCount
         restored.modelVisibleCount = snapshot.modelVisibleCount
         restored.modelBarLimit = snapshot.modelBarLimit

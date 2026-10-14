@@ -33,6 +33,21 @@ struct DeepSeekModelTests {
         #expect(rows.reduce(0) { $0 + $1.tokens } == 50)
     }
 
+    @Test func versaoComHifenDaRotaDevinJuntaComAVersaoComPonto() throws {
+        let events = [
+            try event("deepseek-v4-1-flash", date: "2026-10-10T12:00:00Z", provider: "devin",
+                      qualified: "devin/deepseek-v4-1-flash"),
+            try event("deepseek-v4.1-flash", date: "2026-10-10T13:00:00Z", provider: "opencode-go")
+        ]
+        let start = try #require(JSONValue.date("2026-10-01T00:00:00Z"))
+        let end = try #require(JSONValue.date("2026-10-31T00:00:00Z"))
+        let rows = Aggregation.allModelBars(events: events, range: start...end, tools: [.omp])
+        #expect(rows.map(\.name) == ["deepseek-v4.1-flash"])
+        #expect(rows.first?.tokens == 20)
+        #expect(DeepSeekModelResolution.versioned("deepseek-v4-1-pro") == "deepseek-v4.1-pro")
+        #expect(DeepSeekModelResolution.versioned("deepseek-v4-flash-0731") == "deepseek-v4.0-flash")
+    }
+
     @Test func fronteirasEProNaoHerdamRedirectCancelado() throws {
         let cases: [(TokenEvent, String)] = [
             (try event("deepseek-v4-flash", date: "2026-09-09T23:59:59Z"), "deepseek-v4.0-flash"),

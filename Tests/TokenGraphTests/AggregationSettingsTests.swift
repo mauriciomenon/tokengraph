@@ -38,7 +38,7 @@ extension AggregationTests {
     }
 
     @Test func tiposDeGraficoTemTituloComDimensaoERotuloCurto() {
-        #expect(ChartKind.allCases.count == 13)
+        #expect(ChartKind.allCases.count == 15)
         #expect(ChartKind.line.title == "Linha por ferramenta")
         #expect(ChartKind.bar.title == "Barras por ferramenta")
         #expect(ChartKind.stackedTools.title == "Empilhamento por ferramenta")
@@ -53,7 +53,7 @@ extension AggregationTests {
         // Ponto final so quando a ultima palavra e abreviacao.
         let completos: Set<ChartKind> = [
             .heatmap, .cumulative, .models, .modelLines, .stackedModels,
-            .skillUsage, .skillByModel
+            .skillUsage, .skillByModel, .stackedOrigins
         ]
         #expect(ChartKind.skillByTool.shortTitle == "Skills ferram.")
         // A barra lateral monta a grade de 2 colunas: numero par, sem repetir tipo, e so Skills por

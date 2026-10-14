@@ -27,11 +27,17 @@ public struct UsageMetadata: Sendable, Hashable, Codable {
     public var supersededLegacyFingerprints: [String]?
     public var supersededLegacySourcePaths: [String]?
     public var reconciledResidual: Bool?
+    /// Origem do uso (`UsageOrigin.stored`): ausente vale uso direto.
+    public var usageOrigin: String?
 
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case reasoningTokens, reasoningEffort, cacheReadTokens, cacheWriteTokens, requestedModel, sessionModel, effectiveModel, modelOrigin, modelResolution, sessionID, threadID, turnID, requestID, sourcePath, timePrecision, eventDateField, sourceTimestampsJSON, durationMilliseconds, cost, currency, rawUsageJSON, sourceUsageJSON, supersededSourceEventIDs, supersededLegacyFingerprints, supersededLegacySourcePaths, reconciledResidual
+        case reasoningTokens, reasoningEffort, cacheReadTokens, cacheWriteTokens, requestedModel, sessionModel
+        case effectiveModel, modelOrigin, modelResolution, sessionID, threadID, turnID, requestID, sourcePath
+        case timePrecision, eventDateField, sourceTimestampsJSON, durationMilliseconds, cost, currency
+        case rawUsageJSON, sourceUsageJSON, supersededSourceEventIDs, supersededLegacyFingerprints
+        case supersededLegacySourcePaths, reconciledResidual, usageOrigin
     }
 
     /// `sourceUsageJSON` igual a `rawUsageJSON` (todo registro lido de uma fonte) e gravado so uma vez:
@@ -64,6 +70,7 @@ public struct UsageMetadata: Sendable, Hashable, Codable {
         supersededLegacyFingerprints = try container.decodeIfPresent([String].self, forKey: .supersededLegacyFingerprints)
         supersededLegacySourcePaths = try container.decodeIfPresent([String].self, forKey: .supersededLegacySourcePaths)
         reconciledResidual = try container.decodeIfPresent(Bool.self, forKey: .reconciledResidual)
+        usageOrigin = try container.decodeIfPresent(String.self, forKey: .usageOrigin)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -100,6 +107,7 @@ public struct UsageMetadata: Sendable, Hashable, Codable {
         try container.encodeIfPresent(supersededLegacyFingerprints, forKey: .supersededLegacyFingerprints)
         try container.encodeIfPresent(supersededLegacySourcePaths, forKey: .supersededLegacySourcePaths)
         try container.encodeIfPresent(reconciledResidual, forKey: .reconciledResidual)
+        try container.encodeIfPresent(usageOrigin, forKey: .usageOrigin)
     }
 }
 
@@ -148,7 +156,7 @@ public struct TokenEvent: Sendable, Hashable, Codable {
     var effectiveModel: String? {
         switch metadataStorage {
         case .value(let value)?: value.effectiveModel
-        case .display(let effective, _)?: effective
+        case .display(let effective, _, _)?: effective
         case nil: nil
         }
     }
@@ -156,15 +164,24 @@ public struct TokenEvent: Sendable, Hashable, Codable {
     var timePrecision: String? {
         switch metadataStorage {
         case .value(let value)?: value.timePrecision
-        case .display(_, let precision)?: precision
+        case .display(_, let precision, _)?: precision
         case nil: nil
         }
     }
 
-    /// Evento das telas: so os dois campos de metadata que a exibicao consulta.
-    mutating func setDisplayMetadata(effectiveModel: String?, timePrecision: String?) {
-        metadataStorage = (effectiveModel == nil && timePrecision == nil)
-            ? nil : .display(effectiveModel: effectiveModel, timePrecision: timePrecision)
+    /// Origem gravada (`UsageOrigin.stored`) sem montar a metadata completa.
+    var storedUsageOrigin: String? {
+        switch metadataStorage {
+        case .value(let value)?: value.usageOrigin
+        case .display(_, _, let origin)?: origin
+        case nil: nil
+        }
+    }
+
+    /// Evento das telas: so os campos de metadata que a exibicao consulta.
+    mutating func setDisplayMetadata(effectiveModel: String?, timePrecision: String?, usageOrigin: String? = nil) {
+        metadataStorage = (effectiveModel == nil && timePrecision == nil && usageOrigin == nil)
+            ? nil : .display(effectiveModel: effectiveModel, timePrecision: timePrecision, usageOrigin: usageOrigin)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -177,15 +194,16 @@ public struct TokenEvent: Sendable, Hashable, Codable {
     // pequeno e fica dentro do proprio evento. Duas formas do mesmo conteudo sao iguais.
     private enum MetadataStorage: Sendable, Hashable, Codable {
         indirect case value(UsageMetadata)
-        case display(effectiveModel: String?, timePrecision: String?)
+        case display(effectiveModel: String?, timePrecision: String?, usageOrigin: String?)
 
         var materialized: UsageMetadata {
             switch self {
             case .value(let value): return value
-            case .display(let effective, let precision):
+            case .display(let effective, let precision, let origin):
                 var value = UsageMetadata()
                 value.effectiveModel = effective
                 value.timePrecision = precision
+                value.usageOrigin = origin
                 return value
             }
         }
@@ -266,8 +284,9 @@ extension TokenEvent {
         qualifiedModel = interner(qualifiedModel)
         switch metadataStorage {
         case nil: return
-        case .display(let effective, let precision)?:
-            metadataStorage = .display(effectiveModel: interner(effective), timePrecision: interner(precision))
+        case .display(let effective, let precision, let origin)?:
+            metadataStorage = .display(
+                effectiveModel: interner(effective), timePrecision: interner(precision), usageOrigin: interner(origin))
             return
         case .value?: break
         }
@@ -283,6 +302,7 @@ extension TokenEvent {
         value.timePrecision = interner(value.timePrecision)
         value.eventDateField = interner(value.eventDateField)
         value.currency = interner(value.currency)
+        value.usageOrigin = interner(value.usageOrigin)
         metadata = value
     }
 }

@@ -10,6 +10,9 @@ struct StackedModelChart: View {
     /// Intervalo de cada barra, decidido pelo painel (PanelChartBody): a mesma
     /// conta da legenda.
     var barInterval: SampleInterval
+    /// Com valor, as faixas sao a origem do uso (uso direto, automacao, proxy)
+    /// em vez do modelo; `true` e o preset detalhado (qual proxy, qual automacao).
+    var originDetailed: Bool?
     @Environment(\.colorScheme) private var colorScheme
     @State private var hoverDate: Date?
     /// Altura real da area de plotagem: e o que converte o fio de separacao de
@@ -21,14 +24,7 @@ struct StackedModelChart: View {
     var body: some View {
         let tools = store.plottedTools(in: panel, range: range)
         let limit = VisibleLimits.models(for: panel.kind, store.settings)
-        let rawPoints = stackedPoints(tools: tools, limit: limit)
-        // Legenda em ordem de uso; "Outros" fecha a fila. Paleta
-        // deterministica por modelo, a mesma dos paineis de barras.
-        let present = Set(rawPoints.map(\.model))
-        let topNames = store.modelBars(
-            range: range, tools: tools, limit: limit, pinned: panel.pinnedModels
-        ).map(\.name)
-        let orderedNames = Aggregation.modelLegendOrder(usage: topNames, present: present)
+        let (rawPoints, orderedNames) = series(tools: tools, limit: limit)
         // Uma UNICA ordem de empilhamento para o grafico inteiro: assim a mesma
         // serie ocupa sempre a mesma faixa de altura e as cores formam bandas.
         // Ordenar por uso DE CADA DIA fazia a cor pular de altura a cada barra e
@@ -37,7 +33,7 @@ struct StackedModelChart: View {
         let points = Aggregation.stackedOrder(
             rawPoints, name: \.model, order: orderedNames, date: \.date)
         let legendEntries: [(name: String, color: Color)] = orderedNames.map {
-            ($0, Color(hex: store.modelHex($0)))
+            ($0, Color(hex: seriesHex($0)))
         }
         // Pico por barra DESENHADA: a legenda flutua no lado livre do plot, e o
         // lado livre e onde as barras aparecem, nao onde o bloco comeca.
@@ -80,7 +76,7 @@ struct StackedModelChart: View {
                             by: .value("Modelo", point.model), axis: .horizontal,
                             span: .fixed(largura))
                         .foregroundStyle(
-                            Palette.modelGradient(hex: store.modelHex(point.model)))
+                            Palette.modelGradient(hex: seriesHex(point.model)))
                     }
                 }
             } else {
@@ -106,7 +102,7 @@ struct StackedModelChart: View {
             placement: legendPlacement, entries: legendEntries, theme: store.settings.theme))
         .chartForegroundStyleScale(
             domain: orderedNames,
-            range: orderedNames.map { Color(hex: store.modelHex($0)) }
+            range: orderedNames.map { Color(hex: seriesHex($0)) }
         )
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -133,6 +129,27 @@ struct StackedModelChart: View {
                 larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200))
     }
 
+    /// Pontos e ordem da legenda. Origem: faixas fixas por classe, sem limite
+    /// nem "Outros" (a soma ja e o total). Modelo: legenda em ordem de uso,
+    /// "Outros" fecha a fila, paleta deterministica por modelo.
+    private func series(tools: Set<ToolID>, limit: Int) -> ([ModelPoint], [String]) {
+        if let originDetailed {
+            let points = store.originBuckets(
+                range: range, tools: tools, detailed: originDetailed, interval: barInterval)
+            return (points, Aggregation.originLegendOrder(points))
+        }
+        let points = stackedPoints(tools: tools, limit: limit)
+        let topNames = store.modelBars(
+            range: range, tools: tools, limit: limit, pinned: panel.pinnedModels
+        ).map(\.name)
+        return (points, Aggregation.modelLegendOrder(usage: topNames, present: Set(points.map(\.model))))
+    }
+
+    /// Cor da faixa: a do modelo, ou a da origem nos graficos de origem.
+    private func seriesHex(_ name: String) -> UInt32 {
+        originDetailed == nil ? store.modelHex(name) : Aggregation.originHex(name)
+    }
+
     /// Largura da barra empilhada: regra unica em `Aggregation.larguraBarraEmpilhada`,
     /// sobre o MESMO dominio X que o grafico desenha.
     private func barWidth(in dominioX: ClosedRange<Date>) -> Double {
@@ -149,7 +166,7 @@ struct StackedModelChart: View {
         let centro = Aggregation.barSpan(for: segmento.date, interval: barInterval).center
         // Mesmo degrade dos verticais por modelo: escuro na base do segmento,
         // cor pura na ponta.
-        let degrade = Palette.modelGradient(hex: store.modelHex(segmento.name))
+        let degrade = Palette.modelGradient(hex: seriesHex(segmento.name))
         BarMark(
             x: .value("Quando", centro),
             yStart: .value("Base", segmento.start),
@@ -196,7 +213,7 @@ struct StackedModelChart: View {
         SeriesHoverCard(
             label: Aggregation.hoverLabel(date, range: range, interval: barInterval),
             rows: points.filter { $0.date == date }.map {
-                SeriesHoverRow(name: $0.model, color: Color(hex: store.modelHex($0.model)), tokens: $0.tokens)
+                SeriesHoverRow(name: $0.model, color: Color(hex: seriesHex($0.model)), tokens: $0.tokens)
             },
             theme: store.settings.theme)
     }

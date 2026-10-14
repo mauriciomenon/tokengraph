@@ -41,7 +41,7 @@ public struct ToolDetection: Identifiable, Sendable {
             URL(fileURLWithPath: "/Applications"),
             FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications")
         ],
-        exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) },
+        exists: (String) -> Bool = { ToolID.hasToolContent(atPath: $0) },
         executable: (String) -> Bool = {
             var directory: ObjCBool = false
             return FileManager.default.fileExists(atPath: $0, isDirectory: &directory)

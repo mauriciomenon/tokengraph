@@ -65,6 +65,7 @@ enum UsageCache {
         }
         var changed = try importLegacyCaches(at: archiveURL, sources: sources)
         if try UsageArchive.annotateModelResolutions(at: archiveURL) { changed = true }
+        if try UsageArchive.annotateUsageOrigins(at: archiveURL) { changed = true }
         if changed {
             do {
                 try UsageArchive.backup(from: archiveURL, to: backupURL)

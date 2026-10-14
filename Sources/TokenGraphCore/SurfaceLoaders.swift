@@ -128,6 +128,7 @@ enum GrokLoader {
         var prompts: [SurfaceRecordID: (date: Date, events: [TokenEvent])] = [:]
         for file in try FileWalker.filesChecked(in: root, extensions: ["jsonl"]).sorted(by: { $0.path < $1.path }) {
             guard UsageSources.accepts(file, tool: .grok, in: root) else { continue }
+            let record = sessionRecord(beside: file)
             try SurfaceRecords.read(file) { object in
                 guard JSONValue.string(object["method"]) == "_x.ai/session/update",
                     let params = JSONValue.object(object["params"]),
@@ -138,7 +139,7 @@ enum GrokLoader {
                     let usage = JSONValue.object(update["usage"]),
                     let date = TokenExtractor.date(from: object)
                 else { return }
-                let events = try events(usage: usage, date: date).map { value in
+                let events = try events(usage: usage, date: date, record: record).map { value in
                     var event = value
                     event.sourceEventID = "\(session):\(prompt):\(event.model)"
                     event.metadata?.sessionID = session
@@ -156,8 +157,18 @@ enum GrokLoader {
         return prompts.values.flatMap { $0.events }.sorted { $0.date < $1.date }
     }
 
-    static func events(usage: [String: Any], date: Date) throws -> [TokenEvent] {
-        let aggregate = try event(usage: usage, model: "", date: date)
+    /// Tipo da sessao (`headless`, `subagent`...) gravado no `summary.json` ao lado do
+    /// `updates.jsonl`: e a prova de execucao sem a pessoa na tela (`UsageOrigin`).
+    static func sessionRecord(beside file: URL) -> [String: Any] {
+        let summary = file.deletingLastPathComponent().appendingPathComponent("summary.json")
+        guard let data = try? Data(contentsOf: summary),
+              let object = JSONValue.parse(data).flatMap(JSONValue.object),
+              let kind = JSONValue.string(object["session_kind"]) else { return [:] }
+        return ["session_kind": kind]
+    }
+
+    static func events(usage: [String: Any], date: Date, record: [String: Any] = [:]) throws -> [TokenEvent] {
+        let aggregate = try event(usage: usage, model: "", date: date, record: record)
         guard aggregate.total > 0 else { return [] }
         guard let models = JSONValue.object(usage["modelUsage"]), !models.isEmpty else { return [aggregate] }
         var events: [TokenEvent] = []
@@ -166,7 +177,7 @@ enum GrokLoader {
             guard let counts = JSONValue.object(models[model]) else { return [aggregate] }
             let row: TokenEvent
             do {
-                row = try event(usage: counts, model: model, date: date)
+                row = try event(usage: counts, model: model, date: date, record: record)
             } catch {
                 AppLog.loader.notice("Grok: contagem por modelo invalida; preservado total do prompt sem modelo.")
                 return [aggregate]
@@ -190,7 +201,9 @@ enum GrokLoader {
         return events
     }
 
-    private static func event(usage: [String: Any], model: String, date: Date) throws -> TokenEvent {
+    private static func event(
+        usage: [String: Any], model: String, date: Date, record: [String: Any] = [:]
+    ) throws -> TokenEvent {
         guard let input = JSONValue.int(usage["inputTokens"]), input >= 0,
             let output = JSONValue.int(usage["outputTokens"]), output >= 0,
             let total = JSONValue.int(usage["totalTokens"]), total >= 0
@@ -209,6 +222,6 @@ enum GrokLoader {
         return TokenEvent(
             date: date, tool: .grok, model: model, input: input, output: output,
             cache: cache.partialValue, total: total,
-            metadata: try UsageMetadataCapture.capture(usage: usage, model: model, precision: "prompt"))
+            metadata: try UsageMetadataCapture.capture(usage: usage, record: record, model: model, precision: "prompt"))
     }
 }

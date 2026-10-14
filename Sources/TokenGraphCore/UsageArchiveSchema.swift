@@ -194,7 +194,8 @@ extension UsageArchive {
             ("event_date_field", ("TEXT", "eventDateField")),
             ("source_timestamps_json", ("TEXT", "sourceTimestampsJSON")),
             ("duration_milliseconds", ("REAL", "durationMilliseconds")),
-            ("cost", ("TEXT", "cost")), ("currency", ("TEXT", "currency"))
+            ("cost", ("TEXT", "cost")), ("currency", ("TEXT", "currency")),
+            ("usage_origin", ("TEXT", "usageOrigin"))
         ]
         let present = try columns(database, table: "usage_events")
         let columnsToAdd = definitions.map { column, definition in

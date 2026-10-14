@@ -68,6 +68,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// Ordem personalizada dos graficos na organizacao automatica (rawValue
     /// de ChartKind). Vazio = ordem padrao.
     public var customPanelOrder: [String]
+    /// Classes de origem desligadas (`UsageOrigin.Kind`): todas nascem ligadas.
+    public var disabledOrigins: [String] = []
 
     public init(
         theme: AppTheme = .system,
@@ -186,6 +188,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
             customPanelOrder: try container.decodeIfPresent([String].self, forKey: .customPanelOrder) ?? [])
         // O decode antigo preservava uma ordem explicitamente vazia.
         customToolOrder = customOrder
+        disabledOrigins = try container.decodeIfPresent([String].self, forKey: .disabledOrigins) ?? []
     }
 
     public var activeCollection: ColorCollection {

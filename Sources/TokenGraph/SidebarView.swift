@@ -77,6 +77,7 @@ struct SidebarView: View {
             if store.settings.showSidebarTools {
                 SidebarModelsSection(store: store)
                 SidebarToolsSection(store: store)
+                SidebarOriginsSection(store: store)
             }
         }
         .formStyle(.grouped)

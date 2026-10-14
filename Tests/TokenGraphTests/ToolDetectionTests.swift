@@ -235,4 +235,24 @@ struct ToolDetectionTests {
         #expect(!ToolID.bito.directoryAliases.contains("opencodex"))
         #expect(ToolID.opencodex.directoryAliases == ["opencodex"])
     }
+
+    @Test func pastaSoComSkillsNaoProvaFerramentaInstalada() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("tg-skills-\(UUID())")
+        let soSkills = root.appendingPathComponent(".kiro")
+        let comDados = root.appendingPathComponent(".kimi")
+        try FileManager.default.createDirectory(
+            at: soSkills.appendingPathComponent("skills/playwright"), withIntermediateDirectories: true)
+        try Data().write(to: soSkills.appendingPathComponent(".DS_Store"))
+        try FileManager.default.createDirectory(
+            at: comDados.appendingPathComponent("sessions"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: comDados.appendingPathComponent("skills"), withIntermediateDirectories: true)
+        defer { do { try FileManager.default.removeItem(at: root) } catch { Issue.record(error) } }
+        #expect(!ToolID.hasToolContent(atPath: soSkills.path))
+        #expect(ToolID.hasToolContent(atPath: comDados.path))
+        #expect(!ToolID.hasToolContent(atPath: root.appendingPathComponent(".ausente").path))
+        let banco = root.appendingPathComponent("state.db")
+        try Data([1]).write(to: banco)
+        #expect(ToolID.hasToolContent(atPath: banco.path))
+    }
 }

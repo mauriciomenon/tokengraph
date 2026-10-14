@@ -43,7 +43,8 @@ enum UsageLoaders {
     }
 
     private static func attempt(_ tool: ToolID, context: LoadContext) throws -> UsageLoadResult {
-        let loaded = try collect(tool: tool, context: context)
+        var loaded = try collect(tool: tool, context: context)
+        UsageOrigin.annotate(&loaded.events)
         return UsageLoadResult(
             events: loaded.events,
             status: try summarize(tool, events: loaded.events, detail: loaded.detail),
@@ -92,7 +93,7 @@ enum UsageLoaders {
     private static func canonicalLoad(tool: ToolID, context: LoadContext) throws -> CollectedLoad {
         let customRoots = context.customRoots
         let historicalEvents = context.historicalEvents
-        if [.claude, .opencode, .piCLI, .gemini, .codex].contains(tool) {
+        if [.claude, .opencode, .piCLI, .gemini, .codex, .ccMirror, .qcoder].contains(tool) {
             return try fileLoad(tool: tool, context: context)
         }
         if [.qwen, .grok, .devin].contains(tool) { return try sessionLoad(tool, context: context) }
@@ -128,14 +129,14 @@ enum UsageLoaders {
             detail = loaded.detail
             customJaCobertas = true
         case .omp, .codewhale, .antigravity, .codeamp, .freeamp, .vscode,
-            .cursorAgent, .qcoder, .minicode, .kimi, .ccswitch, .openclaude, .cline, .continueAgent,
+            .cursorAgent, .minicode, .kimi, .ccswitch, .openclaude, .cline, .continueAgent,
             .factory, .kiro, .openclaw, .roo, .aider, .kilocode,
-            .augment, .codeium, .ccMirror, .windsurf, .amp:
+            .augment, .codeium, .windsurf, .amp:
             let loaded = try extraUsage(tool, customRoots: customRoots)
             events = loaded.events
             detail = loaded.detail
             customJaCobertas = true
-        case .claude, .opencode, .piCLI, .gemini, .codex, .qwen, .grok, .devin:
+        case .claude, .opencode, .piCLI, .gemini, .codex, .qwen, .grok, .devin, .ccMirror, .qcoder:
             preconditionFailure("Fonte de arquivo ja coletada.")
         }
         collected.events = events
@@ -237,6 +238,9 @@ enum UsageLoaders {
         case .opencode: try OpenCodeLoader.load(historicalEvents: historicalEvents)
         case .piCLI: try PiLoader.load()
         case .gemini: try GeminiLoader.load()
+        // Gravam no formato do Claude Code (`message.usage` por bloco de resposta). Origens
+        // customizadas seguem no leitor generico (`appendCustomRoots`), como antes.
+        case .ccMirror, .qcoder: try ClaudeLoader.load(tool: tool, roots: tool.sessionRoots)
         default: preconditionFailure("Fonte local sem carregador.")
         }
     }

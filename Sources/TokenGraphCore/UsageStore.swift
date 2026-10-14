@@ -79,7 +79,8 @@ public final class UsageStore {
         didSet {
             // As unicas preferencias lidas dentro das agregacoes memoizadas.
             if settings.disabledTools != oldValue.disabledTools || settings.enabledTools != oldValue.enabledTools
-                || settings.disabledModels != oldValue.disabledModels {
+                || settings.disabledModels != oldValue.disabledModels
+                || settings.disabledOrigins != oldValue.disabledOrigins {
                 clearAggregationCaches()
             }
             if settings.customSources != oldValue.customSources {

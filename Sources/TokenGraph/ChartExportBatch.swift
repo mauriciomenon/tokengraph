@@ -133,6 +133,10 @@ struct PanelChartBody: View {
             ModelLineChart(store: store, panel: panel, range: range, intervalo: intervalo)
         case .stackedModels:
             StackedModelChart(store: store, panel: panel, range: range, barInterval: intervalo)
+        case .stackedOrigins:
+            StackedModelChart(store: store, panel: panel, range: range, barInterval: intervalo, originDetailed: false)
+        case .stackedOriginDetails:
+            StackedModelChart(store: store, panel: panel, range: range, barInterval: intervalo, originDetailed: true)
         case .skillUsage, .skillByTool, .skillByModel:
             SkillUsageChart(store: store, panel: panel, range: range)
         }

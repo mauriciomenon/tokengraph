@@ -4,14 +4,10 @@ enum ClaudeLoader {
     /// Arquivos por lote da leitura paralela (granularidade do cancelamento).
     static let readBatch = 64
 
-    static func load(
-        roots: [URL] = [
-            FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/projects"),
-            FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/claude/projects")
-        ]
-    ) throws -> [TokenEvent] {
+    static func load(tool: ToolID = .claude, roots: [URL]? = nil) throws -> [TokenEvent] {
+        let resolvedRoots = roots ?? tool.sessionRoots
         var found: [URL] = []
-        for root in roots where FileManager.default.fileExists(atPath: root.path) {
+        for root in resolvedRoots where FileManager.default.fileExists(atPath: root.path) {
             found += try FileWalker.filesChecked(in: root, extensions: ["jsonl"])
         }
         let files = found
@@ -29,7 +25,7 @@ enum ClaudeLoader {
             let end = min(base + readBatch, order.count)
             DispatchQueue.concurrentPerform(iterations: end - base) { offset in
                 let index = order[base + offset]
-                slices.store(Result { try records(in: files[index]) }, at: index)
+                slices.store(Result { try records(in: files[index], tool: tool) }, at: index)
             }
             start = end
         }
@@ -37,7 +33,7 @@ enum ClaudeLoader {
         return try ClaudeResponseCopies.events(try slices.values().flatMap { $0 })
     }
 
-    private static func records(in file: URL) throws -> [ClaudeResponseCopies.Record] {
+    private static func records(in file: URL, tool: ToolID) throws -> [ClaudeResponseCopies.Record] {
         var records: [ClaudeResponseCopies.Record] = []
         // So linha com `message.usage` vira evento, e o Claude grava a chave sem escape:
         // 5 em cada 6 linhas (prompts, resultados de ferramenta) saem antes de virar
@@ -60,14 +56,24 @@ enum ClaudeLoader {
             guard let date = JSONValue.date(object["timestamp"]) else {
                 throw LoaderError.message("Claude: consumo sem data valida.")
             }
+            let messageID = JSONValue.string(message["id"])
+            let requestID = JSONValue.firstString(object, keys: ["requestId", "request_id", "requestID"])
+            let sourceEventID: String?
+            // Clientes no formato do Claude Code (CC Mirror, Qoder) repetem o id da mensagem entre
+            // pedidos: a identidade inclui o pedido. O Claude segue so com o id da mensagem.
+            if tool != .claude, let requestID, let messageID {
+                sourceEventID = "\(requestID):\(messageID)"
+            } else {
+                sourceEventID = messageID
+            }
             let event = TokenEvent(
                 date: date,
-                tool: .claude,
+                tool: tool,
                 model: JSONValue.string(message["model"]) ?? "",
                 input: input,
                 output: output,
                 cache: try DatabaseUsage.sum([cacheRead, cacheWrite]),
-                total: total, sourceEventID: JSONValue.string(message["id"]),
+                total: total, sourceEventID: sourceEventID,
                 metadata: try UsageMetadataCapture.capture(
                     usage: usage, record: message.merging(object) { _, rhs in rhs },
                     model: JSONValue.string(message["model"]) ?? "", source: file, dateField: "timestamp")

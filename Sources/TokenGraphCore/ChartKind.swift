@@ -4,6 +4,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
     case heatmap, line, bar, cumulative, stackedTools
     case models, modelsVertical, modelLines, stackedModels, toolsVertical
     case skillUsage, skillByTool, skillByModel
+    case stackedOrigins, stackedOriginDetails
 
     public var id: String { rawValue }
 
@@ -22,6 +23,8 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         case .skillUsage: "Skills por chamada"
         case .skillByTool: "Skills por ferramenta"
         case .skillByModel: "Skills por modelo"
+        case .stackedOrigins: "Empilhamento por origem"
+        case .stackedOriginDetails: "Empilhamento por origem detalhada"
         }
     }
 
@@ -43,6 +46,8 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         case .skillUsage: "Skills chamada"
         case .skillByTool: "Skills ferram."
         case .skillByModel: "Skills modelo"
+        case .stackedOrigins: "Empilh. origem"
+        case .stackedOriginDetails: "Origem detalh."
         }
     }
 
@@ -89,6 +94,8 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         case .skillUsage: "square.grid.2x2"
         case .skillByTool: "square.grid.2x2.fill"
         case .skillByModel: "wand.and.stars"
+        case .stackedOrigins: "arrow.triangle.branch"
+        case .stackedOriginDetails: "arrow.triangle.swap"
         }
     }
 
@@ -98,7 +105,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
     public static let defaultOrganizationOrder: [ChartKind] = [
         .heatmap, .toolsVertical, .modelsVertical, .models,
         .skillUsage, .skillByTool, .skillByModel,
-        .stackedTools, .stackedModels,
+        .stackedTools, .stackedModels, .stackedOrigins, .stackedOriginDetails,
         .line, .modelLines,
         .cumulative, .bar
     ]
@@ -108,7 +115,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
     public static let formOrder: [ChartKind] = [
         .heatmap,
         .toolsVertical, .modelsVertical, .models, .bar,
-        .stackedTools, .stackedModels,
+        .stackedTools, .stackedModels, .stackedOrigins, .stackedOriginDetails,
         .line, .modelLines, .cumulative,
         .skillUsage, .skillByTool, .skillByModel
     ]
@@ -119,18 +126,20 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         .heatmap,
         .toolsVertical, .bar, .stackedTools, .line, .cumulative,
         .modelsVertical, .models, .stackedModels, .modelLines,
+        .stackedOrigins, .stackedOriginDetails,
         .skillUsage, .skillByTool, .skillByModel
     ]
 
     /// Botoes da secao Adicionar da barra lateral, em pares (grade de 2 colunas). Skills por modelo
-    /// fica so no menu do app: com 13 botoes a grade perderia o ultimo.
+    /// fica so no menu do app: com numero impar de botoes a grade perderia o ultimo.
     public static let sidebarAddOrder: [ChartKind] = [
         .heatmap, .modelsVertical,
         .stackedModels, .stackedTools,
         .cumulative, .models,
         .toolsVertical, .modelLines,
         .line, .bar,
-        .skillUsage, .skillByTool
+        .skillUsage, .skillByTool,
+        .stackedOrigins, .stackedOriginDetails
     ]
 
     /// Graficos principais: o conjunto que a acao "Abrir graficos principais"
@@ -150,7 +159,8 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
     /// intervalo de cada amostra (hora, meio dia, dia, semana...).
     public var isTimeSeries: Bool {
         switch self {
-        case .line, .bar, .cumulative, .modelLines, .stackedTools, .stackedModels: true
+        case .line, .bar, .cumulative, .modelLines, .stackedTools, .stackedModels,
+            .stackedOrigins, .stackedOriginDetails: true
         default: false
         }
     }
@@ -158,7 +168,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
     /// Paineis desenhados com barras: a legenda do periodo fala em barra.
     public var usesBars: Bool {
         switch self {
-        case .bar, .stackedTools, .stackedModels: true
+        case .bar, .stackedTools, .stackedModels, .stackedOrigins, .stackedOriginDetails: true
         default: false
         }
     }

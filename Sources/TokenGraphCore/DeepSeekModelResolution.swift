@@ -2,7 +2,8 @@ import Foundation
 
 enum DeepSeekModelResolution {
     /// 2: alias generico decidido so pela data de corte (sem "nao comprovada").
-    static let ruleVersion = 2
+    /// 3: versao com hifen (`deepseek-v4-1-flash`, rota Devin) vale como `v4.1`.
+    static let ruleVersion = 3
     static let documentation = "https://api-docs.deepseek.com/updates/"
     /// Dia em que a API passou a servir V4.1 Flash nos aliases. A publicacao
     /// da o dia, nao a hora: o corte e o inicio do dia em UTC. Historico em
@@ -64,7 +65,14 @@ enum DeepSeekModelResolution {
     }
 
     static func versioned(_ name: String) -> String? {
-        let parts = name.split(separator: "-").map(String.init)
+        var parts = name.split(separator: "-").map(String.init)
+        // Rotas que trocam o ponto por hifen (Devin: `deepseek-v4-1-flash`) sao a mesma
+        // versao `v4.1`: sem juntar, o mesmo modelo aparecia duas vezes nos graficos.
+        if parts.count >= 4, parts[1].hasPrefix("v"), !parts[2].isEmpty, parts[2].allSatisfy(\.isNumber),
+           ["flash", "pro"].contains(parts[3]) {
+            parts[1] += "." + parts[2]
+            parts.remove(at: 2)
+        }
         guard parts.count >= 3, parts[0] == "deepseek", parts[1].hasPrefix("v"),
               ["flash", "pro"].contains(parts[2]) else { return nil }
         let version = String(parts[1].dropFirst())

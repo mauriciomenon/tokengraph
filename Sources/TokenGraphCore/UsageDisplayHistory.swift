@@ -95,7 +95,7 @@ extension UsageArchive {
             let columns = """
                 event_key,tool,model,input_tokens,output_tokens,cache_tokens,total_tokens,provider,
                 qualified_model,model_fallback,source_event_id,reference_date,event_date,
-                effective_model,time_precision,superseded_by IS NULL
+                effective_model,time_precision,superseded_by IS NULL,usage_origin
                 """
             if let since, let seq, seq >= since {
                 let rows = try displayRows(
@@ -173,7 +173,7 @@ extension UsageArchive {
                 output: Int(sqlite3_column_int64(statement, 4)), cache: Int(sqlite3_column_int64(statement, 5)),
                 total: Int(sqlite3_column_int64(statement, 6)), provider: text(statement, 7),
                 qualifiedModel: text(statement, 8), modelFallback: fallback, sourceEventID: text(statement, 10))
-            event.setDisplayMetadata(effectiveModel: effective, timePrecision: precision)
+            event.setDisplayMetadata(effectiveModel: effective, timePrecision: precision, usageOrigin: text(statement, 16))
             event.intern(with: &interner)
             rows.append(.init(
                 key: .init(tool: toolText, date: sqlite3_column_double(statement, 12), eventKey: key),

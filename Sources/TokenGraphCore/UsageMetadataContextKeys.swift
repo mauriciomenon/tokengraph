@@ -37,7 +37,7 @@ extension UsageMetadataCapture {
         "protocolTrace", "accountLogLabel",
         // Grok e Qwen
         "prompt_index", "synthetic_reason", "agentId", "agentName", "agentRound", "agentRunId",
-        "contextWindowSize", "parentUuid", "provenance", "subtype",
+        "contextWindowSize", "parentUuid", "provenance", "subtype", "session_kind",
         // Copilot (assistant_usage_events)
         "time_to_first_token_ms", "inter_token_latency_ms", "output_ttft_ms", "initiator", "api_endpoint",
         "agent_id", "parent_tool_call_id", "content_filter_triggered", "total_nano_aiu", "copilot_usage_model",

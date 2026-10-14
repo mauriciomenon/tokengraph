@@ -275,3 +275,56 @@ struct MarcarTodosRow: View {
         .font(.caption)
     }
 }
+
+/// Origem do uso: uso direto, automacao, proxy e proxy com automacao. Desligar
+/// uma classe tira o consumo dela de todos os graficos, como desligar uma ferramenta.
+struct SidebarOriginsSection: View {
+    @Bindable var store: UsageStore
+
+    var body: some View {
+        let totals = store.originTotals(range: store.range)
+        let kinds = UsageOrigin.Kind.allCases.filter { $0 == .direct || (totals[$0]?.total ?? 0) > 0 }
+        if kinds.count > 1 {
+            Section("Origem") {
+                ForEach(kinds) { kind in
+                    originRow(kind, totals: totals[kind] ?? TokenTotals())
+                }
+            }
+        }
+    }
+
+    private func originRow(_ kind: UsageOrigin.Kind, totals: TokenTotals) -> some View {
+        let enabled = store.isOriginEnabled(kind)
+        return HStack(alignment: .center, spacing: 8) {
+            Toggle(
+                "Ligar \(kind.title)",
+                isOn: Binding(get: { enabled }, set: { store.setOriginEnabled(kind, enabled: $0) })
+            )
+            .labelsHidden()
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+            .tint(Color(hex: kind.hex))
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(kind.title).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text("TOTAL \(compact(totals.total))")
+                        .font(.subheadline.monospacedDigit().weight(.medium))
+                        .fixedSize()
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("\(totals.eventCount.formatted(.number)) eventos")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    Text("IN \(compact(totals.input))  |  OUT \(compact(totals.output))")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .opacity(enabled ? 1 : 0.45)
+        .help(kind.help)
+    }
+}

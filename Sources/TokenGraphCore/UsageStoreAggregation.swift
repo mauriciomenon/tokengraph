@@ -2,7 +2,9 @@ import Foundation
 
 extension UsageStore {
     /// Chaves que dependem so de eventos e filtros, nao do periodo nem do relogio.
-    private static let eventFilterKeys: Set<String> = ["activeEvents", "modelEvents", "disabledModels", "modelHexes"]
+    private static let eventFilterKeys: Set<String> = [
+        "toolEvents", "activeEvents", "modelEvents", "disabledModels", "modelHexes"
+    ]
 
     /// Invalida as agregacoes de uma vez. So roda em acoes e recargas (didSet
     /// de eventos, periodo e preferencias), nunca durante o desenho. Troca de
@@ -64,9 +66,10 @@ extension UsageStore {
         }
     }
 
-    /// Eventos das ferramentas ligadas na barra lateral. Toda agregacao usa isto.
-    public var activeEvents: [TokenEvent] {
-        memoized("activeEvents") {
+    /// Eventos das ferramentas ligadas na barra lateral, antes do filtro de
+    /// origem: a secao Origem mostra o total das classes desligadas tambem.
+    var toolEvents: [TokenEvent] {
+        memoized("toolEvents") {
             let gatewayEnabled = settings.enabledTools.contains(ToolID.opencodex.rawValue)
             if settings.disabledTools.isEmpty && (gatewayEnabled || !eventTools.contains(.opencodex)) {
                 return events
@@ -74,6 +77,15 @@ extension UsageStore {
             var disabled = Set(settings.disabledTools)
             if !gatewayEnabled { disabled.insert(ToolID.opencodex.rawValue) }
             return events.filter { !disabled.contains($0.tool.rawValue) }
+        }
+    }
+
+    /// Eventos das ferramentas e origens ligadas na barra lateral. Toda agregacao usa isto.
+    public var activeEvents: [TokenEvent] {
+        let disabledOrigins = Set(settings.disabledOrigins.compactMap(UsageOrigin.Kind.init(rawValue:)))
+        guard !disabledOrigins.isEmpty else { return toolEvents }
+        return memoized("activeEvents") {
+            toolEvents.filter { !disabledOrigins.contains($0.usageOrigin.kind) }
         }
     }
 

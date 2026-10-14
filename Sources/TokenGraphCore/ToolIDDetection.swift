@@ -6,7 +6,19 @@ extension ToolID {
             let database = AppPaths.cursorStateDatabase
             return FileManager.default.fileExists(atPath: database.path)
         }
-        return sessionRoots.contains { FileManager.default.fileExists(atPath: $0.path) }
+        return sessionRoots.contains { ToolID.hasToolContent(atPath: $0.path) }
+    }
+
+    /// Pasta que so guarda skills, plugins e afins (instaladas por gerenciadores
+    /// de skills em toda pasta de ferramenta conhecida) nao prova a ferramenta
+    /// instalada. Arquivo (banco, historico) ou qualquer outro conteudo prova.
+    public static func hasToolContent(atPath path: String) -> Bool {
+        var directory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &directory) else { return false }
+        guard directory.boolValue else { return true }
+        guard let entries = try? FileManager.default.contentsOfDirectory(atPath: path) else { return true }
+        let ignored: Set<String> = [".DS_Store"]
+        return entries.contains { !ignored.contains($0) && !ExtraJSONLLoader.excludedDirectories.contains($0) }
     }
 
     /// Nomes de diretorio usados para derivar variantes de descoberta em
