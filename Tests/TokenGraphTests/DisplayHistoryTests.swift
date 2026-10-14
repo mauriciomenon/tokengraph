@@ -81,4 +81,30 @@ struct DisplayHistoryTests {
             try expectMatchesFullRead(history, archive)
         }
     }
+
+    @Test func historicoDeReconciliacaoIncrementalIgualALeituraCompleta() throws {
+        try fixture.fixture { _, archive, _ in
+            var events = [event(.devin, "d1", total: 1, minute: 0, effective: "m"),
+                          event(.opencode, "o1", total: 2, minute: 1, effective: "m"),
+                          event(.codex, "c1", total: 3, minute: 2, effective: "m")]
+            try UsageArchive.save(fixture.snapshot(events, saved: 10), at: archive)
+            let history = UsageDisplayHistory { url, since in
+                try UsageArchive.reconciliationChanges(at: url, since: since)
+            }
+            func expectIgual() throws {
+                let incremental = try history.read(at: archive)
+                let completa = try UsageArchive.events(at: archive, tools: UsageRefresh.reconciledTools)
+                #expect(incremental == completa)
+                #expect(!incremental.contains { $0.tool == .codex })
+            }
+            try expectIgual()
+            events.append(event(.devin, "d2", total: 4, minute: 0.5, effective: "m"))
+            events[1] = event(.opencode, "o1", total: 2, minute: 1, effective: "outro")
+            try UsageArchive.save(fixture.snapshot(events, saved: 20), at: archive)
+            try expectIgual()
+            try fixture.sql(archive, "UPDATE usage_events SET superseded_by='teste' WHERE source_event_id='d1'")
+            try expectIgual()
+            try expectIgual()
+        }
+    }
 }

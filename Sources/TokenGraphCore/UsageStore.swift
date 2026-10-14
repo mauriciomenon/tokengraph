@@ -157,12 +157,13 @@ public final class UsageStore {
             }
             refreshIO.archiveWarnings = { try UsageArchive.legacyWarnings(at: AppPaths.archiveFile) }
             refreshIO.auditAlerts = { try UsageArchive.auditAlerts(at: AppPaths.archiveFile) }
+            // Mesmo mecanismo incremental das telas, com metadados completos das ferramentas que reconciliam.
+            let reconciliationHistory = UsageDisplayHistory { url, since in
+                try UsageArchive.reconciliationChanges(at: url, since: since)
+            }
             refreshIO.reconciliationHistory = {
                 guard FileManager.default.fileExists(atPath: AppPaths.archiveFile.path) else { return [] }
-                return try UsageArchive.events(
-                    at: AppPaths.archiveFile,
-                    tools: UsageRefresh.reconciledTools
-                )
+                return try reconciliationHistory.read(at: AppPaths.archiveFile)
             }
             refreshIO.loadHistorical = { tool, previous, stamps, force, roots, historical in
                 UsageLoaders.load(

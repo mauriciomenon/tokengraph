@@ -5,6 +5,12 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.220.0] - 2026-10-14
+
+### Melhorado
+
+- Recarga: o histórico usado para reconciliar DSH, Copilot, OpenCode, Qwen, Hermes, Zcode, Devin e MiniMax passa a ser lido só no que mudou no banco, como o histórico das telas. De cerca de 2 s para 0,02 s por recarga, com o mesmo conteúdo.
+
 ## [0.219.0] - 2026-10-14
 
 ### Melhorado

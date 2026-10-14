@@ -29,11 +29,18 @@ final class UsageDisplayHistory: @unchecked Sendable {
     private var events: [TokenEvent] = []
     private var keys: [Key] = []
     private var seq: Int64?
+    /// De onde vem o delta: as telas leem so as colunas exibidas; o historico de reconciliacao
+    /// (`UsageArchive.reconciliationChanges`) le os metadados completos das ferramentas que reconciliam.
+    private let changes: @Sendable (URL, Int64?) throws -> UsageArchive.DisplayDelta
+
+    init(changes: @escaping @Sendable (URL, Int64?) throws -> UsageArchive.DisplayDelta = UsageArchive.displayChanges) {
+        self.changes = changes
+    }
 
     func read(at url: URL) throws -> [TokenEvent] {
         lock.lock()
         defer { lock.unlock() }
-        let delta = try UsageArchive.displayChanges(at: url, since: seq)
+        let delta = try changes(url, seq)
         if delta.full {
             keys = delta.rows.map(\.key)
             events = delta.rows.map(\.event)
@@ -124,14 +131,14 @@ extension UsageArchive {
         return result == SQLITE_ROW
     }
 
-    private static func changeSeq(_ database: OpaquePointer) throws -> Int64 {
+    static func changeSeq(_ database: OpaquePointer) throws -> Int64 {
         let statement = try prepare(database, "SELECT seq FROM usage_change_state WHERE id=1")
         defer { sqlite3_finalize(statement) }
         guard sqlite3_step(statement) == SQLITE_ROW else { throw databaseError(database) }
         return sqlite3_column_int64(statement, 0)
     }
 
-    private static func removedKeys(_ database: OpaquePointer, since: Int64) throws -> Set<String> {
+    static func removedKeys(_ database: OpaquePointer, since: Int64) throws -> Set<String> {
         let statement = try prepare(database, "SELECT event_key FROM usage_removed_keys WHERE seq>?")
         defer { sqlite3_finalize(statement) }
         sqlite3_bind_int64(statement, 1, since)
