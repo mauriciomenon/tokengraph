@@ -5,7 +5,7 @@
 - O banco SQLite deve guardar tudo o que for necessario e mais, por seguranca: o usuario pretende apagar as fontes originais.
 
 - README, About e descricoes de PR devem ser diretos, profissionais e centrados no produto ou na mudanca. Evitar frases promocionais, linguagem robotica, historico da conversa e regras internas de agentes. Usar titulos concretos como Locais dos arquivos; explicar testes pelo que verificam, sem expor receitas internas de implementacao.
-- Todo pedido de push significa publicar em GitHub e GitLab por SSH, salvo excecao explicita do usuario. Conferir o hash nos dois remotos antes de considerar concluido.
+- Todo pedido de push significa publicar em GitHub e GitLab por SSH, salvo excecao explicita do usuario. Conferir o hash nos dois remotos antes de considerar concluido. Durante o trabalho, commit e push nos dois remotos pelo menos a cada 30 minutos, sem esperar a versao fechar.
 - Branch padrão é sempre `master`. Nunca criar, assumir ou pedir para trocar para `main` (agentes anteriores geraram confusão pushando `main`).
 - Período padrão do app é `1 semana` (não 1 ano). Versionamento permanece 0.x para sempre; cada rodada sobe o minor e é proibido ir a 1.0.
 - `gh` e `glab` estao liberados pelo usuario (13/10/2026) para releases com binario; git, push e tags continuam por SSH. OAuth só como último recurso. Rótulos de tokens sempre em maiúsculas: IN, OUT e TOTAL. Nunca usar travessão (em dash) na interface ou em títulos.
