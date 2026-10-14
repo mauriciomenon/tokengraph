@@ -33,6 +33,12 @@ struct UsageSnapshot: Codable, Sendable {
     /// 18: proveniencia de horarios, uso bruto da fonte e detalhes tecnicos para validacao do espelho SQLite.
     /// 19: contexto do cliente e do projeto (cwd, git, versao, origem) no registro original.
     static let currentVersion = 19
+    /// Leitores sem campo proprio no snapshot: subir a versao aqui rele so aquela ferramenta.
+    static let currentReaderVersions: [String: Int] = [
+        ToolID.grok.rawValue: GrokLoader.readerVersion,
+        ToolID.ccMirror.rawValue: ClaudeLoader.clientReaderVersion,
+        ToolID.qcoder.rawValue: ClaudeLoader.clientReaderVersion
+    ]
     var version: Int = UsageSnapshot.currentVersion
     var savedAt: Date
     var stamps: [String: FileStamp]
@@ -47,6 +53,8 @@ struct UsageSnapshot: Codable, Sendable {
     var agyReaderVersion: Int? = AntigravityCLILoader.readerVersion
     var dshReaderVersion: Int? = DSHLoader.readerVersion
     var codexReaderVersion: Int? = CodexLoader.readerVersion
+    /// Versao dos leitores sem campo proprio (Grok, CC Mirror, Qoder), pela ferramenta.
+    var readerVersions: [String: Int]? = UsageSnapshot.currentReaderVersions
     // Manifesto do descritor SQLite; ausente nos caches anteriores.
     var activeEventCount: Int?
     /// Assinatura por linha da fonte do Devin (`row_id` -> "hash|marcas|id"): a proxima
@@ -74,7 +82,7 @@ struct UsageSnapshot: Codable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case version, savedAt, stamps, events, failedTools, statuses, cursorSavedAt, fileRanges
         case codexModernFiles, devinReaderVersion, piReaderVersion, dshReaderVersion, codexReaderVersion
-        case agyReaderVersion, activeEventCount, devinRows
+        case agyReaderVersion, activeEventCount, devinRows, readerVersions
     }
 
     var hasValidFileRanges: Bool {

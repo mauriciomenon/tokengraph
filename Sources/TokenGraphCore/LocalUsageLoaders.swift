@@ -1,6 +1,11 @@
 import Foundation
 
 enum ClaudeLoader {
+    /// Versao da leitura dos clientes no formato do Claude Code (CC Mirror, Qoder).
+    /// 1: leitor proprio no lugar do generico, identidade `requestId:messageId`.
+    /// 2: declara a identidade do leitor generico (`<sessionId>:<id>`) como substituida.
+    static let clientReaderVersion = 2
+
     /// Arquivos por lote da leitura paralela (granularidade do cancelamento).
     static let readBatch = 64
 
@@ -66,7 +71,7 @@ enum ClaudeLoader {
             } else {
                 sourceEventID = messageID
             }
-            let event = TokenEvent(
+            var event = TokenEvent(
                 date: date,
                 tool: tool,
                 model: JSONValue.string(message["model"]) ?? "",
@@ -78,6 +83,12 @@ enum ClaudeLoader {
                     usage: usage, record: message.merging(object) { _, rhs in rhs },
                     model: JSONValue.string(message["model"]) ?? "", source: file, dateField: "timestamp")
             )
+            // Ate a 0.214 o leitor generico gravava estes clientes como `<sessionId>:<id>`: a linha
+            // antiga fica no banco como historico e contaria em dobro sem a substituicao declarada.
+            if tool != .claude, let messageID,
+               let session = JSONValue.firstString(object, keys: ["sessionId", "session_id", "sessionID"]) {
+                event.metadata?.supersededSourceEventIDs = ["\(session):\(messageID)"]
+            }
             records.append(try ClaudeResponseCopies.Record(event: event, usage: usage, object: object))
         }
         return records

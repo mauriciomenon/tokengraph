@@ -5,6 +5,13 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.215.0] - 2026-10-14
+
+### Corrigido
+
+- Grok headless, CC Mirror e Qoder: com as fontes sem mudança desde a 0.213, o app reaproveitava a leitura antiga e a origem "Grok headless" e o leitor novo do CC Mirror e do Qoder não entravam. Essas três ferramentas agora são relidas uma vez depois de atualizar.
+- CC Mirror contava em dobro depois da troca de leitor da 0.214: a linha gravada pelo leitor anterior ficava no histórico ao lado da nova (2 respostas viraram 4). O leitor novo declara a identidade antiga como substituída e a duplicata sai dos totais, sem apagar nada do banco.
+
 ## [0.214.0] - 2026-10-14
 
 ### Adicionado

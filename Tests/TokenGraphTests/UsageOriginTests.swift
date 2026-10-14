@@ -49,6 +49,17 @@ struct UsageOriginTests {
         #expect(UsageOrigin.classify(ambos).detailTitle == "Proxy claude-tap + Codex exec")
     }
 
+    @Test func cacheSemVersaoDosLeitoresNovosReleSoGrokCCMirrorEQoder() {
+        var snapshot = UsageSnapshot(savedAt: Date(), stamps: [:], events: [])
+        #expect(UsageCache.canReuseTool(.grok, snapshot: snapshot, stamps: [:], now: Date()))
+        snapshot.readerVersions = nil  // cache gravado antes da 0.214
+        for tool in [ToolID.grok, .ccMirror, .qcoder] {
+            #expect(!UsageCache.canReuseTool(tool, snapshot: snapshot, stamps: [:], now: Date()))
+        }
+        #expect(UsageCache.canReuseTool(.codex, snapshot: snapshot, stamps: [:], now: Date()))
+        #expect(!UsageCache.canReuse(snapshot, stamps: [:]))
+    }
+
     @Test func formaGravadaIdaEVolta() {
         for origin in [UsageOrigin(), UsageOrigin(automation: "Codex exec"), UsageOrigin(proxy: "OpenCodex"),
                        UsageOrigin(proxy: "claude-tap", automation: "Codex exec")] {
@@ -122,6 +133,31 @@ struct UsageOriginTests {
         #expect(Aggregation.originLegendOrder(detalhado)
             == ["Uso direto", "Automação: Claude SDK", "Automação: Codex exec", "Proxy: OpenCodex"])
         #expect(Aggregation.originHex("Automação") == UsageOrigin.Kind.automation.hex)
+    }
+
+    @Test func leitorNovoDoCCMirrorAposentaLinhaDoLeitorGenerico() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("tg-ccsubst-\(UUID())")
+        let projeto = root.appendingPathComponent("zai/config/projects/p")
+        try FileManager.default.createDirectory(at: projeto, withIntermediateDirectories: true)
+        defer { do { try FileManager.default.removeItem(at: root) } catch { Issue.record(error) } }
+        let linha = #"{"type":"assistant","timestamp":"2026-03-10T02:31:16Z","sessionId":"sessao-1","#
+            + #""message":{"id":"msg_1","model":"glm-4.7","usage":{"input_tokens":100,"output_tokens":20}}}"#
+        try (linha + "\n").write(to: projeto.appendingPathComponent("s.jsonl"), atomically: true, encoding: .utf8)
+        let novo = try #require(try ClaudeLoader.load(tool: .ccMirror, roots: [root]).first)
+        #expect(novo.metadata?.supersededSourceEventIDs == ["sessao-1:msg_1"])
+        // Linha que o leitor generico gravou antes: mesma resposta, identidade com a sessao.
+        var antigo = novo
+        antigo.sourceEventID = "sessao-1:msg_1"
+        antigo.metadata?.supersededSourceEventIDs = nil
+        antigo.metadata?.timePrecision = "container"
+        let archive = root.appendingPathComponent("usage.sqlite3")
+        try UsageArchive.save(UsageSnapshot(savedAt: Date(), stamps: [:], events: [antigo]), at: archive)
+        try UsageArchive.save(UsageSnapshot(savedAt: Date(), stamps: [:], events: [novo]), at: archive)
+        let ativos = try SQLite.query(archive, sql: """
+            SELECT total_tokens FROM usage_events WHERE superseded_by IS NULL AND active_generation IS NOT NULL
+            """)
+        #expect(ativos.count == 1)
+        #expect(ativos.first?["total_tokens"] == "120")
     }
 
     @Test func clientesNoFormatoDoClaudeContamUmaVezPorPedido() throws {

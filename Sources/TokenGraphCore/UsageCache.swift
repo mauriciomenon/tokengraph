@@ -93,6 +93,7 @@ enum UsageCache {
             && snapshot.agyReaderVersion == AntigravityCLILoader.readerVersion
             && snapshot.dshReaderVersion == DSHLoader.readerVersion
             && snapshot.codexReaderVersion == CodexLoader.readerVersion
+            && snapshot.readerVersions == UsageSnapshot.currentReaderVersions
             && snapshot.stamps == stamps
     }
 
@@ -116,6 +117,8 @@ enum UsageCache {
         if tool == .agy, snapshot.agyReaderVersion != AntigravityCLILoader.readerVersion { return false }
         if tool == .dsh, snapshot.dshReaderVersion != DSHLoader.readerVersion { return false }
         if tool == .codex, snapshot.codexReaderVersion != CodexLoader.readerVersion { return false }
+        if let expected = UsageSnapshot.currentReaderVersions[tool.rawValue],
+           snapshot.readerVersions?[tool.rawValue] != expected { return false }
         if tool == .cursor && !cursorIsFresh(snapshot, now: now) { return false }
         let roots = UsageSources.stampRoots(for: tool, custom: customRoots).map(\.path)
         func belongs(_ path: String) -> Bool {

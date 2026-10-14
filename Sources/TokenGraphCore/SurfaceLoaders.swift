@@ -120,6 +120,9 @@ enum QwenLoader {
 }
 
 enum GrokLoader {
+    /// 1: grava o `session_kind` do `summary.json` (origem: Grok headless).
+    static let readerVersion = 1
+
     // turn_completed.usage e o acumulado do prompt (inclui chamadas de subagentes),
     // nao um incremento por chunk nem o acumulado da sessao. IN ja inclui cache.
     static func load(

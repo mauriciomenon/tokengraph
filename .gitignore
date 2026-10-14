@@ -14,7 +14,6 @@ xcuserdata/
 .clawness/
 
 # Instrucoes e configuracao locais de assistentes e editores
-/AGENTS.md
 /CLAUDE.md
 /GEMINI.md
 .codex/
