@@ -5,6 +5,12 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.218.0] - 2026-10-14
+
+### Melhorado
+
+- Recarga mais rápida com o Devin: os eventos das linhas que não mudaram são reaproveitados na gravação, em vez de regravados a cada ciclo (cerca de 20 mil eventos por recarga).
+
 ## [0.217.0] - 2026-10-14
 
 ### Corrigido

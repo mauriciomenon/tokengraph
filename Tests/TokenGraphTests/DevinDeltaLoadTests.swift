@@ -71,6 +71,26 @@ struct DevinDeltaLoadTests {
         #expect(DevinLoader.withoutMarks(delta.rows) == DevinLoader.withoutMarks(full.rows))
     }
 
+    @Test func trechosIguaisAoCacheViramReaproveitamentoEEventoRefeitoNao() throws {
+        try withDatabase { url, connection in
+            let first = try DevinLoader.loadIncremental(database: url, previous: nil, now: inicio)
+            let previous = cache(from: first)
+            try insert(connection, session: "b", message: "b4", tokens: 14)
+            try touch(connection, session: "b", activity: 200)
+            let delta = try DevinLoader.loadIncremental(
+                database: url, previous: previous, now: inicio.addingTimeInterval(60))
+            let spans = DevinLoader.unchangedSpans(delta.events, previous: previous, tool: .devin, minimum: 1)
+            // Linhas sem mudanca (de A e as antigas de B) vem do cache e formam trecho; a linha nova nao.
+            #expect(!spans.isEmpty)
+            for span in spans {
+                #expect(Array(delta.events[span.current]) == Array(previous.events[span.archived]))
+                #expect(!delta.events[span.current].contains { $0.sourceEventID == "b:message:b4" })
+            }
+            #expect(spans.reduce(0) { $0 + $1.current.count } == previous.events.count)
+            #expect(delta.events.count == previous.events.count + 1)
+        }
+    }
+
     @Test func primeiraLeituraGuardaAsMarcasDeCadaSessao() throws {
         try withDatabase { url, _ in
             let first = try DevinLoader.loadIncremental(database: url, previous: nil, now: inicio)

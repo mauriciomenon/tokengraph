@@ -179,7 +179,9 @@ enum UsageLoaders {
         case .devin:
             let loaded = try DevinLoader.loadIncremental(
                 historicalEvents: historical, previous: context.force ? nil : context.previous)
-            return CollectedLoad(events: loaded.events, detail: loaded.detail, devinRows: loaded.rows)
+            return CollectedLoad(
+                events: loaded.events, detail: loaded.detail, archivedSpans: loaded.archivedSpans,
+                devinRows: loaded.rows)
         default:
             preconditionFailure("Fonte de sessao sem carregador.")
         }

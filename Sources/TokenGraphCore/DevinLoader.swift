@@ -14,6 +14,43 @@ enum DevinLoader {
         /// Assinatura por linha da fonte (`row_id` -> "hash|flags|id"), guardada no
         /// snapshot para a proxima recarga reaproveitar o que nao mudou.
         var rows: [String: String]
+        /// Trechos iguais ao snapshot anterior (posicoes la e aqui): o gravador nao os reprocessa.
+        var archivedSpans: [UsageSnapshot.ArchivedSpan] = []
+    }
+
+    /// Trechos de eventos identicos e consecutivos no snapshot anterior e no resultado novo,
+    /// casados pelo id da fonte e conferidos por igualdade completa. So evento reaproveitado
+    /// do proprio cache (linha da fonte sem mudanca) casa: evento refeito traz o JSON bruto e
+    /// difere do evento em cache, entao nada que mudou deixa de ser gravado.
+    static func unchangedSpans(
+        _ events: [TokenEvent], previous: UsageSnapshot, tool: ToolID, minimum: Int = 32
+    ) -> [UsageSnapshot.ArchivedSpan] {
+        var positions: [String: Int] = [:]
+        for (index, event) in previous.events.enumerated() where event.tool == tool {
+            if let id = event.sourceEventID { positions[id] = index }
+        }
+        var spans: [UsageSnapshot.ArchivedSpan] = []
+        var run: (archived: Int, current: Int, count: Int)?
+        func close() {
+            if let open = run, open.count >= minimum {
+                spans.append(.init(
+                    archived: open.archived..<(open.archived + open.count),
+                    current: open.current..<(open.current + open.count)))
+            }
+            run = nil
+        }
+        for (current, event) in events.enumerated() {
+            guard let id = event.sourceEventID, let archived = positions[id],
+                  previous.events[archived] == event else { close(); continue }
+            if let open = run, open.archived + open.count == archived, open.current + open.count == current {
+                run?.count += 1
+            } else {
+                close()
+                run = (archived, current, 1)
+            }
+        }
+        close()
+        return spans
     }
 
     static func load(
@@ -48,6 +85,7 @@ enum DevinLoader {
                 // So o que mudou foi lido; as marcas novas substituem as antigas.
                 loaded = fast
                 loaded.rows.merge(plan.state.encoded()) { _, new in new }
+                if let previous { loaded.archivedSpans = unchangedSpans(loaded.events, previous: previous, tool: .devin) }
             } else {
                 // Leitura completa. As marcas sao capturadas antes, e a leitura para no maior id capturado:
                 // o que o Devin gravar depois entra na proxima recarga.
@@ -57,6 +95,7 @@ enum DevinLoader {
                    let fast = try assemble(
                        source, database: database, historicalEvents: historicalEvents, cache: cache) {
                     loaded = fast
+                    loaded.archivedSpans = unchangedSpans(loaded.events, previous: cache, tool: .devin)
                 } else {
                     loaded = try assemble(source, database: database, historicalEvents: historicalEvents, cache: nil)!
                 }
