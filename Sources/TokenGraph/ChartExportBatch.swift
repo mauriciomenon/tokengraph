@@ -131,6 +131,8 @@ struct PanelChartBody: View {
             VerticalToolBarChart(store: store, panel: panel, range: range)
         case .modelLines:
             ModelLineChart(store: store, panel: panel, range: range, intervalo: intervalo)
+        case .cumulativeModels:
+            ModelLineChart(store: store, panel: panel, range: range, intervalo: intervalo, cumulative: true)
         case .stackedModels:
             StackedModelChart(store: store, panel: panel, range: range, barInterval: intervalo)
         case .stackedOrigins:

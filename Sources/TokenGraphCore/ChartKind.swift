@@ -5,6 +5,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
     case models, modelsVertical, modelLines, stackedModels, toolsVertical
     case skillUsage, skillByTool, skillByModel
     case stackedOrigins, stackedOriginDetails
+    case cumulativeModels
 
     public var id: String { rawValue }
 
@@ -25,6 +26,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         case .skillByModel: "Skills por modelo"
         case .stackedOrigins: "Empilhamento por origem"
         case .stackedOriginDetails: "Empilhamento por origem detalhada"
+        case .cumulativeModels: "Acumulado por modelo"
         }
     }
 
@@ -48,6 +50,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         case .skillByModel: "Skills modelo"
         case .stackedOrigins: "Empilh. origem"
         case .stackedOriginDetails: "Origem detalh."
+        case .cumulativeModels: "Acum. modelo"
         }
     }
 
@@ -96,6 +99,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         case .skillByModel: "wand.and.stars"
         case .stackedOrigins: "arrow.triangle.branch"
         case .stackedOriginDetails: "arrow.triangle.swap"
+        case .cumulativeModels: "chart.line.uptrend.xyaxis.circle"
         }
     }
 
@@ -106,7 +110,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         .heatmap, .toolsVertical, .modelsVertical, .models,
         .skillUsage, .skillByTool, .skillByModel,
         .stackedTools, .stackedModels, .stackedOrigins, .stackedOriginDetails,
-        .line, .modelLines,
+        .line, .modelLines, .cumulativeModels,
         .cumulative, .bar
     ]
 
@@ -116,7 +120,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         .heatmap,
         .toolsVertical, .modelsVertical, .models, .bar,
         .stackedTools, .stackedModels, .stackedOrigins, .stackedOriginDetails,
-        .line, .modelLines, .cumulative,
+        .line, .modelLines, .cumulative, .cumulativeModels,
         .skillUsage, .skillByTool, .skillByModel
     ]
 
@@ -125,13 +129,13 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
     public static let dataOrder: [ChartKind] = [
         .heatmap,
         .toolsVertical, .bar, .stackedTools, .line, .cumulative,
-        .modelsVertical, .models, .stackedModels, .modelLines,
+        .modelsVertical, .models, .stackedModels, .modelLines, .cumulativeModels,
         .stackedOrigins, .stackedOriginDetails,
         .skillUsage, .skillByTool, .skillByModel
     ]
 
-    /// Botoes da secao Adicionar da barra lateral, em pares (grade de 2 colunas). Skills por modelo
-    /// fica so no menu do app: com numero impar de botoes a grade perderia o ultimo.
+    /// Botoes da secao Adicionar da barra lateral, em pares (grade de 2 colunas): todos os tipos,
+    /// em numero par (impar perderia o ultimo botao da grade).
     public static let sidebarAddOrder: [ChartKind] = [
         .heatmap, .modelsVertical,
         .stackedModels, .stackedTools,
@@ -139,7 +143,8 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         .toolsVertical, .modelLines,
         .line, .bar,
         .skillUsage, .skillByTool,
-        .stackedOrigins, .stackedOriginDetails
+        .stackedOrigins, .stackedOriginDetails,
+        .cumulativeModels, .skillByModel
     ]
 
     /// Graficos principais: o conjunto que a acao "Abrir graficos principais"
@@ -160,7 +165,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
     public var isTimeSeries: Bool {
         switch self {
         case .line, .bar, .cumulative, .modelLines, .stackedTools, .stackedModels,
-            .stackedOrigins, .stackedOriginDetails: true
+            .stackedOrigins, .stackedOriginDetails, .cumulativeModels: true
         default: false
         }
     }
@@ -186,7 +191,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
     /// mesmo conjunto fixavel de variantes.
     public var usesModels: Bool {
         switch self {
-        case .models, .modelsVertical, .modelLines, .stackedModels: true
+        case .models, .modelsVertical, .modelLines, .stackedModels, .cumulativeModels: true
         default: false
         }
     }

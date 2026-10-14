@@ -38,7 +38,7 @@ extension AggregationTests {
     }
 
     @Test func tiposDeGraficoTemTituloComDimensaoERotuloCurto() {
-        #expect(ChartKind.allCases.count == 15)
+        #expect(ChartKind.allCases.count == 16)
         #expect(ChartKind.line.title == "Linha por ferramenta")
         #expect(ChartKind.bar.title == "Barras por ferramenta")
         #expect(ChartKind.stackedTools.title == "Empilhamento por ferramenta")
@@ -53,15 +53,14 @@ extension AggregationTests {
         // Ponto final so quando a ultima palavra e abreviacao.
         let completos: Set<ChartKind> = [
             .heatmap, .cumulative, .models, .modelLines, .stackedModels,
-            .skillUsage, .skillByModel, .stackedOrigins
+            .skillUsage, .skillByModel, .stackedOrigins, .cumulativeModels
         ]
         #expect(ChartKind.skillByTool.shortTitle == "Skills ferram.")
-        // A barra lateral monta a grade de 2 colunas: numero par, sem repetir tipo, e so Skills por
-        // modelo (que continua no menu do app) fica de fora.
+        // A barra lateral monta a grade de 2 colunas: numero par, sem repetir tipo e com todos os tipos.
         let barra = ChartKind.sidebarAddOrder
         #expect(barra.count.isMultiple(of: 2))
         #expect(Set(barra).count == barra.count)
-        #expect(Set(ChartKind.allCases).subtracting(barra) == [.skillByModel])
+        #expect(Set(ChartKind.allCases).subtracting(barra).isEmpty)
         for kind in ChartKind.allCases {
             #expect(kind.shortTitle.hasSuffix(".") != completos.contains(kind))
             #expect(!kind.shortTitle.isEmpty)

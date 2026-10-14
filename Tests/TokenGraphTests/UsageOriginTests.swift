@@ -60,6 +60,19 @@ struct UsageOriginTests {
         #expect(!UsageCache.canReuse(snapshot, stamps: [:]))
     }
 
+    @Test func acumuladoPorModeloSomaDoInicioDoPeriodo() {
+        let base = Date(timeIntervalSince1970: 1_791_000_000)
+        let points = [
+            ModelPoint(date: base.addingTimeInterval(3_600), model: "a", tokens: 5),
+            ModelPoint(date: base, model: "a", tokens: 10),
+            ModelPoint(date: base, model: "b", tokens: 1),
+            ModelPoint(date: base.addingTimeInterval(3_600), model: "b", tokens: 0)
+        ]
+        let acumulado = Aggregation.cumulativeByModel(points)
+        #expect(acumulado.filter { $0.model == "a" }.map(\.tokens) == [10, 15])
+        #expect(acumulado.filter { $0.model == "b" }.map(\.tokens) == [1, 1])
+    }
+
     @Test func formaGravadaIdaEVolta() {
         for origin in [UsageOrigin(), UsageOrigin(automation: "Codex exec"), UsageOrigin(proxy: "OpenCodex"),
                        UsageOrigin(proxy: "claude-tap", automation: "Codex exec")] {

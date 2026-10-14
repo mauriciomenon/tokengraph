@@ -5,6 +5,13 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.216.0] - 2026-10-14
+
+### Adicionado
+
+- Gráfico "Acumulado por modelo": uma linha por modelo com a soma do início do período até cada ponto; o último ponto é o total do modelo no período. Usa o mesmo limite de modelos e os modelos fixados das Linhas por modelo.
+- Skills por modelo entrou na seção Adicionar da barra lateral; agora todos os tipos de gráfico estão lá.
+
 ## [0.215.0] - 2026-10-14
 
 ### Corrigido

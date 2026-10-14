@@ -88,6 +88,20 @@ extension Aggregation {
     }
 }
 
+extension Aggregation {
+    /// Acumulado por modelo: cada ponto passa a ser a soma do modelo do inicio
+    /// do periodo ate ele. Entrada densa (todos os blocos de cada modelo), entao
+    /// a curva so cresce e o ultimo ponto e o total do modelo no periodo.
+    public static func cumulativeByModel(_ points: [ModelPoint]) -> [ModelPoint] {
+        var running: [String: Int] = [:]
+        return points.sorted { $0.date != $1.date ? $0.date < $1.date : $0.model < $1.model }.map { point in
+            let total = (running[point.model] ?? 0) + point.tokens
+            running[point.model] = total
+            return ModelPoint(date: point.date, model: point.model, tokens: total)
+        }
+    }
+}
+
 private struct OriginBucketKey: Hashable {
     var date: Date
     var name: String

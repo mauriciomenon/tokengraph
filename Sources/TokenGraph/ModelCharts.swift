@@ -83,16 +83,19 @@ struct ModelLineChart: View {
     var range: ClosedRange<Date>
     /// Intervalo EFETIVO decidido pelo painel (PanelChartBody).
     var intervalo: SampleInterval
+    /// Acumulado por modelo: cada linha soma o modelo do inicio do periodo ate o ponto.
+    var cumulative = false
     @State private var hoverDate: Date?
 
     var body: some View {
         let tools = store.plottedTools(in: panel, range: range)
         let interval = intervalo
-        let points = store.denseModelBuckets(
+        let buckets = store.denseModelBuckets(
             range: range, tools: tools, limit: VisibleLimits.models(for: panel.kind, store.settings),
             pinned: panel.pinnedModels,
             interval: interval
         )
+        let points = cumulative ? Aggregation.cumulativeByModel(buckets) : buckets
         if points.isEmpty {
             Text("Nenhum modelo com tokens neste período.")
                 .foregroundStyle(.secondary)
