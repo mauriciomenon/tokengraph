@@ -1,9 +1,14 @@
 import Foundation
+import os
 
 // Claude Code grava um envelope por content_block_stop e replica o uso final
 // da resposta nos blocos. Esses horarios pertencem aos blocos, nao ao message_delta.
 enum ClaudeResponseCopies {
-    struct Record {
+    /// Fusao da ultima recarga por resposta (ferramenta + id), so em memoria.
+    private static let mergedCache = OSAllocatedUnfairLock(
+        initialState: [String: (records: [Record], event: TokenEvent)]())
+
+    struct Record: Sendable, Equatable {
         var event: TokenEvent
         let usage: Data
         let blockIndex: Int?
@@ -62,15 +67,33 @@ enum ClaudeResponseCopies {
         // Uma resposta com blocos divergentes nao derruba a leitura inteira do
         // Claude (todo o historico sumia por um registro). Ela entra UMA vez, com
         // o bloco de maior uso (o final do streaming), e fica no log.
-        return groups.map { grupo in
+        let previous = mergedCache.withLock { $0 }
+        var current: [String: (records: [Record], event: TokenEvent)] = [:]
+        let events = groups.map { grupo in
             do {
-                return try response(grupo)
+                // Resposta com os mesmos blocos da recarga anterior: o resultado e o mesmo, sem refazer a
+                // fusao dos metadados (codificar e decodificar JSON por bloco era o custo do leitor).
+                let key = grupo[0].event.sourceEventID.map { grupo[0].event.tool.rawValue + "|" + $0 }
+                if let key, let hit = previous[key], hit.records == grupo {
+                    current[key] = hit
+                    return hit.event
+                }
+                let merged = try response(grupo)
+                if let key { current[key] = (grupo, merged) }
+                return merged
             } catch {
                 let motivo = error.localizedDescription
                 AppLog.loader.notice("Claude: resposta divergente contada uma vez: \(motivo, privacy: .public)")
                 return grupo.max { $0.event.total < $1.event.total }!.event
             }
         }
+        // So as respostas desta leitura ficam; as das outras ferramentas que usam a mesma fusao
+        // (CC Mirror, Qoder) continuam.
+        if let tool = records.first?.event.tool.rawValue {
+            let kept = previous.filter { !$0.key.hasPrefix(tool + "|") }.merging(current) { _, new in new }
+            mergedCache.withLock { $0 = kept }
+        }
+        return events
     }
 
     private static func response(_ records: [Record]) throws -> TokenEvent {

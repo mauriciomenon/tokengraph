@@ -5,6 +5,12 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.219.0] - 2026-10-14
+
+### Melhorado
+
+- Recarga do Claude Code de cerca de 3 s para menos de 0,2 s: arquivos sem mudança não são relidos e respostas com os mesmos blocos não são refeitas. A leitura completa continua acontecendo na primeira recarga depois de abrir o app; o resultado é o mesmo.
+
 ## [0.218.0] - 2026-10-14
 
 ### Melhorado

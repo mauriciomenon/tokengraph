@@ -21,6 +21,32 @@ struct ParallelSlicesTests {
         #expect(throws: Falha(indice: 1)) { try fatias.values() }
     }
 
+    @Test func leituraDoClaudeComMemoriaIgualACompletaEArquivoAlteradoERelido() throws {
+        let raiz = FileManager.default.temporaryDirectory
+            .appendingPathComponent("tg-claude-memoria-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: raiz) }
+        try FileManager.default.createDirectory(at: raiz, withIntermediateDirectories: true)
+        func linha(_ id: String, bloco: Int, segundo: Int) -> String {
+            let mensagem = #"{"id":"\#(id)","model":"m","usage":{"input_tokens":10,"output_tokens":4}}"#
+            return #"{"timestamp":"2026-10-12T10:00:0\#(segundo)Z","sessionId":"s","requestId":"r-\#(id)","#
+                + #""uuid":"u\#(id)\#(bloco)","apiBlockIndex":\#(bloco),"message":\#(mensagem)}"#
+        }
+        let arquivo = raiz.appendingPathComponent("s.jsonl")
+        try [linha("a", bloco: 0, segundo: 1), linha("a", bloco: 1, segundo: 2)].joined(separator: "\n")
+            .appending("\n").write(to: arquivo, atomically: true, encoding: .utf8)
+        let primeira = try ClaudeLoader.load(roots: [raiz])
+        let segunda = try ClaudeLoader.load(roots: [raiz])
+        // Da memoria sai exatamente o mesmo evento, metadados e evidencia dos blocos inclusos.
+        #expect(primeira.count == 1 && segunda == primeira)
+        let handle = try FileHandle(forWritingTo: arquivo)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data((linha("b", bloco: 0, segundo: 3) + "\n").utf8))
+        try handle.close()
+        let terceira = try ClaudeLoader.load(roots: [raiz])
+        #expect(terceira.count == 2)
+        #expect(terceira.first { $0.sourceEventID == "a" } == primeira.first)
+    }
+
     @Test func leituraDoClaudeComArquivosCompartilhandoIdEIgualEmCadaExecucao() throws {
         let raiz = FileManager.default.temporaryDirectory
             .appendingPathComponent("tg-claude-paralelo-\(UUID().uuidString)")
