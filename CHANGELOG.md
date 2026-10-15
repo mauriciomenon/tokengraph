@@ -5,6 +5,12 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.221.0] - 2026-10-14
+
+### Corrigido
+
+- Memória do leitor do Claude Code: em vez de guardar entre recargas todos os blocos das respostas e os registros de cada arquivo, guarda só um resumo de cada resposta e o resultado pronto (cerca de 160 MB a menos na medição direta). A recarga do Claude fica em cerca de 1,3 s (era 3,1 s antes das otimizações). O app medido na segunda abertura fica em 800 MB, abaixo dos 830 MB da 0.218.
+
 ## [0.220.0] - 2026-10-14
 
 ### Melhorado

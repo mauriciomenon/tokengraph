@@ -1,5 +1,4 @@
 import Foundation
-import os
 
 enum ClaudeLoader {
     /// Versao da leitura dos clientes no formato do Claude Code (CC Mirror, Qoder).
@@ -31,36 +30,12 @@ enum ClaudeLoader {
             let end = min(base + readBatch, order.count)
             DispatchQueue.concurrentPerform(iterations: end - base) { offset in
                 let index = order[base + offset]
-                slices.store(Result { try cachedRecords(in: files[index], tool: tool) }, at: index)
+                slices.store(Result { try records(in: files[index], tool: tool) }, at: index)
             }
             start = end
         }
         try Task.checkCancellation()
-        let present = Set(files.map { recordKey(tool, $0) })
-        recordCache.withLock { cache in
-            cache = cache.filter { !$0.key.hasPrefix(tool.rawValue + "|") || present.contains($0.key) }
-        }
         return try ClaudeResponseCopies.events(try slices.values().flatMap { $0 })
-    }
-
-    /// Registros por arquivo da ultima leitura, so em memoria: arquivo com o mesmo carimbo (tamanho,
-    /// datas e inode) nao e relido. A fusao das copias entre arquivos (`ClaudeResponseCopies`) roda
-    /// sempre sobre o conjunto inteiro, entao o resultado e o mesmo da leitura completa.
-    private static let recordCache = OSAllocatedUnfairLock(
-        initialState: [String: (stamp: FileStamp, records: [ClaudeResponseCopies.Record])]())
-
-    private static func recordKey(_ tool: ToolID, _ file: URL) -> String { tool.rawValue + "|" + file.path }
-
-    private static func cachedRecords(in file: URL, tool: ToolID) throws -> [ClaudeResponseCopies.Record] {
-        let key = recordKey(tool, file)
-        let before = try UsageCache.checkedStamp(for: file)
-        if let hit = recordCache.withLock({ $0[key] }), hit.stamp == before { return hit.records }
-        let parsed = try records(in: file, tool: tool)
-        // Arquivo que mudou durante a leitura nao entra no cache: a proxima recarga le de novo.
-        if try UsageCache.checkedStamp(for: file) == before {
-            recordCache.withLock { $0[key] = (before, parsed) }
-        }
-        return parsed
     }
 
     private static func records(in file: URL, tool: ToolID) throws -> [ClaudeResponseCopies.Record] {

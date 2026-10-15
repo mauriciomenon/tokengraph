@@ -4,11 +4,13 @@ import os
 // Claude Code grava um envelope por content_block_stop e replica o uso final
 // da resposta nos blocos. Esses horarios pertencem aos blocos, nao ao message_delta.
 enum ClaudeResponseCopies {
-    /// Fusao da ultima recarga por resposta (ferramenta + id), so em memoria.
+    /// Fusao da ultima recarga por resposta (ferramenta + id), so em memoria: o resumo dos blocos
+    /// (hash SipHash de 64 bits por processo) e o evento pronto. Guardar os blocos inteiros custava
+    /// centenas de MB; o resumo basta para saber que a resposta nao mudou.
     private static let mergedCache = OSAllocatedUnfairLock(
-        initialState: [String: (records: [Record], event: TokenEvent)]())
+        initialState: [String: (signature: Int, event: TokenEvent)]())
 
-    struct Record: Sendable, Equatable {
+    struct Record: Sendable, Hashable {
         var event: TokenEvent
         let usage: Data
         let blockIndex: Int?
@@ -68,18 +70,19 @@ enum ClaudeResponseCopies {
         // Claude (todo o historico sumia por um registro). Ela entra UMA vez, com
         // o bloco de maior uso (o final do streaming), e fica no log.
         let previous = mergedCache.withLock { $0 }
-        var current: [String: (records: [Record], event: TokenEvent)] = [:]
+        var current: [String: (signature: Int, event: TokenEvent)] = [:]
         let events = groups.map { grupo in
             do {
                 // Resposta com os mesmos blocos da recarga anterior: o resultado e o mesmo, sem refazer a
                 // fusao dos metadados (codificar e decodificar JSON por bloco era o custo do leitor).
                 let key = grupo[0].event.sourceEventID.map { grupo[0].event.tool.rawValue + "|" + $0 }
-                if let key, let hit = previous[key], hit.records == grupo {
+                let signature = grupo.hashValue
+                if let key, let hit = previous[key], hit.signature == signature {
                     current[key] = hit
                     return hit.event
                 }
                 let merged = try response(grupo)
-                if let key { current[key] = (grupo, merged) }
+                if let key { current[key] = (signature, merged) }
                 return merged
             } catch {
                 let motivo = error.localizedDescription
