@@ -8,7 +8,21 @@ enum ClaudeResponseCopies {
     /// (hash SipHash de 64 bits por processo) e o evento pronto. Guardar os blocos inteiros custava
     /// centenas de MB; o resumo basta para saber que a resposta nao mudou.
     private static let mergedCache = OSAllocatedUnfairLock(
-        initialState: [String: (signature: Int, event: TokenEvent)]())
+        initialState: [String: (signature: Signature, event: TokenEvent)]())
+
+    /// Resumo dos blocos de uma resposta: hash SipHash de 64 bits por processo, mais a quantidade de
+    /// blocos e a soma dos tokens. Uma colisao do hash so passa se as outras duas tambem baterem.
+    struct Signature: Sendable, Equatable {
+        let hash: Int
+        let count: Int
+        let tokens: Int
+
+        init(_ records: [Record]) {
+            hash = records.hashValue
+            count = records.count
+            tokens = records.reduce(0) { $0 &+ $1.event.total }
+        }
+    }
 
     struct Record: Sendable, Hashable {
         var event: TokenEvent
@@ -70,13 +84,13 @@ enum ClaudeResponseCopies {
         // Claude (todo o historico sumia por um registro). Ela entra UMA vez, com
         // o bloco de maior uso (o final do streaming), e fica no log.
         let previous = mergedCache.withLock { $0 }
-        var current: [String: (signature: Int, event: TokenEvent)] = [:]
+        var current: [String: (signature: Signature, event: TokenEvent)] = [:]
         let events = groups.map { grupo in
             do {
                 // Resposta com os mesmos blocos da recarga anterior: o resultado e o mesmo, sem refazer a
                 // fusao dos metadados (codificar e decodificar JSON por bloco era o custo do leitor).
                 let key = grupo[0].event.sourceEventID.map { grupo[0].event.tool.rawValue + "|" + $0 }
-                let signature = grupo.hashValue
+                let signature = Signature(grupo)
                 if let key, let hit = previous[key], hit.signature == signature {
                     current[key] = hit
                     return hit.event
@@ -93,8 +107,11 @@ enum ClaudeResponseCopies {
         // So as respostas desta leitura ficam; as das outras ferramentas que usam a mesma fusao
         // (CC Mirror, Qoder) continuam.
         if let tool = records.first?.event.tool.rawValue {
-            let kept = previous.filter { !$0.key.hasPrefix(tool + "|") }.merging(current) { _, new in new }
-            mergedCache.withLock { $0 = kept }
+            // Filtra e junta dentro do mesmo lock: outra leitura em paralelo nao perde as entradas dela.
+            let fresh = current
+            mergedCache.withLock { cache in
+                cache = cache.filter { !$0.key.hasPrefix(tool + "|") }.merging(fresh) { _, new in new }
+            }
         }
         return events
     }

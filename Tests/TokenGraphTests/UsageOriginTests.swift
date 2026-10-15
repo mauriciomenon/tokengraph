@@ -162,20 +162,75 @@ struct UsageOriginTests {
             + #""message":{"id":"msg_1","model":"glm-4.7","usage":{"input_tokens":100,"output_tokens":20}}}"#
         try (linha + "\n").write(to: projeto.appendingPathComponent("s.jsonl"), atomically: true, encoding: .utf8)
         let novo = try #require(try ClaudeLoader.load(tool: .ccMirror, roots: [root]).first)
+        // Sem `requestId`: o id da mensagem (como na 0.215 a 0.221); a linha do leitor generico (0.214) sai.
+        #expect(novo.sourceEventID == "msg_1")
         #expect(novo.metadata?.supersededSourceEventIDs == ["sessao-1:msg_1"])
-        // Linha que o leitor generico gravou antes: mesma resposta, identidade com a sessao.
-        var antigo = novo
-        antigo.sourceEventID = "sessao-1:msg_1"
-        antigo.metadata?.supersededSourceEventIDs = nil
-        antigo.metadata?.timePrecision = "container"
-        let archive = root.appendingPathComponent("usage.sqlite3")
-        try UsageArchive.save(UsageSnapshot(savedAt: Date(), stamps: [:], events: [antigo]), at: archive)
-        try UsageArchive.save(UsageSnapshot(savedAt: Date(), stamps: [:], events: [novo]), at: archive)
-        let ativos = try SQLite.query(archive, sql: """
-            SELECT total_tokens FROM usage_events WHERE superseded_by IS NULL AND active_generation IS NOT NULL
-            """)
-        #expect(ativos.count == 1)
-        #expect(ativos.first?["total_tokens"] == "120")
+        let ativosDepois: ([TokenEvent]) throws -> [[String: String]] = { anteriores in
+            let archive = root.appendingPathComponent("usage-\(UUID()).sqlite3")
+            try UsageArchive.save(UsageSnapshot(savedAt: Date(), stamps: [:], events: anteriores), at: archive)
+            try UsageArchive.save(UsageSnapshot(savedAt: Date(), stamps: [:], events: [novo]), at: archive)
+            return try SQLite.query(archive, sql: """
+                SELECT total_tokens FROM usage_events WHERE superseded_by IS NULL AND active_generation IS NOT NULL
+                """)
+        }
+        // Linha do leitor generico (0.214) e linha da 0.215 a 0.221: as duas viram uma so.
+        var generico = novo
+        generico.sourceEventID = "sessao-1:msg_1"
+        generico.metadata?.supersededSourceEventIDs = nil
+        generico.metadata?.timePrecision = "container"
+        let intermediario = novo
+        for anteriores in [[generico], [intermediario]] {
+            let ativos = try ativosDepois(anteriores)
+            #expect(ativos.count == 1)
+            #expect(ativos.first?["total_tokens"] == "120")
+        }
+    }
+
+    @Test func resumoDoGrokEntraNoCarimboEResumoInvalidoViraErro() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("tg-grok-\(UUID())")
+        let sessoes = root.appendingPathComponent("sessions")
+        let sessao = sessoes.appendingPathComponent("proj/abc")
+        try FileManager.default.createDirectory(at: sessao, withIntermediateDirectories: true)
+        defer { do { try FileManager.default.removeItem(at: root) } catch { Issue.record(error) } }
+        let updates = sessao.appendingPathComponent("updates.jsonl")
+        try "\n".write(to: updates, atomically: true, encoding: .utf8)
+        // Sem resumo: sessao antiga, nada a marcar.
+        #expect(try GrokLoader.sessionRecord(beside: updates).isEmpty)
+        let resumo = sessao.appendingPathComponent("summary.json")
+        try #"{"session_kind":"headless"}"#.write(to: resumo, atomically: true, encoding: .utf8)
+        #expect(try GrokLoader.sessionRecord(beside: updates)["session_kind"] as? String == "headless")
+        let carimbos = UsageCache.scanStamps(roots: { $0 == .grok ? [sessoes] : [] }).stamps
+        let nomes = Set(carimbos.keys.map { URL(fileURLWithPath: $0).lastPathComponent })
+        #expect(nomes.contains("summary.json") && nomes.contains("updates.jsonl"), "\(carimbos.keys)")
+        try "nao e json".write(to: resumo, atomically: true, encoding: .utf8)
+        #expect(throws: (any Error).self) { try GrokLoader.sessionRecord(beside: updates) }
+    }
+
+    @Test func mesmoIdDeMensagemEmSessoesDiferentesECopiaDaMesmaResposta() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("tg-ccsessoes-\(UUID())")
+        let projeto = root.appendingPathComponent("zai/config/projects/p")
+        try FileManager.default.createDirectory(at: projeto, withIntermediateDirectories: true)
+        defer { do { try FileManager.default.removeItem(at: root) } catch { Issue.record(error) } }
+        func linha(_ sessao: String, _ saida: Int, _ horario: String) -> String {
+            #"{"type":"assistant","timestamp":"\#(horario)","sessionId":"\#(sessao)","#
+                + #""message":{"id":"msg_1","model":"m","usage":{"input_tokens":100,"output_tokens":\#(saida)}}}"#
+        }
+        // Como no Claude, a sessao derivada (fork) carrega a copia da resposta: conta uma vez.
+        try [linha("s1", 20, "2026-03-10T02:31:16Z"), linha("s2", 20, "2026-03-10T02:31:16Z")]
+            .joined(separator: "\n")
+            .write(to: projeto.appendingPathComponent("a.jsonl"), atomically: true, encoding: .utf8)
+        let eventos = try ClaudeLoader.load(tool: .ccMirror, roots: [root])
+        #expect(eventos.count == 1 && eventos.first?.total == 120)
+        // So a identidade antiga da PROPRIA linha (com a sessao dela) e substituida; id puro nunca.
+        let dentro = ClaudeLoader.clientIdentity(
+            tool: .qcoder, messageID: "m", requestID: nil, legacySession: "s")
+        #expect(dentro.id == "m" && dentro.superseded == ["s:m"])
+        let comPedido = ClaudeLoader.clientIdentity(tool: .qcoder, messageID: "m", requestID: "r", legacySession: "s")
+        #expect(comPedido.id == "r:m" && comPedido.superseded == ["s:m"])
+        let semSessao = ClaudeLoader.clientIdentity(tool: .qcoder, messageID: "m", requestID: "r", legacySession: nil)
+        #expect(semSessao.id == "r:m" && semSessao.superseded.isEmpty)
+        let claude = ClaudeLoader.clientIdentity(tool: .claude, messageID: "m", requestID: "r", legacySession: "s")
+        #expect(claude.id == "m" && claude.superseded.isEmpty)
     }
 
     @Test func clientesNoFormatoDoClaudeContamUmaVezPorPedido() throws {

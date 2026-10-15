@@ -29,6 +29,8 @@ final class UsageDisplayHistory: @unchecked Sendable {
     private var events: [TokenEvent] = []
     private var keys: [Key] = []
     private var seq: Int64?
+    /// Inode do banco na ultima leitura: o `seq` so e cursor valido para o mesmo arquivo.
+    private var fileIdentity: UInt64?
     /// De onde vem o delta: as telas leem so as colunas exibidas; o historico de reconciliacao
     /// (`UsageArchive.reconciliationChanges`) le os metadados completos das ferramentas que reconciliam.
     private let changes: @Sendable (URL, Int64?) throws -> UsageArchive.DisplayDelta
@@ -40,7 +42,23 @@ final class UsageDisplayHistory: @unchecked Sendable {
     func read(at url: URL) throws -> [TokenEvent] {
         lock.lock()
         defer { lock.unlock() }
-        let delta = try changes(url, seq)
+        // O contador `change_seq` so vale para o MESMO arquivo: a recuperacao de um backup grava o banco por
+        // escrita atomica (inode novo) e o contador pode voltar ao mesmo numero com gravacoes novas. Arquivo
+        // trocado desde a ultima leitura, ou durante esta, faz a leitura completa.
+        var before = UsageCache.stamp(for: url)?.fileIdentity
+        var delta = try changes(url, before != nil && before == fileIdentity ? seq : nil)
+        var after = UsageCache.stamp(for: url)?.fileIdentity
+        // Arquivo trocado durante a leitura (inclusive a completa): le tudo de novo ate o inode ficar
+        // estavel, senao os eventos do arquivo antigo ficariam guardados com o inode do novo.
+        var attempts = 0
+        while after != before {
+            attempts += 1
+            guard attempts <= 3 else { throw UsageArchive.Failure.sqlite("Banco trocado durante a leitura") }
+            before = after
+            delta = try changes(url, nil)
+            after = UsageCache.stamp(for: url)?.fileIdentity
+        }
+        fileIdentity = after
         if delta.full {
             keys = delta.rows.map(\.key)
             events = delta.rows.map(\.event)
@@ -99,10 +117,14 @@ extension UsageArchive {
             defer { rollback(database) }
             let tracked = try tableExists(database, "usage_change_state")
             let seq = tracked ? try changeSeq(database) : nil
+            // A coluna derivada so e criada na abertura de escrita: banco de versao anterior lido pelo
+            // atalho somente leitura ainda nao a tem (origem vazia ate a migracao, sem erro).
+            let origin = try Self.columns(database, table: "usage_events").contains("usage_origin")
+                ? "usage_origin" : "NULL"
             let columns = """
                 event_key,tool,model,input_tokens,output_tokens,cache_tokens,total_tokens,provider,
                 qualified_model,model_fallback,source_event_id,reference_date,event_date,
-                effective_model,time_precision,superseded_by IS NULL,usage_origin
+                effective_model,time_precision,superseded_by IS NULL,\(origin)
                 """
             if let since, let seq, seq >= since {
                 let rows = try displayRows(

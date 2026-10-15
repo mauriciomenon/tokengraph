@@ -6,9 +6,10 @@ O aplicativo le os historicos das ferramentas instaladas e consulta os dados de 
 
 ## Recursos
 
-- Graficos de linhas, barras e consumo acumulado.
+- Graficos de linhas, barras, empilhados e consumo acumulado, por ferramenta e por modelo.
 - Mapa de calor para identificar dias e horarios de maior uso.
-- Filtros por ferramenta e periodo, com totais IN, OUT e TOTAL.
+- Filtros por ferramenta, modelo e periodo, com totais IN, OUT e TOTAL.
+- Origem do uso: separa uso direto, automacao (Cursor Automation e Cloud Agent, Claude SDK, Codex exec, Grok headless) e pedidos que passaram por proxy local (OpenCodex, claude-tap, VibeProxy, Claude Code Router, ProxyPal), com filtro na barra lateral e graficos empilhados por origem.
 - Paineis configuraveis e exportacao de graficos.
 - Indicadores de fontes disponiveis.
 - Registro de erros no titulo da janela: lista os erros de leitura e as variacoes suspeitas de total apontadas pela conferencia do banco, com Copiar tudo, Exportar para arquivo de texto e Marcar como conferido.

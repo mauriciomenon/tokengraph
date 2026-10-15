@@ -131,7 +131,7 @@ enum GrokLoader {
         var prompts: [SurfaceRecordID: (date: Date, events: [TokenEvent])] = [:]
         for file in try FileWalker.filesChecked(in: root, extensions: ["jsonl"]).sorted(by: { $0.path < $1.path }) {
             guard UsageSources.accepts(file, tool: .grok, in: root) else { continue }
-            let record = sessionRecord(beside: file)
+            let record = try sessionRecord(beside: file)
             try SurfaceRecords.read(file) { object in
                 guard JSONValue.string(object["method"]) == "_x.ai/session/update",
                     let params = JSONValue.object(object["params"]),
@@ -162,11 +162,17 @@ enum GrokLoader {
 
     /// Tipo da sessao (`headless`, `subagent`...) gravado no `summary.json` ao lado do
     /// `updates.jsonl`: e a prova de execucao sem a pessoa na tela (`UsageOrigin`).
-    static func sessionRecord(beside file: URL) -> [String: Any] {
+    /// Resumo ausente e normal (sessoes antigas); resumo que existe e nao abre, ou nao e JSON, e erro
+    /// de leitura: a recarga preserva os dados anteriores e registra o erro, em vez de classificar
+    /// o consumo como uso direto em silencio.
+    static func sessionRecord(beside file: URL) throws -> [String: Any] {
         let summary = file.deletingLastPathComponent().appendingPathComponent("summary.json")
-        guard let data = try? Data(contentsOf: summary),
-              let object = JSONValue.parse(data).flatMap(JSONValue.object),
-              let kind = JSONValue.string(object["session_kind"]) else { return [:] }
+        guard FileManager.default.fileExists(atPath: summary.path) else { return [:] }
+        let data = try Data(contentsOf: summary)
+        guard let object = JSONValue.parse(data).flatMap(JSONValue.object) else {
+            throw LoaderError.message("Grok: resumo da sessao ilegivel em \(summary.path).")
+        }
+        guard let kind = JSONValue.string(object["session_kind"]) else { return [:] }
         return ["session_kind": kind]
     }
 

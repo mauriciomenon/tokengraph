@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Testing
 @testable import TokenGraphCore
 
@@ -79,6 +80,58 @@ struct DisplayHistoryTests {
 
             // Sem mudanca: nada a juntar, resultado igual.
             try expectMatchesFullRead(history, archive)
+        }
+    }
+
+    @Test func bancoTrocadoComMesmoContadorFazLeituraCompleta() throws {
+        try fixture.fixture { root, archive, _ in
+            let outro = root.appendingPathComponent("outro.sqlite3")
+            let original = [event(.devin, "a", total: 1, minute: 0, effective: "m")]
+            try UsageArchive.save(fixture.snapshot(original, saved: 10), at: archive)
+            for (indice, salvo) in [10.0, 20, 30].enumerated() {
+                let eventos = (0...indice).map { event(.devin, "b\($0)", total: 5, minute: Double($0), effective: "m") }
+                try UsageArchive.save(fixture.snapshot(eventos, saved: salvo), at: outro)
+            }
+            let history = UsageDisplayHistory { url, since in
+                try UsageArchive.reconciliationChanges(at: url, since: since)
+            }
+            _ = try history.read(at: archive)
+            // Recuperacao: escrita atomica de outro banco por cima (inode novo), contador maior ou igual.
+            try Data(contentsOf: outro).write(to: archive, options: .atomic)
+            let completa = try UsageArchive.events(at: archive, tools: UsageRefresh.reconciledTools)
+            #expect(try history.read(at: archive) == completa)
+            #expect(try history.read(at: archive).allSatisfy { $0.sourceEventID?.hasPrefix("b") == true })
+        }
+    }
+
+    @Test func bancoDeVersaoAnteriorSemColunaDeOrigemLeSemErro() throws {
+        try fixture.fixture { _, archive, _ in
+            try UsageArchive.save(fixture.snapshot([event(.codex, "a", total: 1, minute: 0)], saved: 10), at: archive)
+            try fixture.sql(archive, "ALTER TABLE usage_events DROP COLUMN usage_origin")
+            let lidos = try UsageDisplayHistory().read(at: archive)
+            #expect(lidos.map(\.sourceEventID) == ["a"])
+        }
+    }
+
+    @Test func bancoTrocadoDuranteALeituraCompletaRefazALeitura() throws {
+        try fixture.fixture { root, archive, _ in
+            let outro = root.appendingPathComponent("outro.sqlite3")
+            let antigo = [event(.devin, "a", total: 1, minute: 0, effective: "m")]
+            let novo = [event(.devin, "b", total: 5, minute: 1, effective: "m")]
+            try UsageArchive.save(fixture.snapshot(antigo, saved: 10), at: archive)
+            try UsageArchive.save(fixture.snapshot(novo, saved: 10), at: outro)
+            let trocado = OSAllocatedUnfairLock(initialState: false)
+            // A primeira consulta le o banco antigo e, logo depois, a recuperacao troca o arquivo.
+            let history = UsageDisplayHistory { url, since in
+                let delta = try UsageArchive.reconciliationChanges(at: url, since: since)
+                if !trocado.withLock({ let antes = $0; $0 = true; return antes }) {
+                    try Data(contentsOf: outro).write(to: url, options: .atomic)
+                }
+                return delta
+            }
+            let lidos = try history.read(at: archive)
+            #expect(lidos.map(\.sourceEventID) == ["b"])
+            #expect(try history.read(at: archive).map(\.sourceEventID) == ["b"])
         }
     }
 

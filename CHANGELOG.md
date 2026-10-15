@@ -5,6 +5,19 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.222.0] - 2026-10-14
+
+### Corrigido
+
+Achados da revisão externa (Codex gpt-6-astra max e Cursor) sobre as versões 0.214 a 0.221:
+
+- CC Mirror e Qoder: a linha gravada pelo leitor anterior à 0.215 também é substituída quando a sessão vem dentro da mensagem (antes só a do envelope era reconhecida, e a resposta podia contar em dobro). Só se substitui a identidade antiga da própria linha, com a sessão dela.
+- Histórico incremental (telas e reconciliação): depois de recuperar o banco de um backup, a leitura incremental podia reaproveitar dados do arquivo antigo. Agora ela confere se o arquivo do banco é o mesmo e, se não for, lê tudo.
+- Grok: mudança só no resumo da sessão (`summary.json`) passa a ser percebida, e resumo ilegível vira erro no registro em vez de classificar o consumo como uso direto em silêncio.
+- Seção Origem: continua visível enquanto houver alguma classe desligada, para dar como religar.
+- Primeira abertura depois de atualizar de uma versão anterior à 0.214: a leitura rápida pedia a coluna de origem antes de ela existir e deixava um erro no registro. Agora lê sem a coluna até a migração.
+- README: recursos atualizados (gráficos por modelo, origem do uso).
+
 ## [0.221.0] - 2026-10-14
 
 ### Corrigido

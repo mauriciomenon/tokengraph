@@ -4,7 +4,8 @@ enum ClaudeLoader {
     /// Versao da leitura dos clientes no formato do Claude Code (CC Mirror, Qoder).
     /// 1: leitor proprio no lugar do generico, identidade `requestId:messageId`.
     /// 2: declara a identidade do leitor generico (`<sessionId>:<id>`) como substituida.
-    static let clientReaderVersion = 2
+    /// 3: sem `requestId`, a identidade volta a ser `<sessao>:<id>` (sessoes com o mesmo id nao se fundem).
+    static let clientReaderVersion = 3
 
     /// Arquivos por lote da leitura paralela (granularidade do cancelamento).
     static let readBatch = 64
@@ -63,14 +64,9 @@ enum ClaudeLoader {
             }
             let messageID = JSONValue.string(message["id"])
             let requestID = JSONValue.firstString(object, keys: ["requestId", "request_id", "requestID"])
-            let sourceEventID: String?
-            // Clientes no formato do Claude Code (CC Mirror, Qoder) repetem o id da mensagem entre
-            // pedidos: a identidade inclui o pedido. O Claude segue so com o id da mensagem.
-            if tool != .claude, let requestID, let messageID {
-                sourceEventID = "\(requestID):\(messageID)"
-            } else {
-                sourceEventID = messageID
-            }
+            let identity = clientIdentity(
+                tool: tool, messageID: messageID, requestID: requestID,
+                legacySession: SessionContext.sessionKey(of: message) ?? SessionContext.sessionKey(of: object))
             var event = TokenEvent(
                 date: date,
                 tool: tool,
@@ -78,20 +74,33 @@ enum ClaudeLoader {
                 input: input,
                 output: output,
                 cache: try DatabaseUsage.sum([cacheRead, cacheWrite]),
-                total: total, sourceEventID: sourceEventID,
+                total: total, sourceEventID: identity.id,
                 metadata: try UsageMetadataCapture.capture(
                     usage: usage, record: message.merging(object) { _, rhs in rhs },
                     model: JSONValue.string(message["model"]) ?? "", source: file, dateField: "timestamp")
             )
-            // Ate a 0.214 o leitor generico gravava estes clientes como `<sessionId>:<id>`: a linha
-            // antiga fica no banco como historico e contaria em dobro sem a substituicao declarada.
-            if tool != .claude, let messageID,
-               let session = JSONValue.firstString(object, keys: ["sessionId", "session_id", "sessionID"]) {
-                event.metadata?.supersededSourceEventIDs = ["\(session):\(messageID)"]
-            }
+            if !identity.superseded.isEmpty { event.metadata?.supersededSourceEventIDs = identity.superseded }
             records.append(try ClaudeResponseCopies.Record(event: event, usage: usage, object: object))
         }
         return records
+    }
+
+    /// Identidade de uma resposta. Claude: o id da mensagem. Clientes no formato do Claude Code
+    /// (CC Mirror, Qoder): `<pedido>:<id>` quando ha `requestId` (o mesmo id de mensagem volta em pedidos
+    /// diferentes), senao o id da mensagem; o mesmo id em sessoes diferentes e copia da mesma resposta,
+    /// como no Claude. `superseded` leva so a identidade que o leitor generico gravava ate a 0.214 para
+    /// ESTA linha (`<sessao>:<id>`, sessao da mensagem ou do envelope): a sessao da propria linha e a
+    /// prova de que e a mesma resposta. Id puro nunca e declarado (aposentaria resposta de outra sessao).
+    static func clientIdentity(
+        tool: ToolID, messageID: String?, requestID: String?, legacySession: String?
+    ) -> (id: String?, superseded: [String]) {
+        guard tool != .claude, let messageID else { return (messageID, []) }
+        let id = requestID.map { "\($0):\(messageID)" } ?? messageID
+        // Sem sessao nao ha prova de que o id puro antigo e esta mesma resposta: nada e substituido
+        // (aposentar uma resposta legitima seria perda de consumo).
+        guard let legacySession else { return (id, []) }
+        let legacy = "\(legacySession):\(messageID)"
+        return (id, legacy == id ? [] : [legacy])
     }
 }
 

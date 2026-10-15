@@ -283,8 +283,12 @@ struct SidebarOriginsSection: View {
 
     var body: some View {
         let totals = store.originTotals(range: store.range)
-        let kinds = UsageOrigin.Kind.allCases.filter { $0 == .direct || (totals[$0]?.total ?? 0) > 0 }
-        if kinds.count > 1 {
+        // Classe desligada fica na lista (e a secao aparece) mesmo sem consumo no periodo: e o unico
+        // lugar de religar o filtro.
+        let kinds = UsageOrigin.Kind.allCases.filter {
+            $0 == .direct || (totals[$0]?.total ?? 0) > 0 || !store.isOriginEnabled($0)
+        }
+        if kinds.count > 1 || !store.settings.disabledOrigins.isEmpty {
             Section("Origem") {
                 ForEach(kinds) { kind in
                     originRow(kind, totals: totals[kind] ?? TokenTotals())

@@ -102,6 +102,7 @@ extension UsageCache {
                         ? stampableExtensions.contains(file.pathExtension.lowercased())
                             || UsageSources.accepts(file, tool: tool, in: root)
                         : UsageSources.accepts(file, tool: tool, in: root)
+                            || UsageSources.isStampedEvidence(file, tool: tool)
                     guard stampable else { continue }
                     do {
                         stamps[file.path] = try readStamp(file)

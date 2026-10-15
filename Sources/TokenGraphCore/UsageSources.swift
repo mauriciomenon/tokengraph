@@ -150,6 +150,13 @@ enum UsageSources {
         }
     }
 
+    /// Arquivos que nao sao fonte de consumo mas mudam o que o leitor produz: entram nos carimbos (a
+    /// mudanca invalida o cache) e nunca na leitura. Grok: `summary.json` traz o `session_kind`
+    /// (origem headless) ao lado do `updates.jsonl`.
+    static func isStampedEvidence(_ file: URL, tool: ToolID) -> Bool {
+        tool == .grok && file.lastPathComponent == "summary.json"
+    }
+
     /// Transcripts de chat em raizes proprias (Qwen, Grok e Gemini).
     private static func acceptsChatTranscript(
         _ file: URL, tool: ToolID, relative: [String], root: URL

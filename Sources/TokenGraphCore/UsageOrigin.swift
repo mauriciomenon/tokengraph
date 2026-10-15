@@ -131,7 +131,7 @@ extension UsageOrigin {
             if JSONValue.string(object["Cloud Agent ID"])?.isEmpty == false { return "Cursor Cloud Agent" }
             return nil
         case .claude:
-            return rawString(raw, key: "entrypoint")?.hasPrefix("sdk") == true ? "Claude SDK" : nil
+            return rawString(raw, key: "entrypoint")?.hasPrefix("sdk-") == true ? "Claude SDK" : nil
         case .codex:
             return rawString(raw, key: "originator") == "codex_exec" ? "Codex exec" : nil
         case .grok:
