@@ -1,6 +1,7 @@
 import Compression
 import Darwin
 import Foundation
+import os
 import SQLite3
 
 extension UsageArchive {
@@ -20,10 +21,11 @@ extension UsageArchive {
             }
         }
         try validate(at: temporary)
-        try preserveBackupBeforeLoss(destination, replacement: temporary)
+        let destinationKnownCorrupt = try preserveBackupBeforeLoss(destination, replacement: temporary)
         keepWeeklyCopy(of: destination)
         try publishValidatedCopy(
             temporary, to: destination, replacingValid: true,
+            destinationKnownCorrupt: destinationKnownCorrupt,
             afterRemovingAuxiliary: afterRemovingAuxiliary)
     }
 
@@ -77,7 +79,6 @@ extension UsageArchive {
         }
     }
 
-
     /// Uma copia por semana do backup que esta para ser substituido, ao lado dele (`usage-backup-semana-AAAA-Www.sqlite3.lzfse`).
     /// O backup diario sempre sobrescreve o anterior; sem a copia semanal, um erro que passasse na validacao
     /// contaminaria a unica copia. A copia e comprimida (`writeCompressedCopy`), entao custa uma fracao do
@@ -111,18 +112,26 @@ extension UsageArchive {
         }
     }
 
+    /// Gancho de teste: forca falha na leitura do destino no guarda de perda
+    /// (cenario em que `probeReadable` ainda passa).
+    static let testDestinationReadError = OSAllocatedUnfairLock<Error?>(initialState: nil)
+
     /// O historico so cresce (linhas saem da geracao ativa, nunca do banco).
     /// Backup novo com menos linhas de alguma ferramenta que o atual perdeu
     /// dados: o atual e guardado ao lado, com data, antes de ser substituido.
-    static func preserveBackupBeforeLoss(_ destination: URL, replacement: URL) throws {
-        guard FileManager.default.fileExists(atPath: destination.path) else { return }
+    /// Devolve `true` se o destino esta corrompido/ilegivel (sem comparar perda);
+    /// `publishValidatedCopy` entao preserva sem depender da sonda barata.
+    @discardableResult
+    static func preserveBackupBeforeLoss(_ destination: URL, replacement: URL) throws -> Bool {
+        guard FileManager.default.fileExists(atPath: destination.path) else { return false }
         let current: [String: Int]
         let currentActive: [String: AuditTotal]
         do {
+            if let forced = testDestinationReadError.withLock({ $0 }) { throw forced }
             current = try rowsByTool(at: destination)
             currentActive = try activeTotalsByTool(at: destination)
         } catch where isCorruption(error) {
-            return  // publishValidatedCopy guarda o arquivo corrompido antes de trocar
+            return true
         }
         let incoming = try rowsByTool(at: replacement)
         let incomingActive = try activeTotalsByTool(at: replacement)
@@ -133,7 +142,7 @@ extension UsageArchive {
             return now.events < total.events || now.tokens < total.tokens
         }.keys
         let lost = Set(lostRows).union(lostActive).sorted()
-        guard !lost.isEmpty else { return }
+        guard !lost.isEmpty else { return false }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd'T'HHmmss"
@@ -148,6 +157,7 @@ extension UsageArchive {
             anterior guardado em \(kept.path, privacy: .public)
             """)
         pruneOldCopies(in: destination.deletingLastPathComponent(), base: destination.deletingPathExtension().lastPathComponent)
+        return false
     }
 
     /// Quantas copias comprimidas o app mantem ao lado do backup: as ultimas semanas e as ultimas
@@ -245,8 +255,7 @@ extension UsageArchive {
     }
 
     /// Quantas vezes `validate` rodou `PRAGMA quick_check`; so para testes.
-    /// ponytail: contador de teste sem lock; suite usa --no-parallel neste filtro.
-    nonisolated(unsafe) static var validateQuickCheckCount = 0
+    static let validateQuickCheckCount = OSAllocatedUnfairLock<Int>(initialState: 0)
 
     /// Abre o banco e le descritor/contagem. Sem `PRAGMA quick_check` (caro em bancos grandes).
     /// Usado no publish do backup diario: a copia nova ja foi validada; o destino antigo so precisa
@@ -271,7 +280,7 @@ extension UsageArchive {
         let checkBody: (OpaquePointer, ContinuousClock.Instant) throws -> Void = { database, deadline in
             try execute(database, "BEGIN")
             defer { rollback(database) }
-            validateQuickCheckCount += 1
+            validateQuickCheckCount.withLock { $0 += 1 }
             let check = try prepare(database, "PRAGMA quick_check")
             defer { sqlite3_finalize(check) }
             guard sqlite3_step(check) == SQLITE_ROW else { throw databaseError(database) }

@@ -219,7 +219,7 @@ extension UsageLoaders {
         case .minimax:
             loaded = try MiniMaxLoader.load(roots: roots, historicalEvents: historical)
         case .codewhale:
-            loaded = try CodeWhaleLoader.load(roots: roots)
+            loaded = try CodeWhaleLoader.load(roots: roots, historicalEvents: historical)
         default:
             preconditionFailure("Fonte de stamp roots sem carregador.")
         }

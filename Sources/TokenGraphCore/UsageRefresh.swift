@@ -52,7 +52,9 @@ struct RefreshOutcome: Sendable {
 
 enum UsageRefresh {
     /// Ferramentas cujos leitores reconciliam com o historico ja gravado no banco.
-    static let reconciledTools: Set<ToolID> = [.dsh, .copilot, .opencode, .qwen, .hermes, .zcode, .devin, .minimax]
+    static let reconciledTools: Set<ToolID> = [
+        .dsh, .copilot, .opencode, .qwen, .hermes, .zcode, .devin, .minimax, .codewhale
+    ]
 
     static func run(
         previous: UsageSnapshot?, stamps: [String: FileStamp], failedTools: Set<ToolID> = [],
@@ -67,7 +69,8 @@ enum UsageRefresh {
         let (cache, diagnostics) = prepareCache(previous)
         let invalidIndex = !diagnostics.isEmpty
         if invalidIndex { AppLog.refresh.notice("\(diagnostics[0], privacy: .public)") }
-        if !force, !refreshRemote, !invalidIndex, let cache, cache.fileRanges != nil,
+        // failedTools da varredura atual: atalho integral so sem falha de carimbo.
+        if !force, !refreshRemote, !invalidIndex, failedTools.isEmpty, let cache, cache.fileRanges != nil,
             UsageCache.canReuse(cache, stamps: stamps) {
             var reused = cache
             if reused.statuses == nil { reused.statuses = UsageStore.makeStatuses(from: reused.events) }

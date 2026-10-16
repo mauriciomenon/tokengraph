@@ -32,6 +32,7 @@ extension UsageArchive {
 
     static func publishValidatedCopy(
         _ copy: URL, to destination: URL, replacingValid: Bool = false,
+        destinationKnownCorrupt: Bool = false,
         afterRemovingAuxiliary: (() throws -> Void)? = nil
     ) throws {
         try FileManager.default.createDirectory(
@@ -39,21 +40,27 @@ extension UsageArchive {
         try withCoordination(destination, exclusive: true) {
             var preserve = false
             if FileManager.default.fileExists(atPath: destination.path) {
-                do {
-                    if replacingValid {
-                        // Copia nova ja passou por validate; destino so precisa abrir (sem quick_check).
-                        try probeReadable(at: destination)
-                    } else {
-                        try validate(at: destination, coordinated: false)
-                        throw Failure.sqlite("Historico existente e valido; recuperacao nao autorizada")
-                    }
-                } catch {
-                    guard isCorruption(error) else { throw error }
+                if destinationKnownCorrupt {
+                    // Guarda de perda ja viu corrupcao; sonda barata nao basta para pagina interna.
                     preserve = true
+                } else {
+                    do {
+                        if replacingValid {
+                            // Copia nova ja passou por validate; destino so precisa abrir (sem quick_check).
+                            try probeReadable(at: destination)
+                        } else {
+                            try validate(at: destination, coordinated: false)
+                            throw Failure.sqlite("Historico existente e valido; recuperacao nao autorizada")
+                        }
+                    } catch {
+                        guard isCorruption(error) else { throw error }
+                        preserve = true
+                    }
                 }
             }
             try withReplacementLock(destination) { descriptor in
                 let id = UUID().uuidString
+                // Se a preservacao falhar, o erro sobe e a publicacao nao sobrescreve.
                 let (originalHash, originalWalHash) = try readRecoveryEvidence(
                     at: destination, descriptor: descriptor, preserving: preserve, id: id)
                 try Task.checkCancellation()

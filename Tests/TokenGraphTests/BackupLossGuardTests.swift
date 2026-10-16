@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Testing
 @testable import TokenGraphCore
 
@@ -70,12 +71,13 @@ struct BackupLossGuardTests {
         try fixture.fixture { _, archive, backup in
             try UsageArchive.save(fixture.snapshot([fixture.event("a")], saved: 10), at: archive)
             try UsageArchive.backup(from: archive, to: backup)
-            UsageArchive.validateQuickCheckCount = 0
+            let before = UsageArchive.validateQuickCheckCount.withLock { $0 }
             try UsageArchive.save(
                 fixture.snapshot([fixture.event("a"), fixture.event("b")], saved: 20), at: archive)
             try UsageArchive.backup(from: archive, to: backup)
             // So a copia temporaria nova; o destino antigo nao passa por quick_check.
-            #expect(UsageArchive.validateQuickCheckCount == 1)
+            let after = UsageArchive.validateQuickCheckCount.withLock { $0 }
+            #expect(after == before + 1)
             #expect(try UsageArchive.rowsByTool(at: backup) == ["codex": 2])
         }
     }
@@ -92,6 +94,31 @@ struct BackupLossGuardTests {
             .filter { $0.lastPathComponent.hasPrefix("backup.sqlite3.corrupt-") }
             #expect(preserved.count == 1)
             #expect(try UsageArchive.rowsByTool(at: backup) == ["codex": 1])
+        }
+    }
+
+    /// Destino que falha em rowsByTool/activeTotals (corrupcao) mas passa em probeReadable:
+    /// o antigo e preservado ao lado (.corrupt) e o novo publicado.
+    @Test func backupComDestinoIlegivelNaSondaBarataAindaPreserva() throws {
+        let fixture = ArchiveMigrationTests()
+        try fixture.fixture { root, archive, backup in
+            try UsageArchive.save(fixture.snapshot([fixture.event("a")], saved: 10), at: archive)
+            try UsageArchive.backup(from: archive, to: backup)
+            // Destino real ainda abre na sonda barata.
+            try UsageArchive.probeReadable(at: backup)
+            UsageArchive.testDestinationReadError.withLock {
+                $0 = UsageArchive.Failure.corrupt("pagina interna ilegivel (teste)")
+            }
+            defer { UsageArchive.testDestinationReadError.withLock { $0 = nil } }
+            try UsageArchive.save(
+                fixture.snapshot([fixture.event("a"), fixture.event("b")], saved: 20), at: archive)
+            try UsageArchive.backup(from: archive, to: backup)
+            let preserved = try FileManager.default.contentsOfDirectory(
+                at: root, includingPropertiesForKeys: nil
+            )
+            .filter { $0.lastPathComponent.hasPrefix("backup.sqlite3.corrupt-") }
+            #expect(preserved.count == 1)
+            #expect(try UsageArchive.rowsByTool(at: backup) == ["codex": 2])
         }
     }
 }

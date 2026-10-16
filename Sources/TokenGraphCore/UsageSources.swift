@@ -131,11 +131,13 @@ enum UsageSources {
         return ExtraJSONLLoader.isUsageFile(file, in: root)
     }
 
-    /// Sessao = `<uuid>.json` na raiz. Subpastas (devices, checkpoints...) e
-    /// session_boot_owners.json nao sao sessoes.
+    /// Sessao = `<uuid>.json` na raiz (ou a propria raiz sendo esse arquivo).
+    /// Subpastas e session_boot_owners.json nao sao sessoes.
     private static func acceptsCodeWhale(_ file: URL, relative: [String], ext: String) -> Bool {
-        ext == "json" && relative.count == 1
-            && !CodeWhaleLoader.ignoredFiles.contains(file.lastPathComponent)
+        guard ext == "json" else { return false }
+        guard CodeWhaleLoader.isSessionFileName(file.lastPathComponent) else { return false }
+        // relative vazio: raiz personalizada aponta direto para o .json da sessao.
+        return relative.isEmpty || relative.count == 1
     }
 
     private static func acceptsDatabase(_ file: URL, tool: ToolID, relative: [String], ext: String) -> Bool {

@@ -8,12 +8,12 @@ extension RefreshState {
         let offset = events.count
         let roots = storage.customRoots[tool] ?? []
         if reuse {
-            // Stamps ja bateram: reusa eventos e carimbos do cache. Aviso antigo no
-            // status (sem entrada em failedTools) nao e falha desta passagem — promove-lo
-            // a failedTools invalidava canReuseTool na proxima recarga do mesmo processo.
+            // Stamps ja bateram: reusa eventos e carimbos do cache. Aviso antigo de
+            // leitura some; aviso derivado dos dados (soma no limite) permanece.
             preserveEvents(tool, offset: offset)
             preserveStamps(tool, customRoots: roots)
-            status.warning = nil
+            let preserved = Array(events[offset..<events.count])
+            status.warning = UsageStore.makeStatuses(from: preserved).first { $0.tool == tool }?.warning
             statuses.append(status)
             return
         }
