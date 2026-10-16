@@ -198,7 +198,8 @@ extension UsageArchive {
                 guard step == SQLITE_ROW else { throw databaseError(database) }
                 if let tool = text(statement, 0) {
                     totals[tool] = AuditTotal(
-                        events: Int(sqlite3_column_int64(statement, 1)), tokens: Int(sqlite3_column_int64(statement, 2)))
+                        events: Int(sqlite3_column_int64(statement, 1)),
+                        tokens: Int(sqlite3_column_int64(statement, 2)))
                 }
             }
         }
@@ -243,6 +244,26 @@ extension UsageArchive {
             "Historico recuperado de backup validado; arquivos existentes preservados para auditoria")
     }
 
+    /// Quantas vezes `validate` rodou `PRAGMA quick_check`; so para testes.
+    /// ponytail: contador de teste sem lock; suite usa --no-parallel neste filtro.
+    nonisolated(unsafe) static var validateQuickCheckCount = 0
+
+    /// Abre o banco e le descritor/contagem. Sem `PRAGMA quick_check` (caro em bancos grandes).
+    /// Usado no publish do backup diario: a copia nova ja foi validada; o destino antigo so precisa
+    /// mostrar que abre (ou falhar como corrompido para ser preservado ao lado).
+    static func probeReadable(at url: URL) throws {
+        try withConnection(url, writing: false) { database, _ in
+            guard let descriptor = try descriptor(database) else {
+                throw Failure.corrupt("Descritor historico ausente")
+            }
+            let snapshot = try decodeDescriptor(descriptor.0)
+            if let expected = snapshot.activeEventCount,
+                expected != (try eventCount(database, generation: descriptor.1)) {
+                throw Failure.corrupt("Contagem do snapshot diverge do descritor")
+            }
+        }
+    }
+
     static func validate(at url: URL, coordinated: Bool = true) throws {
         guard FileManager.default.fileExists(atPath: url.path) else {
             throw Failure.sqlite("Backup historico ausente")
@@ -250,6 +271,7 @@ extension UsageArchive {
         let checkBody: (OpaquePointer, ContinuousClock.Instant) throws -> Void = { database, deadline in
             try execute(database, "BEGIN")
             defer { rollback(database) }
+            validateQuickCheckCount += 1
             let check = try prepare(database, "PRAGMA quick_check")
             defer { sqlite3_finalize(check) }
             guard sqlite3_step(check) == SQLITE_ROW else { throw databaseError(database) }

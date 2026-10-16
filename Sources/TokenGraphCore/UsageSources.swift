@@ -64,7 +64,8 @@ enum UsageSources {
         .claude: ["jsonl"], .codex: ["jsonl", "zst"], .piCLI: ["jsonl"], .qwen: ["jsonl"], .grok: ["jsonl"],
         .gemini: ["json"], .agy: ["db"], .copilot: ["db", "jsonl"], .dsh: ["json", "jsonl", "zstd"],
         .zcode: ["jsonl", "sqlite"], .opencodex: ["jsonl"], .hermes: ["db"], .opencode: ["db", "json"],
-        .devin: ["db", "vscdb"], .mimo: ["db"], .bito: ["db"], .cursor: ["vscdb"]
+        .devin: ["db", "vscdb"], .mimo: ["db"], .bito: ["db"], .cursor: ["vscdb"],
+        .codewhale: ["json"]
     ]
 
     static func extensions(for tool: ToolID) -> Set<String> {
@@ -91,12 +92,7 @@ enum UsageSources {
             return (ext == "db" && relative.count == 1 && file.lastPathComponent.hasPrefix("opencode"))
                 || (ext == "json" && relative.starts(with: ["storage", "message"]))
         case .copilot:
-            if ext == "db" {
-                return relative.count <= 1 && ["data.db", "session-store.db"].contains(file.lastPathComponent)
-            }
-            return file.lastPathComponent == "events.jsonl"
-                && (relative.isEmpty || relative.count == 2 && root.lastPathComponent == "session-state"
-                    || relative.count == 3 && relative.first == "session-state")
+            return acceptsCopilot(file, relative: relative, root: root, ext: ext)
         case .agy, .dsh, .hermes, .zcode, .opencodex, .devin, .mimo, .cursor:
             return acceptsDatabase(file, tool: tool, relative: relative, ext: ext)
         case .codex:
@@ -105,17 +101,41 @@ enum UsageSources {
         case .claude, .piCLI:
             return true
         case .minimax:
-            // Consumo so em arquivos `.jsonl` sob `sessions` (`messages.jsonl`, `snapshots/g*.jsonl`). O resto da pasta
-            // (credenciais, catalogo de modelos, memoria) o app regrava o tempo todo e nao tem
-            // tokens; contar isso como fonte fazia o MiniMax reler a cada recarga.
-            // Origem customizada continua aceita pelo catalogo generico.
-            if tool.sessionRoots.contains(where: { $0.resolvingSymlinksInPath().path == root.path }) {
-                return ext == "jsonl" && relative.contains("sessions")
-            }
-            return ExtraJSONLLoader.isUsageFile(file, in: root)
+            return acceptsMiniMax(file, tool: tool, relative: relative, root: root, ext: ext)
+        case .codewhale:
+            return acceptsCodeWhale(file, relative: relative, ext: ext)
         default:
             return ExtraJSONLLoader.isUsageFile(file, in: root)
         }
+    }
+
+    private static func acceptsCopilot(
+        _ file: URL, relative: [String], root: URL, ext: String
+    ) -> Bool {
+        if ext == "db" {
+            return relative.count <= 1 && ["data.db", "session-store.db"].contains(file.lastPathComponent)
+        }
+        return file.lastPathComponent == "events.jsonl"
+            && (relative.isEmpty || relative.count == 2 && root.lastPathComponent == "session-state"
+                || relative.count == 3 && relative.first == "session-state")
+    }
+
+    /// Consumo so em `.jsonl` sob `sessions`. O resto da pasta o app regrava sem tokens;
+    /// origem customizada segue o catalogo generico.
+    private static func acceptsMiniMax(
+        _ file: URL, tool: ToolID, relative: [String], root: URL, ext: String
+    ) -> Bool {
+        if tool.sessionRoots.contains(where: { $0.resolvingSymlinksInPath().path == root.path }) {
+            return ext == "jsonl" && relative.contains("sessions")
+        }
+        return ExtraJSONLLoader.isUsageFile(file, in: root)
+    }
+
+    /// Sessao = `<uuid>.json` na raiz. Subpastas (devices, checkpoints...) e
+    /// session_boot_owners.json nao sao sessoes.
+    private static func acceptsCodeWhale(_ file: URL, relative: [String], ext: String) -> Bool {
+        ext == "json" && relative.count == 1
+            && !CodeWhaleLoader.ignoredFiles.contains(file.lastPathComponent)
     }
 
     private static func acceptsDatabase(_ file: URL, tool: ToolID, relative: [String], ext: String) -> Bool {

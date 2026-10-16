@@ -37,7 +37,8 @@ struct UsageSnapshot: Codable, Sendable {
     static let currentReaderVersions: [String: Int] = [
         ToolID.grok.rawValue: GrokLoader.readerVersion,
         ToolID.ccMirror.rawValue: ClaudeLoader.clientReaderVersion,
-        ToolID.qcoder.rawValue: ClaudeLoader.clientReaderVersion
+        ToolID.qcoder.rawValue: ClaudeLoader.clientReaderVersion,
+        ToolID.codewhale.rawValue: CodeWhaleLoader.readerVersion
     ]
     var version: Int = UsageSnapshot.currentVersion
     var savedAt: Date
@@ -53,7 +54,7 @@ struct UsageSnapshot: Codable, Sendable {
     var agyReaderVersion: Int? = AntigravityCLILoader.readerVersion
     var dshReaderVersion: Int? = DSHLoader.readerVersion
     var codexReaderVersion: Int? = CodexLoader.readerVersion
-    /// Versao dos leitores sem campo proprio (Grok, CC Mirror, Qoder), pela ferramenta.
+    /// Versao dos leitores sem campo proprio (Grok, CC Mirror, Qoder, CodeWhale), pela ferramenta.
     var readerVersions: [String: Int]? = UsageSnapshot.currentReaderVersions
     // Manifesto do descritor SQLite; ausente nos caches anteriores.
     var activeEventCount: Int?

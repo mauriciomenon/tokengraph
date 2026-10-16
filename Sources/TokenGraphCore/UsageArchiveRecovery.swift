@@ -40,8 +40,11 @@ extension UsageArchive {
             var preserve = false
             if FileManager.default.fileExists(atPath: destination.path) {
                 do {
-                    try validate(at: destination, coordinated: false)
-                    guard replacingValid else {
+                    if replacingValid {
+                        // Copia nova ja passou por validate; destino so precisa abrir (sem quick_check).
+                        try probeReadable(at: destination)
+                    } else {
+                        try validate(at: destination, coordinated: false)
                         throw Failure.sqlite("Historico existente e valido; recuperacao nao autorizada")
                     }
                 } catch {

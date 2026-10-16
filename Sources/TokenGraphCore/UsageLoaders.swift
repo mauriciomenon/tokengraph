@@ -97,6 +97,9 @@ enum UsageLoaders {
             return try fileLoad(tool: tool, context: context)
         }
         if [.qwen, .grok, .devin].contains(tool) { return try sessionLoad(tool, context: context) }
+        if [.copilot, .dsh, .minimax, .codewhale].contains(tool) {
+            return try stampRootsLoad(tool: tool, context: context)
+        }
         var collected = CollectedLoad()
         var events: [TokenEvent]
         var detail: String?
@@ -110,25 +113,7 @@ enum UsageLoaders {
             let loaded = try databaseBackedEvents(tool)
             events = loaded.0
             detail = loaded.1
-        case .copilot:
-            let loaded = try CopilotLoader.load(
-                roots: UsageSources.stampRoots(for: tool, custom: customRoots), historicalEvents: historicalEvents)
-            events = loaded.events
-            detail = loaded.detail
-            customJaCobertas = true
-        case .dsh:
-            let loaded = try DSHLoader.load(
-                roots: UsageSources.stampRoots(for: tool, custom: customRoots), historicalEvents: historicalEvents)
-            events = loaded.events
-            detail = loaded.detail
-            customJaCobertas = true
-        case .minimax:
-            let loaded = try MiniMaxLoader.load(
-                roots: UsageSources.stampRoots(for: tool, custom: customRoots), historicalEvents: historicalEvents)
-            events = loaded.events
-            detail = loaded.detail
-            customJaCobertas = true
-        case .omp, .codewhale, .antigravity, .codeamp, .freeamp, .vscode,
+        case .omp, .antigravity, .codeamp, .freeamp, .vscode,
             .cursorAgent, .minicode, .kimi, .ccswitch, .openclaude, .cline, .continueAgent,
             .factory, .kiro, .openclaw, .roo, .aider, .kilocode,
             .augment, .codeium, .windsurf, .amp:
@@ -136,7 +121,8 @@ enum UsageLoaders {
             events = loaded.events
             detail = loaded.detail
             customJaCobertas = true
-        case .claude, .opencode, .piCLI, .gemini, .codex, .qwen, .grok, .devin, .ccMirror, .qcoder:
+        case .claude, .opencode, .piCLI, .gemini, .codex, .qwen, .grok, .devin, .ccMirror, .qcoder,
+            .copilot, .dsh, .minimax, .codewhale:
             preconditionFailure("Fonte de arquivo ja coletada.")
         }
         collected.events = events
@@ -214,6 +200,30 @@ enum UsageLoaders {
             events: loaded.events, fileRanges: loaded.fileRanges,
             codexModernFiles: loaded.modernFiles, archivedSpans: loaded.archivedSpans,
             replayedIDs: loaded.replayedIDs, customRootsCovered: true)
+    }
+
+}
+
+extension UsageLoaders {
+    /// Copilot, DSH, MiniMax e CodeWhale: leitores dedicados nas raizes de stamp
+    /// (canonicas + custom), ja cobrindo as pastas extras.
+    private static func stampRootsLoad(tool: ToolID, context: LoadContext) throws -> CollectedLoad {
+        let roots = UsageSources.stampRoots(for: tool, custom: context.customRoots)
+        let historical = context.historicalEvents
+        let loaded: (events: [TokenEvent], detail: String?)
+        switch tool {
+        case .copilot:
+            loaded = try CopilotLoader.load(roots: roots, historicalEvents: historical)
+        case .dsh:
+            loaded = try DSHLoader.load(roots: roots, historicalEvents: historical)
+        case .minimax:
+            loaded = try MiniMaxLoader.load(roots: roots, historicalEvents: historical)
+        case .codewhale:
+            loaded = try CodeWhaleLoader.load(roots: roots)
+        default:
+            preconditionFailure("Fonte de stamp roots sem carregador.")
+        }
+        return CollectedLoad(events: loaded.events, detail: loaded.detail, customRootsCovered: true)
     }
 
     private static func databaseBackedEvents(_ tool: ToolID) throws -> ([TokenEvent], String?) {

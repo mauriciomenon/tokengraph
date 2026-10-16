@@ -64,6 +64,36 @@ struct BackupLossGuardTests {
             #expect(rows == ["claude": 2])
         }
     }
+
+    @Test func backupSobreDestinoValidoNaoRodaQuickCheckDoDestino() throws {
+        let fixture = ArchiveMigrationTests()
+        try fixture.fixture { _, archive, backup in
+            try UsageArchive.save(fixture.snapshot([fixture.event("a")], saved: 10), at: archive)
+            try UsageArchive.backup(from: archive, to: backup)
+            UsageArchive.validateQuickCheckCount = 0
+            try UsageArchive.save(
+                fixture.snapshot([fixture.event("a"), fixture.event("b")], saved: 20), at: archive)
+            try UsageArchive.backup(from: archive, to: backup)
+            // So a copia temporaria nova; o destino antigo nao passa por quick_check.
+            #expect(UsageArchive.validateQuickCheckCount == 1)
+            #expect(try UsageArchive.rowsByTool(at: backup) == ["codex": 2])
+        }
+    }
+
+    @Test func backupSobreDestinoCorrompidoPreservaOAnterior() throws {
+        let fixture = ArchiveMigrationTests()
+        try fixture.fixture { root, archive, backup in
+            try UsageArchive.save(fixture.snapshot([fixture.event("a")], saved: 10), at: archive)
+            try Data("backup corrompido".utf8).write(to: backup)
+            try UsageArchive.backup(from: archive, to: backup)
+            let preserved = try FileManager.default.contentsOfDirectory(
+                at: root, includingPropertiesForKeys: nil
+            )
+            .filter { $0.lastPathComponent.hasPrefix("backup.sqlite3.corrupt-") }
+            #expect(preserved.count == 1)
+            #expect(try UsageArchive.rowsByTool(at: backup) == ["codex": 1])
+        }
+    }
 }
 
 private func restored(_ copy: URL, in root: URL) throws -> URL {
