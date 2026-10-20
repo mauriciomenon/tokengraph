@@ -5,6 +5,20 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.228.0] - 2026-10-20
+
+### Corrigido
+
+- Modelos mais utilizados: o líder de cada bloco é escolhido entre todos os modelos ligados. Antes, um modelo fora dos 12 mais usados do período nunca vencia, mesmo sendo o maior do bloco.
+- Modelos mais utilizados nos períodos correntes: semana atual continua por dia na segunda-feira, mês atual por semana no começo do mês e ano atual em blocos de 4 semanas em janeiro.
+- Intervalo de 4 horas escolhido à mão também engrossa sozinho quando as barras ficariam finas demais.
+- Modelos mais utilizados não mostra mais o seletor "Visível" nem o menu de fixar modelo, que não mudavam o gráfico e alteravam o ajuste de outros painéis.
+- O nome acima da barra mais alta fica dentro do gráfico também na escala log.
+
+### Atenção
+
+- A atualização automática de hora em hora (0.223) vale também para quem a tinha desligado antes da 0.223. Para desligar de novo, escolha "Desligada" em Configurações; a escolha agora fica gravada.
+
 ## [0.227.0] - 2026-10-20
 
 ### Corrigido

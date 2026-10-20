@@ -121,6 +121,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.modelVisibleCount = min(50, max(0, modelVisibleCount))
         self.skillVisibleCount = min(50, max(0, skillVisibleCount))
         self.exportRows = exportRows.isEmpty ? ChartExportRow.factoryDefault() : exportRows
+        // 0 fica gravado (desligada pelo usuario); abaixo de 10 volta ao padrao (nil = 60 min).
         if let minutes = autoRefreshMinutes, minutes >= 10 || minutes == 0 {
             self.autoRefreshMinutes = minutes
         } else {

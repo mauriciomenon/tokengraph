@@ -10,7 +10,8 @@ extension PanelCard {
                 // So tipos que nenhum outro painel usa: nao existem dois paineis do mesmo tipo.
                 ForEach(store.kindsAvailable(for: panel.id)) { Text($0.title).tag($0) }
             }
-            if panel.kind.usesModels {
+            // Modelos mais utilizados considera todos os modelos: fixar nao muda o grafico.
+            if panel.kind.usesModels && panel.kind != .leaderModel {
                 ModelPinMenu(store: store, panel: panel, range: panelRange)
             } else if panel.kind.usesTools {
                 // Mesma mecanica do Adicionar modelo, adaptada para ferramenta.
@@ -54,7 +55,7 @@ extension PanelCard {
 
     @ViewBuilder var visibleCountPicker: some View {
         switch panel.kind {
-        case .models, .modelsVertical, .modelLines, .stackedModels, .cumulativeModels, .leaderModel:
+        case .models, .modelsVertical, .modelLines, .stackedModels, .cumulativeModels:
             // O campo editado e o mesmo que o grafico le (VisibleLimits.modelSetting).
             let campo = VisibleLimits.modelSetting(for: panel.kind)
             let minimo = VisibleLimits.minimumModels(for: panel.kind)

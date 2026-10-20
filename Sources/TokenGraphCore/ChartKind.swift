@@ -138,8 +138,8 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         .skillUsage, .skillByTool, .skillByModel
     ]
 
-    /// Botoes da secao Adicionar da barra lateral, em pares (grade de 2 colunas): todos os tipos,
-    /// em numero par (impar perderia o ultimo botao da grade).
+    /// Botoes da secao Adicionar da barra lateral, em pares (grade de 2 colunas): todos os tipos;
+    /// com numero impar a ultima linha fica com um botao so.
     public static let sidebarAddOrder: [ChartKind] = [
         .heatmap, .modelsVertical,
         .stackedModels, .stackedTools,

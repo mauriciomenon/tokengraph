@@ -56,7 +56,7 @@ extension AggregationTests {
             .skillUsage, .skillByModel, .stackedOrigins, .cumulativeModels, .leaderModel
         ]
         #expect(ChartKind.skillByTool.shortTitle == "Skills ferram.")
-        // A barra lateral monta a grade de 2 colunas: numero par, sem repetir tipo e com todos os tipos.
+        // A barra lateral monta a grade de 2 colunas: sem repetir tipo e com todos os tipos.
         let barra = ChartKind.sidebarAddOrder
         #expect(Set(barra).count == barra.count)
         #expect(Set(ChartKind.allCases).subtracting(barra).isEmpty)
@@ -307,19 +307,23 @@ struct LeaderPerBucketTests {
         #expect(padrao(dias: 30) == .weeks1)
         #expect(padrao(dias: 90) == .weeks2)
         #expect(padrao(dias: 365) == .weeks4)
-        #expect(SampleInterval.hours4.floor(Date(timeIntervalSince1970: 1_800_000_000 + 5 * 3600)) <= Date(timeIntervalSince1970: 1_800_000_000 + 5 * 3600))
+        // 4 h fora da escada tambem engrossa quando a barra ficaria fina demais.
+        #expect(SampleInterval.legivelParaBarras(
+            escolhido: .hours4, janela: 365 * 86_400, ferramentas: 1, largura: 400) != .hours4)
+        #expect(SampleInterval.legivelParaBarras(
+            escolhido: .hours4, janela: 86_400, ferramentas: 1, largura: 400) == .hours4)
     }
 
     @Test func escolheOModeloMaisUsadoPorBlocoComDesempateEstavel() {
-        let d1 = Date(timeIntervalSince1970: 0)
-        let d2 = Date(timeIntervalSince1970: 3600)
+        let dia1 = Date(timeIntervalSince1970: 0)
+        let dia2 = Date(timeIntervalSince1970: 3600)
         let points = [
-            ModelPoint(date: d2, model: "b", tokens: 5), ModelPoint(date: d1, model: "a", tokens: 3),
-            ModelPoint(date: d1, model: "b", tokens: 9), ModelPoint(date: d2, model: "a", tokens: 5)
+            ModelPoint(date: dia2, model: "b", tokens: 5), ModelPoint(date: dia1, model: "a", tokens: 3),
+            ModelPoint(date: dia1, model: "b", tokens: 9), ModelPoint(date: dia2, model: "a", tokens: 5)
         ]
         let leaders = Aggregation.leaderPerBucket(points)
         #expect(leaders.map(\.model) == ["b", "a"])
         #expect(leaders.map(\.tokens) == [9, 5])
-        #expect(leaders.map(\.date) == [d1, d2])
+        #expect(leaders.map(\.date) == [dia1, dia2])
     }
 }

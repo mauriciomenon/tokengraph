@@ -45,8 +45,8 @@ struct SidebarView: View {
 
             Section("Adicionar") {
                 // Grade de 2 colunas na ordem pedida pelo usuario; rotulos curtos e o
-                // nome completo no mouse over. Com 12 botoes nenhuma celula
-                // fica larga.
+                // nome completo no mouse over. Com numero impar de tipos a ultima
+                // linha fica com um botao so.
                 let kinds = ChartKind.sidebarAddOrder
                 Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
                     ForEach(0..<(kinds.count + 1) / 2, id: \.self) { row in

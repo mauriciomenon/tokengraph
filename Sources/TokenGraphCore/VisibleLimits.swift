@@ -44,7 +44,7 @@ public enum VisibleLimits {
     /// cabecalho escreve, e os dois saem desta mesma escolha.
     public static func modelSetting(for kind: ChartKind) -> WritableKeyPath<AppSettings, Int> {
         switch kind {
-        case .modelLines, .stackedModels, .cumulativeModels, .leaderModel: \.modelBarLimit
+        case .modelLines, .stackedModels, .cumulativeModels: \.modelBarLimit
         default: \.modelVisibleCount
         }
     }

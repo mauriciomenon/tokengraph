@@ -194,6 +194,7 @@ struct PanelCard: View {
     private var intervaloEfetivo: SampleInterval? {
         SampleInterval.efetivo(
             kind: panel.kind, escolhido: panel.bucketInterval, range: panelRange,
+            preset: panel.usesCustomScale ? panel.scalePreset : store.preset,
             larguraContainer: Double(larguraGrafico),
             ferramentasPorBloco: store.drawnToolCount(
                 panel: panel, range: panelRange, limit: VisibleLimits.tools(store.settings)))
@@ -255,9 +256,9 @@ extension PanelCard {
                 colorMode: panel.colorMode, settings: store.settings,
                 intervalo: intervaloEfetivo, isExport: true)
         case .modelsVertical:
-            VerticalModelBarChart(store: store, panel: panel, range: panelRange, isExport: true)
+            VerticalModelBarChart(store: store, panel: panel, range: panelRange)
         case .toolsVertical:
-            VerticalToolBarChart(store: store, panel: panel, range: panelRange, isExport: true)
+            VerticalToolBarChart(store: store, panel: panel, range: panelRange)
         case .skillUsage, .skillByTool, .skillByModel:
             SkillUsageChart(store: store, panel: panel, range: panelRange, isExport: true)
         default:

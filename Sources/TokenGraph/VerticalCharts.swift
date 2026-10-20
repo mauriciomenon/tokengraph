@@ -40,9 +40,6 @@ struct VerticalModelBarChart: View {
     var store: UsageStore
     var panel: ChartPanel
     var range: ClosedRange<Date>
-    /// Exportacao PNG: legenda fora do ScrollView (o ImageRenderer nao
-    /// laid-outiza ScrollView).
-    var isExport = false
 
     var body: some View {
         let tools = store.plottedTools(in: panel, range: range)
@@ -167,9 +164,6 @@ struct VerticalToolBarChart: View {
     var store: UsageStore
     var panel: ChartPanel
     var range: ClosedRange<Date>
-    /// Exportacao PNG: legenda fora do ScrollView (o ImageRenderer nao
-    /// laid-outiza ScrollView).
-    var isExport = false
     @Environment(\.colorScheme) private var colorScheme
 
     private struct Row: Identifiable {

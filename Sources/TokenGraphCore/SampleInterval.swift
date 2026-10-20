@@ -114,7 +114,17 @@ public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStrin
     /// Padrao do grafico Modelos mais utilizados (um lider por bloco): hoje e 24 h de 4 em 4 h;
     /// 7 dias e semana atual por dia; mes atual e 30 dias por semana; 3 meses de 2 em 2 semanas;
     /// 6 meses, ano atual e 365 dias em blocos de 4 semanas (a escada nao tem mes de calendario).
-    public static func leaderDefault(for range: ClosedRange<Date>) -> SampleInterval {
+    /// Os periodos correntes valem pelo periodo inteiro, nao pelo trecho ja passado (semana atual
+    /// na segunda continua por dia); personalizado e sem periodo usam a duracao.
+    public static func leaderDefault(for range: ClosedRange<Date>, preset: PeriodPreset? = nil) -> SampleInterval {
+        switch preset {
+        case .today, .last24h: return .hours4
+        case .currentWeek, .last7d, .weeks2: return .days1
+        case .currentMonth, .last30d: return .weeks1
+        case .threeMonths: return .weeks2
+        case .sixMonths, .currentYear, .last365d: return .weeks4
+        case .custom, nil: break
+        }
         let dias = range.upperBound.timeIntervalSince(range.lowerBound) / 86_400
         if dias <= 2 { return .hours4 }
         if dias <= 8 { return .days1 }
@@ -134,10 +144,12 @@ public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStrin
     public static func legivelParaBarras(
         escolhido: SampleInterval, janela: Double, ferramentas: Int, largura: Double, piso: Double = 3
     ) -> SampleInterval {
-        guard let indice = escadaLegivel.firstIndex(of: escolhido) else { return escolhido }
+        // O escolhido e o primeiro degrau mesmo fora da escada (4 h nao esta nela
+        // para nao mudar o automatico das linhas); depois sobe pelos mais grossos.
+        let degraus = [escolhido] + escadaLegivel.filter { $0.seconds > escolhido.seconds }
         var atual = escolhido
-        for passo in indice..<escadaLegivel.count {
-            atual = escadaLegivel[passo]
+        for passo in degraus {
+            atual = passo
             let blocos = max(1.0, janela / Double(atual.seconds))
             let larguraBarra = largura / blocos / Double(max(1, ferramentas))
             if larguraBarra >= piso { return atual }
@@ -155,13 +167,14 @@ public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStrin
     /// `larguraContainer` e a do grafico inteiro; a calha do eixo Y sai aqui.
     /// Container ainda nao medido (<= 70 pt) usa a largura tipica de 1500.
     public static func efetivo(
-        kind: ChartKind, escolhido: SampleInterval?, range: ClosedRange<Date>,
+        kind: ChartKind, escolhido: SampleInterval?, range: ClosedRange<Date>, preset: PeriodPreset? = nil,
         larguraContainer: Double, ferramentasPorBloco: Int
     ) -> SampleInterval? {
         let calhaEixoY = 65.0
         let largura = larguraContainer > 70 ? larguraContainer - calhaEixoY : 1_500
         if kind == .heatmap { return escolhido }
-        let base = escolhido ?? (kind == .leaderModel ? leaderDefault(for: range) : automatic(for: range))
+        let base = escolhido
+            ?? (kind == .leaderModel ? leaderDefault(for: range, preset: preset) : automatic(for: range))
         guard kind.usesBars else {
             return escolhido ?? automaticoParaLinha(range: range, largura: largura)
         }

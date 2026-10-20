@@ -14,19 +14,22 @@ struct LeaderModelChart: View {
 
     var body: some View {
         let tools = store.plottedTools(in: panel, range: range)
-        // Limite maximo: o lider de um bloco pode ficar fora do top N do periodo.
-        let all = store.modelBuckets(
-            range: range, tools: tools, limit: VisibleCountControl.maxVisible,
-            pinned: panel.pinnedModels, interval: barInterval)
+        // Todos os modelos ligados: o lider de um bloco pode ficar fora do top N do periodo.
+        let all = store.allModelBuckets(range: range, tools: tools, interval: barInterval)
         let leaders = Aggregation.leaderPerBucket(all)
-        let names = Array(Set(leaders.map(\.model))).sorted()
+        // Legenda na ordem de uso (soma das barras de cada lider), como nos demais graficos.
+        let names = Dictionary(grouping: leaders, by: \.model)
+            .mapValues { $0.reduce(0) { $0 + $1.tokens } }
+            .sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
+            .map(\.key)
         let faixa = Aggregation.drawnRange(
             buckets: leaders.map(\.date), interval: barInterval, range: range)
         let dominioX = Aggregation.xDomainWithPadding(faixa, points: 8, plotWidth: plotWidth)
         let largura = Aggregation.larguraBarraEmpilhada(
             dominio: dominioX, intervalo: barInterval, larguraPlot: Double(plotWidth))
         let slotWidth = plotWidth > 0
-            ? Double(plotWidth) * Double(barInterval.seconds) / max(1, dominioX.upperBound.timeIntervalSince(dominioX.lowerBound))
+            ? Double(plotWidth) * Double(barInterval.seconds)
+                / max(1, dominioX.upperBound.timeIntervalSince(dominioX.lowerBound))
             : 60
         Chart {
             ForEach(leaders) { leader in
@@ -37,7 +40,10 @@ struct LeaderModelChart: View {
                     width: .fixed(largura)
                 )
                 .foregroundStyle(Palette.modelGradient(hex: store.modelHex(leader.model)))
-                .annotation(position: .top, alignment: .center, spacing: 2, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                .annotation(
+                    position: .top, alignment: .center, spacing: 2,
+                    overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))
+                ) {
                     // Nome do modelo (com a versao) acima da barra, em ate 2 linhas dentro do bloco.
                     Text(leader.model)
                         .font(.system(size: 9, weight: .medium))

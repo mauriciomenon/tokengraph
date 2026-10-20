@@ -189,7 +189,7 @@ func peopleAxisText(_ value: AxisValue) -> Text {
 
 /// Domínio Y com 10% de folga acima do maior valor; log começa em 1.
 func chartYDomain(_ maxValue: Int, log: Bool) -> ClosedRange<Double> {
-    let top = Aggregation.chartTop(maxValue, log: log, legendGuard: 0)
+    let top = Aggregation.chartTop(maxValue, log: log)
     return log ? 1...top : 0...top
 }
 

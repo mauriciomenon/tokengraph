@@ -38,7 +38,7 @@ struct TokenGraphApp: App {
                 Button("Novas barras verticais por ferramenta") { store.addPanelOnce(kind: .toolsVertical) }
                 Button("Novas linhas por modelo") { store.addPanelOnce(kind: .modelLines) }
                 Button("Novo acumulado por modelo") { store.addPanelOnce(kind: .cumulativeModels) }
-                Button("Novo modelos mais utilizados") { store.addPanelOnce(kind: .leaderModel) }
+                Button("Novos modelos mais utilizados") { store.addPanelOnce(kind: .leaderModel) }
                 Button("Nova skills por chamada") { store.addPanelOnce(kind: .skillUsage) }
                 Button("Nova skills por ferramenta") { store.addPanelOnce(kind: .skillByTool) }
                 Button("Nova skills por modelo") { store.addPanelOnce(kind: .skillByModel) }

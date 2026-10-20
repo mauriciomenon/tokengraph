@@ -140,58 +140,10 @@ extension Aggregation {
         return inicio...fim
     }
 
-    /// Pico por barra DESENHADA no periodo: agrupa os itens pelo centro que a
-    /// barra ocupa, nao pelo inicio do bloco. A legenda flutuante decide o lado
-    /// livre por onde as barras aparecem: num periodo de quatro semanas com barra
-    /// semanal o ultimo quarto parecia vazio (o ultimo bloco comeca tres dias e
-    /// meio antes do centro da barra) e a legenda ia justamente para o lado da
-    /// barra mais alta.
-    public static func drawnPeaks<T>(
-        _ items: [T],
-        date: (T) -> Date,
-        tokens: (T) -> Int,
-        interval: SampleInterval,
-        calendar: Calendar = .current,
-        combine: (Int, Int) -> Int
-    ) -> [(date: Date, tokens: Int)] {
-        var posicao: [Date: Date] = [:]
-        var total: [Date: Int] = [:]
-        var ordem: [Date] = []
-        for item in items {
-            let bloco = date(item)
-            if posicao[bloco] == nil {
-                ordem.append(bloco)
-                posicao[bloco] =
-                    barSpan(
-                        for: bloco, interval: interval, calendar: calendar
-                    ).center
-                total[bloco] = tokens(item)
-            } else {
-                total[bloco] = combine(total[bloco] ?? 0, tokens(item))
-            }
-        }
-        return ordem.map { bloco in
-            (date: posicao[bloco] ?? bloco, tokens: total[bloco] ?? 0)
-        }
-    }
-
-    /// Teto do eixo Y dos graficos temporais: `pico * 1.1`, o respiro padrao.
-    /// `legendGuard` e a fracao da altura da area de plotagem que a legenda
-    /// flutuante ocupa no topo: nesse caso o teto tambem respeita um pico de no
-    /// maximo `1 - 2 * folga` da altura, que deixa a caixa da legenda inteira
-    /// livre acima da maior barra. Sem folga (0) o resultado e o de sempre, nas
-    /// duas escalas; em escala log a folga entra no espaco dos logaritmos.
-    public static func chartTop(_ maxValue: Int, log isLog: Bool, legendGuard: Double = 0) -> Double {
-        let folga = min(0.4, max(0, legendGuard))
+    /// Teto do eixo Y dos graficos temporais: `pico * 1.1`, o respiro padrao (log: no minimo 10).
+    public static func chartTop(_ maxValue: Int, log isLog: Bool) -> Double {
         let peak = Double(max(maxValue, 1))
-        if isLog {
-            let padrao = log(max(peak * 1.1, 10))
-            guard folga > 0 else { return exp(padrao) }
-            return exp(max(padrao, log(peak) / (1 - 2 * folga)))
-        }
-        let padrao = max(peak * 1.1, 1)
-        guard folga > 0, peak > 1 else { return padrao }
-        return max(padrao, peak / (1 - 2 * folga))
+        return isLog ? max(peak * 1.1, 10) : max(peak * 1.1, 1)
     }
 
     /// Segmento de uma barra empilhada, com o vao de separacao ja descontado nas

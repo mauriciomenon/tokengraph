@@ -195,6 +195,18 @@ extension UsageStore {
         }
     }
 
+    /// Pontos por bloco de TODOS os modelos ligados, sem o corte do top N do
+    /// periodo: o lider de um bloco pode ser um modelo pouco usado no total.
+    public func allModelBuckets(
+        range: ClosedRange<Date>, tools: Set<ToolID>, interval: SampleInterval?
+    ) -> [ModelPoint] {
+        memoized(aggKey("allModelBuckets", range, tools, interval?.rawValue ?? "auto")) {
+            Aggregation.modelBuckets(
+                events: modelEvents, range: range, tools: tools,
+                topModels: Set(allModelStats(range: range, tools: tools).map(\.name)), interval: interval)
+        }
+    }
+
     public func modelBuckets(
         range: ClosedRange<Date>, tools: Set<ToolID>, limit: Int, pinned: Set<String> = [],
         interval: SampleInterval? = nil

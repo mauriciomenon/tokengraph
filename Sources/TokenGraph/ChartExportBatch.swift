@@ -23,7 +23,7 @@ struct ChartExportItemView: View {
                 .foregroundStyle(.secondary)
             ChartExportSwitch(
                 store: store, panel: panel, range: range,
-                intervaloDoLote: Self.intervaloDoLote(store: store, panel: panel, range: range))
+                intervaloDoLote: Self.intervaloDoLote(store: store, panel: panel, range: range, preset: preset))
         }
         // Largura UNICA do export (a margem fica so no `ChartExport`, que ja
         // aplica `ExportCanvas.padding`): com margem aqui tambem, o painel era
@@ -42,9 +42,11 @@ struct ChartExportItemView: View {
     /// Intervalo do lote: a mesma conta da tela (`SampleInterval.efetivo`) sobre
     /// a largura util do PNG (sem a calha do eixo) e as ferramentas que o
     /// painel do lote desenha.
-    static func intervaloDoLote(store: UsageStore, panel: ChartPanel, range: ClosedRange<Date>) -> SampleInterval? {
+    static func intervaloDoLote(
+        store: UsageStore, panel: ChartPanel, range: ClosedRange<Date>, preset: PeriodPreset
+    ) -> SampleInterval? {
         SampleInterval.efetivo(
-            kind: panel.kind, escolhido: nil, range: range,
+            kind: panel.kind, escolhido: nil, range: range, preset: preset,
             larguraContainer: ExportCanvas.width - ExportCanvas.padding * 2,
             ferramentasPorBloco: store.drawnToolCount(
                 panel: panel, range: range, limit: VisibleLimits.tools(store.settings)))
@@ -72,9 +74,9 @@ struct ChartExportSwitch: View {
                 colorMode: panel.colorMode, settings: store.settings,
                 intervalo: intervaloDoLote, isExport: true)
         case .modelsVertical:
-            VerticalModelBarChart(store: store, panel: panel, range: range, isExport: true)
+            VerticalModelBarChart(store: store, panel: panel, range: range)
         case .toolsVertical:
-            VerticalToolBarChart(store: store, panel: panel, range: range, isExport: true)
+            VerticalToolBarChart(store: store, panel: panel, range: range)
         case .skillUsage, .skillByTool, .skillByModel:
             SkillUsageChart(store: store, panel: panel, range: range, isExport: true)
         default:
