@@ -77,9 +77,9 @@ private extension SettingsView {
                 Picker(
                     "Intervalo",
                     selection: Binding(
-                        get: { store.settings.autoRefreshMinutes ?? 0 },
+                        get: { store.settings.autoRefreshMinutes ?? UsageStore.defaultAutoRefreshMinutes },
                         set: { value in
-                            store.settings.autoRefreshMinutes = value == 0 ? nil : value
+                            store.settings.autoRefreshMinutes = value
                         }
                     )
                 ) {

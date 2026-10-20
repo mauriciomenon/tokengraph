@@ -13,8 +13,12 @@ extension UsageStore {
         return max(10, measured)
     }
 
+    /// Padrao quando o usuario nunca escolheu: 1 h.
+    public static let defaultAutoRefreshMinutes = 60
+
     public var effectiveAutoRefreshMinutes: Int? {
-        guard let chosen = settings.autoRefreshMinutes else { return nil }
+        let chosen = settings.autoRefreshMinutes ?? Self.defaultAutoRefreshMinutes
+        guard chosen > 0 else { return nil }
         return max(chosen, effectiveAutoRefreshFloor())
     }
 

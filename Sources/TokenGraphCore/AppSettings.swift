@@ -47,7 +47,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var skillVisibleCount: Int
     /// Linhas do exportador em lote (menu Edit > Exportar graficos).
     public var exportRows: [ChartExportRow]
-    /// Atualizacao automatica em segundo plano (minutos); nil = desligada.
+    /// Atualizacao automatica em segundo plano (minutos); nil = padrao (60 min); 0 = desligada.
     /// Piso de 10 min e minimo adaptativo pelo tempo de varredura medido.
     public var autoRefreshMinutes: Int?
     public var hideZeroTools: Bool
@@ -121,7 +121,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.modelVisibleCount = min(50, max(0, modelVisibleCount))
         self.skillVisibleCount = min(50, max(0, skillVisibleCount))
         self.exportRows = exportRows.isEmpty ? ChartExportRow.factoryDefault() : exportRows
-        if let minutes = autoRefreshMinutes, minutes >= 10 {
+        if let minutes = autoRefreshMinutes, minutes >= 10 || minutes == 0 {
             self.autoRefreshMinutes = minutes
         } else {
             self.autoRefreshMinutes = nil

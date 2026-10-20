@@ -574,7 +574,7 @@ open TokenGraph.app
 
 ## Atualizacao automatica e grupo com sugestoes 0.75 (b87)
 
-- Auto-refresh: AppSettings.autoRefreshMinutes (10-1440, nil=off); ContentView .task(id:) dispara refreshFromDisk(force:false, refreshRemote:false); piso efetivo = max(10, ceil(lastScanDuration*6/60)) min. Settings: Picker com passos [10,15,30,60,120,360,1440], label em h acima de 60 min (autoRefreshLabel), mostra piso efetivo.
+- Auto-refresh: AppSettings.autoRefreshMinutes (10-1440; nil = padrao 60 min, 0 = desligada); ContentView .task(id:) dispara refreshFromDisk(force:false, refreshRemote:false); piso efetivo = max(10, ceil(lastScanDuration*6/60)) min. Settings: Picker com passos [10,15,30,60,120,360,1440], label em h acima de 60 min (autoRefreshLabel), mostra piso efetivo.
 - Menu Grupo: grupo1/2/3 SEM cabecalho "Sugestoes" (pedido era nao exibir o TEXTO, nao remover os grupos); Nenhum/Grupo/Personalizado com maiusculas; minimumScaleFactor 0.8 no rotulo para nao croppar.
 - Sidebar: Modelos ANTES de Ferramentas neste Mac.
 

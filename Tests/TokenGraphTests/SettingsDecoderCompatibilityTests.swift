@@ -39,3 +39,15 @@ struct SettingsDecoderCompatibilityTests {
         #expect(settings.toolSort == .usage)
     }
 }
+
+@MainActor
+struct AutoRefreshDefaultTests {
+    @Test func padraoE1hEZeroDesliga() throws {
+        let store = UsageStore(settings: AppSettings())
+        #expect(store.effectiveAutoRefreshMinutes == 60)
+        store.settings.autoRefreshMinutes = 0
+        #expect(store.effectiveAutoRefreshMinutes == nil)
+        let restored = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(store.settings))
+        #expect(restored.autoRefreshMinutes == 0)
+    }
+}

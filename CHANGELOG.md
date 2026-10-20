@@ -5,6 +5,18 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.223.0] - 2026-10-16
+
+### Corrigido
+
+- CodeWhale: o consumo passa a ser lido. As sessões em `~/.codewhale/sessions/<id>.json` informam só o TOTAL de tokens, sem separar IN e OUT; cada sessão vira um registro que é atualizado quando a sessão cresce. Antes nenhuma sessão do CodeWhale era contada.
+- Atualização automática com o app aberto: ferramentas sem nenhum arquivo novo (Devin, Zcode, OpenCode, Hermes) eram lidas de novo por inteiro a cada atualização, porque um aviso antigo no estado da ferramenta era tratado como falha. Agora são reaproveitadas.
+
+### Melhorado
+
+- Atualização automática vem ligada de hora em hora. Quem escolheu outro intervalo mantém a escolha; "Desligada" nas Configurações continua desligando.
+- Backup diário do banco: a verificação completa de integridade roda só na cópia nova. O backup anterior só precisa abrir e conferir a contagem antes de ser substituído, o que encurta a primeira atualização do dia. Continua valendo: se a cópia nova tiver menos dados de alguma ferramenta, ou se o backup anterior estiver danificado, o anterior é guardado ao lado.
+
 ## [0.222.0] - 2026-10-14
 
 ### Corrigido
