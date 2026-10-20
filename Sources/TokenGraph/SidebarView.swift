@@ -49,10 +49,10 @@ struct SidebarView: View {
                 // fica larga.
                 let kinds = ChartKind.sidebarAddOrder
                 Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
-                    ForEach(0..<kinds.count / 2, id: \.self) { row in
+                    ForEach(0..<(kinds.count + 1) / 2, id: \.self) { row in
                         GridRow {
                             addChartButton(kinds[row * 2])
-                            addChartButton(kinds[row * 2 + 1])
+                            if row * 2 + 1 < kinds.count { addChartButton(kinds[row * 2 + 1]) }
                         }
                     }
                 }

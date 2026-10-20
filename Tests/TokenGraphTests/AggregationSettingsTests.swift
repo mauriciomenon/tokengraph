@@ -38,7 +38,7 @@ extension AggregationTests {
     }
 
     @Test func tiposDeGraficoTemTituloComDimensaoERotuloCurto() {
-        #expect(ChartKind.allCases.count == 16)
+        #expect(ChartKind.allCases.count == 17)
         #expect(ChartKind.line.title == "Linha por ferramenta")
         #expect(ChartKind.bar.title == "Barras por ferramenta")
         #expect(ChartKind.stackedTools.title == "Empilhamento por ferramenta")
@@ -53,12 +53,11 @@ extension AggregationTests {
         // Ponto final so quando a ultima palavra e abreviacao.
         let completos: Set<ChartKind> = [
             .heatmap, .cumulative, .models, .modelLines, .stackedModels,
-            .skillUsage, .skillByModel, .stackedOrigins, .cumulativeModels
+            .skillUsage, .skillByModel, .stackedOrigins, .cumulativeModels, .leaderModel
         ]
         #expect(ChartKind.skillByTool.shortTitle == "Skills ferram.")
         // A barra lateral monta a grade de 2 colunas: numero par, sem repetir tipo e com todos os tipos.
         let barra = ChartKind.sidebarAddOrder
-        #expect(barra.count.isMultiple(of: 2))
         #expect(Set(barra).count == barra.count)
         #expect(Set(ChartKind.allCases).subtracting(barra).isEmpty)
         for kind in ChartKind.allCases {
@@ -294,5 +293,20 @@ extension AggregationTests {
         #expect(grouped.hasPrefix("TokenGraph-Mensal_Modeles".replacingOccurrences(of: "Modeles", with: "Modelos_")))
         #expect(!grouped.contains(" "))
         #expect(!grouped.contains("!"))
+    }
+}
+
+struct LeaderPerBucketTests {
+    @Test func escolheOModeloMaisUsadoPorBlocoComDesempateEstavel() {
+        let d1 = Date(timeIntervalSince1970: 0)
+        let d2 = Date(timeIntervalSince1970: 3600)
+        let points = [
+            ModelPoint(date: d2, model: "b", tokens: 5), ModelPoint(date: d1, model: "a", tokens: 3),
+            ModelPoint(date: d1, model: "b", tokens: 9), ModelPoint(date: d2, model: "a", tokens: 5)
+        ]
+        let leaders = Aggregation.leaderPerBucket(points)
+        #expect(leaders.map(\.model) == ["b", "a"])
+        #expect(leaders.map(\.tokens) == [9, 5])
+        #expect(leaders.map(\.date) == [d1, d2])
     }
 }

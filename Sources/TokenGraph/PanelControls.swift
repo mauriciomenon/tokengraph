@@ -54,7 +54,7 @@ extension PanelCard {
 
     @ViewBuilder var visibleCountPicker: some View {
         switch panel.kind {
-        case .models, .modelsVertical, .modelLines, .stackedModels, .cumulativeModels:
+        case .models, .modelsVertical, .modelLines, .stackedModels, .cumulativeModels, .leaderModel:
             // O campo editado e o mesmo que o grafico le (VisibleLimits.modelSetting).
             let campo = VisibleLimits.modelSetting(for: panel.kind)
             let minimo = VisibleLimits.minimumModels(for: panel.kind)

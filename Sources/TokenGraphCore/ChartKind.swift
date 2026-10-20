@@ -6,6 +6,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
     case skillUsage, skillByTool, skillByModel
     case stackedOrigins, stackedOriginDetails
     case cumulativeModels
+    case leaderModel
 
     public var id: String { rawValue }
 
@@ -27,6 +28,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         case .stackedOrigins: "Empilhamento por origem"
         case .stackedOriginDetails: "Empilhamento por origem detalhada"
         case .cumulativeModels: "Acumulado por modelo"
+        case .leaderModel: "Modelo líder por intervalo"
         }
     }
 
@@ -51,6 +53,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         case .stackedOrigins: "Empilh. origem"
         case .stackedOriginDetails: "Origem detalh."
         case .cumulativeModels: "Acum. modelo"
+        case .leaderModel: "Modelo líder"
         }
     }
 
@@ -100,6 +103,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         case .stackedOrigins: "arrow.triangle.branch"
         case .stackedOriginDetails: "arrow.triangle.swap"
         case .cumulativeModels: "chart.line.uptrend.xyaxis.circle"
+        case .leaderModel: "crown"
         }
     }
 
@@ -110,7 +114,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         .heatmap, .toolsVertical, .modelsVertical, .models,
         .skillUsage, .skillByTool, .skillByModel,
         .stackedTools, .stackedModels, .stackedOrigins, .stackedOriginDetails,
-        .line, .modelLines, .cumulativeModels,
+        .line, .modelLines, .cumulativeModels, .leaderModel,
         .cumulative, .bar
     ]
 
@@ -118,7 +122,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
     /// Dentro de cada familia, ferramenta antes de modelo.
     public static let formOrder: [ChartKind] = [
         .heatmap,
-        .toolsVertical, .modelsVertical, .models, .bar,
+        .toolsVertical, .modelsVertical, .models, .bar, .leaderModel,
         .stackedTools, .stackedModels, .stackedOrigins, .stackedOriginDetails,
         .line, .modelLines, .cumulative, .cumulativeModels,
         .skillUsage, .skillByTool, .skillByModel
@@ -129,7 +133,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
     public static let dataOrder: [ChartKind] = [
         .heatmap,
         .toolsVertical, .bar, .stackedTools, .line, .cumulative,
-        .modelsVertical, .models, .stackedModels, .modelLines, .cumulativeModels,
+        .modelsVertical, .models, .stackedModels, .modelLines, .cumulativeModels, .leaderModel,
         .stackedOrigins, .stackedOriginDetails,
         .skillUsage, .skillByTool, .skillByModel
     ]
@@ -144,7 +148,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         .line, .bar,
         .skillUsage, .skillByTool,
         .stackedOrigins, .stackedOriginDetails,
-        .cumulativeModels, .skillByModel
+        .cumulativeModels, .skillByModel, .leaderModel
     ]
 
     /// Graficos principais: o conjunto que a acao "Abrir graficos principais"
@@ -165,7 +169,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
     public var isTimeSeries: Bool {
         switch self {
         case .line, .bar, .cumulative, .modelLines, .stackedTools, .stackedModels,
-            .stackedOrigins, .stackedOriginDetails, .cumulativeModels: true
+            .stackedOrigins, .stackedOriginDetails, .cumulativeModels, .leaderModel: true
         default: false
         }
     }
@@ -173,7 +177,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
     /// Paineis desenhados com barras: a legenda do periodo fala em barra.
     public var usesBars: Bool {
         switch self {
-        case .bar, .stackedTools, .stackedModels, .stackedOrigins, .stackedOriginDetails: true
+        case .bar, .stackedTools, .stackedModels, .stackedOrigins, .stackedOriginDetails, .leaderModel: true
         default: false
         }
     }
@@ -191,7 +195,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
     /// mesmo conjunto fixavel de variantes.
     public var usesModels: Bool {
         switch self {
-        case .models, .modelsVertical, .modelLines, .stackedModels, .cumulativeModels: true
+        case .models, .modelsVertical, .modelLines, .stackedModels, .cumulativeModels, .leaderModel: true
         default: false
         }
     }

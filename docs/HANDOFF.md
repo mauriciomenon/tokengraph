@@ -885,3 +885,5 @@ open TokenGraph.app
 - Snapshots sem status devem ser normalizados na tarefa de fundo, antes de chegar ao MainActor. Nao voltar a percorrer eventos ou consultar presenca em disco no fallback da interface.
 - Testes de remocao usam operacoes reais em diretorios temporarios, com ponto de leitura injetado para evitar corridas aleatorias.
 - Relatorio: [VALIDACAO_0.28.md](VALIDACAO_0.28.md).
+
+- 0.224: `ChartKind.leaderModel` ("Modelo lider por intervalo", `LeaderModelChart.swift`): `Aggregation.leaderPerBucket` escolhe o modelo com mais tokens por bloco (empate: ordem alfabetica) sobre `store.modelBuckets` com limite maximo; barra com cor do modelo, mesmo intervalo automatico (`barInterval`) dos empilhados. Grade Adicionar da barra lateral aceita numero impar de tipos. Auto-refresh vem ligado em 60 min (0 = desligado; ver 0.223). Claude medido: ~2 s por recarga em 1,2 GB/824 arquivos; os maiores custos sao Devin (~10 s) e finalizar (~10 s), nao o Claude.

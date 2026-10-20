@@ -341,3 +341,18 @@ private struct ModelBucketKey: Hashable {
     var date: Date
     var model: String
 }
+
+extension Aggregation {
+    /// Um ponto por bloco: o modelo com mais tokens naquele bloco (empate: ordem
+    /// alfabetica, para a escolha nao oscilar entre recargas).
+    public static func leaderPerBucket(_ points: [ModelPoint]) -> [ModelPoint] {
+        var best: [Date: ModelPoint] = [:]
+        for point in points {
+            guard let atual = best[point.date] else { best[point.date] = point; continue }
+            if point.tokens > atual.tokens || (point.tokens == atual.tokens && point.model < atual.model) {
+                best[point.date] = point
+            }
+        }
+        return best.values.sorted { $0.date < $1.date }
+    }
+}

@@ -7,6 +7,7 @@ O aplicativo le os historicos das ferramentas instaladas e consulta os dados de 
 ## Recursos
 
 - Graficos de linhas, barras, empilhados e consumo acumulado, por ferramenta e por modelo.
+- Modelo lider por intervalo: uma barra por bloco de tempo com o modelo mais usado nele.
 - Mapa de calor para identificar dias e horarios de maior uso.
 - Filtros por ferramenta, modelo e periodo, com totais IN, OUT e TOTAL.
 - Origem do uso: separa uso direto, automacao (Cursor Automation e Cloud Agent, Claude SDK, Codex exec, Grok headless) e pedidos que passaram por proxy local (OpenCodex, claude-tap, VibeProxy, Claude Code Router, ProxyPal), com filtro na barra lateral e graficos empilhados por origem.

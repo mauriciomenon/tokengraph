@@ -135,6 +135,8 @@ struct PanelChartBody: View {
             ModelLineChart(store: store, panel: panel, range: range, intervalo: intervalo, cumulative: true)
         case .stackedModels:
             StackedModelChart(store: store, panel: panel, range: range, barInterval: intervalo)
+        case .leaderModel:
+            LeaderModelChart(store: store, panel: panel, range: range, barInterval: intervalo)
         case .stackedOrigins:
             StackedModelChart(store: store, panel: panel, range: range, barInterval: intervalo, originDetailed: false)
         case .stackedOriginDetails:

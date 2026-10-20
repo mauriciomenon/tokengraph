@@ -5,6 +5,12 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.224.0] - 2026-10-20
+
+### Adicionado
+
+- Gráfico "Modelo líder por intervalo": uma barra por bloco de tempo, com a altura em tokens do modelo mais usado naquele bloco e a cor desse modelo. Usa o mesmo intervalo automático dos outros gráficos de série (por exemplo 4 h em um dia, 1 dia em uma semana, 1 semana em um mês, 1 mês em um ano). Passar o mouse mostra os modelos do bloco.
+
 ## [0.223.0] - 2026-10-16
 
 ### Corrigido
