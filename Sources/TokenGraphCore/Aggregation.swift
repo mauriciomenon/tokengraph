@@ -124,7 +124,7 @@ public enum Aggregation {
         for date: Date, interval: SampleInterval, calendar: Calendar, cache: inout [Double: Date]
     ) -> Date {
         switch interval {
-        case .hours1, .hours6, .hours12, .days1:
+        case .hours1, .hours4, .hours6, .hours12, .days1:
             let divisor = Double(interval.seconds)
             let offset = Double(calendar.timeZone.secondsFromGMT(for: date))
             // A ancora absoluta distingue as duas ocorrencias da hora repetida.

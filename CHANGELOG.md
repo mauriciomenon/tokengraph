@@ -5,6 +5,13 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.225.0] - 2026-10-20
+
+### Melhorado
+
+- O gráfico passa a se chamar "Modelos mais utilizados" (na barra lateral continua "Modelo líder"). Cada barra ganha, acima dela, o nome do modelo com a versão (até duas linhas) e a legenda de cores no topo, como nos outros gráficos.
+- Novo intervalo de 4 horas. Sem escolha manual, o gráfico usa 4 h para hoje e 24 h, 1 dia para 7 dias e semana atual, 1 semana para o mês atual e 30 dias, 2 semanas para 3 meses e 4 semanas para 6 meses, ano atual e 365 dias.
+
 ## [0.224.0] - 2026-10-20
 
 ### Adicionado

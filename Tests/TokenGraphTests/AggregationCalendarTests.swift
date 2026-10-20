@@ -144,7 +144,7 @@ extension AggregationTests {
 
     @Test func escadaDeIntervalosTemOsValoresPedidos() {
         #expect(SampleInterval.allCases.map(\.description) == [
-            "1 hora", "6 horas", "12 horas", "1 dia", "1 semana", "2 semanas", "4 semanas"
+            "1 hora", "4 horas", "6 horas", "12 horas", "1 dia", "1 semana", "2 semanas", "4 semanas"
         ])
         #expect(SampleInterval.hours12.seconds == 43_200)
         #expect(SampleInterval.weeks2.seconds == 1_209_600)

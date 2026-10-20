@@ -297,6 +297,19 @@ extension AggregationTests {
 }
 
 struct LeaderPerBucketTests {
+    @Test func intervaloPadraoSegueOPeriodo() {
+        func padrao(dias: Double) -> SampleInterval {
+            let fim = Date(timeIntervalSince1970: 1_800_000_000)
+            return SampleInterval.leaderDefault(for: fim.addingTimeInterval(-dias * 86_400)...fim)
+        }
+        #expect(padrao(dias: 1) == .hours4)
+        #expect(padrao(dias: 7) == .days1)
+        #expect(padrao(dias: 30) == .weeks1)
+        #expect(padrao(dias: 90) == .weeks2)
+        #expect(padrao(dias: 365) == .weeks4)
+        #expect(SampleInterval.hours4.floor(Date(timeIntervalSince1970: 1_800_000_000 + 5 * 3600)) <= Date(timeIntervalSince1970: 1_800_000_000 + 5 * 3600))
+    }
+
     @Test func escolheOModeloMaisUsadoPorBlocoComDesempateEstavel() {
         let d1 = Date(timeIntervalSince1970: 0)
         let d2 = Date(timeIntervalSince1970: 3600)

@@ -9,11 +9,12 @@ public enum BucketGranularity: Sendable {
 /// cobre de uma hora a quatro semanas, com alinhamento de calendario (hora dentro
 /// do dia, dia no inicio do dia, semanas contadas de uma segunda de 1970).
 public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStringConvertible {
-    case hours1, hours6, hours12, days1, weeks1, weeks2, weeks4
+    case hours1, hours4, hours6, hours12, days1, weeks1, weeks2, weeks4
 
     public var description: String {
         switch self {
         case .hours1: "1 hora"
+        case .hours4: "4 horas"
         case .hours6: "6 horas"
         case .hours12: "12 horas"
         case .days1: "1 dia"
@@ -26,6 +27,7 @@ public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStrin
     public var seconds: Int {
         switch self {
         case .hours1: 3600
+        case .hours4: 14_400
         case .hours6: 21_600
         case .hours12: 43_200
         case .days1: 86_400
@@ -48,7 +50,7 @@ public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStrin
                 return transicao
             }
             return inicio
-        case .hours6, .hours12:
+        case .hours4, .hours6, .hours12:
             let horas = calendar.component(.hour, from: date)
             let passo = seconds / 3600
             return calendar.date(bySettingHour: (horas / passo) * passo, minute: 0, second: 0, of: date)
@@ -84,7 +86,7 @@ public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStrin
                 return transicao
             }
             return seguinte
-        case .hours6, .hours12:
+        case .hours4, .hours6, .hours12:
             let passo = seconds / 3600
             let hora = ((calendar.component(.hour, from: inicio) / passo + 1) * passo) % 24
             return calendar.nextDate(
@@ -107,6 +109,18 @@ public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStrin
         let segundos = range.upperBound.timeIntervalSince(range.lowerBound)
         if segundos <= 2 * 86_400 { return .hours1 }
         return segundos <= 120 * 86_400 ? .days1 : .weeks1
+    }
+
+    /// Padrao do grafico Modelos mais utilizados (um lider por bloco): hoje e 24 h de 4 em 4 h;
+    /// 7 dias e semana atual por dia; mes atual e 30 dias por semana; 3 meses de 2 em 2 semanas;
+    /// 6 meses, ano atual e 365 dias em blocos de 4 semanas (a escada nao tem mes de calendario).
+    public static func leaderDefault(for range: ClosedRange<Date>) -> SampleInterval {
+        let dias = range.upperBound.timeIntervalSince(range.lowerBound) / 86_400
+        if dias <= 2 { return .hours4 }
+        if dias <= 8 { return .days1 }
+        if dias <= 32 { return .weeks1 }
+        if dias <= 120 { return .weeks2 }
+        return .weeks4
     }
 
     /// Escada de intervalos para engrossar barras agrupadas.
@@ -147,7 +161,7 @@ public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStrin
         let calhaEixoY = 65.0
         let largura = larguraContainer > 70 ? larguraContainer - calhaEixoY : 1_500
         if kind == .heatmap { return escolhido }
-        let base = escolhido ?? automatic(for: range)
+        let base = escolhido ?? (kind == .leaderModel ? leaderDefault(for: range) : automatic(for: range))
         guard kind.usesBars else {
             return escolhido ?? automaticoParaLinha(range: range, largura: largura)
         }

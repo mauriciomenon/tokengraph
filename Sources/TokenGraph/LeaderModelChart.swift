@@ -25,10 +25,9 @@ struct LeaderModelChart: View {
         let dominioX = Aggregation.xDomainWithPadding(faixa, points: 8, plotWidth: plotWidth)
         let largura = Aggregation.larguraBarraEmpilhada(
             dominio: dominioX, intervalo: barInterval, larguraPlot: Double(plotWidth))
-        let peaks = Aggregation.drawnPeaks(
-            leaders, date: \.date, tokens: \.tokens, interval: barInterval, combine: +)
-        let placement = ChartInlineLegendPlacement.forSeries(
-            peaks, date: { $0.date }, tokens: { $0.tokens }, range: dominioX)
+        let slotWidth = plotWidth > 0
+            ? Double(plotWidth) * Double(barInterval.seconds) / max(1, dominioX.upperBound.timeIntervalSince(dominioX.lowerBound))
+            : 60
         Chart {
             ForEach(leaders) { leader in
                 BarMark(
@@ -38,6 +37,16 @@ struct LeaderModelChart: View {
                     width: .fixed(largura)
                 )
                 .foregroundStyle(Palette.modelGradient(hex: store.modelHex(leader.model)))
+                .annotation(position: .top, alignment: .center, spacing: 2, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                    // Nome do modelo (com a versao) acima da barra, em ate 2 linhas dentro do bloco.
+                    Text(leader.model)
+                        .font(.system(size: 9, weight: .medium))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.6)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.secondary)
+                        .frame(width: max(24, slotWidth - 2))
+                }
             }
             if let hoverDate {
                 RuleMark(x: .value("Quando", Aggregation.barSpan(for: hoverDate, interval: barInterval).center))
@@ -46,15 +55,15 @@ struct LeaderModelChart: View {
             }
         }
         .chartYScale(
-            domain: chartYDomain(leaders.map(\.tokens).max() ?? 0, log: panel.logScale,
-                                 inlineLegend: placement != .none),
+            domain: chartYDomain(Int(Double(leaders.map(\.tokens).max() ?? 0) * 1.3), log: panel.logScale, inlineLegend: true),
             type: panel.logScale ? .log : .linear)
         .chartXScale(domain: dominioX)
         .modifier(PeopleYAxis())
         .modifier(PanelChartLegend(
-            placement: placement,
+            placement: .topLeading,
             entries: names.map { ($0, Color(hex: store.modelHex($0))) },
             theme: store.settings.theme))
+        .chartForegroundStyleScale(domain: names, range: names.map { Color(hex: store.modelHex($0)) })
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { plotWidth = $0 }

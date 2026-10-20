@@ -199,6 +199,7 @@ extension Aggregation {
         let inicio: Int
         switch escolhido {
         case .hours1: inicio = 1
+        case .hours4: inicio = 4
         case .hours6: inicio = 6
         case .hours12: inicio = 12
         case .days1, .weeks1, .weeks2, .weeks4: inicio = 24

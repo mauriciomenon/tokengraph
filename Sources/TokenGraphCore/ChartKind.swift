@@ -28,7 +28,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         case .stackedOrigins: "Empilhamento por origem"
         case .stackedOriginDetails: "Empilhamento por origem detalhada"
         case .cumulativeModels: "Acumulado por modelo"
-        case .leaderModel: "Modelo líder por intervalo"
+        case .leaderModel: "Modelos mais utilizados"
         }
     }
 
