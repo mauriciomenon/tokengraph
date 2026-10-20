@@ -5,6 +5,12 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.229.0] - 2026-10-20
+
+### Corrigido
+
+- Painéis do gráfico Modelos mais utilizados criados na 0.224 ainda tinham o título provisório "Modelo líder por intervalo". O título passa a ser "Modelos mais utilizados"; títulos escolhidos pelo usuário não mudam.
+
 ## [0.228.0] - 2026-10-20
 
 ### Corrigido

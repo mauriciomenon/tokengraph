@@ -10,6 +10,15 @@ struct RevisaoExterna0227Tests {
         return calendar
     }
 
+    @Test func painelSalvoComTituloProvisorioPassaAModelosMaisUtilizados() throws {
+        var panel = ChartPanel.novo(kind: .leaderModel, tools: [], settings: AppSettings())
+        panel.title = "Modelo líder por intervalo"
+        let restored = try JSONDecoder().decode(ChartPanel.self, from: JSONEncoder().encode(panel))
+        #expect(restored.title == "Modelos mais utilizados")
+        panel.title = "Meu título"
+        #expect(try JSONDecoder().decode(ChartPanel.self, from: JSONEncoder().encode(panel)).title == "Meu título")
+    }
+
     @Test func tetoDoEixoTemDezPorCentoDeRespiro() {
         #expect(abs(Aggregation.chartTop(100, log: false) - 110) < 0.0001)
         #expect(abs(Aggregation.chartTop(100, log: true) - 110) < 0.0001)

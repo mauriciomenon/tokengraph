@@ -67,6 +67,8 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         // Tolerante de proposito (LenientDecoding): um valor aposentado dentro do
         // layout nao pode derrubar o settings.json inteiro.
         kind = container.decodeLenient(ChartKind.self, forKey: .kind) ?? .line
+        // Titulo provisorio da 0.224, nunca escolhido pelo usuario: troca pelo nome do grafico.
+        if kind == .leaderModel, title == "Modelo líder por intervalo" { title = kind.defaultPanelTitle }
         tools = Set(try container.decodeLenientTools(forKey: .tools) ?? [])
         colorMode = container.decodeLenient(ColorMode.self, forKey: .colorMode) ?? .brand
         usesCustomScale = try container.decodeIfPresent(Bool.self, forKey: .usesCustomScale) ?? false
