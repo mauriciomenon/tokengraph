@@ -5,6 +5,13 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.226.0] - 2026-10-20
+
+### Alterado
+
+- Legenda de todos os gráficos sempre no rodapé, centralizada e sem recuo lateral. A legenda tenta caber em uma linha (aperta o espaçamento e reduz a fonte até 8 pt); só quebra em duas linhas, centradas, quando nem assim cabe. A legenda flutuante no topo do gráfico e a folga que ela reservava no eixo Y deixaram de existir.
+- Modelos mais utilizados: o nome acima de cada barra usa a cor de texto do tema.
+
 ## [0.225.0] - 2026-10-20
 
 ### Melhorado

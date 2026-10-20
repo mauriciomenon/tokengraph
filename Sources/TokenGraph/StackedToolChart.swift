@@ -43,18 +43,10 @@ struct StackedToolChart: View {
         let legendEntries: [(name: String, color: Color)] = usageTools.map {
             ($0.title, colorByTitle[$0.title] ?? .accentColor)
         }
-        // Legenda flutuante no topo quando ha folga; senao embaixo. O pico vale
-        // pela posicao DESENHADA da barra (bloco parcial fica sobre a parte
-        // visivel), nao pelo inicio do bloco.
-        let peaks = Aggregation.drawnPeaks(
-            points, date: \.date, tokens: \.tokens, interval: intervalo, combine: +)
         // O eixo rotula pela faixa desenhada; a folga das pontas so vale para a escala (ver TimeCharts).
         let faixaDesenhada = Aggregation.drawnRange(
             buckets: Array(Set(points.map(\.date))), interval: intervalo, range: range)
         let dominioX = Aggregation.xDomainWithPadding(faixaDesenhada, points: 8, plotWidth: plotWidth)
-        let legendPlacement = ChartInlineLegendPlacement.forSeries(
-            peaks, date: { $0.date }, tokens: { $0.tokens }, range: dominioX
-        )
         // Mesma separacao do empilhamento por modelo: o BarMark nao tem
         // contorno, entao o fio de 0,75 pt vem do vao entre os segmentos.
         // O dominio conserva o teto pelo total do bloco nas duas escalas.
@@ -62,7 +54,7 @@ struct StackedToolChart: View {
         // lado, sem somar as series nem aplicar o vao do empilhamento.
         let dominio = chartYDomain(
             maxDailySum(points),
-            log: panel.logScale, inlineLegend: legendPlacement != .none
+            log: panel.logScale
         )
         let alturaBase = plotHeight > 0 ? plotHeight : 320
         let vao = 1.0 * (dominio.upperBound - dominio.lowerBound) / Double(alturaBase)
@@ -109,8 +101,7 @@ struct StackedToolChart: View {
         .chartYScale(domain: dominio, type: panel.logScale ? .log : .linear)
         .chartXScale(domain: dominioX)
         .modifier(PeopleYAxis())
-        .modifier(PanelChartLegend(
-            placement: legendPlacement, entries: legendEntries, theme: store.settings.theme))
+        .modifier(PanelChartLegend(entries: legendEntries, theme: store.settings.theme))
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onGeometryChange(for: CGSize.self) {

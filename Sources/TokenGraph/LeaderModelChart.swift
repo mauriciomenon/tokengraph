@@ -44,7 +44,7 @@ struct LeaderModelChart: View {
                         .lineLimit(2)
                         .minimumScaleFactor(0.6)
                         .multilineTextAlignment(.center)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(store.settings.theme.text)
                         .frame(width: max(24, slotWidth - 2))
                 }
             }
@@ -55,12 +55,11 @@ struct LeaderModelChart: View {
             }
         }
         .chartYScale(
-            domain: chartYDomain(Int(Double(leaders.map(\.tokens).max() ?? 0) * 1.3), log: panel.logScale, inlineLegend: true),
+            domain: chartYDomain(leaders.map(\.tokens).max() ?? 0, log: panel.logScale),
             type: panel.logScale ? .log : .linear)
         .chartXScale(domain: dominioX)
         .modifier(PeopleYAxis())
         .modifier(PanelChartLegend(
-            placement: .topLeading,
             entries: names.map { ($0, Color(hex: store.modelHex($0))) },
             theme: store.settings.theme))
         .chartForegroundStyleScale(domain: names, range: names.map { Color(hex: store.modelHex($0)) })

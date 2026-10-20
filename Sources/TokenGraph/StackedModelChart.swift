@@ -35,27 +35,17 @@ struct StackedModelChart: View {
         let legendEntries: [(name: String, color: Color)] = orderedNames.map {
             ($0, Color(hex: seriesHex($0)))
         }
-        // Pico por barra DESENHADA: a legenda flutua no lado livre do plot, e o
-        // lado livre e onde as barras aparecem, nao onde o bloco comeca.
-        let peaks = Aggregation.drawnPeaks(
-            points, date: \.date, tokens: \.tokens, interval: barInterval, combine: +)
         // O eixo acompanha a barra do primeiro e do ultimo bloco: os dois sao
         // desenhados inteiros, mesmo caindo em parte fora do periodo.
         // O eixo rotula pela faixa desenhada; a folga das pontas so vale para a escala (ver TimeCharts).
         let faixaDesenhada = Aggregation.drawnRange(
             buckets: Array(Set(points.map(\.date))), interval: barInterval, range: range)
         let dominioX = Aggregation.xDomainWithPadding(faixaDesenhada, points: 8, plotWidth: plotWidth)
-        // Quartos medidos no dominio DESENHADO: dominioX pode ser mais largo que o
-        // periodo (bloco parcial inteiro), e os quartos do periodo nao seriam os do
-        // grafico.
-        let legendPlacement = ChartInlineLegendPlacement.forSeries(
-            peaks, date: { $0.date }, tokens: { $0.tokens }, range: dominioX
-        )
         // Empilhamento desenhado por nos: o BarMark nao tem contorno, entao a
         // separacao de 0,75 pt entre as series vem do vao reservado em cada
         // fronteira interna (aparece o fundo do cartao).
         let dominio = chartYDomain(
-            maxDailyModelSum(points), log: panel.logScale, inlineLegend: legendPlacement != .none)
+            maxDailyModelSum(points), log: panel.logScale)
         let alturaBase = plotHeight > 0 ? plotHeight : 320
         let vao = 1.0 * (dominio.upperBound - dominio.lowerBound) / Double(alturaBase)
         let segmentos = panel.logScale ? [] : Aggregation.stackedSegments(
@@ -98,8 +88,7 @@ struct StackedModelChart: View {
         .chartYScale(domain: dominio, type: panel.logScale ? .log : .linear)
         .chartXScale(domain: dominioX)
         .modifier(PeopleYAxis())
-        .modifier(PanelChartLegend(
-            placement: legendPlacement, entries: legendEntries, theme: store.settings.theme))
+        .modifier(PanelChartLegend(entries: legendEntries, theme: store.settings.theme))
         .chartForegroundStyleScale(
             domain: orderedNames,
             range: orderedNames.map { Color(hex: seriesHex($0)) }

@@ -113,9 +113,6 @@ struct ModelLineChart: View {
             let legendEntries: [(name: String, color: Color)] = orderedNames.map {
                 ($0, Color(hex: store.modelHex($0)))
             }
-            let legendPlacement = ChartInlineLegendPlacement.forSeries(
-                dense, date: { $0.date }, tokens: { $0.tokens }, range: range
-            )
             Chart {
                 ForEach(denseByModel.keys.sorted(), id: \.self) { model in
                     ForEach(denseByModel[model] ?? []) { point in
@@ -146,15 +143,13 @@ struct ModelLineChart: View {
             }
             .chartYScale(
                 domain: chartYDomain(
-                    dense.map(\.tokens).max() ?? 0, log: panel.logScale,
-                    inlineLegend: legendPlacement != .none),
+                    dense.map(\.tokens).max() ?? 0, log: panel.logScale),
                 type: panel.logScale ? .log : .linear
             )
             .chartXScale(domain: range)
             .modifier(ChartTimeAxis(range: range))
             .modifier(PeopleYAxis())
-            .modifier(PanelChartLegend(
-                placement: legendPlacement, entries: legendEntries, theme: store.settings.theme))
+            .modifier(PanelChartLegend(entries: legendEntries, theme: store.settings.theme))
             .chartForegroundStyleScale(
                 domain: orderedNames,
                 range: orderedNames.map { Color(hex: store.modelHex($0)) }

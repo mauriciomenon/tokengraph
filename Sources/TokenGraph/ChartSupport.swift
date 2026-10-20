@@ -187,12 +187,9 @@ func peopleAxisText(_ value: AxisValue) -> Text {
     return Text("")
 }
 
-/// Domínio Y com 10% de folga acima do maior valor; log começa em 1. Com a
-/// legenda flutuando dentro da area de plotagem, o teto ganha tambem a folga da
-/// altura dela: sem isso a barra mais alta encosta na caixa da legenda.
-func chartYDomain(_ maxValue: Int, log: Bool, inlineLegend: Bool = false) -> ClosedRange<Double> {
-    let top = Aggregation.chartTop(
-        maxValue, log: log, legendGuard: inlineLegend ? ChartInlineLegend.guardFraction : 0)
+/// Domínio Y com 10% de folga acima do maior valor; log começa em 1.
+func chartYDomain(_ maxValue: Int, log: Bool) -> ClosedRange<Double> {
+    let top = Aggregation.chartTop(maxValue, log: log, legendGuard: 0)
     return log ? 1...top : 0...top
 }
 

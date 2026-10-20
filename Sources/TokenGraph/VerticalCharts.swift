@@ -2,23 +2,6 @@ import Charts
 import SwiftUI
 import TokenGraphCore
 
-/// Legenda dos verticais com o recuo do zero: com ScrollView na tela, solta
-/// no export (o ImageRenderer nao laid-outiza ScrollView).
-@ViewBuilder
-private func legendScroll<Content: View>(
-    scrolls: Bool, @ViewBuilder content: () -> Content
-) -> some View {
-    if scrolls {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 14, content: content)
-                .padding(.leading, ChartLegendMetrics.axisInset)
-        }
-    } else {
-        WrapLayout(spacing: 14) { content() }
-            .padding(.leading, ChartLegendMetrics.axisInset)
-    }
-}
-
 /// Eixo X das barras verticais: todo nome aparece, em ate duas linhas, dentro
 /// da largura da propria coluna. O Swift Charts descartava o rotulo que
 /// colidia com o vizinho (com 11 ou 12 modelos a ultima coluna ficava sem nome).
@@ -118,20 +101,18 @@ struct VerticalModelBarChart: View {
                 .chartPlotStyle { plot in
                     plot.frame(maxWidth: .infinity, minHeight: 260, maxHeight: .infinity)
                 }
-                // Linha de respiro entre os rotulos do eixo e a legenda; a
-                // legenda manual comeca alinhada com o zero do eixo Y (mesmo
-                // recuo das demais legendas) e usa as mesmas cores das barras.
-                // O controle fica FORA da rolagem e no fim da linha, a direita
-                // do ultimo item, para nao sair da tela quando a legenda rola.
-                legendScroll(scrolls: !isExport) {
+                // Legenda de rodape centralizada, mesma regra dos demais graficos.
+                FittingLegendRow { font in
                     ForEach(rows, id: \.name) { row in
                         HStack(spacing: 5) {
                             Circle()
                                 .fill(Color(hex: store.modelHex(row.name)))
                                 .frame(width: 9, height: 9)
                             Text(row.name)
-                                .font(.caption)
+                                .font(font)
                                 .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .fixedSize()
                         }
                     }
                 }
@@ -254,19 +235,18 @@ struct VerticalToolBarChart: View {
                 .chartPlotStyle { plot in
                     plot.frame(maxWidth: .infinity, minHeight: 260, maxHeight: .infinity)
                 }
-                // Linha de respiro entre os rotulos do eixo e a legenda; a
-                // legenda manual comeca alinhada com o zero do eixo Y (mesmo
-                // recuo das demais legendas) e usa a mesma cor das barras. O
-                // controle fica fora da rolagem, no fim da linha.
-                legendScroll(scrolls: !isExport) {
+                // Legenda de rodape centralizada, mesma regra dos demais graficos.
+                FittingLegendRow { font in
                     ForEach(rows) { row in
                         HStack(spacing: 5) {
                             Circle()
                                 .fill(colorByTool[row.tool] ?? .accentColor)
                                 .frame(width: 9, height: 9)
                             Text(row.tool.title)
-                                .font(.caption)
+                                .font(font)
                                 .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .fixedSize()
                         }
                     }
                 }

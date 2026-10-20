@@ -40,17 +40,6 @@ struct SeriesChart: View {
         let legendEntries: [(name: String, color: Color)] = usageTools.map {
             ($0.title, colorByTitle[$0.title] ?? .accentColor)
         }
-        // Legenda economizando linha: flutua no topo do plot quando o comeco
-        // (ou o fim) do periodo tem folga; senao fica embaixo, como sempre. So no
-        // modo BARRA o pico vale pela posicao desenhada (centro do bloco); no modo
-        // linha o ponto esta na data real e deslocar mudaria o lado escolhido.
-        let peaks: [(date: Date, tokens: Int)] =
-            mark == .bar
-            ? Aggregation.drawnPeaks(
-                points, date: \.date, tokens: \.tokens, interval: intervalo, combine: max)
-            : Dictionary(grouping: points, by: \.date).map {
-                (date: $0.key, tokens: $0.value.map(\.tokens).max() ?? 0)
-            }
         // No modo barra o eixo acompanha a barra do primeiro e do ultimo bloco,
         // que sao desenhados inteiros mesmo caindo em parte fora do periodo.
         // Rotulos e grade do eixo usam a faixa DESENHADA (sem a folga das pontas): a folga cruza a fronteira do
@@ -64,9 +53,6 @@ struct SeriesChart: View {
             mark == .bar
             ? Aggregation.xDomainWithPadding(faixaDesenhada, points: 8, plotWidth: plotWidth)
             : range
-        let legendPlacement = ChartInlineLegendPlacement.forSeries(
-            peaks, date: { $0.date }, tokens: { $0.tokens }, range: range
-        )
         // Layout do grupo de barras: vao pequeno DENTRO do grupo e separacao
         // clara ENTRE grupos (a sobra da faixa do calendario). O desenho e
         // manual (offset por ferramenta): o `position(by:)` do Charts espremia
@@ -150,8 +136,7 @@ struct SeriesChart: View {
         )
         .chartYScale(
             domain: chartYDomain(
-                (points.map(\.tokens).max() ?? 0), log: panel.logScale,
-                inlineLegend: legendPlacement != .none),
+                (points.map(\.tokens).max() ?? 0), log: panel.logScale),
             type: panel.logScale ? .log : .linear
         )
         .chartXScale(domain: dominioX)
@@ -159,8 +144,7 @@ struct SeriesChart: View {
         // (bloco parcial): com o periodo puro, a barra da extremidade ficava
         // cortada ao meio.
         .modifier(PeopleYAxis())
-        .modifier(PanelChartLegend(
-            placement: legendPlacement, entries: legendEntries, theme: store.settings.theme))
+        .modifier(PanelChartLegend(entries: legendEntries, theme: store.settings.theme))
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onGeometryChange(for: CGFloat.self) {

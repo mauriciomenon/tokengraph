@@ -9,36 +9,59 @@ enum ChartLegendMetrics {
     static let axisInset: CGFloat = 48
 }
 
+/// Legenda de rodape de todos os graficos de serie: centralizada, sem recuo
+/// lateral. Tenta sempre UMA linha (espacamento normal, depois mais justo, depois
+/// fonte menor); quebrar em duas linhas, centradas, e o ultimo recurso.
 struct ChartZeroLegend: View {
     let entries: [(name: String, color: Color)]
     var theme: AppTheme = .dark
 
     var body: some View {
-        HStack(spacing: 14) {
+        FittingLegendRow { font in
             ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
                 HStack(spacing: 5) {
                     SeriesDot(color: entry.color)
                     Text(entry.name)
-                        .font(.caption)
+                        .font(font)
                         // Cor CONCRETA do tema, nunca `.secondary`: estilo
                         // hierarquico dentro de `chartLegend` herda a cor de
                         // destaque do proprio Charts e o texto sai azul
                         // apagado, ilegivel, em todos os temas escuros.
                         .foregroundStyle(theme.text)
                         .lineLimit(1)
+                        .fixedSize()
                 }
             }
         }
-        .padding(.leading, ChartLegendMetrics.axisInset)
+    }
+}
+
+/// Uma linha centralizada sempre que couber; quebra so como ultimo recurso.
+/// Ordem: espacamento 14, espacamento 8, fonte de 9 pt e de 8 pt com
+/// espacamento curto e, por fim, linhas quebradas e centradas. No macOS
+/// `.caption2` tem o mesmo corpo de `.caption` (10 pt), por isso os tamanhos
+/// explicitos.
+struct FittingLegendRow<Items: View>: View {
+    @ViewBuilder var items: (Font) -> Items
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 14) { items(.caption) }
+            HStack(spacing: 8) { items(.caption) }
+            HStack(spacing: 6) { items(.system(size: 9)) }
+            HStack(spacing: 4) { items(.system(size: 8)) }
+            WrapLayout(spacing: 6, lineSpacing: 4, centered: true) { items(.system(size: 9)) }
+        }
+        .frame(maxWidth: .infinity)
     }
 }
 
 /// Layout de legenda que quebra em linhas quando os itens nao cabem na largura.
-/// Sem ele a legenda flutuante passava da area do grafico e as ultimas entradas
-/// apareciam cortadas nas duas pontas.
+/// `centered` centraliza cada linha (legenda de rodape).
 struct WrapLayout: Layout {
     var spacing: CGFloat = 10
     var lineSpacing: CGFloat = 5
+    var centered = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let larguraMaxima = proposal.width ?? .infinity
@@ -65,146 +88,43 @@ struct WrapLayout: Layout {
     func placeSubviews(
         in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
     ) {
-        var positionX = bounds.minX
-        var positionY = bounds.minY
-        var alturaLinha: CGFloat = 0
+        // Monta as linhas primeiro para poder centralizar cada uma.
+        var linhas: [[(LayoutSubview, CGSize)]] = [[]]
+        var larguraLinha: CGFloat = 0
         for sub in subviews {
             let tamanho = sub.sizeThatFits(.unspecified)
-            if positionX > bounds.minX, positionX + tamanho.width > bounds.maxX {
-                positionX = bounds.minX
-                positionY += alturaLinha + lineSpacing
-                alturaLinha = 0
+            if !linhas[linhas.count - 1].isEmpty, larguraLinha + spacing + tamanho.width > bounds.width {
+                linhas.append([])
+                larguraLinha = 0
             }
-            sub.place(at: CGPoint(x: positionX, y: positionY), proposal: ProposedViewSize(tamanho))
-            positionX += tamanho.width + spacing
-            alturaLinha = max(alturaLinha, tamanho.height)
+            larguraLinha += (linhas[linhas.count - 1].isEmpty ? 0 : spacing) + tamanho.width
+            linhas[linhas.count - 1].append((sub, tamanho))
         }
-    }
-}
-
-/// Legenda em linha flutuando DENTRO do grafico, no topo: economiza a linha
-/// inferior. So entra quando ha espaco razoavel (criterio do chamador, que
-/// conhece os dados). Vidro conforme o tema (degradue translucido cartao ->
-/// fundo, seguro no export: material nao renderiza no ImageRenderer) e
-/// contorno ultrafino no texto pela cor de contraste do tema.
-struct ChartInlineLegend: View {
-    let entries: [(name: String, color: Color)]
-    let theme: AppTheme
-
-    /// Altura da caixa da legenda (texto .footnote mais o padding) e altura de
-    /// referencia da area de plotagem. A razao entre as duas e a folga que o
-    /// teto do eixo reserva enquanto a legenda flutua dentro do grafico: a barra
-    /// mais alta fica em ~85% da altura e a legenda cabe acima dela.
-    nonisolated static let guardHeight: CGFloat = 24
-    nonisolated static let referencePlotHeight: CGFloat = 320
-    nonisolated static var guardFraction: Double { Double(guardHeight / referencePlotHeight) }
-
-    /// Esquema em uso: o tema `.system` nao define um, e sem isto o contorno
-    /// saia branco tambem no escuro (o halo sumia sobre as linhas).
-    @Environment(\.colorScheme) private var esquema
-
-    private var textOutline: Color {
-        let escuro = (theme.colorScheme ?? esquema) == .dark
-        return escuro ? Color.black.opacity(0.55) : Color.white.opacity(0.9)
-    }
-
-    var body: some View {
-        WrapLayout(spacing: 12, lineSpacing: 5) {
-            ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
-                HStack(spacing: 5) {
-                    SeriesDot(color: entry.color)
-                    Text(entry.name)
-                        .font(.footnote)
-                        .foregroundStyle(theme.text)
-                        .lineLimit(1)
-                        .fixedSize()
-                        .shadow(color: textOutline, radius: 0.4, x: 0.6, y: 0)
-                        .shadow(color: textOutline, radius: 0.4, x: -0.6, y: 0)
-                        .shadow(color: textOutline, radius: 0.4, x: 0, y: 0.6)
-                        .shadow(color: textOutline, radius: 0.4, x: 0, y: -0.6)
-                }
+        var positionY = bounds.minY
+        for linha in linhas where !linha.isEmpty {
+            let largura = linha.map(\.1.width).reduce(0, +) + spacing * CGFloat(linha.count - 1)
+            var positionX = centered ? bounds.minX + max(0, (bounds.width - largura) / 2) : bounds.minX
+            let altura = linha.map(\.1.height).max() ?? 0
+            for (sub, tamanho) in linha {
+                sub.place(at: CGPoint(x: positionX, y: positionY), proposal: ProposedViewSize(tamanho))
+                positionX += tamanho.width + spacing
             }
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(
-            LinearGradient(
-                colors: [theme.card.opacity(0.5), theme.background.opacity(0.78)],
-                startPoint: .top, endPoint: .bottom
-            ),
-            in: RoundedRectangle(cornerRadius: 6)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 6)
-                .strokeBorder(theme.cardBorder, lineWidth: 0.5)
-        )
-    }
-}
-
-/// Onde a legenda interna cabe sem cobrir picos das series.
-enum ChartInlineLegendPlacement {
-    case topLeading
-    case topTrailing
-    case none
-
-    /// Criterio: a legenda ocupa o topo de um dos lados. Ela so entra se, na
-    /// quarta inicial (ou final) do periodo, o pico das series fica abaixo de
-    /// 60% do maximo global — o espaco de respiracao do dominio (max*1.1)
-    /// nao e suficiente para garantir leitura livre de sobreposicao.
-    static func forSeries<POINT>(
-        _ points: [POINT], date: (POINT) -> Date, tokens: (POINT) -> Int, range: ClosedRange<Date>
-    ) -> ChartInlineLegendPlacement {
-        guard let maxTokens = points.map(tokens).max(), maxTokens > 0 else { return .none }
-        let start = range.lowerBound.timeIntervalSince1970
-        let end = range.upperBound.timeIntervalSince1970
-        guard end > start else { return .none }
-        let quarter = (end - start) / 4
-        func peak(_ from: Double, _ until: Double) -> Int {
-            points
-                .filter { point in
-                    let stamp = date(point).timeIntervalSince1970
-                    return stamp >= from && stamp <= until
-                }
-                .map(tokens)
-                .max() ?? 0
-        }
-        let threshold = Double(maxTokens) * 0.6
-        if Double(peak(start, start + quarter)) <= threshold { return .topLeading }
-        if Double(peak(end - quarter, end)) <= threshold { return .topTrailing }
-        return .none
-    }
-}
-
-extension ChartInlineLegendPlacement {
-    /// Alinhamento correspondente para o modificador chartLegend.
-    var chartAlignment: Alignment {
-        switch self {
-        case .topLeading: .topLeading
-        case .topTrailing: .topTrailing
-        case .none: .leading
+            positionY += altura + lineSpacing
         }
     }
 }
 
-/// Legenda dos graficos de serie: rodape quando nao ha lado livre no plot,
-/// sobreposta no canto livre quando ha. O respiro de 16 pt reserva a faixa
-/// dos rotulos do eixo X; sem ele o Charts puxa a legenda para cima deles.
+/// Legenda dos graficos de serie: sempre no rodape, centralizada. O respiro de
+/// 16 pt reserva a faixa dos rotulos do eixo X; sem ele o Charts puxa a legenda
+/// para cima deles.
 struct PanelChartLegend: ViewModifier {
-    let placement: ChartInlineLegendPlacement
     let entries: [(name: String, color: Color)]
     let theme: AppTheme
 
     func body(content: Content) -> some View {
-        content.chartLegend(
-            position: placement == .none ? .bottom : .overlay,
-            alignment: placement.chartAlignment
-        ) {
-            if placement == .none {
-                ChartZeroLegend(entries: entries, theme: theme)
-                    .padding(.top, 16)
-            } else {
-                ChartInlineLegend(entries: entries, theme: theme)
-            }
+        content.chartLegend(position: .bottom, alignment: .center) {
+            ChartZeroLegend(entries: entries, theme: theme)
+                .padding(.top, 16)
         }
     }
 }
