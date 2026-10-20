@@ -3,6 +3,20 @@ import Testing
 @testable import TokenGraphCore
 
 extension GuardaDePoliticaTests {
+    /// Falha se um rotulo "Visível:" puder ser espremido: sem `.fixedSize()` o
+    /// cabecalho apertado quebrava o texto em uma letra por linha.
+    @Test func rotuloVisivelNuncaEspremido() {
+        for arquivo in ["ChartSupport.swift", "SidebarSections.swift"] {
+            let texto = Self.sourceText("Sources/TokenGraph/\(arquivo)")
+            guard let inicio = texto.range(of: "Text(\"Visível:\")") else {
+                Issue.record("\(arquivo) sem o rotulo Visível:")
+                continue
+            }
+            let trecho = texto[inicio.upperBound...].prefix(400)
+            #expect(trecho.contains(".fixedSize()"), "\(arquivo): rotulo Visível: sem fixedSize")
+        }
+    }
+
     /// Falha se a legenda inferior voltar a usar estilo hierarquico
     /// (`.secondary`/`.primary`): dentro de `chartLegend` o estilo hierarquico
     /// herda a cor de destaque do proprio Charts e o texto sai azul apagado,

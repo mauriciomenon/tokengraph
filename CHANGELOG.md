@@ -5,6 +5,12 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.227.0] - 2026-10-20
+
+### Corrigido
+
+- Cabeçalho dos painéis em janela estreita: o rótulo "Visível:" não é mais espremido até virar uma letra por linha. Quando a linha não comporta todos os seletores, "Visível" e "Intervalo" descem para a linha de baixo. Vale também para o "Visível:" da barra lateral.
+
 ## [0.226.0] - 2026-10-20
 
 ### Alterado

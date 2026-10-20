@@ -240,6 +240,8 @@ private struct SidebarListFooter: View {
                 Text("Visível:")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
                 Picker(
                     "Exibir",
                     // Expandida, a lista mostra todos: o seletor acompanha.

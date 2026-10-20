@@ -247,6 +247,9 @@ struct VisibleCountControl: View {
             Text("Visível:")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                // Nunca espremer o rotulo: sem isto ele virava uma letra por linha.
+                .lineLimit(1)
+                .fixedSize()
             Picker(
                 "Exibir",
                 selection: Binding(
@@ -262,6 +265,8 @@ struct VisibleCountControl: View {
                 Text("\(drawn) no gráfico")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
             }
         }
         .help(help)

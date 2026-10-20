@@ -123,6 +123,13 @@ struct PanelCard: View {
                         }
                         panelToggles
                     }
+                    // Ultimo recurso: Visivel e Intervalo descem para a linha de
+                    // baixo em vez de espremer o rotulo ate virar uma letra por linha.
+                    VStack(alignment: .leading, spacing: 10) {
+                        panelPickers
+                        HStack(spacing: 12) { visibleCountPicker; bucketIntervalPicker }
+                        panelToggles
+                    }
                 }
                 if panel.usesCustomScale { scaleFields }
                 intervalCaption
