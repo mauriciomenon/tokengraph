@@ -72,7 +72,7 @@ struct SkillUsageChart: View {
                 let estimativa = CGFloat(shown.count) * Self.rowPitch + 14
                 let list = VStack(alignment: .leading, spacing: 4) {
                     ForEach(shown) { stat in
-                        barRow(stat: stat, hexes: hexes, reference: reference)
+                        barRow(stat: stat, hexes: hexes, reference: reference, kind: tipoDasBarras)
                     }
                 }
                 .padding(.vertical, 4)
@@ -110,12 +110,14 @@ struct SkillUsageChart: View {
     private func barRow(
         stat: SkillUsageLoader.SkillStat,
         hexes: [String: UInt32],
-        reference: Int
+        reference: Int,
+        kind: ChartKind
     ) -> some View {
         let hex = hexes[stat.name] ?? Palette.fallbackModelHex
         return VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(stat.name)
+                // Ferramenta com o nome do app (Claude Code, Codex), nao o id interno.
+                Text(Self.focusTitle(stat.name, kind: kind))
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Spacer(minLength: 12)

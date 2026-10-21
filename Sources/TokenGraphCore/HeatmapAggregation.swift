@@ -344,6 +344,14 @@ public enum HeatmapLayout {
         Double(max(columns, 1)) * (minCell + gap) <= width
     }
 
+    /// O cartao "Mais usados" so fica ao lado quando a celula ali tem pelo menos
+    /// dois tercos da altura de sempre (16 pt); mais apertada, a grade ganha a
+    /// largura toda e o cartao desce. Com a celula minima (8 pt) o PNG de 3
+    /// meses saia espremido e com um vao abaixo da grade.
+    public static func fitsBeside(columns: Int, width: Double) -> Bool {
+        Double(max(columns, 1)) * (maxCell * 2 / 3 + gap) <= width
+    }
+
     public static func canvasHeight(rows: Int, cell: Double) -> Double {
         Double(max(rows, 1)) * (cell + gap)
     }

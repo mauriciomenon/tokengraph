@@ -88,7 +88,29 @@ public enum ToolOrder {
 /// ate segundos (formato basico, sem dois-pontos, portavel em qualquer disco).
 public enum ExportNaming {
     public static func fileName(_ title: String, at date: Date = Date()) -> String {
-        let sanitized = String(
+        "TokenGraph-\(sanitized(title))-\(stamp(date)).png"
+    }
+
+    /// Pasta de "Exportar todos os gráficos": `tokengraph-2026-10-21T112258`.
+    public static func folderName(at date: Date = Date()) -> String {
+        "tokengraph-\(stamp(date))"
+    }
+
+    /// Arquivo de um painel dentro da pasta: ordem do painel e titulo.
+    public static func panelFile(index: Int, title: String) -> String {
+        String(format: "%02d-", index) + sanitized(title) + ".png"
+    }
+
+    /// Destino padrao: Downloads; se a pasta Downloads nao existir, a pasta pessoal.
+    public static func defaultBase(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
+        let downloads = home.appendingPathComponent("Downloads", isDirectory: true)
+        var pasta: ObjCBool = false
+        let existe = FileManager.default.fileExists(atPath: downloads.path, isDirectory: &pasta)
+        return existe && pasta.boolValue ? downloads : home
+    }
+
+    private static func sanitized(_ title: String) -> String {
+        String(
             title.map { character -> Character in
                 let ascii =
                     character.isASCII
@@ -96,9 +118,12 @@ public enum ExportNaming {
                         || character == "-" || character == "_")
                 return ascii ? character : "_"
             })
-        let stamp = DateFormatter()
-        stamp.locale = Locale(identifier: "en_US_POSIX")
-        stamp.dateFormat = "yyyy-MM-dd'T'HHmmss"
-        return "TokenGraph-\(sanitized)-\(stamp.string(from: date)).png"
+    }
+
+    private static func stamp(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd'T'HHmmss"
+        return formatter.string(from: date)
     }
 }

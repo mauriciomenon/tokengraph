@@ -21,15 +21,16 @@ extension HeatmapView {
         }
         .padding(8)
         .background(
-            // Material nao renderiza no export: fundo solido do tema la.
+            // Material nao renderiza no export: fundo solido do tema la; no PNG
+            // sem tema o cartao fica sem fundo, como o resto da imagem.
             isExport
-                ? AnyShapeStyle(settings.theme.card)
+                ? (exportTransparente ? AnyShapeStyle(Color.clear) : AnyShapeStyle(ajustes.theme.card))
                 : AnyShapeStyle(.ultraThinMaterial),
             in: RoundedRectangle(cornerRadius: 8)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(settings.theme.cardBorder, lineWidth: 0.5)
+                .strokeBorder(ajustes.theme.cardBorder, lineWidth: 0.5)
         )
         .padding(EdgeInsets(top: 20, leading: 8, bottom: 8, trailing: 8))
     }
@@ -67,7 +68,7 @@ extension HeatmapView {
                         // esticar o cartao. A camada dele nao recebe o mouse, entao nao ha dica com o nome inteiro.
                         Text(modelo.name.count > 42 ? String(modelo.name.prefix(40)) + "…" : modelo.name)
                             .font(.system(size: 11))
-                            .foregroundStyle(settings.theme.text)
+                            .foregroundStyle(ajustes.theme.text)
                             .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                         Spacer(minLength: 8)
                         Text(compact(modelo.tokens)).font(.system(size: 11))
@@ -80,9 +81,9 @@ extension HeatmapView {
                     HStack(spacing: 6) {
                         SeriesDot(
                             color: ToolID(rawValue: item.name).flatMap { coresPorFerramenta[$0] }
-                                ?? settings.theme.text)
+                                ?? ajustes.theme.text)
                         Text(ToolID(rawValue: item.name)?.title ?? item.name).font(.system(size: 11))
-                            .foregroundStyle(settings.theme.text)
+                            .foregroundStyle(ajustes.theme.text)
                             .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                         Spacer(minLength: 8)
                         Text(compact(item.tokens)).font(.system(size: 11))
@@ -96,7 +97,7 @@ extension HeatmapView {
         // aceita, esticando o cartao de ponta a ponta.
         .fixedSize(horizontal: true, vertical: false)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(settings.theme.cardBorder, lineWidth: 0.5))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(ajustes.theme.cardBorder, lineWidth: 0.5))
         .shadow(radius: 2)
     }
 
@@ -130,8 +131,8 @@ extension HeatmapView {
 
     func streakInsights(_ info: HeatmapInsights) -> some View {
         HStack(alignment: .top, spacing: 24) {
-            insightBlock("Maior sequencia", info.longestStreak == 1 ? "1 dia" : "\(info.longestStreak) dias")
-            insightBlock("Sequencia atual", info.currentStreak == 1 ? "1 dia" : "\(info.currentStreak) dias")
+            insightBlock("Maior sequência", info.longestStreak == 1 ? "1 dia" : "\(info.longestStreak) dias")
+            insightBlock("Sequência atual", info.currentStreak == 1 ? "1 dia" : "\(info.currentStreak) dias")
         }
     }
 

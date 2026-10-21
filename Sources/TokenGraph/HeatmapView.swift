@@ -9,6 +9,14 @@ struct HeatmapView: View {
     var tools: Set<ToolID>
     var colorMode: ColorMode
     var settings: AppSettings
+    @Environment(\.temaDoGrafico) private var temaDoGrafico
+    @Environment(\.exportTransparente) var exportTransparente
+    /// Ajustes com o tema do PNG: a paleta do mapa le o tema dos ajustes.
+    var ajustes: AppSettings {
+        var copia = settings
+        if let temaDoGrafico { copia.theme = temaDoGrafico }
+        return copia
+    }
     /// Intervalo escolhido no painel: define a coluna da grade (coarse ate
     /// caber na largura). nil = automatico pela largura.
     var intervalo: SampleInterval?
@@ -49,7 +57,7 @@ struct HeatmapView: View {
         let larguraAoLado = max(160, effectiveWidth - labelWidth - 6 - larguraLegenda)
         let gradeAoLado = store.heatmapCells(
             range: range, tools: tools, maxColumns: Self.colunas(larguraAoLado), intervalo: intervalo)
-        let legendaAbaixo = !HeatmapLayout.fits(columns: gradeAoLado.columns, width: Double(larguraAoLado))
+        let legendaAbaixo = !HeatmapLayout.fitsBeside(columns: gradeAoLado.columns, width: Double(larguraAoLado))
         let usableWidth = legendaAbaixo ? max(160, effectiveWidth - labelWidth - 6) : larguraAoLado
         let maxColumns = Self.colunas(usableWidth)
         let grid =
@@ -61,9 +69,9 @@ struct HeatmapView: View {
         // fundo e o dia com pouco uso parecia um buraco na grade.
         // No export nao ha cartao: a grade e desenhada direto no fundo do tema,
         // entao a garantia de contraste tem de ser contra ELE.
-        let superficie: Color? = isExport ? settings.theme.background : nil
+        let superficie: Color? = isExport ? ajustes.theme.background : nil
         let themePalette = Palette.heatmapPalette(
-            theme: settings.theme, scheme: colorScheme, surface: superficie)
+            theme: ajustes.theme, scheme: colorScheme, surface: superficie)
         // Envoltoria do quadrado sem uso: tom do tema com contraste garantido.
         let outline = themePalette.empty
         let outlineWidth: CGFloat = 1
@@ -71,7 +79,7 @@ struct HeatmapView: View {
         // brand a rampa crua do tema tem o primeiro degrau igual ao cartao.
         let steps =
             colorMode == .brand
-            ? Palette.heatmapDisplaySteps(mode: colorMode, settings: settings, scheme: colorScheme, surface: superficie)
+            ? Palette.heatmapDisplaySteps(mode: colorMode, settings: ajustes, scheme: colorScheme, surface: superficie)
             : themePalette.steps
         let empty = themePalette.empty
         // Celula retangular (entregue na 0.106): mesma ALTURA em qualquer periodo e largura que

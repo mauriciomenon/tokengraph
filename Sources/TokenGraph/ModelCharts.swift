@@ -79,6 +79,9 @@ struct ModelBarChart: View {
 
 struct ModelLineChart: View {
     var store: UsageStore
+    @Environment(\.temaDoGrafico) private var temaDoGrafico
+    /// Tema do grafico: o do PNG quando exportado, senao o dos Ajustes.
+    private var tema: AppTheme { temaDoGrafico ?? store.settings.theme }
     var panel: ChartPanel
     var range: ClosedRange<Date>
     /// Intervalo EFETIVO decidido pelo painel (PanelChartBody).
@@ -149,7 +152,7 @@ struct ModelLineChart: View {
             .chartXScale(domain: range)
             .modifier(ChartTimeAxis(range: range))
             .modifier(PeopleYAxis())
-            .modifier(PanelChartLegend(entries: legendEntries, theme: store.settings.theme))
+            .modifier(PanelChartLegend(entries: legendEntries, theme: tema))
             .chartForegroundStyleScale(
                 domain: orderedNames,
                 range: orderedNames.map { Color(hex: store.modelHex($0)) }
@@ -172,7 +175,7 @@ struct ModelLineChart: View {
             rows: points.filter { $0.date == date }.map {
                 SeriesHoverRow(name: $0.model, color: Color(hex: store.modelHex($0.model)), tokens: $0.tokens)
             },
-            theme: store.settings.theme)
+            theme: tema)
     }
 }
 

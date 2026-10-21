@@ -12,7 +12,7 @@ O aplicativo le os historicos das ferramentas instaladas e consulta os dados de 
 - Mapa de calor para identificar dias e horarios de maior uso.
 - Filtros por ferramenta, modelo e periodo, com totais IN, OUT e TOTAL.
 - Origem do uso: separa uso direto, automacao (Cursor Automation e Cloud Agent, Claude SDK, Codex exec, Grok headless) e pedidos que passaram por proxy local (OpenCodex, claude-tap, VibeProxy, Claude Code Router, ProxyPal), com filtro na barra lateral e graficos empilhados por origem.
-- Paineis configuraveis e exportacao de graficos.
+- Paineis configuraveis e exportacao de graficos: um painel por vez ou todos de uma vez (menu Grafico), com e sem tema e, se quiser, em todos os temas.
 - Atualizacao automatica a cada hora (ajustavel ou desligavel nas Configuracoes).
 - Indicadores de fontes disponiveis.
 - Registro de erros no titulo da janela: lista os erros de leitura e as variacoes suspeitas de total apontadas pela conferencia do banco, com Copiar tudo, Exportar para arquivo de texto e Marcar como conferido.

@@ -145,6 +145,7 @@ struct ToolHoverCard: View {
     var tools: [ToolID]
     var colorMode: ColorMode
     var settings: AppSettings
+    @Environment(\.temaDoGrafico) private var temaDoGrafico
     var range: ClosedRange<Date>
     var scheme: ColorScheme
     /// Intervalo desenhado no painel: o rotulo do hover segue ele.
@@ -157,7 +158,7 @@ struct ToolHoverCard: View {
             rows: points.filter { $0.date == date }.map {
                 SeriesHoverRow(name: $0.tool.title, color: cores[$0.tool] ?? .accentColor, tokens: $0.tokens)
             },
-            theme: settings.theme)
+            theme: temaDoGrafico ?? settings.theme)
     }
 }
 

@@ -9,6 +9,9 @@ enum SeriesMark {
 
 struct SeriesChart: View {
     var store: UsageStore
+    @Environment(\.temaDoGrafico) private var temaDoGrafico
+    /// Tema do grafico: o do PNG quando exportado, senao o dos Ajustes.
+    private var tema: AppTheme { temaDoGrafico ?? store.settings.theme }
     var panel: ChartPanel
     var range: ClosedRange<Date>
     var mark: SeriesMark
@@ -144,7 +147,7 @@ struct SeriesChart: View {
         // (bloco parcial): com o periodo puro, a barra da extremidade ficava
         // cortada ao meio.
         .modifier(PeopleYAxis())
-        .modifier(PanelChartLegend(entries: legendEntries, theme: store.settings.theme))
+        .modifier(PanelChartLegend(entries: legendEntries, theme: tema))
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onGeometryChange(for: CGFloat.self) {

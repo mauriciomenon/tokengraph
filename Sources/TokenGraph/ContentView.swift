@@ -2,6 +2,7 @@ import Charts
 import AppKit
 import SwiftUI
 import TokenGraphCore
+import os
 
 public struct ContentView: View {
     @Bindable var store: UsageStore
@@ -117,6 +118,7 @@ public struct ContentView: View {
         }
         .task {
             store.startBackgroundRefresh()
+            await varreduraDeExportSePedida()
         }
         .task(id: store.settings.autoRefreshMinutes) {
             // Atualizacao automatica leve: recarga por stamps em intervalo
@@ -149,6 +151,32 @@ public struct ContentView: View {
         }
         .sheet(isPresented: $store.showingAbout) {
             AboutView()
+        }
+    }
+}
+
+extension ContentView {
+    /// Varredura de conferencia: com TG_VARREDURA_EXPORT=<pasta> ao abrir o app,
+    /// exporta os paineis em todos os periodos (com e sem tema) depois da primeira
+    /// carga e grava `<pasta>/.pronto`. Sem a variavel, nada acontece.
+    func varreduraDeExportSePedida() async {
+        guard let caminho = ProcessInfo.processInfo.environment["TG_VARREDURA_EXPORT"] else { return }
+        while store.isRefreshingDisk || store.events.isEmpty {
+            try? await Task.sleep(for: .seconds(1))
+        }
+        let base = URL(fileURLWithPath: caminho, isDirectory: true)
+        do {
+            if ProcessInfo.processInfo.environment["TG_VARREDURA_TEMAS"] == "1" {
+                // Todos os temas, renderizados fora da tela, no periodo atual.
+                try await ExportAllCharts.exportar(
+                    store: store, base: base, todosOsTemas: true, nomePasta: "todos-os-temas")
+            } else {
+                try await ExportAllCharts.varrerPeriodos(store: store, base: base)
+            }
+            FileManager.default.createFile(atPath: base.appendingPathComponent(".pronto").path, contents: nil)
+        } catch {
+            Logger(subsystem: "br.menon.tokengraph", category: "export").error(
+                "varredura de export: \(error.localizedDescription, privacy: .public)")
         }
     }
 }

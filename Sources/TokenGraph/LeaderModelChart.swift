@@ -6,6 +6,9 @@ import TokenGraphCore
 /// de serie): altura = tokens do modelo mais usado no bloco, cor = esse modelo.
 struct LeaderModelChart: View {
     var store: UsageStore
+    @Environment(\.temaDoGrafico) private var temaDoGrafico
+    /// Tema do grafico: o do PNG quando exportado, senao o dos Ajustes.
+    private var tema: AppTheme { temaDoGrafico ?? store.settings.theme }
     var panel: ChartPanel
     var range: ClosedRange<Date>
     var barInterval: SampleInterval
@@ -50,7 +53,7 @@ struct LeaderModelChart: View {
                         .lineLimit(2)
                         .minimumScaleFactor(0.6)
                         .multilineTextAlignment(.center)
-                        .foregroundStyle(store.settings.theme.text)
+                        .foregroundStyle(tema.text)
                         .frame(width: max(24, slotWidth - 2))
                 }
             }
@@ -67,7 +70,7 @@ struct LeaderModelChart: View {
         .modifier(PeopleYAxis())
         .modifier(PanelChartLegend(
             entries: names.map { ($0, Color(hex: store.modelHex($0))) },
-            theme: store.settings.theme))
+            theme: tema))
         .chartForegroundStyleScale(domain: names, range: names.map { Color(hex: store.modelHex($0)) })
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -80,7 +83,7 @@ struct LeaderModelChart: View {
                     rows: all.filter { $0.date == date }.sorted { $0.tokens > $1.tokens }.prefix(5).map {
                         SeriesHoverRow(name: $0.model, color: Color(hex: store.modelHex($0.model)), tokens: $0.tokens)
                     },
-                    theme: store.settings.theme)
+                    theme: tema)
             }
         )
         .modifier(

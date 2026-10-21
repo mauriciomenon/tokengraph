@@ -134,7 +134,16 @@ public enum Aggregation {
             cache[slot] = calculado
             return calculado
         case .weeks1, .weeks2, .weeks4:
-            return interval.floor(date, calendar: calendar)
+            // O piso da semana depende so do dia civil: cache por dia. Sem ele,
+            // cada um dos ~265 mil eventos passava pelo calendario completo
+            // (mondayStart) a cada desenho, e a rolagem travava nos periodos
+            // longos (6 meses, ano), onde os graficos usam semanas.
+            let offset = Double(calendar.timeZone.secondsFromGMT(for: date))
+            let dia = ((date.timeIntervalSince1970 + offset) / 86_400).rounded(.down)
+            if let cached = cache[dia] { return cached }
+            let calculado = interval.floor(date, calendar: calendar)
+            cache[dia] = calculado
+            return calculado
         }
     }
 

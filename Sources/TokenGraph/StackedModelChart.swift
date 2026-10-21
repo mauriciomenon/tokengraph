@@ -5,6 +5,9 @@ import TokenGraphCore
 
 struct StackedModelChart: View {
     var store: UsageStore
+    @Environment(\.temaDoGrafico) private var temaDoGrafico
+    /// Tema do grafico: o do PNG quando exportado, senao o dos Ajustes.
+    private var tema: AppTheme { temaDoGrafico ?? store.settings.theme }
     var panel: ChartPanel
     var range: ClosedRange<Date>
     /// Intervalo de cada barra, decidido pelo painel (PanelChartBody): a mesma
@@ -88,7 +91,7 @@ struct StackedModelChart: View {
         .chartYScale(domain: dominio, type: panel.logScale ? .log : .linear)
         .chartXScale(domain: dominioX)
         .modifier(PeopleYAxis())
-        .modifier(PanelChartLegend(entries: legendEntries, theme: store.settings.theme))
+        .modifier(PanelChartLegend(entries: legendEntries, theme: tema))
         .chartForegroundStyleScale(
             domain: orderedNames,
             range: orderedNames.map { Color(hex: seriesHex($0)) }
@@ -204,6 +207,6 @@ struct StackedModelChart: View {
             rows: points.filter { $0.date == date }.map {
                 SeriesHoverRow(name: $0.model, color: Color(hex: seriesHex($0.model)), tokens: $0.tokens)
             },
-            theme: store.settings.theme)
+            theme: tema)
     }
 }

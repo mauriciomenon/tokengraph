@@ -231,27 +231,13 @@ struct PanelCard: View {
         }
     }
 
+    /// Sem moldura, fundo ou esquema proprios: quem decide largura, fundo (tema
+    /// ou transparente) e esquema e o `ChartExport`, com a largura de `ExportCanvas`.
     private var exportBody: some View {
-        VStack(spacing: 12) {
-            Text(panel.title).font(.title2.weight(.semibold))
-            Text(periodoCaption)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            exportChart.frame(height: usaAlturaPropria ? nil : 360)
-        }
-        // Sem moldura, fundo ou esquema proprios: quem decide largura, fundo
-        // (tema ou transparente) e esquema e o `ChartExport`, com a largura unica
-        // de `ExportCanvas`. Aqui havia 1200 com 20 de margem: o conteudo era
-        // desenhado para 1352 e passava da moldura, e o modo transparente saia
-        // com um bloco opaco do tema.
+        PanelExportView(store: store, panel: panel)
     }
 
-    /// Listas (mapa de calor, barras por modelo, skills) medem o proprio
-    /// conteudo na tela e no PNG. No PNG a altura fixa de 360 deixava a lista
-    /// de Barras por modelo transbordar por cima do titulo e do periodo.
-    private var usaAlturaPropria: Bool {
-        panel.kind == .heatmap || panel.kind == .models || panel.kind.isSkills
-    }
+    private var usaAlturaPropria: Bool { PanelExportView.usaAlturaPropria(panel.kind) }
 
     @ViewBuilder
     private var chart: some View {
@@ -260,28 +246,6 @@ struct PanelCard: View {
 }
 
 extension PanelCard {
-    /// Grafico do PNG: variantes sem ScrollView/material, que o ImageRenderer
-    /// nao renderiza (a grade do heatmap e as legendas dos verticais sairiam
-    /// vazias).
-    @ViewBuilder
-    private var exportChart: some View {
-        switch panel.kind {
-        case .heatmap:
-            HeatmapView(
-                store: store, range: panelRange, tools: store.plottedTools(in: panel, range: panelRange),
-                colorMode: panel.colorMode, settings: store.settings,
-                intervalo: intervaloEfetivo, isExport: true)
-        case .modelsVertical:
-            VerticalModelBarChart(store: store, panel: panel, range: panelRange)
-        case .toolsVertical:
-            VerticalToolBarChart(store: store, panel: panel, range: panelRange)
-        case .skillUsage, .skillByTool, .skillByModel:
-            SkillUsageChart(store: store, panel: panel, range: panelRange, isExport: true)
-        default:
-            PanelChartBody(store: store, panel: panel, range: panelRange, intervaloEfetivo: intervaloEfetivo)
-        }
-    }
-
     /// Periodo resolvido do painel, visivel no rodape do grafico e no PNG
     /// exportado: sem ele, a imagem solta nao diz a que periodo se refere.
     private var periodoCaption: String {

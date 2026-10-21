@@ -5,6 +5,20 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.234.0] - 2026-10-21
+
+### Adicionado
+
+- Menu Gráfico > "Exportar todos os gráficos…": escolhe a pasta (padrão Downloads; sem Downloads, a pasta pessoal) e cria nela `tokengraph-<data e hora>` com um PNG por painel aberto, em `com-tema/` e `sem-tema/`. A opção "Exportar em todos os temas" grava também `temas/<tema>/`. Tudo é desenhado fora da tela: a janela não muda de tema.
+
+### Corrigido
+
+- Rolagem e carregamento lentos nos períodos longos (6 meses, ano): o agrupamento por semana recalculava o calendário para cada um dos ~265 mil eventos a cada desenho. Agora o início da semana é guardado por dia, e esse cálculo ficou cerca de 4 vezes mais rápido.
+- PNG do mapa de calor de 3 meses: o cartão "Mais usados" desce para baixo da grade em vez de espremê-la ao lado. Na tela nada muda.
+- PNG sem tema: o cartão do mapa de calor fica sem fundo, como o resto da imagem.
+- Skills por ferramenta mostra os nomes do app (Claude Code, Codex), não os nomes internos. No PNG dos painéis de skill por ferramenta ou por modelo, o título diz qual item está escolhido.
+- "Maior sequência" e "Sequência atual" com acento.
+
 ## [0.233.0] - 2026-10-21
 
 ### Adicionado

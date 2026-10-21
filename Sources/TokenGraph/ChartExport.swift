@@ -13,28 +13,14 @@ enum ChartExport {
         from view: some View, name: String, theme: AppTheme,
         mode: ExportMode = .themed, scheme: ColorScheme = .light
     ) {
-        let resolvido = ExportCanvas.scheme(theme: theme, current: scheme)
-        let conteudo =
-            view
-            .frame(width: ExportCanvas.width - ExportCanvas.padding * 2)
-            .padding(ExportCanvas.padding)
-            .background(ExportCanvas.background(theme: theme, mode: mode) ?? Color.clear)
-            .environment(\.colorScheme, resolvido)
-        let renderer = ImageRenderer(content: conteudo)
-        renderer.scale = 2
-        renderer.isOpaque = mode == .themed
-        guard let image = renderer.nsImage else { return }
+        let png = ExportAllCharts.png(view, tema: theme, modo: mode, esquema: scheme)
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.png]
         panel.nameFieldStringValue = ExportNaming.fileName(name)
         panel.canCreateDirectories = true
         if panel.runModal() == .OK, let url = panel.url {
             do {
-                guard let tiff = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff),
-                    let data = bitmap.representation(using: .png, properties: [:])
-                else {
-                    throw CocoaError(.fileWriteUnknown)
-                }
+                guard let data = png else { throw CocoaError(.fileWriteUnknown) }
                 try data.write(to: url)
             } catch {
                 NSAlert(error: error).runModal()

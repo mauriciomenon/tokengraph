@@ -5,6 +5,9 @@ import TokenGraphCore
 
 struct StackedToolChart: View {
     var store: UsageStore
+    @Environment(\.temaDoGrafico) private var temaDoGrafico
+    /// Tema do grafico: o do PNG quando exportado, senao o dos Ajustes.
+    private var tema: AppTheme { temaDoGrafico ?? store.settings.theme }
     var panel: ChartPanel
     var range: ClosedRange<Date>
     /// Intervalo de cada barra, decidido pelo painel (PanelChartBody): a mesma
@@ -101,7 +104,7 @@ struct StackedToolChart: View {
         .chartYScale(domain: dominio, type: panel.logScale ? .log : .linear)
         .chartXScale(domain: dominioX)
         .modifier(PeopleYAxis())
-        .modifier(PanelChartLegend(entries: legendEntries, theme: store.settings.theme))
+        .modifier(PanelChartLegend(entries: legendEntries, theme: tema))
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onGeometryChange(for: CGSize.self) {

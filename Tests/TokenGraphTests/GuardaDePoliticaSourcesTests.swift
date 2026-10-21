@@ -42,7 +42,9 @@ extension GuardaDePoliticaTests {
         #expect(legendas.contains("ChartZeroLegend(entries: entries, theme: theme)"), "PanelChartLegend sem o tema")
         for nome in ["TimeCharts.swift", "ModelCharts.swift", "StackedToolChart.swift", "StackedModelChart.swift"] {
             let texto = Self.sourceText("Sources/TokenGraph/\(nome)")
-            #expect(texto.contains("entries: legendEntries, theme: store.settings.theme"), "\(nome) nao passa o tema")
+            // `tema`: o do PNG quando exportado (ambiente), senao o dos Ajustes.
+            #expect(texto.contains("entries: legendEntries, theme: tema"), "\(nome) nao passa o tema")
+            #expect(texto.contains("temaDoGrafico ?? store.settings.theme"), "\(nome) ignora o tema do PNG")
         }
         // Os outros usos de ChartZeroLegend sao proibidos (sem tema = default escuro).
         for (nome, texto) in Self.fontes() where nome != "ChartSupport.swift" {
@@ -77,7 +79,8 @@ extension GuardaDePoliticaTests {
     /// conteudo passava da moldura e as bordas saiam cortadas).
     @Test func exportFixaOEsquemaNoAmbiente() {
                 // Quem RENDERIZA fixa o esquema no ambiente e usa a largura unica.
-        for nome in ["ChartExport.swift", "ChartExportBatch.swift"] {
+        // ChartExport passou a renderizar por `ExportAllCharts.png`, o mesmo do Exportar todos.
+        for nome in ["ExportAllCharts.swift", "ChartExportBatch.swift"] {
             let texto = Self.sourceText("Sources/TokenGraph/\(nome)")
             #expect(texto.contains("environment(\\.colorScheme"), "\(nome) nao fixa o esquema do render")
             #expect(!texto.contains("preferredColorScheme"), "\(nome) usa preferencia que o render ignora")
@@ -92,6 +95,11 @@ extension GuardaDePoliticaTests {
         #expect(!painel.contains("preferredColorScheme"), "corpo do painel fixando esquema proprio")
         #expect(painel.contains("ExportMode"), "menu do painel sem as duas opcoes de export")
         #expect(!painel.contains("background(store.settings.theme.background)"), "corpo do painel pintando o fundo")
+        // O corpo do PNG mora em PanelExport.swift desde a 0.234: mesma guarda.
+        let corpo = Self.sourceText("Sources/TokenGraph/PanelExport.swift")
+        #expect(!corpo.contains("frame(width: 1200)"), "corpo do PNG com moldura propria")
+        #expect(!corpo.contains("preferredColorScheme"), "corpo do PNG fixando esquema proprio")
+        #expect(!corpo.contains(".background("), "corpo do PNG pintando o fundo")
     }
 
     /// Falha se alguem usar `prefix(` com contador vindo do settings sem piso:
