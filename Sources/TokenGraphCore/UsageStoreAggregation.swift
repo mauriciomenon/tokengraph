@@ -192,9 +192,9 @@ extension UsageStore {
     ) -> [ModelStat] {
         memoized(aggKey("models", range, tools, "\(limit)|" + pinned.cacheToken)) {
             Aggregation.modelBars(
-                events: modelEvents, range: range, tools: tools, limit: limit, pinned: pinned,
-                periodTotal: totals(range: range, tools: tools).total
-            )
+                from: allModelStats(range: range, tools: tools),
+                periodTotal: totals(range: range, tools: tools).total, limit: limit,
+                pinned: Aggregation.resolvedModelSelection(pinned, events: modelEvents))
         }
     }
 
@@ -225,9 +225,10 @@ extension UsageStore {
             "modelBuckets", range, tools,
             "\(limit)|" + pinned.cacheToken + "|" + (interval?.rawValue ?? "auto"))
         return memoized(key) {
+            // Recorte do levantamento de todos os modelos (mesmos blocos e somas), sem novo passe.
             let topModels = Set(modelBars(range: range, tools: tools, limit: limit, pinned: pinned).map(\.name))
-            return Aggregation.modelBuckets(
-                events: modelEvents, range: range, tools: tools, topModels: topModels, interval: interval)
+            return allModelBuckets(range: range, tools: tools, interval: interval)
+                .filter { topModels.contains($0.model) }
         }
     }
 

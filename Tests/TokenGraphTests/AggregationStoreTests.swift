@@ -221,6 +221,33 @@ extension AggregationTests {
         #expect(emptyStore.panels.last?.tools == [])
     }
 
+    /// Barras e blocos por modelo recortados do levantamento completo: iguais ao
+    /// passe direto pelos eventos para qualquer limite e fixado abaixo do corte.
+    @Test @MainActor func barrasEBlocosPorModeloRecortadosIguaisAoPasseDireto() {
+        let store = UsageStore(settings: AppSettings())
+        let start = store.range.lowerBound.addingTimeInterval(3600)
+        store.events = (0..<60).map { indice in
+            TokenEvent(
+                date: start.addingTimeInterval(Double(indice) * 9_000), tool: indice % 3 == 0 ? .codex : .claude,
+                model: indice % 7 == 0 ? "" : "modelo-\(indice % 9)", input: indice + 1, output: 1, total: indice + 2)
+        }
+        let range = store.range
+        let tools: Set<ToolID> = [.codex, .claude]
+        for (limite, fixados) in [(3, Set<String>()), (5, ["modelo-0"]), (1, ["modelo-1", "modelo-8"]), (0, [])] {
+            let direto = Aggregation.modelBars(
+                events: store.modelEvents, range: range, tools: tools, limit: limite, pinned: fixados,
+                periodTotal: store.totals(range: range, tools: tools).total)
+            #expect(store.modelBars(range: range, tools: tools, limit: limite, pinned: fixados) == direto)
+            for intervalo in [SampleInterval.hours4, .days1] {
+                let blocos = Aggregation.modelBuckets(
+                    events: store.modelEvents, range: range, tools: tools,
+                    topModels: Set(direto.map(\.name)), interval: intervalo)
+                #expect(store.modelBuckets(
+                    range: range, tools: tools, limit: limite, pinned: fixados, interval: intervalo) == blocos)
+            }
+        }
+    }
+
     /// Series dos graficos com hover (lider, acumulado, empilhado com "Outros"):
     /// mesmo resultado da conta antiga feita no body e servidas do cache na repeticao.
     @Test @MainActor func seriesDoHoverSaoMemoizadasEIguaisAContaDireta() {

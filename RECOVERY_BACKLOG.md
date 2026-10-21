@@ -63,7 +63,8 @@ Rotina a repetir a cada rodada (foi o que achou os problemas de 0.231 a 0.235):
 Abertos (conferidos em 21/10, 0.235):
 - Feito na 0.236: lider, acumulado e "Outros" do hover saem do cache do UsageStore (`leaderModelBuckets`, `cumulativeModelBuckets`, `stackedModelPoints`). Sonda `TG_HOVER_PROBE` (banco real, 6 meses): por troca de bloco 0,72 ms -> 0,06 ms (dia) e 0,19 -> 0,06 ms (semana).
 - Hover ainda refaz no body do empilhado `stackedOrder` + `stackedSegments` + datas (StackedModelChart/StackedToolChart): 0,67 ms por troca de bloco (dia, 369 pontos). `stackedSegments` depende do vao (altura do plot); memoizar com o vao na chave.
-- Passes repetidos: `modelBars` chama `totals(...)`; `allModelBuckets` faz ate 3 passes (UsageStoreAggregation.swift:190-232). `resolvedModelSelection` varre todos os eventos sem memo (DeepSeekModelResolution.swift:111). `modelHex`/`originHex` montam chave e fazem cast por linha.
+- Feito na 0.237: `cachedNormalizedModel` guarda o nome por nome cru (a busca de "deepseek" sem caixa rodava por evento): passe de modelo 0,24 s -> 0,07 s no banco real. `modelBars`/`modelBuckets` recortam `allModelStats`/`allModelBuckets` (um passe por periodo e intervalo, nao por limite e fixados). `resolvedModelSelection` normaliza por nome. `resolvedModelSelection` sem memo so roda em clique (desenho usa `disabledModelSet`/`displayPinnedModels`).
+- `modelHex`/`originHex` montam chave e fazem cast por linha.
 - Devin: `captureState` recalcula a impressao de todas as linhas a cada recarga (DevinDelta.swift:110-152); 2 a 12 s.
 - Varias janelas (Cmd+N): cada uma roda seu laco de auto-refresh (ContentView.swift:123-131); falta laco unico no store.
 - Legenda de rodape nao trunca nome longo (ChartLegends.swift:31-32, WrapLayout).

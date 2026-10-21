@@ -14,6 +14,7 @@ func realHoverProbe() throws {
     let range = fim.addingTimeInterval(-183 * 86_400)...fim
     let tools = Set(ToolID.allCases)
     let frames = 60
+    medirFrios(store, range: range, tools: tools)
     for interval in [SampleInterval.days1, .weeks1] {
         // Aquece os caches que ja existiam (base dos dois lados).
         _ = store.stackedModelPoints(range: range, tools: tools, limit: 8, interval: interval)
@@ -48,5 +49,22 @@ func realHoverProbe() throws {
         }
         print("HOVER|\(interval.rawValue)|\(store.events.count) eventos|\(frames) frames|direto \(direto)|memo \(memo)"
             + "|resto do empilhado \(resto)|\(pontos.count) pontos")
+    }
+}
+
+/// Custo frio (primeiro desenho apos recarga) de cada agregacao de modelo, na ordem em que os paineis pedem.
+@MainActor
+private func medirFrios(_ store: UsageStore, range: ClosedRange<Date>, tools: Set<ToolID>) {
+    let frios: [(String, () -> Void)] = [
+        ("totals", { _ = store.totals(range: range, tools: tools) }),
+        ("modelBars", { _ = store.modelBars(range: range, tools: tools, limit: 8) }),
+        ("allModelStats", { _ = store.allModelStats(range: range, tools: tools) }),
+        ("allModelBuckets", { _ = store.allModelBuckets(range: range, tools: tools, interval: .days1) }),
+        ("modelBuckets", { _ = store.modelBuckets(range: range, tools: tools, limit: 8, interval: .days1) }),
+        ("buckets", { _ = store.buckets(range: range, tools: tools, interval: .days1) })
+    ]
+    _ = store.modelEvents
+    for (nome, conta) in frios {
+        print("FRIO|\(nome)|\(ContinuousClock().measure(conta))")
     }
 }

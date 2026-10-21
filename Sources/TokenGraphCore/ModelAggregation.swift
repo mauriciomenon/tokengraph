@@ -144,15 +144,28 @@ extension Aggregation {
             .map { $0 }
     }
 
+    /// Marca no cache de um nome cru cujo resultado depende do evento (DeepSeek).
+    private static let contextualMark = "\u{0}"
+
+    /// Nome normalizado do evento com cache por nome cru: a busca de "deepseek"
+    /// sem diferenciar maiusculas roda uma vez por nome, nao por evento (era o
+    /// grosso do custo dos passes de modelo). So o DeepSeek, que resolve pela
+    /// data e pelo provedor, usa a chave composta.
     static func cachedNormalizedModel(_ event: TokenEvent, cache: inout [String: String]) -> String {
-        // Busca sem montar a string minuscula: isso alocava uma String por evento.
-        let contextual = event.model.range(of: "deepseek", options: .caseInsensitive) != nil
-        let key = contextual ? [event.model, event.provider ?? "", event.qualifiedModel ?? "",
-                                event.effectiveModel ?? "", event.timePrecision ?? "",
-                                String(Foundation.floor(event.date.timeIntervalSince1970 / 86_400))]
-            .joined(separator: "\u{001F}") : event.model
+        let plain = cache[event.model]
+        if let plain, plain != contextualMark { return plain }
+        guard plain != nil || event.model.range(of: "deepseek", options: .caseInsensitive) != nil else {
+            let normalized = normalizedModel(event.model)
+            cache[event.model] = normalized
+            return normalized
+        }
+        cache[event.model] = contextualMark
+        let key = [event.model, event.provider ?? "", event.qualifiedModel ?? "",
+                   event.effectiveModel ?? "", event.timePrecision ?? "",
+                   String(Foundation.floor(event.date.timeIntervalSince1970 / 86_400))]
+            .joined(separator: "\u{001F}")
         if let cached = cache[key] { return cached }
-        let normalized = contextual ? normalizedModel(event) : normalizedModel(event.model)
+        let normalized = normalizedModel(event)
         cache[key] = normalized
         return normalized
     }
@@ -245,6 +258,17 @@ extension Aggregation {
         }
         return panelModelNames(totals: totals, grand: periodTotal ?? grand, limit: limit,
                                pinned: resolvedModelSelection(pinned, events: events))
+            .map { ModelStat(name: $0, tokens: totals[$0] ?? 0) }
+    }
+
+    /// Mesmas linhas de `modelBars`, tiradas do levantamento completo do periodo
+    /// (`allModelBars`) sem novo passe pelos eventos: cada painel com limite ou
+    /// fixados proprios custava um passe inteiro.
+    public static func modelBars(
+        from all: [ModelStat], periodTotal: Int, limit: Int, pinned: Set<String>
+    ) -> [ModelStat] {
+        let totals = Dictionary(all.map { ($0.name, $0.tokens) }, uniquingKeysWith: +)
+        return panelModelNames(totals: totals, grand: periodTotal, limit: limit, pinned: pinned)
             .map { ModelStat(name: $0, tokens: totals[$0] ?? 0) }
     }
 

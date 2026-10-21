@@ -108,7 +108,16 @@ extension Aggregation {
         // fica o nome de exibicao para a preferencia nao sumir.
         var matched: Set<String> = []
         var produced: Set<String> = []
-        for event in events where raw.contains(normalizedModel(event.model)) {
+        var porNome: [String: String] = [:]
+        for event in events {
+            let nome: String
+            if let pronto = porNome[event.model] {
+                nome = pronto
+            } else {
+                nome = normalizedModel(event.model)
+                porNome[event.model] = nome
+            }
+            guard raw.contains(nome) else { continue }
             matched.insert(event.model)
             produced.insert(normalizedModel(event))
         }

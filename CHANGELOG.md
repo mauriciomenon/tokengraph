@@ -5,6 +5,13 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.237.0] - 2026-10-21
+
+### Corrigido
+
+- Gráficos por modelo mais rápidos ao abrir, trocar de período e recarregar: o nome de cada modelo é reconhecido uma vez por nome, e não a cada um dos ~265 mil eventos. Cada agregação por modelo caiu de cerca de 0,24 s para 0,07 s.
+- Painéis por modelo com limites ou modelos fixados diferentes não refazem mais a leitura de todos os eventos: reaproveitam o levantamento do período já pronto.
+
 ## [0.236.0] - 2026-10-21
 
 ### Corrigido

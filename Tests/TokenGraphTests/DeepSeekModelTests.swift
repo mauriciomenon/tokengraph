@@ -134,4 +134,42 @@ struct DeepSeekModelTests {
         #expect(try UsageIdentity.fingerprint(annotated) == before)
         #expect(Aggregation.normalizedModel("deepseek-v4-flash") == "deepseek-v4-flash")
     }
+
+    /// Cache por nome cru: DeepSeek intercalado com nomes comuns, no mesmo cache,
+    /// resolve igual a conta direta (o mesmo nome cru muda de versao pela data).
+    @Test func cacheDeNomeIgualAResolucaoDiretaComDeepSeekIntercalado() throws {
+        let events = [
+            try event("deepseek-v4-flash", date: "2026-09-09T12:00:00Z"),
+            try event("GPT-5", provider: "openai"),
+            try event("deepseek-v4-flash"),
+            try event("DeepSeek-V4-Flash", provider: "nvidia",
+                      qualified: "nvidia/deepseek-ai/deepseek-v4-flash-0731"),
+            try event("GPT-5", provider: "openai"),
+            try event("deepseek-v4-flash", date: "2026-09-09T13:00:00Z")
+        ]
+        var cache: [String: String] = [:]
+        for _ in 0..<2 {
+            for evento in events {
+                #expect(Aggregation.cachedNormalizedModel(evento, cache: &cache) == Aggregation.normalizedModel(evento))
+            }
+        }
+        #expect(Aggregation.cachedNormalizedModel(events[0], cache: &cache)
+            != Aggregation.cachedNormalizedModel(events[2], cache: &cache))
+    }
+
+    @Test func passeDeModeloCom265MilEventosERapido() {
+        let fim = Date(timeIntervalSince1970: 1_792_600_000)
+        let eventos = (0..<265_000).map { indice in
+            TokenEvent(
+                date: fim.addingTimeInterval(-Double(indice) * 59), tool: .codex,
+                model: indice % 40 == 0 ? "deepseek-v4-flash" : "modelo-\(indice % 150)",
+                input: 8, output: 2, cache: 0, total: 10)
+        }
+        let range = fim.addingTimeInterval(-265_000 * 59)...fim
+        let tempo = ContinuousClock().measure {
+            _ = Aggregation.allModelBars(events: eventos, range: range, tools: [.codex])
+        }
+        // Medido: 0,24 s com a busca de "deepseek" por evento; o cache por nome cru tira essa busca.
+        #expect(tempo < .milliseconds(150))
+    }
 }
