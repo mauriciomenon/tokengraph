@@ -292,4 +292,29 @@ extension PaletteModelTests {
         }
         #expect(store.settings.migratedNoPinkColors)
     }
+
+    /// Temas escuros: toda ferramenta desenhada chega a 3:1 contra o fundo de cada tema escuro
+    /// (Codex, OMP e Kilo Code ficavam abaixo). Temas claros: a cor desenhada e a configurada.
+    @Test func corDeFerramentaLegivelNosTemasEscurosSemMudarAConfigurada() throws {
+        let settings = AppSettings()
+        let ferramentas = Array(ToolID.allCases)
+        let claras = Palette.drawnToolHexes(for: ferramentas, settings: settings, scheme: .light)
+        #expect(claras == Palette.distinctToolHexes(for: ferramentas, settings: settings))
+        let escuras = Palette.drawnToolHexes(for: ferramentas, settings: settings, scheme: .dark)
+        for tema in AppTheme.allCases where tema.colorScheme == .dark {
+            let fundo = Palette.luminance(tema.background)
+            for (ferramenta, hex) in zip(ferramentas, escuras) {
+                let contraste = (Palette.hexLuminance(hex) + 0.05) / (fundo + 0.05)
+                #expect(contraste >= 3, "\(ferramenta.rawValue) \(String(hex, radix: 16)) em \(tema.rawValue)")
+            }
+        }
+        // Cor que ja passa contra a referencia fica igual; a que nao passa so clareia (Codex).
+        let referencia = Palette.hexLuminance(Palette.darkReferenceBackground)
+        for (clara, escura) in zip(claras, escuras)
+        where (Palette.hexLuminance(clara) + 0.05) / (referencia + 0.05) >= 3 {
+            #expect(escura == clara)
+        }
+        let codex = try #require(ferramentas.firstIndex(of: .codex))
+        #expect(Palette.hexLuminance(escuras[codex]) > Palette.hexLuminance(claras[codex]))
+    }
 }

@@ -6,6 +6,7 @@ import TokenGraphCore
 /// Tambem concentra as origens adicionais indicadas pelo usuario.
 struct ToolsWindow: View {
     @Bindable var store: UsageStore
+    @Environment(\.colorScheme) private var colorScheme
     @State private var newTool: ToolID = .devin
     @State private var newPath: String = SourceScanner.defaultPath
     @State private var validation: SourceValidation?
@@ -71,7 +72,9 @@ struct ToolsWindow: View {
 
     private func toolRow(_ tool: ToolID, installed: Bool) -> some View {
         let enabled = store.isToolEnabled(tool)
-        let color = Palette.color(for: tool, settings: store.settings)
+        // Regra unica de cor (Palette.toolColors): mesma cor da sidebar e dos graficos.
+        let color = Palette.toolColors(for: [tool], mode: .brand, settings: store.settings, scheme: colorScheme)[tool]
+            ?? Palette.color(for: tool, settings: store.settings)
         let period = store.periodInventoryByTool[tool] ?? TokenTotals()
         return HStack(spacing: 12) {
             Toggle(

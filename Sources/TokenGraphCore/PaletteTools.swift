@@ -48,7 +48,39 @@ extension Palette {
                 seriesColor(for: tool, index: index, mode: mode, settings: settings, scheme: scheme)
             }
         }
-        return distinctToolHexes(for: tools, settings: settings).map { Color(hex: $0) }
+        return drawnToolHexes(for: tools, settings: settings, scheme: scheme).map { Color(hex: $0) }
+    }
+
+    /// Hex desenhado de cada ferramenta: o configurado; nos temas escuros, o tom que nao chega a 3:1
+    /// (contraste WCAG de elemento grafico) contra o fundo e clareado so no desenho. A cor salva nao muda.
+    public static func drawnToolHexes(for tools: [ToolID], settings: AppSettings, scheme: ColorScheme) -> [UInt32] {
+        let hexes = distinctToolHexes(for: tools, settings: settings)
+        return scheme == .dark ? hexes.map(legibleOnDark) : hexes
+    }
+
+    /// Fundo de referencia dos temas escuros: o mais claro deles (Everforest). 3:1 contra ele vale
+    /// para todos. ponytail: referencia unica; passar o fundo do tema se algum tema escuro clarear.
+    static let darkReferenceBackground: UInt32 = 0x2D353B
+
+    /// Mesmo matiz, misturado com branco em passos de 5% ate o contraste chegar a 3:1.
+    static func legibleOnDark(_ hex: UInt32) -> UInt32 {
+        let fundo = hexLuminance(darkReferenceBackground)
+        var fator = 0.0
+        var cor = hex
+        while (hexLuminance(cor) + 0.05) / (fundo + 0.05) < 3, fator < 1 {
+            fator += 0.05
+            cor = shadedVariant(hex, factor: fator)
+        }
+        return cor
+    }
+
+    /// Luminosidade relativa (WCAG) direto do hex sRGB, sem passar por NSColor (roda no hover).
+    static func hexLuminance(_ hex: UInt32) -> Double {
+        func channel(_ shift: UInt32) -> Double {
+            let value = Double((hex >> shift) & 0xFF) / 255
+            return value <= 0.03928 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
     }
 
     /// Hexes por ferramenta com desempate deterministico GLOBAL: a atribuicao

@@ -12,6 +12,8 @@ struct SkillUsageChart: View {
     /// PNG: sem ScrollView (o ImageRenderer nao renderiza) e sem espera pela
     /// carga assincrona; as linhas do Visivel saem com a altura do proprio conteudo.
     var isExport = false
+    /// Esquema do tema (o do PNG no export): ferramenta escura clareia nos temas escuros.
+    @Environment(\.colorScheme) private var colorScheme
     private let pageSize = 12
     /// Altura real da lista, medida no layout: a estimativa por passo fixo
     /// deixava folga entre a ultima linha e o botao de exibir mais.
@@ -54,7 +56,8 @@ struct SkillUsageChart: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 140, alignment: .leading)
             } else {
-                let hexes = Self.hexes(for: stats.map(\.name), kind: tipoDasBarras, store: store)
+                let hexes = Self.hexes(
+                    for: stats.map(\.name), kind: tipoDasBarras, store: store, scheme: colorScheme)
                 // PNG igual a tela: as mesmas linhas do controle Visivel. Antes o
                 // export saia com a lista inteira (centenas de skills).
                 let limit = visibleCount
@@ -169,7 +172,9 @@ struct SkillUsageChart: View {
     /// Mapa nome -> hex do painel. Skills por modelo usa o mapa canonico dos
     /// paineis de modelo (mesmo modelo, mesma cor em qualquer superficie); os
     /// demais usam a paleta deterministica da lista.
-    static func hexes(for names: [String], kind: ChartKind, store: UsageStore) -> [String: UInt32] {
+    static func hexes(
+        for names: [String], kind: ChartKind, store: UsageStore, scheme: ColorScheme
+    ) -> [String: UInt32] {
         var hexes: [String: UInt32]
         if kind == .skillByModel {
             // Regra unica de cor de modelo (store.modelHex): modelo visto so em
@@ -181,7 +186,7 @@ struct SkillUsageChart: View {
             // ferramenta. Antes caia na tabela de MODELOS, entao o painel pintava
             // a ferramenta com a cor de um modelo e ignorava a colecao.
             let ferramentas = names.compactMap { ToolID(rawValue: $0) }
-            let cores = Palette.distinctToolHexes(for: ferramentas, settings: store.settings)
+            let cores = Palette.drawnToolHexes(for: ferramentas, settings: store.settings, scheme: scheme)
             hexes = [:]
             for (indice, ferramenta) in ferramentas.enumerated() where indice < cores.count {
                 hexes[ferramenta.rawValue] = cores[indice]

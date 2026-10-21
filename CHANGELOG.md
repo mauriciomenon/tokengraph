@@ -5,6 +5,10 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+### Corrigido
+
+- Temas escuros: cor de ferramenta com pouco contraste contra o fundo (Codex, OMP, Kilo Code e outras) é clareada no desenho até 3:1, mantendo o tom. A cor salva nos Ajustes não muda; temas claros seguem iguais. A janela de ferramentas usa a mesma cor da barra lateral.
+
 ## [0.239.0] - 2026-10-21
 
 ### Corrigido

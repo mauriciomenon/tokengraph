@@ -1,6 +1,5 @@
 # Pendencias de recuperacao
 
-- Acumulado por modelo: grafico novo (`ChartKind`), ainda nao feito.
 - Leituras completas que restam por recarga: OpenCode (2,5 a 3 s), Claude (cerca de 2 s), Zcode (3,7 s) e Cursor (3,7 s, vem da API).
 - Codex: a copia do historico do pai segue a janela de 1 s. Uma copia futura maior que 1 s passaria sem sinal; `Scripts/codex_replay_window.py` repete a medicao nas sessoes reais.
 - Devin: leitura completa de seguranca a cada 24 h; a edicao de linha antiga e detectada a cada recarga pela impressao digital do conteudo.
