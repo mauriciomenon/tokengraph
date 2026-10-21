@@ -21,14 +21,14 @@ struct SkillsCodexTests {
         #expect(SkillUsageLoader.codexSkillName(itemJSON: json) == "root-cause-tracing")
     }
 
-    @Test func leituraDeSkillDePluginContaPeloNomeDaSkill() {
+    @Test func leituraDeSkillDePluginContaComPrefixoDoPlugin() {
         let json = item(
             acao: "read",
             caminho:
                 "/Users/menon/.codex/plugins/cache/openai-curated-remote/"
                 + "coderabbit/1.1.4/skills/coderabbit-review/SKILL.md"
         )
-        #expect(SkillUsageLoader.codexSkillName(itemJSON: json) == "coderabbit-review")
+        #expect(SkillUsageLoader.codexSkillName(itemJSON: json) == "coderabbit:coderabbit-review")
     }
 
     @Test func grepEListagemNaoContamComoUso() {

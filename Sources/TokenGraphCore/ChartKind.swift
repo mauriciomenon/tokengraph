@@ -81,6 +81,7 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .stackedTools: ["Empilhado por ferramenta", "Tokens por ferramenta"]
         case .stackedModels: ["Tokens por modelo"]
+        case .leaderModel: ["Modelo líder por intervalo"]
         default: []
         }
     }

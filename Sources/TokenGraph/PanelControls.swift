@@ -11,6 +11,9 @@ extension PanelCard {
                 ForEach(store.kindsAvailable(for: panel.id)) { Text($0.title).tag($0) }
             }
             // Modelos mais utilizados considera todos os modelos: fixar nao muda o grafico.
+            if panel.kind == .skillByTool || panel.kind == .skillByModel {
+                skillFocusPicker
+            }
             if panel.kind.usesModels && panel.kind != .leaderModel {
                 ModelPinMenu(store: store, panel: panel, range: panelRange)
             } else if panel.kind.usesTools {
@@ -21,6 +24,31 @@ extension PanelCard {
             }
         }
         .fixedSize(horizontal: true, vertical: false)
+    }
+
+    /// Seletor dos paineis de skill por ferramenta ou por modelo: "Todas" mostra
+    /// as chamadas de cada ferramenta (ou modelo); escolher uma mostra as skills
+    /// dela em ordem decrescente. As opcoes sao as que tem chamadas no periodo.
+    var skillFocusPicker: some View {
+        let opcoes = SkillUsageChart.focusOptions(store: store, panel: panel, range: panelRange)
+        let porFerramenta = panel.kind == .skillByTool
+        return Picker(
+            porFerramenta ? "Ferramenta" : "Modelo",
+            selection: Binding(
+                get: { opcoes.contains { $0.name == panel.skillFocus } ? panel.skillFocus : nil },
+                set: { valor in edit(\.skillFocus).wrappedValue = valor }
+            )
+        ) {
+            Text(porFerramenta ? "Todas" : "Todos").tag(String?.none)
+            ForEach(opcoes, id: \.name) { opcao in
+                Text("\(SkillUsageChart.focusTitle(opcao.name, kind: panel.kind)) (\(opcao.calls))")
+                    .tag(String?.some(opcao.name))
+            }
+        }
+        .fixedSize()
+        .help(porFerramenta
+            ? "Escolha uma ferramenta para ver as skills dela, da mais usada para a menos usada."
+            : "Escolha um modelo para ver as skills dele, da mais usada para a menos usada.")
     }
 
     /// Controle "Visivel: N" dos paineis de barras: fica na linha do cabecalho,

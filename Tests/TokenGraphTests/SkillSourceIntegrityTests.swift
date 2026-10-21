@@ -57,7 +57,8 @@ struct SkillSourceIntegrityTests {
                 skill: "review", model: "modelo-antigo",
                 date: Date(timeIntervalSince1970: 1_700_000_000), tool: "fixture")
             let cacheURL = root.appendingPathComponent("skills.json")
-            let cache = SkillUsageLoader.SkillCache(regra: 7, stamps: [:], stamp: nil, events: [old])
+            let cache = SkillUsageLoader.SkillCache(
+                regra: SkillUsageLoader.currentRule, stamps: [:], stamp: nil, events: [old])
             let bytes = try JSONEncoder().encode(cache)
             try bytes.write(to: cacheURL)
             var source = SkillUsageLoader.DatabaseSource(

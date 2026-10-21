@@ -23,6 +23,10 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
     /// Intervalo de cada barra nos graficos empilhados. Nulo (padrao) usa o
     /// intervalo automatico, escolhido para o grafico ficar legivel.
     public var bucketInterval: SampleInterval?
+    /// Paineis de skill por ferramenta ou por modelo: a ferramenta ou o modelo
+    /// escolhido no seletor (as skills dele em ordem decrescente). Nulo mostra
+    /// o total de chamadas por ferramenta ou por modelo.
+    public var skillFocus: String?
 
     public init(
         id: UUID = UUID(),
@@ -40,7 +44,8 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         isCollapsed: Bool = false,
         pinnedModels: Set<String> = [],
         pinnedTools: Set<ToolID> = [],
-        bucketInterval: SampleInterval? = nil
+        bucketInterval: SampleInterval? = nil,
+        skillFocus: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -58,6 +63,7 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         self.pinnedModels = pinnedModels
         self.pinnedTools = pinnedTools
         self.bucketInterval = bucketInterval
+        self.skillFocus = skillFocus
     }
 
     public init(from decoder: Decoder) throws {
@@ -67,8 +73,6 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         // Tolerante de proposito (LenientDecoding): um valor aposentado dentro do
         // layout nao pode derrubar o settings.json inteiro.
         kind = container.decodeLenient(ChartKind.self, forKey: .kind) ?? .line
-        // Titulo provisorio da 0.224, nunca escolhido pelo usuario: troca pelo nome do grafico.
-        if kind == .leaderModel, title == "Modelo líder por intervalo" { title = kind.defaultPanelTitle }
         tools = Set(try container.decodeLenientTools(forKey: .tools) ?? [])
         colorMode = container.decodeLenient(ColorMode.self, forKey: .colorMode) ?? .brand
         usesCustomScale = try container.decodeIfPresent(Bool.self, forKey: .usesCustomScale) ?? false
@@ -86,6 +90,7 @@ public struct ChartPanel: Identifiable, Equatable, Codable, Sendable {
         pinnedModels = try container.decodeIfPresent(Set<String>.self, forKey: .pinnedModels) ?? []
         pinnedTools = Set(try container.decodeLenientTools(forKey: .pinnedTools) ?? [])
         bucketInterval = container.decodeLenient(SampleInterval.self, forKey: .bucketInterval)
+        skillFocus = try container.decodeIfPresent(String.self, forKey: .skillFocus)
         if pinnedModels.remove("swe-2") != nil { pinnedModels.insert("swe-2 (kimi k3)") }
     }
 

@@ -5,6 +5,27 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.230.0] - 2026-10-20
+
+### Adicionado
+
+- Skills de 17 ferramentas: agora entram Claude Code (inclusive skills de plugin), Cursor, Cursor Agent, Copilot, Grok, DSH, MiniMax, Antigravity, pi, omp e Qoder, além de Codex, Devin, Mimo, Zcode, Hermes e OpenCode.
+- Skills por ferramenta e Skills por modelo ganham um seletor: "Todas" mostra o total de chamadas de cada ferramenta (ou modelo); escolher uma ferramenta ou um modelo mostra as skills dele, da mais usada para a menos usada. A escolha fica salva no painel.
+- Origem detalhada: Hermes oneshot, Copilot aberto pelo autopilot ou pelo Hermes e Claude em segundo plano contam como automação.
+
+### Corrigido
+
+- Codex: um mesmo comando que lê várias skills conta todas (antes só a primeira), leituras por `cat` contam, e reler a mesma skill no mesmo turno não conta de novo.
+- Devin: cada chamada fica na data e no modelo da própria chamada, não no início da sessão. A leitura das skills do Devin caiu de 16 s para 3,5 s.
+- OpenCode: as chamadas desde 29/09 (tabela nova do banco) passam a contar. Mimo: sessões importadas do Claude Code não contam em dobro, e as chamadas no formato do Claude entram.
+- Hermes: todas as chamadas de skill de uma mensagem contam (antes só a primeira).
+- Título do painel: só vira campo de edição quando você clica nele. Antes o primeiro painel recebia o foco ao abrir o app e qualquer tecla reescrevia o título.
+- Painéis Modelos mais utilizados com o título provisório "Modelo líder por intervalo" passam a "Modelos mais utilizados" na abertura, gravado no layout.
+
+### Desempenho
+
+- Skills em arquivo são relidas só no arquivo que mudou e em paralelo: a primeira leitura completa leva cerca de 30 s em segundo plano, as seguintes cerca de 0,1 s.
+
 ## [0.229.0] - 2026-10-20
 
 ### Corrigido

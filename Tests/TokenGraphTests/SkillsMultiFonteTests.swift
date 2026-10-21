@@ -64,17 +64,19 @@ struct SkillsMultiFonteTests {
         #expect(SkillUsageLoader.statsByModel(eventos).isEmpty)
     }
 
-    /// mimo e opencode: mesma consulta, cada um no seu banco em ~/.local/share.
+    /// mimo e opencode: cada um no seu banco em ~/.local/share. O opencode le a
+    /// tabela nova (`session_message`); o mimo exclui sessoes importadas do Claude.
     @Test func fontesNoFormatoOpencodeApontamParaOBancoDeCada() {
         let home = URL(fileURLWithPath: "/casa", isDirectory: true)
         let fontes = SkillUsageLoader.sources()
         #expect(fontes.filter { $0.id == "mimocode" || $0.id == "opencode" }.count == 2)
-        let mimo = SkillUsageLoader.opencodeFormatSource(home: home, tool: "mimocode")
-        let opencode = SkillUsageLoader.opencodeFormatSource(home: home, tool: "opencode")
+        let mimo = SkillUsageLoader.mimocodeSource(home: home)
+        let opencode = SkillUsageLoader.opencodeSource(home: home)
         #expect(mimo.databases.map(\.path) == ["/casa/.local/share/mimocode/mimocode.db"])
         #expect(opencode.databases.map(\.path) == ["/casa/.local/share/opencode/opencode.db"])
         #expect(mimo.tool == "mimocode")
         #expect(opencode.tool == "opencode")
-        #expect(mimo.query == opencode.query)
+        #expect(mimo.query.contains("external_import"))
+        #expect(opencode.query.contains("session_message"))
     }
 }

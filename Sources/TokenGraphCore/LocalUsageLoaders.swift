@@ -117,6 +117,13 @@ final class ParallelSlices<Value: Sendable>: @unchecked Sendable {
         slots[index] = result
     }
 
+    /// Resultado de uma fatia: erro de um arquivo nao derruba os demais.
+    func value(at index: Int) throws -> Value {
+        lock.lock()
+        defer { lock.unlock() }
+        return try slots[index]!.get()
+    }
+
     /// Valores na ordem dos indices; o primeiro erro (por indice) interrompe, como na leitura serial.
     func values() throws -> [Value] {
         lock.lock()

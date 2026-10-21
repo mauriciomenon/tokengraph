@@ -43,14 +43,18 @@ struct SkillUsageChart: View {
     }
 
     private var chart: some View {
-        let stats = store.skillStats(range: range, kind: panel.kind, tools: store.sharedTools)
+        // Com uma ferramenta ou um modelo escolhido no seletor, as barras sao as
+        // skills dele (cores de skill); sem escolha, o total por ferramenta ou modelo.
+        let foco = Self.activeFocus(store: store, panel: panel, range: range)
+        let stats = store.skillStats(range: range, kind: panel.kind, tools: store.sharedTools, focus: foco)
+        let tipoDasBarras: ChartKind = foco == nil ? panel.kind : .skillUsage
         return Group {
             if stats.isEmpty {
                 Text("Nenhuma invocação de skill no período.")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 140, alignment: .leading)
             } else {
-                let hexes = Self.hexes(for: stats.map(\.name), kind: panel.kind, store: store)
+                let hexes = Self.hexes(for: stats.map(\.name), kind: tipoDasBarras, store: store)
                 let limit = isExport ? stats.count : visibleCount
                 let shown = Array(stats.prefix(limit))
                 let reference = max(stats.first?.calls ?? 0, 1)
@@ -135,6 +139,27 @@ struct SkillUsageChart: View {
             .frame(height: 7)
         }
         .help("\(stat.name): \(stat.calls) invocações")
+    }
+
+    /// Opcoes do seletor: ferramentas (ou modelos) com chamadas no periodo, da
+    /// que mais chamou para a que menos chamou.
+    static func focusOptions(
+        store: UsageStore, panel: ChartPanel, range: ClosedRange<Date>
+    ) -> [SkillUsageLoader.SkillStat] {
+        guard panel.kind == .skillByTool || panel.kind == .skillByModel else { return [] }
+        return store.skillStats(range: range, kind: panel.kind, tools: store.sharedTools)
+    }
+
+    /// Escolha do seletor que ainda vale no periodo; sumiu do periodo, volta a "Todas".
+    static func activeFocus(store: UsageStore, panel: ChartPanel, range: ClosedRange<Date>) -> String? {
+        guard let foco = panel.skillFocus else { return nil }
+        return focusOptions(store: store, panel: panel, range: range).contains { $0.name == foco } ? foco : nil
+    }
+
+    /// Nome da ferramenta como no resto do app (Claude Code, Cursor Agent...); modelo fica como esta.
+    static func focusTitle(_ nome: String, kind: ChartKind) -> String {
+        guard kind == .skillByTool else { return nome }
+        return ToolID(rawValue: nome == "mimocode" ? "mimo" : nome)?.title ?? nome
     }
 
     /// Mapa nome -> hex do painel. Skills por modelo usa o mapa canonico dos

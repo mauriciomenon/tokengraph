@@ -42,11 +42,15 @@ extension UsageStore {
     /// agregacoes. A lista de eventos e carregada all-time (o cache de disco nao
     /// tem recorte); o corte por periodo acontece aqui, senao o painel mostrava
     /// o historico inteiro e ainda imprimia o periodo no rodape.
+    /// `focus`: nos paineis por ferramenta ou por modelo, a ferramenta (nome
+    /// cru do evento) ou o modelo escolhido no seletor; o resultado passa a ser
+    /// as skills dele, em ordem decrescente de chamadas.
     public func skillStats(
-        range: ClosedRange<Date>, kind: ChartKind, tools: Set<ToolID>? = nil
+        range: ClosedRange<Date>, kind: ChartKind, tools: Set<ToolID>? = nil, focus: String? = nil
     ) -> [SkillUsageLoader.SkillStat] {
         let selected = tools ?? Set(ToolID.allCases)
-        return memoized(aggKey("skills", range, selected, "\(kind.rawValue)|\(tools == nil)")) {
+        let extra = "\(kind.rawValue)|\(tools == nil)|\(focus ?? "")"
+        return memoized(aggKey("skills", range, selected, extra)) {
             let disabledTools = Set(settings.disabledTools)
             let disabledModels = Set(settings.disabledModels.map(Aggregation.displayModelName))
             let selectedNames = Set(selected.map(\.rawValue))
@@ -58,9 +62,15 @@ extension UsageStore {
                     && (disabledModels.isEmpty
                         || !disabledModels.contains(DeepSeekModelResolution.displayName($0.model, date: $0.date)))
             }
-            switch kind {
-            case .skillByTool: return SkillUsageLoader.statsByTool(events)
-            case .skillByModel: return SkillUsageLoader.statsByModel(events)
+            switch (kind, focus) {
+            case (.skillByTool, nil): return SkillUsageLoader.statsByTool(events)
+            case (.skillByModel, nil): return SkillUsageLoader.statsByModel(events)
+            case let (.skillByTool, ferramenta?):
+                return SkillUsageLoader.statsBySkill(events.filter { $0.tool == ferramenta })
+            case let (.skillByModel, modelo?):
+                return SkillUsageLoader.statsBySkill(events.filter {
+                    DeepSeekModelResolution.displayName($0.model, date: $0.date) == modelo
+                })
             default: return SkillUsageLoader.statsBySkill(events)
             }
         }

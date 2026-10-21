@@ -26,7 +26,8 @@ extension UsageMetadataCapture {
         "maxTokens", "contextWindow", "adapterDefaults", "request_header_time", "request_header_seq",
         "request_context_time", "request_context_seq", "turn", "step",
         // Contexto do cliente e do projeto (sem texto de conversa).
-        "cwd", "gitBranch", "git", "version", "cli_version", "entrypoint", "originator", "model_provider",
+        "cwd", "gitBranch", "git", "version", "cli_version", "entrypoint", "sessionKind", "originator",
+        "model_provider",
         "isSidechain", "userType", "advisorModel", "quotaLimits", "stopReason", "rawStopReason", "thinkingLevel",
         "agent_mode", "backend_type", "agent", "mode", "path", "finish", "providerID", "parentID",
         // OMP / MiniMax (dentro de message)
@@ -44,7 +45,9 @@ extension UsageMetadataCapture {
         "turn_index",
         // Hermes (sessions)
         "git_branch", "end_reason", "message_count", "tool_call_count", "parent_session_id", "profile_name",
-        "transport_profile",
+        "transport_profile", "session_source",
+        // Copilot (workspace.yaml da sessao)
+        "client_name",
         "apiErrorStatus", "isApiErrorMessage", "requestId"
     ]
 }

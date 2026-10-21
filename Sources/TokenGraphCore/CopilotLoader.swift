@@ -3,6 +3,9 @@ import Foundation
 /// Eventos por chamada no session-store.db; shutdowns e data.db reconciliam
 /// historico sem eventos detalhados, sem repetir cache ou raciocinio.
 enum CopilotLoader {
+    /// 1: grava o `client_name` do workspace.yaml da sessao (origem: autopilot, via Hermes).
+    static let readerVersion = 1
+
     struct Record {
         let session: String
         let event: TokenEvent
@@ -48,7 +51,10 @@ enum CopilotLoader {
                     throw LoaderError.message("Copilot: schema de consumo nao suportado em \(file.lastPathComponent).")
                 }
                 if !modernColumns.isEmpty {
-                    calls += try readCalls(snapshot, columns: modernColumns, seen: &seen, warnings: &warnings)
+                    calls += try readCalls(
+                        snapshot, columns: modernColumns, seen: &seen, warnings: &warnings,
+                        clients: clientNames(
+                            sessionState: file.deletingLastPathComponent().appendingPathComponent("session-state")))
                 }
                 if hasLegacyUsage {
                     legacy += try readLegacy(snapshot, columns: legacyColumns, seen: &seen, warnings: &warnings)
@@ -90,7 +96,7 @@ enum CopilotLoader {
 
     private static func readCalls(
         _ database: SQLite.ReadSession, columns modernColumns: Set<String>, seen: inout [String: TokenEvent],
-        warnings: inout [String]
+        warnings: inout [String], clients: [String: String] = [:]
     ) throws -> [Record] {
         var calls: [Record] = []
         guard
@@ -123,7 +129,8 @@ enum CopilotLoader {
                 input: input, output: output, cache: sum(cacheRead, cacheWrite)) {
                 event.sourceEventID = "call:\(session):\(id)"
                 event.metadata = try UsageMetadataCapture.capture(
-                    usage: row.filter { !["id", "session_id", "model", "created_at"].contains($0.key) }, record: row,
+                    usage: row.filter { !["id", "session_id", "model", "created_at"].contains($0.key) },
+                    record: row.merging(clients[session].map { ["client_name": $0] } ?? [:]) { atual, _ in atual },
                     model: event.model, dateField: "created_at")
                 event.metadata?.sessionID = session
                 event.metadata?.sourcePath = database.sourceURL.path

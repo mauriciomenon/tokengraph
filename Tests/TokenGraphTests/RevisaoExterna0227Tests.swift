@@ -10,13 +10,20 @@ struct RevisaoExterna0227Tests {
         return calendar
     }
 
-    @Test func painelSalvoComTituloProvisorioPassaAModelosMaisUtilizados() throws {
-        var panel = ChartPanel.novo(kind: .leaderModel, tools: [], settings: AppSettings())
-        panel.title = "Modelo líder por intervalo"
-        let restored = try JSONDecoder().decode(ChartPanel.self, from: JSONEncoder().encode(panel))
-        #expect(restored.title == "Modelos mais utilizados")
-        panel.title = "Meu título"
-        #expect(try JSONDecoder().decode(ChartPanel.self, from: JSONEncoder().encode(panel)).title == "Meu título")
+    /// O titulo provisorio da 0.224 vira "Modelos mais utilizados" ao carregar e
+    /// a troca vai para o layout gravado na mesma abertura; titulo proprio fica.
+    @Test @MainActor func painelSalvoComTituloProvisorioPassaAModelosMaisUtilizados() {
+        var settings = AppSettings()
+        settings.panelLayout = PanelLayout(
+            panels: [
+                ChartPanel(title: "Modelo líder por intervalo", kind: .leaderModel, tools: [], colorMode: .brand),
+                ChartPanel(title: "Meu gráfico", kind: .line, tools: [], colorMode: .brand)
+            ],
+            closedPanels: [], knownAvailableTools: [])
+        let store = UsageStore(settings: settings, installedTools: [])
+        #expect(store.panels[0].title == "Modelos mais utilizados")
+        #expect(store.settings.panelLayout?.panels[0].title == "Modelos mais utilizados")
+        #expect(store.panels[1].title == "Meu gráfico")
     }
 
     @Test func tetoDoEixoTemDezPorCentoDeRespiro() {

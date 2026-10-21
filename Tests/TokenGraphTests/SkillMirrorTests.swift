@@ -16,7 +16,8 @@ struct SkillMirrorTests {
                                     date: Date(timeIntervalSince1970: 1_790_000_000), tool: "codex")
 
     private func gravarCache(_ url: URL) throws {
-        let cache = SkillUsageLoader.SkillCache(regra: 7, stamps: [:], stamp: nil, events: [evento])
+        let cache = SkillUsageLoader.SkillCache(
+            regra: SkillUsageLoader.currentRule, stamps: [:], stamp: nil, events: [evento])
         try JSONEncoder().encode(cache).write(to: url)
     }
 

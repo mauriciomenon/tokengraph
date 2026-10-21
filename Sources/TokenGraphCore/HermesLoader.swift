@@ -3,6 +3,9 @@ import CryptoKit
 
 // Hermes armazena contadores acumulados, sem horarios de consumo por chamada.
 enum HermesLoader {
+    /// 1: grava a origem da sessao (`session_source`; oneshot = Hermes sem a pessoa na tela).
+    static let readerVersion = 1
+
     /// Contexto tecnico da sessao levado a cada evento (sem titulo nem prompt).
     static let sessionContextColumns = [
         "cwd", "git_branch", "end_reason", "message_count", "tool_call_count", "parent_session_id",
@@ -29,7 +32,7 @@ enum HermesLoader {
             "id", "model", "started_at", "ended_at", "input_tokens", "output_tokens", "cache_read_tokens",
             "cache_write_tokens", "reasoning_tokens", "cost", "currency", "api_call_count",
             "estimated_cost_usd", "actual_cost_usd", "cost_status", "cost_source", "pricing_version",
-            "billing_provider", "billing_base_url", "billing_mode"
+            "billing_provider", "billing_base_url", "billing_mode", "source"
         ] + sessionContextColumns
         let selection = names.map { columns.contains($0) ? $0 : "NULL AS \($0)" }.joined(separator: ",")
         let sessions = try SQLite.query(snapshot, sql: "SELECT \(selection) FROM sessions")
@@ -169,6 +172,8 @@ enum HermesLoader {
         let fromSession = Set(["started_at", "ended_at"] + sessionContextColumns)
         var context = row.merging(session.filter { fromSession.contains($0.key) }) { left, _ in left }
         context["session_model"] = session["model"]
+        // Origem da sessao (cli, tui, oneshot...): `oneshot` e a execucao sem a pessoa na tela.
+        context["session_source"] = session["source"]
         context["session_pricing_version"] = session["pricing_version"]
         var metadata = try UsageMetadataCapture.capture(
             usage: row.filter {

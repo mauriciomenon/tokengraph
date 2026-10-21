@@ -71,27 +71,45 @@ public enum SkillUsageLoader {
     /// precisa ser .../skills/<nome>/SKILL.md; grep, listagem e o eco do comando
     /// no historico nao contam como uso.
     static func codexSkillName(itemJSON: String) -> String? {
-        guard itemJSON.contains("SKILL.md") else { return nil }
-        // O caminho tem de sair da ACAO tipada como leitura. A varredura do texto
-        // inteiro (json_extract no payload) tambem achava o caminho citado dentro
-        // do conteudo lido ou do proprio comando, o que virava uso de skill que
-        // nunca foi invocada.
-        if let data = itemJSON.data(using: .utf8),
-            let objeto = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-            if let acoes = objeto["commandActions"] as? [[String: Any]] {
-                for acao in acoes where (acao["type"] as? String) == "read" {
-                    for chave in ["path", "command"] {
-                        if let texto = acao[chave] as? String, let nome = skillPath(texto) { return nome }
+        codexSkillNames(itemJSON: itemJSON).first
+    }
+
+    /// Todas as skills lidas por um item de execucao do Codex. Um mesmo comando
+    /// le 3 ou 4 SKILL.md (`cat a/SKILL.md b/SKILL.md`), e o Codex tipa esse
+    /// `cat` como `unknown`: contar so a primeira leitura perdia metade do uso.
+    static func codexSkillNames(itemJSON: String) -> [String] {
+        guard itemJSON.contains("SKILL.md"),
+            let data = itemJSON.data(using: .utf8),
+            let objeto = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return [] }
+        guard let acoes = objeto["commandActions"] as? [[String: Any]] else {
+            return (objeto["command"] as? String).flatMap(skillPath).map { [$0] } ?? []
+        }
+        var nomes: [String] = []
+        for acao in acoes {
+            switch acao["type"] as? String {
+            case "read":
+                for chave in ["path", "command"] {
+                    guard let texto = acao[chave] as? String else { continue }
+                    if let nome = skillName(fromSkillFile: texto) ?? skillPath(texto) {
+                        nomes.append(nome)
+                        break
                     }
                 }
-                // Ha acoes tipadas e nenhuma le um SKILL.md: o texto veio do
-                // conteudo (eco), nao de uma invocacao.
-                return nil
+            case "unknown":
+                // Leitura por comando que o Codex nao tipou: cat/sed/head/tail/nl
+                // de um ou mais SKILL.md. grep/ls continuam fora.
+                guard let comando = acao["command"] as? String,
+                    let primeiro = comando.split(separator: " ").first,
+                    ["cat", "sed", "head", "tail", "nl"].contains(String(primeiro))
+                else { continue }
+                nomes += skillFiles(inCommand: comando).compactMap { skillName(fromSkillFile: $0) }
+            default:
+                continue
             }
-            if let comando = objeto["command"] as? String { return skillPath(comando) }
-            return nil
         }
-        return itemJSON.contains("\"type\":\"read\"") ? skillPath(itemJSON) : nil
+        var vistos = Set<String>()
+        return nomes.filter { vistos.insert($0).inserted }
     }
 
     /// Le as invocacoes de skill de todas as fontes conhecidas. Cada banco e
@@ -99,7 +117,7 @@ public enum SkillUsageLoader {
     /// fonte alterada e relida, e uma fonte ausente ou com erro nao derruba as
     /// outras.
     public static func load() throws -> [SkillEvent] {
-        try load(cacheURL: cacheURL, sources: sources(), mirror: AppPaths.archiveFile)
+        try load(cacheURL: cacheURL, sources: sources(), fileSources: fileSources(), mirror: AppPaths.archiveFile)
     }
 
     static func read(_ source: DatabaseSource, databases: [URL]) throws -> [SkillEvent] {
@@ -114,42 +132,43 @@ public enum SkillUsageLoader {
         var events: [SkillEvent] = []
         var vistos = Set<String>()
         for row in rows {
-            // O Hermes guarda copias da mesma mensagem (active=0/compacted=1):
-            // sem dedupe a MESMA chamada entrava duas vezes na contagem.
-            let chave = (row["created_at"] ?? "") + "|" + (row["payload"] ?? "")
-            guard vistos.insert(chave).inserted else { continue }
-            // Fonte cujo uso SO vale por acao tipada como leitura: o nome tem de
-            // sair DELA. Antes `codexSkillName` era so o portao e o nome era
-            // recalculado varrendo o `item_json` inteiro, entao um `ls` listando
-            // varias skills contava a PRIMEIRA do texto e a leitura real se
-            // perdia quando o primeiro caminho citado era invalido.
-            let name: String
-            if source.requiresRead {
-                guard let daAcao = codexSkillName(itemJSON: row["payload"] ?? "") else { continue }
-                name = daAcao
-            } else {
-                name = skillName(row: row)
+            let names = source.extractNames?(row) ?? [skillName(row: row)]
+            for name in names where !name.isEmpty && validSkillName(name) {
+                // Identidade da chamada: `dedupe` quando a fonte tem (id da
+                // chamada, ou thread+turno no Codex, onde reler a mesma skill no
+                // turno nao e outro uso); senao data+payload. O Hermes guarda
+                // copias da mesma mensagem (active=0/compacted=1).
+                let base = row["dedupe"] ?? ((row["created_at"] ?? "") + "|" + (row["payload"] ?? ""))
+                guard vistos.insert(base + "|" + name).inserted else { continue }
+                if let event = event(name: name, row: row, source: source, modelos: modelos) {
+                    events.append(event)
+                }
             }
-            guard !name.isEmpty, validSkillName(name) else { continue }
-            // Sem modelo conhecido fica vazio: rotulo inventado ("?") nao vai
-            // para o grafico de modelos. Quando a ferramenta guarda o modelo em
-            // outro banco (Codex), ele entra pela thread do item.
-            let daLinha = row["model_id"] ?? ""
-            let model =
-                daLinha.isEmpty
-                ? (modelos[row["thread_id"] ?? ""] ?? "")
-                : Aggregation.normalizedModel(daLinha)
-            // Sem data valida o evento NAO vira "agora": data inventada entra no
-            // periodo corrente como se fosse de hoje. Os loaders de token
-            // descartam e contam; aqui a linha e pulada e o motivo vai ao log.
-            guard let date = DatabaseUsage.date(row["created_at"]) else {
-                AppLog.loader.notice(
-                    "fonte de skill \(source.id, privacy: .public): linha sem data valida ignorada")
-                continue
-            }
-            events.append(SkillEvent(skill: name, model: model, date: date, tool: source.tool))
         }
         return events
+    }
+
+    private static func event(
+        name: String, row: [String: String], source: DatabaseSource, modelos: [String: String]
+    ) -> SkillEvent? {
+        // Sem modelo conhecido fica vazio: rotulo inventado ("?") nao vai
+        // para o grafico de modelos. Quando a ferramenta guarda o modelo em
+        // outro banco (Codex), ele entra pela thread do item.
+        let daLinha = row["model_id"] ?? ""
+        let model =
+            daLinha.isEmpty
+            ? (modelos[row["thread_id"] ?? ""] ?? "")
+            : Aggregation.normalizedModel(daLinha)
+        // Sem data valida o evento NAO vira "agora": data inventada entra no
+        // periodo corrente como se fosse de hoje. Os loaders de token
+        // descartam e contam; aqui a linha e pulada e o motivo vai ao log.
+        // Numero (segundos ou ms) ou texto ISO (Cursor).
+        guard let date = DatabaseUsage.date(row["created_at"]) ?? JSONValue.date(row["created_at"]) else {
+            AppLog.loader.notice(
+                "fonte de skill \(source.id, privacy: .public): linha sem data valida ignorada")
+            return nil
+        }
+        return SkillEvent(skill: name, model: model, date: date, tool: source.tool)
     }
 
     /// Nome da skill: coluna direta, JSON do Devin (rawInput.skill), comando do

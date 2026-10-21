@@ -15,6 +15,7 @@ struct PanelCard: View {
     /// debounce de layout e gravacao) e campo e store podiam divergir no meio da
     /// digitacao, que e como nasceu um titulo colado como "Mapa de caloreixe".
     @State private var titleDraft = ""
+    @State private var editingTitle = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -26,27 +27,39 @@ struct PanelCard: View {
                 }
                 .buttonStyle(.borderless)
                 .help(panel.isCollapsed ? "Expandir painel" : "Recolher painel")
-                TextField("Titulo", text: $titleDraft)
-                    .focused($titleFocused)
-                    .onSubmit {
-                        commitTitle()
-                        titleFocused = false
-                    }
-                    .onChange(of: titleFocused) { _, focado in
-                        if !focado { commitTitle() }
-                    }
-                    .onAppear { titleDraft = panel.title }
-                    .onChange(of: panel.title) { antigo, novo in
-                        // O guard `acceptedTitle` pode recusar o rascunho e o
-                        // store voltar ao nome do tipo: o campo acompanha. Com o
-                        // campo em foco, so acompanha se o rascunho ainda for o
-                        // titulo anterior (renomeacao externa nao pode ser
-                        // sobrescrita pela digitacao em andamento).
-                        if !titleFocused || titleDraft == antigo { titleDraft = novo }
-                    }
-                    .font(.headline)
-                    .textFieldStyle(.plain)
-                    .frame(minWidth: 80, maxWidth: .infinity)
+                // O titulo so vira campo de texto quando o usuario clica nele. Campo
+                // sempre presente recebia o foco inicial da janela e qualquer tecla
+                // digitada ao abrir o app reescrevia o titulo ("Mapa de", "ficando").
+                if editingTitle {
+                    TextField("Titulo", text: $titleDraft)
+                        .focused($titleFocused)
+                        .onSubmit { titleFocused = false }
+                        .onChange(of: titleFocused) { _, focado in
+                            if !focado {
+                                commitTitle()
+                                editingTitle = false
+                            }
+                        }
+                        .onAppear {
+                            titleDraft = panel.title
+                            titleFocused = true
+                        }
+                        .onExitCommand {
+                            titleDraft = panel.title
+                            titleFocused = false
+                        }
+                        .font(.headline)
+                        .textFieldStyle(.plain)
+                        .frame(minWidth: 80, maxWidth: .infinity)
+                } else {
+                    Text(panel.title)
+                        .font(.headline)
+                        .lineLimit(1)
+                        .frame(minWidth: 80, maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                        .onTapGesture { editingTitle = true }
+                        .help("Clique para renomear o painel")
+                }
                 if panel.kind != .heatmap && !panel.kind.isSkills {
                     ViewThatFits(in: .horizontal) {
                         headerMetrics

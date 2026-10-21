@@ -1,0 +1,51 @@
+import Foundation
+import Testing
+@testable import TokenGraphCore
+
+/// Sonda de skills no disco real (so roda com TG_SKILL_PROBE=1): le todas as
+/// fontes num cache temporario e imprime as chamadas por ferramenta nos
+/// ultimos 30 dias, mais as skills e modelos mais usados.
+struct RealSkillProbeTests {
+    @Test func realSkillProbe() throws {
+        guard ProcessInfo.processInfo.environment["TG_SKILL_PROBE"] == "1" else { return }
+        let cache = FileManager.default.temporaryDirectory.appendingPathComponent("skill-probe-\(UUID()).json")
+        defer { try? FileManager.default.removeItem(at: cache) }
+        for fonte in SkillUsageLoader.sources() {
+            let tempo = Date()
+            let present = fonte.databases.filter { FileManager.default.fileExists(atPath: $0.path) }
+            do {
+                let lidos = try SkillUsageLoader.read(fonte, databases: present)
+                print("PROBE fonte \(fonte.id): \(lidos.count) em \(Date().timeIntervalSince(tempo)) s")
+            } catch {
+                print("PROBE fonte \(fonte.id): ERRO \(error)")
+            }
+        }
+        for fonte in SkillUsageLoader.fileSources() {
+            let tempo = Date()
+            var unico = SkillUsageLoader.SkillCache(stamp: nil, events: [], fileStamps: [:])
+            _ = try SkillUsageLoader.importFiles(fonte, cache: &unico)
+            print("PROBE arquivo \(fonte.id): \(unico.events.count) em \(Date().timeIntervalSince(tempo)) s")
+        }
+        let inicio = Date()
+        let fontes = SkillUsageLoader.fileSources()
+        let eventos = try SkillUsageLoader.load(
+            cacheURL: cache, sources: SkillUsageLoader.sources(), fileSources: fontes)
+        let primeira = Date().timeIntervalSince(inicio)
+        let inicio2 = Date()
+        _ = try SkillUsageLoader.load(cacheURL: cache, sources: SkillUsageLoader.sources(), fileSources: fontes)
+        print("PROBE leitura inicial \(primeira) s, segunda \(Date().timeIntervalSince(inicio2)) s")
+        let corte = Date().addingTimeInterval(-30 * 86_400)
+        let recentes = eventos.filter { $0.date >= corte }
+        print("PROBE total \(eventos.count), 30 dias \(recentes.count)")
+        let porFerramenta = Dictionary(grouping: recentes, by: \.tool).sorted { $0.value.count > $1.value.count }
+        for (tool, lista) in porFerramenta {
+            let semModelo = lista.filter(\.model.isEmpty).count
+            let top = Dictionary(grouping: lista, by: \.skill).mapValues(\.count)
+                .sorted { $0.value > $1.value }.prefix(5).map { "\($0.key)=\($0.value)" }.joined(separator: ", ")
+            print("PROBE \(tool): \(lista.count) (sem modelo \(semModelo)) | \(top)")
+        }
+        let modelos = Dictionary(grouping: recentes, by: \.model).mapValues(\.count)
+            .sorted { $0.value > $1.value }.prefix(8).map { "\($0.key.isEmpty ? "(vazio)" : $0.key)=\($0.value)" }
+        print("PROBE modelos: \(modelos.joined(separator: ", "))")
+    }
+}

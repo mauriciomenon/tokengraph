@@ -34,6 +34,9 @@ extension SkillUsageLoader {
         var stamps: [String: StampEntry]?
         var stamp: StampEntry?
         var events: [SkillEvent]
+        /// Carimbo por arquivo das fontes em arquivo ("fonte|caminho"): so o
+        /// arquivo alterado e relido. Opcional para o cache antigo decodificar.
+        var fileStamps: [String: SourceFile]?
     }
 
     static var cacheURL: URL { AppPaths.skillCacheFile }
@@ -116,9 +119,10 @@ extension SkillUsageLoader {
         /// todos entram na mesma fonte e no mesmo stamp combinado.
         var databases: [URL]
         var query: String
-        /// Exige que a chamada seja uma LEITURA do SKILL.md (Codex): o caminho
-        /// tambem aparece em grep e listagem, que nao sao uso de skill.
-        var requiresRead = false
+        /// Nomes das skills de uma linha quando o nome nao esta numa coluna: o
+        /// Codex e o Cursor so registram a LEITURA do SKILL.md (grep e listagem do
+        /// mesmo caminho nao sao uso). Nil usa `skillName(row:)`.
+        var extractNames: (([String: String]) -> [String])?
         /// Bancos que entram so no carimbo (nao na consulta): o modelo do Codex
         /// vem do state_N.sqlite, e o carimbo precisa acompanhar esse arquivo.
         var stampExtras: [URL] = []

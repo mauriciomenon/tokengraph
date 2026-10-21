@@ -24,7 +24,8 @@ public struct UsageOrigin: Hashable, Sendable {
             switch self {
             case .direct: "Consumo feito na própria ferramenta, sem automação nem proxy."
             case .automation:
-                "Execuções sem você na tela: Cursor Automation e Cloud Agent, Claude SDK, Codex exec, Grok headless."
+                "Execuções sem você na tela: Cursor Automation e Cloud Agent, Claude SDK e background, Codex exec, "
+                    + "Grok headless, Hermes oneshot, Copilot autopilot e Copilot via Hermes."
             case .proxy: "Pedidos que passaram por um proxy local (OpenCodex, claude-tap, VibeProxy, CCR, ProxyPal)."
             case .proxyAutomation: "Automação que também passou por um proxy local."
             }
@@ -87,7 +88,8 @@ public struct UsageOrigin: Hashable, Sendable {
 
 extension UsageOrigin {
     /// Regra atual. Mudou a regra: a anotacao do historico refaz todas as linhas.
-    static let ruleVersion = 1
+    /// 2: Hermes oneshot, Copilot autopilot e Copilot acionado pelo Hermes, Claude em segundo plano.
+    static let ruleVersion = 2
 
     /// Programas de proxy local conhecidos, pelo trecho que aparece na rota
     /// gravada pela ferramenta cliente.
@@ -131,14 +133,27 @@ extension UsageOrigin {
             if JSONValue.string(object["Cloud Agent ID"])?.isEmpty == false { return "Cursor Cloud Agent" }
             return nil
         case .claude:
-            return rawString(raw, key: "entrypoint")?.hasPrefix("sdk-") == true ? "Claude SDK" : nil
+            if rawString(raw, key: "entrypoint")?.hasPrefix("sdk-") == true { return "Claude SDK" }
+            return rawString(raw, key: "sessionKind") == "bg" ? "Claude background" : nil
         case .codex:
             return rawString(raw, key: "originator") == "codex_exec" ? "Codex exec" : nil
         case .grok:
             return rawString(raw, key: "session_kind") == "headless" ? "Grok headless" : nil
+        case .hermes, .copilot:
+            return sessionAutomation(tool, raw: raw)
         default:
             return nil
         }
+    }
+
+    /// Automacao marcada pela sessao: Hermes `oneshot`; Copilot aberto pelo
+    /// autopilot ou pelo Hermes (`client_name` do workspace.yaml).
+    private static func sessionAutomation(_ tool: ToolID, raw: String) -> String? {
+        if tool == .hermes {
+            return rawString(raw, key: "session_source") == "oneshot" ? "Hermes oneshot" : nil
+        }
+        let clientes = ["github/autopilot": "Copilot autopilot", "hermes-agent": "Copilot via Hermes"]
+        return rawString(raw, key: "client_name").flatMap { clientes[$0] }
     }
 
     /// Grava a origem nos eventos recem-lidos, com o JSON bruto ainda em memoria;
