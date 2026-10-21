@@ -5,6 +5,12 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.239.0] - 2026-10-21
+
+### Corrigido
+
+- Janela Exportar gráficos (lote): cada gráfico sai com o mesmo desenho do PNG de um painel e do Exportar todos: mesma altura, mesmo intervalo e, nos painéis de skill por ferramenta ou por modelo, o item escolhido no título.
+
 ## [0.238.0] - 2026-10-21
 
 ### Corrigido

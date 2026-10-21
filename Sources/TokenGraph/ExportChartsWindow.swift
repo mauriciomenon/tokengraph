@@ -261,11 +261,15 @@ private extension ExportChartsWindow {
 
     @MainActor
     private func render(_ rows: [ChartExportRow], to folder: URL, name: String) -> Bool {
+        // Cada linha e um painel novo do tipo pedido, no periodo da linha, desenhado pelo mesmo
+        // PanelExportView do PNG de painel e do Exportar todos (titulo, periodo e altura iguais).
+        let agora = Date()
+        let paineis = rows.map { row in
+            (ChartPanel.novo(kind: row.kind, tools: store.sharedTools, settings: store.settings), row.preset)
+        }
         let content = VStack(spacing: 28) {
-            ForEach(rows) { row in
-                ChartExportItemView(
-                    store: store, kind: row.kind, preset: row.preset,
-                    mode: exportMode, scheme: colorScheme)
+            ForEach(paineis, id: \.0.id) { painel, preset in
+                PanelExportView(store: store, panel: painel, presetGlobal: preset, now: agora)
             }
         }
         // Mesmo desenho do PNG de painel e do Exportar todos (tema e modo por ambiente:

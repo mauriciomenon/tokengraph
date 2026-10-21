@@ -79,14 +79,18 @@ extension GuardaDePoliticaTests {
     /// conteudo passava da moldura e as bordas saiam cortadas).
     @Test func exportFixaOEsquemaNoAmbiente() {
                 // Quem RENDERIZA fixa o esquema no ambiente e usa a largura unica.
-        // ChartExport passou a renderizar por `ExportAllCharts.png`, o mesmo do Exportar todos.
+        // PNG de painel, Exportar todos e o lote renderizam por `ExportAllCharts.png` (0.239).
+        let render = Self.sourceText("Sources/TokenGraph/ExportAllCharts.swift")
+        #expect(render.contains("environment(\\.colorScheme"), "render nao fixa o esquema")
+        #expect(render.contains("ExportCanvas"), "render nao usa a largura unica do export")
         for nome in ["ExportAllCharts.swift", "ChartExportBatch.swift"] {
             let texto = Self.sourceText("Sources/TokenGraph/\(nome)")
-            #expect(texto.contains("environment(\\.colorScheme"), "\(nome) nao fixa o esquema do render")
             #expect(!texto.contains("preferredColorScheme"), "\(nome) usa preferencia que o render ignora")
             #expect(!texto.contains("frame(width: 1200)"), "\(nome) tem moldura propria")
-            #expect(texto.contains("ExportCanvas"), "\(nome) nao usa a largura unica do export")
         }
+        #expect(
+            Self.sourceText("Sources/TokenGraph/ChartExportBatch.swift").contains("ExportAllCharts.png("),
+            "export em lote fora do render unico")
         // Quem MONTA o corpo do painel nao pode ter moldura, fundo nem esquema
         // proprios: era por ai que a largura duplicada (1200) e o fundo opaco no
         // modo transparente escapavam da guarda anterior.

@@ -67,9 +67,10 @@ Abertos (conferidos em 21/10, 0.235):
 - `modelHex`/`originHex` montam chave e fazem cast por linha.
 - Devin: `captureState` recalcula a impressao de todas as linhas a cada recarga (DevinDelta.swift:110-152); 2 a 12 s. O custo e a impressao digital de todas as linhas, que e o que pega edicao em linha antiga sem mudanca na sessao. Reduzir (ex.: so linhas de sessoes alteradas, completa na leitura de seguranca de 24 h) enfraquece essa garantia: decisao do usuario.
 - Feito na 0.238: varias janelas recarregam uma vez por intervalo (`runAutoRefresh` com `lastAutoRefreshStart`); legenda corta nome maior que o painel (`WrapLayout.limitado`, `fixedSize` nas linhas do `FittingLegendRow`) com `.help`; eixo das barras verticais com `.help`; grafia com hifen do Devin vira ponto na exibicao (`Aggregation.dottedVersion`).
-- Cores de ferramenta sem garantia de contraste no tema escuro (PaletteTools.swift:75-104; Pi e OMP).
-- Rotulos sem acento na UI (ContentView, TokenGraphApp, PanelCard, PanelControls, SettingsViews, SettingsDetectionView, ToolsWindow, AboutView).
-- `ChartExportItemView` (ChartExportBatch.swift) duplica `PanelExportView`.
+- Cores de ferramenta sem garantia de contraste no tema escuro (PaletteTools.swift:75-104; Pi `10B981` e OMP `C2410C` vem da colecao de cores dos Ajustes): ajuste automatico por tema e decisao do usuario.
+- Feito na 0.238: acentos nos textos da interface (alvo TokenGraph). Mensagens do Core ficam sem acento de proposito: so aparecem como detalhe tecnico no registro de erros, que deduplica por `origem + detalhe` (`ErrorLogEntry.key`); trocar o texto de um aviso ativo ou de alerta da auditoria ja registrado o faria reaparecer como erro novo.
+- Feito na 0.239: export em lote desenha por `PanelExportView` (sairam `ChartExportItemView` e `ChartExportSwitch`).
+- Resto do hover no empilhado (`stackedOrder` + `stackedSegments`, 0,67 ms por troca de bloco) e `modelHex`/`originHex` por linha: desprezivel perto do desenho do Swift Charts; sem acao.
 
 Modelos mais utilizados (depois das correcoes):
 - O grafico atual confunde: a altura e o total do bloco e a sequencia parece crescimento. Manter como opcao avancada (intervalos livres).

@@ -199,8 +199,10 @@ struct GuardaDePoliticaTests {
         #expect(
             export.contains("ModelLineChart(store: store, panel: panel, range: range, intervalo: intervalo)"),
             "PNG das linhas por modelo fora do intervalo do lote")
+        // O lote desenha pelo mesmo PanelExportView do PNG de painel, que decide o intervalo.
+        #expect(export.contains("PanelExportView("), "export em lote fora do desenho unico do PNG")
         #expect(
-            export.contains("SampleInterval.efetivo("),
+            Self.sourceText("Sources/TokenGraph/PanelExport.swift").contains("SampleInterval.efetivo("),
             "PNG fora da conta unica de intervalo da tela")
     }
 }
