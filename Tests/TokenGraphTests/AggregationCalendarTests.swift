@@ -143,11 +143,45 @@ extension AggregationTests {
     }
 
     @Test func escadaDeIntervalosTemOsValoresPedidos() {
-        #expect(SampleInterval.allCases.map(\.description) == [
-            "1 hora", "4 horas", "6 horas", "12 horas", "1 dia", "1 semana", "2 semanas", "4 semanas"
-        ])
+        let escada = ["1 hora", "4 horas", "6 horas", "12 horas", "1 dia", "1 semana", "2 semanas", "4 semanas"]
+        #expect(SampleInterval.options(for: .line).map(\.description) == escada)
+        #expect(SampleInterval.options(for: .heatmap).map(\.description) == escada)
+        #expect(SampleInterval.options(for: .leaderModel).map(\.description)
+            == escada + ["1 mês", "1 trimestre", "1 semestre", "1 ano"])
         #expect(SampleInterval.hours12.seconds == 43_200)
         #expect(SampleInterval.weeks2.seconds == 1_209_600)
+    }
+
+    /// Blocos de calendario do Modelos mais utilizados: piso no dia 1 do mes, trimestre, semestre
+    /// ou ano; fim real (fevereiro e dezembro); barra centrada no bloco real; rotulo do bloco.
+    @Test func blocosDeCalendarioAlinhamAoMesTrimestreSemestreEAno() throws {
+        let calendar = calendarioUTC
+        func dia(_ ano: Int, _ mes: Int, _ dia: Int, _ hora: Int = 0) throws -> Date {
+            try #require(calendar.date(from: DateComponents(year: ano, month: mes, day: dia, hour: hora)))
+        }
+        let data = try dia(2026, 8, 17, 15)
+        #expect(SampleInterval.months1.floor(data, calendar: calendar) == (try dia(2026, 8, 1)))
+        #expect(SampleInterval.months3.floor(data, calendar: calendar) == (try dia(2026, 7, 1)))
+        #expect(SampleInterval.months6.floor(data, calendar: calendar) == (try dia(2026, 7, 1)))
+        #expect(SampleInterval.years1.floor(data, calendar: calendar) == (try dia(2026, 1, 1)))
+        #expect(SampleInterval.months1.next(after: try dia(2026, 2, 1), calendar: calendar) == (try dia(2026, 3, 1)))
+        #expect(SampleInterval.months3.next(after: try dia(2026, 10, 1), calendar: calendar) == (try dia(2027, 1, 1)))
+        #expect(SampleInterval.years1.next(after: try dia(2026, 1, 1), calendar: calendar) == (try dia(2027, 1, 1)))
+        let fevereiro = Aggregation.barSpan(for: try dia(2026, 2, 20), interval: .months1, calendar: calendar)
+        #expect(fevereiro.center == (try dia(2026, 2, 15)))
+        #expect(Aggregation.barAxisLabel(data, interval: .months1, calendar: calendar) == "ago 2026")
+        #expect(Aggregation.barAxisLabel(data, interval: .months3, calendar: calendar) == "3º tri 2026")
+        #expect(Aggregation.barAxisLabel(data, interval: .months6, calendar: calendar) == "2º sem 2026")
+        #expect(Aggregation.hoverLabel(data, range: data...data, calendar: calendar, interval: .years1) == "2026")
+        // Painel que trocou de tipo com o bloco de calendario guardado: os demais graficos voltam ao automatico.
+        let ano = try dia(2026, 1, 1)...(try dia(2026, 12, 31))
+        #expect(SampleInterval.efetivo(
+            kind: .leaderModel, escolhido: .months3, range: ano, larguraContainer: 1_200, ferramentasPorBloco: 1)
+            == .months3)
+        #expect(SampleInterval.efetivo(
+            kind: .stackedModels, escolhido: .months3, range: ano, larguraContainer: 1_200, ferramentasPorBloco: 1)
+            == SampleInterval.efetivo(
+                kind: .stackedModels, escolhido: nil, range: ano, larguraContainer: 1_200, ferramentasPorBloco: 1))
     }
 
     @Test func pisoDoIntervaloAlinhaAoCalendario() {

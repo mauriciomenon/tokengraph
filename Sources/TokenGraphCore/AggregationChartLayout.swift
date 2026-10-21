@@ -88,8 +88,11 @@ extension Aggregation {
         interval: SampleInterval,
         calendar: Calendar = .current
     ) -> (center: Date, halfWidth: TimeInterval) {
-        let passo = TimeInterval(interval.seconds)
         let grade = interval.floor(bucket, calendar: calendar)
+        // Bloco de calendario (mes de 28 a 31 dias): o centro sai do fim real, nao da duracao media.
+        let passo = interval.calendarMonths != nil
+            ? (interval.next(after: grade, calendar: calendar) ?? grade).timeIntervalSince(grade)
+            : TimeInterval(interval.seconds)
         return (grade.addingTimeInterval(passo / 2), passo * 0.85 / 2)
     }
 

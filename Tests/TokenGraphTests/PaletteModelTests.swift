@@ -308,13 +308,22 @@ extension PaletteModelTests {
                 #expect(contraste >= 3, "\(ferramenta.rawValue) \(String(hex, radix: 16)) em \(tema.rawValue)")
             }
         }
-        // Cor que ja passa contra a referencia fica igual; a que nao passa so clareia (Codex).
-        let referencia = Palette.hexLuminance(Palette.darkReferenceBackground)
-        for (clara, escura) in zip(claras, escuras)
-        where (Palette.hexLuminance(clara) + 0.05) / (referencia + 0.05) >= 3 {
-            #expect(escura == clara)
-        }
+        // A que nao passa clareia (Codex).
         let codex = try #require(ferramentas.firstIndex(of: .codex))
         #expect(Palette.hexLuminance(escuras[codex]) > Palette.hexLuminance(claras[codex]))
+        // Clarear nao pode juntar duas ferramentas que o desempate separou (Codex, Devin e DSH sao azuis).
+        func menorDistancia(_ cores: [UInt32]) -> Double {
+            cores.indices.dropLast().map { indice in
+                cores[(indice + 1)...].map { Palette.hexDistance(cores[indice], $0) }.min() ?? .infinity
+            }.min() ?? .infinity
+        }
+        // Medido: 50 no claro; 19 no escuro (Copilot e CC Mirror, cinza-azulados), 11 quando so clareava.
+        // Separar mais exigiria trocar o matiz, que deixava o Claude Code amarelo.
+        #expect(menorDistancia(claras) >= Palette.limiarColisaoHex)
+        #expect(menorDistancia(escuras) >= 15)
+        // Identidade: quem ja passa de 3:1 no escuro fica com a cor exata do claro (Claude Code coral).
+        for (clara, escura) in zip(claras, escuras) where Palette.contrastOnDark(clara) >= 3 {
+            #expect(escura == clara)
+        }
     }
 }

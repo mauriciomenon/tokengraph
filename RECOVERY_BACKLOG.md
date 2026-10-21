@@ -73,7 +73,7 @@ Abertos (conferidos em 21/10, 0.235):
 
 Modelos mais utilizados (depois das correcoes):
 - O grafico atual confunde: a altura e o total do bloco e a sequencia parece crescimento. Manter como opcao avancada (intervalos livres).
-- Criar variante com periodos rigidos de calendario: dia, semana, mes, trimestre, semestre, ano (mes/trimestre/semestre/ano exigem blocos de calendario novos em SampleInterval).
+- Feito na 0.240 (decisao do usuario: opcoes no seletor Intervalo so desse painel, Automatico continua padrao): `SampleInterval.months1/months3/months6/years1` (`calendarMonths`, `options(for:)`), piso e fim de calendario, barra no bloco real, rotulo do bloco. Dia e semana ja existiam (1 dia, 1 semana).
 - Melhorias graficas so por proposta aprovada uma a uma e faceis de desfazer. Candidatas: altura igual (faixa) com o nome e a parcela do bloco; rotulo do periodo em cada barra ("semana de 13/10"); legenda fixa "modelo mais usado em cada <intervalo>"; barra como parcela (%) do bloco.
 
 Decisoes pendentes do usuario: alinhar colunas do mapa por hora a hora cheia (muda a regra das 42 colunas da semana); escada do mapa da semana (4 h x 4 h); barras por bloco antes do inicio do periodo; pacotes/skills a remover ou desligar (tabela entregue na conversa de 21/10).

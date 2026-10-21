@@ -62,9 +62,15 @@ extension PanelCard {
         // O seletor Intervalo define a grade do mapa de calor tambem (uma so
         // coisa define o painel inteiro).
         if panel.kind.isTimeSeries || panel.kind == .heatmap {
-            Picker("Intervalo", selection: edit(\.bucketInterval)) {
+            // Bloco de calendario guardado num painel que mudou de tipo aparece como Automatico, que e o
+            // que o grafico desenha (`SampleInterval.efetivo`); sem isso o seletor ficava em branco.
+            let opcoes = SampleInterval.options(for: panel.kind)
+            let intervalo = edit(\.bucketInterval)
+            Picker("Intervalo", selection: Binding(
+                get: { intervalo.wrappedValue.flatMap { opcoes.contains($0) ? $0 : nil } },
+                set: { intervalo.wrappedValue = $0 })) {
                 Text("Automático").tag(SampleInterval?.none)
-                ForEach(SampleInterval.allCases, id: \.self) { intervalo in
+                ForEach(opcoes, id: \.self) { intervalo in
                     Text(intervalo.description).tag(SampleInterval?.some(intervalo))
                 }
             }

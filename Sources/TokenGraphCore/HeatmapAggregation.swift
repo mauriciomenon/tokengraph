@@ -208,7 +208,7 @@ extension Aggregation {
         case .hours4: inicio = 4
         case .hours6: inicio = 6
         case .hours12: inicio = 12
-        case .days1, .weeks1, .weeks2, .weeks4: inicio = 24
+        case .days1, .weeks1, .weeks2, .weeks4, .months1, .months3, .months6, .years1: inicio = 24
         case nil: inicio = 1
         }
         if escolhido == nil {

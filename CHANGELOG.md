@@ -5,6 +5,12 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.240.0] - 2026-10-21
+
+### Adicionado
+
+- "Modelos mais utilizados": o seletor Intervalo ganhou blocos de calendário (1 mês, 1 trimestre, 1 semestre, 1 ano). Cada barra é o mês, o trimestre (jan, abr, jul, out), o semestre ou o ano inteiro, com o rótulo do bloco ("out 2026", "4º tri 2026", "2º sem 2026", "2026"). Automático continua o padrão; os demais painéis não mostram essas opções.
+
 ### Corrigido
 
 - Temas escuros: cor de ferramenta com pouco contraste contra o fundo (Codex, OMP, Kilo Code e outras) é clareada no desenho até 3:1, mantendo o tom. A cor salva nos Ajustes não muda; temas claros seguem iguais. A janela de ferramentas usa a mesma cor da barra lateral.

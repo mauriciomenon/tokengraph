@@ -10,6 +10,8 @@ public enum BucketGranularity: Sendable {
 /// do dia, dia no inicio do dia, semanas contadas de uma segunda de 1970).
 public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStringConvertible {
     case hours1, hours4, hours6, hours12, days1, weeks1, weeks2, weeks4
+    /// Blocos de calendario (mes, trimestre, semestre, ano), so no painel Modelos mais utilizados.
+    case months1, months3, months6, years1
 
     public var description: String {
         switch self {
@@ -21,9 +23,15 @@ public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStrin
         case .weeks1: "1 semana"
         case .weeks2: "2 semanas"
         case .weeks4: "4 semanas"
+        case .months1: "1 mês"
+        case .months3: "1 trimestre"
+        case .months6: "1 semestre"
+        case .years1: "1 ano"
         }
     }
 
+    /// Duracao do bloco. Nos de calendario e a media (o mes real tem 28 a 31 dias): serve para
+    /// largura de barra e escala; piso, fim e rotulo do bloco usam o calendario (`floor`/`next`).
     public var seconds: Int {
         switch self {
         case .hours1: 3600
@@ -34,7 +42,27 @@ public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStrin
         case .weeks1: 604_800
         case .weeks2: 1_209_600
         case .weeks4: 2_419_200
+        case .months1: 2_629_746
+        case .months3: 7_889_238
+        case .months6: 15_778_476
+        case .years1: 31_556_952
         }
+    }
+
+    /// Meses de um bloco de calendario; nil nos blocos de duracao fixa.
+    public var calendarMonths: Int? {
+        switch self {
+        case .months1: 1
+        case .months3: 3
+        case .months6: 6
+        case .years1: 12
+        default: nil
+        }
+    }
+
+    /// Intervalos que o seletor do painel oferece: os de calendario so no Modelos mais utilizados.
+    public static func options(for kind: ChartKind) -> [SampleInterval] {
+        allCases.filter { $0.calendarMonths == nil || kind == .leaderModel }
     }
 
     /// Bloco ao qual a data pertence.
@@ -71,6 +99,13 @@ public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStrin
             let semanas = Int((segunda.timeIntervalSince(referencia) / (7 * 86_400)).rounded())
             let inicio = (semanas / passo) * passo
             return calendar.date(byAdding: .day, value: inicio * 7, to: referencia) ?? segunda
+        case .months1, .months3, .months6, .years1:
+            // Mes, trimestre (jan, abr, jul, out), semestre (jan, jul) ou ano: primeiro dia, 00h local.
+            let meses = calendarMonths ?? 1
+            let partes = calendar.dateComponents([.year, .month], from: date)
+            let mes = ((partes.month ?? 1) - 1) / meses * meses + 1
+            return calendar.date(from: DateComponents(year: partes.year, month: mes, day: 1))
+                ?? calendar.startOfDay(for: date)
         }
     }
 
@@ -101,6 +136,9 @@ public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStrin
         case .weeks1, .weeks2, .weeks4:
             let seguinte = calendar.date(byAdding: .day, value: seconds / 86_400, to: inicio) ?? inicio
             return calendar.startOfDay(for: seguinte)
+        case .months1, .months3, .months6, .years1:
+            let seguinte = calendar.date(byAdding: .month, value: calendarMonths ?? 1, to: inicio) ?? inicio
+            return floor(seguinte, calendar: calendar)
         }
     }
 
@@ -172,6 +210,8 @@ public enum SampleInterval: String, Codable, Sendable, CaseIterable, CustomStrin
     ) -> SampleInterval? {
         let calhaEixoY = 65.0
         let largura = larguraContainer > 70 ? larguraContainer - calhaEixoY : 1_500
+        // Bloco de calendario guardado num painel que mudou de tipo: os outros graficos voltam ao automatico.
+        let escolhido = escolhido.flatMap { options(for: kind).contains($0) ? $0 : nil }
         if kind == .heatmap { return escolhido }
         let base = escolhido
             ?? (kind == .leaderModel ? leaderDefault(for: range, preset: preset) : automatic(for: range))

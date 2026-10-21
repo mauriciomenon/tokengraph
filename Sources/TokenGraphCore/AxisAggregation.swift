@@ -30,11 +30,15 @@ extension Aggregation {
         larguraRotulos: Double = 1_200, larguraRotulo: Double = 38
     ) -> [Date] {
         let centros = barMinorGrid(for: range, interval: interval, calendar: calendar)
+        // "4º tri 2026" ocupa o dobro de "dd/MM": menos rotulos por largura nos blocos de calendario.
+        let larguraRotulo = interval.calendarMonths != nil ? max(larguraRotulo, 64) : larguraRotulo
         var rotulados = labelsInStride(centros, larguraRotulos: larguraRotulos, larguraRotulo: larguraRotulo)
         // Com stride (menos rotulos que blocos) o ultimo, sempre rotulado, pode
         // encostar no penultimo bloco quando este tambem saiu rotulado: dropa o
         // penultimo.
-        if rotulados.count < centros.count, rotulados.count >= 2,
+        // Bloco de calendario e sempre inteiro (centro no bloco real): o ultimo nunca encosta no penultimo,
+        // e comparar com a duracao media derrubava rotulo de fevereiro e do 1o trimestre sem colisao.
+        if interval.calendarMonths == nil, rotulados.count < centros.count, rotulados.count >= 2,
             rotulados[rotulados.count - 2] == centros[centros.count - 2],
             centros[centros.count - 1].timeIntervalSince(centros[centros.count - 2])
                 < Double(interval.seconds) {
@@ -97,6 +101,7 @@ extension Aggregation {
         range: ClosedRange<Date>? = nil
     ) -> String {
         let bloco = interval.floor(date, calendar: calendar)
+        if let rotulo = calendarBlockLabel(bloco, interval: interval, calendar: calendar) { return rotulo }
         if interval.seconds >= 86_400 {
             return dayMonthLabel(bloco, calendar: calendar)
         }
@@ -163,8 +168,29 @@ extension Aggregation {
         // O rotulo segue o intervalo DESENHADO: com amostra de um dia ou mais
         // nao faz sentido mostrar hora no hover.
         let amostra = interval ?? SampleInterval.automatic(for: range)
+        if let rotulo = calendarBlockLabel(
+            amostra.floor(date, calendar: calendar), interval: amostra, calendar: calendar) {
+            return rotulo
+        }
         formatter.dateFormat = amostra.seconds < 86_400 ? "dd/MM HH:mm" : "dd/MM"
         return formatter.string(from: date)
+    }
+
+    /// Rotulo de bloco de calendario: "out 2026", "4º tri 2026", "2º sem 2026", "2026". Nil nos demais
+    /// (dia/mes de um bloco de mes nao diz qual mes e; o inicio do bloco ja e o dia 1).
+    static func calendarBlockLabel(_ inicio: Date, interval: SampleInterval, calendar: Calendar) -> String? {
+        guard let meses = interval.calendarMonths else { return nil }
+        let partes = calendar.dateComponents([.year, .month], from: inicio)
+        let ano = String(partes.year ?? 0)
+        let mes = partes.month ?? 1
+        switch meses {
+        case 1:
+            let nomes = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+            return "\(nomes[max(0, min(11, mes - 1))]) \(ano)"
+        case 3: return "\((mes - 1) / 3 + 1)º tri \(ano)"
+        case 6: return "\((mes - 1) / 6 + 1)º sem \(ano)"
+        default: return ano
+        }
     }
 
     public static func axisLabel(_ date: Date, range: ClosedRange<Date>, calendar: Calendar = .current) -> String {

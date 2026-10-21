@@ -54,8 +54,42 @@ extension Palette {
     /// Hex desenhado de cada ferramenta: o configurado; nos temas escuros, o tom que nao chega a 3:1
     /// (contraste WCAG de elemento grafico) contra o fundo e clareado so no desenho. A cor salva nao muda.
     public static func drawnToolHexes(for tools: [ToolID], settings: AppSettings, scheme: ColorScheme) -> [UInt32] {
-        let hexes = distinctToolHexes(for: tools, settings: settings)
-        return scheme == .dark ? hexes.map(legibleOnDark) : hexes
+        guard scheme == .dark else { return distinctToolHexes(for: tools, settings: settings) }
+        let atribuido = darkToolHexes(settings: settings)
+        return tools.map { atribuido[$0] ?? legibleOnDark(configuredHex(for: $0, settings: settings)) }
+    }
+
+    /// Cores do escuro: as do claro (mesmo matiz, identidade da ferramenta) clareadas ate 3:1. Se duas
+    /// ficam perto (Codex, Devin e DSH sao azuis), a segunda so clareia mais; o matiz nunca muda. Rodar o
+    /// desempate de matiz sobre as clareadas deixava o Claude Code amarelo e o Zcode marrom.
+    static func darkToolHexes(settings: AppSettings) -> [ToolID: UInt32] {
+        let claras = canonicalToolHexes(settings: settings)
+        func clara(_ tool: ToolID) -> UInt32 { claras[tool] ?? configuredHex(for: tool, settings: settings) }
+        // Quem ja passa de 3:1 fica com a cor exata do claro (Claude Code segue coral) e entra primeiro;
+        // so as clareadas se afastam das demais.
+        let ordem = ToolID.allCases.sorted {
+            let (passaA, passaB) = (contrastOnDark(clara($0)) >= 3, contrastOnDark(clara($1)) >= 3)
+            return passaA != passaB ? passaA : $0.rawValue < $1.rawValue
+        }
+        var usadas: [UInt32] = []
+        var atribuido: [ToolID: UInt32] = [:]
+        for tool in ordem {
+            let base = legibleOnDark(clara(tool))
+            var cor = base
+            if base != clara(tool), nearestDistance(base, to: usadas) < limiarColisaoHex {
+                cor = [0.15, 0.3, 0.45, 0.6].map { shadedVariant(base, factor: $0) }
+                    .max { nearestDistance($0, to: usadas) < nearestDistance($1, to: usadas) } ?? base
+                if nearestDistance(cor, to: usadas) <= nearestDistance(base, to: usadas) { cor = base }
+            }
+            atribuido[tool] = cor
+            usadas.append(cor)
+        }
+        return atribuido
+    }
+
+    /// Contraste WCAG contra o fundo escuro de referencia.
+    static func contrastOnDark(_ hex: UInt32) -> Double {
+        (hexLuminance(hex) + 0.05) / (hexLuminance(darkReferenceBackground) + 0.05)
     }
 
     /// Fundo de referencia dos temas escuros: o mais claro deles (Everforest). 3:1 contra ele vale
