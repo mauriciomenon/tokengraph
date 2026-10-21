@@ -268,23 +268,11 @@ private extension ExportChartsWindow {
                     mode: exportMode, scheme: colorScheme)
             }
         }
-        let conteudo =
-            content
-            .frame(width: ExportCanvas.width - ExportCanvas.padding * 2)
-            .padding(ExportCanvas.padding)
-            .background(
-                ExportCanvas.background(theme: store.settings.theme, mode: exportMode) ?? Color.clear
-            )
-            .environment(
-                \.colorScheme,
-                ExportCanvas.scheme(theme: store.settings.theme, current: colorScheme))
-        let renderer = ImageRenderer(content: conteudo)
-        renderer.scale = 2
-        renderer.isOpaque = exportMode == .themed
-        guard let image = renderer.nsImage,
-            let tiff = image.tiffRepresentation,
-            let bitmap = NSBitmapImageRep(data: tiff),
-            let data = bitmap.representation(using: .png, properties: [:])
+        // Mesmo desenho do PNG de painel e do Exportar todos (tema e modo por ambiente:
+        // sem eles o cartao do mapa de calor saia opaco no modo sem tema).
+        guard
+            let data = ExportAllCharts.png(
+                content, tema: store.settings.theme, modo: exportMode, esquema: colorScheme)
         else { return false }
         do {
             try data.write(to: folder.appendingPathComponent(name))

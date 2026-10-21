@@ -5,6 +5,17 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.235.0] - 2026-10-21
+
+### Corrigido
+
+- Mais desempenho nos gráficos: o fuso horário e o início do dia passaram a ser calculados uma vez por dia, e não para cada um dos ~265 mil eventos, em todos os gráficos e no mapa de calor. O nome do modelo deixou de criar texto novo por evento.
+- A atualização automática não refaz mais todos os gráficos quando as skills não mudaram.
+- Gravação do histórico: a segunda tentativa agora tem prazo maior. Antes repetia com o mesmo prazo que tinha estourado.
+- A leitura normal de skills não fica mais presa enquanto a "Leitura completa de skills" roda.
+- Exportação em lote (janela Exportar gráficos): no modo sem tema, o cartão do mapa de calor fica transparente, como nas outras exportações.
+- PNG de um painel: só é desenhado depois de confirmar onde salvar.
+
 ## [0.234.0] - 2026-10-21
 
 ### Adicionado

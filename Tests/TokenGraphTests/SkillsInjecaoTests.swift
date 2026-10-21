@@ -109,6 +109,19 @@ struct SkillsInjecaoTests {
         ])
     }
 
+    /// Recarga que traz as mesmas skills nao limpa o cache dos graficos: antes a
+    /// recarga de fundo refazia todos os graficos a cada hora.
+    @Test @MainActor func recargaComAsMesmasSkillsNaoLimpaOCache() async {
+        let data = Date(timeIntervalSince1970: 1_792_000_000)
+        let eventos = [SkillEvent(skill: "ponytail", model: "", date: data, tool: "codex")]
+        let store = UsageStore(settings: AppSettings())
+        store.skillEventsLoader = { eventos }
+        await store.ensureSkillEvents(force: true)
+        let versao = store.dataVersion
+        await store.ensureSkillEvents(force: true)
+        #expect(store.dataVersion == versao)
+    }
+
     /// Todos os paineis recebem os nomes ja juntados, venha de onde vier a carga.
     @Test @MainActor func painelMostraONomeJuntado() async {
         let data = Date(timeIntervalSince1970: 1_792_000_000)

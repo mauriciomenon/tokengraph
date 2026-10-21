@@ -45,7 +45,7 @@ public enum Aggregation {
     ) -> [TimeBucket] {
         let intervalo = interval ?? SampleInterval.automatic(for: range)
         var totals: [BucketKey: Int] = [:]
-        var floorCache: [Double: Date] = [:]
+        var floorCache = FloorCache(calendar: calendar)
         for event in lazyFiltered(events, range: range, tools: tools) {
             let floored = blockFloor(
                 for: event.date, interval: intervalo, calendar: calendar, cache: &floorCache)
@@ -120,29 +120,36 @@ public enum Aggregation {
     /// SEMANAS e ancorada na segunda e o epoch cai numa quinta, entao o piso sai
     /// direto — com o cache por quociente um slot continha dois pisos e segunda a
     /// quarta era somada na semana anterior.
+    /// Caches de uma agregacao: piso por bloco e fuso por dia (ver `CivilOffsets`).
+    struct FloorCache {
+        var pisos: [Double: Date] = [:]
+        var offsets: CivilOffsets
+
+        init(calendar: Calendar) { offsets = CivilOffsets(calendar.timeZone) }
+    }
+
     static func blockFloor(
-        for date: Date, interval: SampleInterval, calendar: Calendar, cache: inout [Double: Date]
+        for date: Date, interval: SampleInterval, calendar: Calendar, cache: inout FloorCache
     ) -> Date {
+        let offset = Double(cache.offsets.offset(for: date))
         switch interval {
         case .hours1, .hours4, .hours6, .hours12, .days1:
             let divisor = Double(interval.seconds)
-            let offset = Double(calendar.timeZone.secondsFromGMT(for: date))
             // A ancora absoluta distingue as duas ocorrencias da hora repetida.
             let slot = ((date.timeIntervalSince1970 + offset) / divisor).rounded(.down) * divisor - offset
-            if let cached = cache[slot] { return cached }
+            if let cached = cache.pisos[slot] { return cached }
             let calculado = interval.floor(date, calendar: calendar)
-            cache[slot] = calculado
+            cache.pisos[slot] = calculado
             return calculado
         case .weeks1, .weeks2, .weeks4:
             // O piso da semana depende so do dia civil: cache por dia. Sem ele,
             // cada um dos ~265 mil eventos passava pelo calendario completo
             // (mondayStart) a cada desenho, e a rolagem travava nos periodos
             // longos (6 meses, ano), onde os graficos usam semanas.
-            let offset = Double(calendar.timeZone.secondsFromGMT(for: date))
             let dia = ((date.timeIntervalSince1970 + offset) / 86_400).rounded(.down)
-            if let cached = cache[dia] { return cached }
+            if let cached = cache.pisos[dia] { return cached }
             let calculado = interval.floor(date, calendar: calendar)
-            cache[dia] = calculado
+            cache.pisos[dia] = calculado
             return calculado
         }
     }

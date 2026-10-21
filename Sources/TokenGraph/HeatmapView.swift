@@ -48,8 +48,8 @@ struct HeatmapView: View {
         // DOIS caminhos: sem reservar no export, a grade ocupava a largura toda e
         // o cartao nao tinha espaco (saia numa tira ou fora da moldura).
         let larguraLegenda: CGFloat = 250
-        // Legenda ao lado so quando a grade cabe ao lado dela com a celula
-        // minima; senao ela desce para baixo da grade, que usa a largura toda.
+        // Legenda ao lado so quando a celula ali fica com pelo menos 2/3 da
+        // altura de sempre (`fitsBeside`); senao desce e a grade usa a largura toda.
         // A grade de 3 meses (92 colunas de dia) passava da largura ao lado da
         // legenda: o cartao era espremido ate os titulos virarem uma coluna alta
         // de letras, que esticava a area da grade e abria um vao entre as datas

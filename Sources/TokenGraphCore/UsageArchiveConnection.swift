@@ -82,7 +82,9 @@ extension UsageArchive {
         }
         defer { sqlite3_close(database) }
         let padrao: Duration = writing ? .seconds(60) * SQLite.timeoutScale : SQLite.readTimeout(for: url)
-        var deadline = SuspendingClock.now.advanced(by: timeout ?? padrao)
+        // Prazo explicito tambem cresce na segunda tentativa (`withTimeoutRetry`):
+        // sem isso a regravacao que estourou repetia com o mesmo prazo.
+        var deadline = SuspendingClock.now.advanced(by: timeout.map { $0 * SQLite.timeoutScale } ?? padrao)
         return try withUnsafeMutablePointer(to: &deadline) { limit in
             sqlite3_progress_handler(
                 database, 1_000,

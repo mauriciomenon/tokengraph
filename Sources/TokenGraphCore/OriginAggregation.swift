@@ -13,7 +13,7 @@ extension Aggregation {
         calendar: Calendar = .current, interval: SampleInterval? = nil
     ) -> [ModelPoint] {
         let intervalo = interval ?? SampleInterval.automatic(for: range)
-        var floorCache: [Double: Date] = [:]
+        var floorCache = FloorCache(calendar: calendar)
         var names: [String?: String] = [:]
         var totals: [OriginBucketKey: Int] = [:]
         for event in lazyFiltered(events, range: range, tools: tools) {

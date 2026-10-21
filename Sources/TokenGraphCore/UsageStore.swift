@@ -244,7 +244,9 @@ extension UsageStore {
         }
         if skillLoadGeneration == geracao {
             skillLoadTask = nil
-            if !Task.isCancelled, let loaded {
+            // So troca quando mudou: a troca limpa o cache de TODOS os graficos,
+            // e a recarga de fundo relia as mesmas skills e refazia tudo.
+            if !Task.isCancelled, let loaded, loaded != skillEvents {
                 skillEvents = loaded
             }
         }

@@ -117,7 +117,11 @@ public enum SkillUsageLoader {
     /// fonte alterada e relida, e uma fonte ausente ou com erro nao derruba as
     /// outras.
     public static func load() throws -> [SkillEvent] {
-        carga.lock()
+        // Leitura completa em andamento (minutos): devolve o cache que ja esta no
+        // disco em vez de prender a carga normal na trava ate ela acabar.
+        guard carga.try() else {
+            return try loadCache(from: cacheURL, mirror: AppPaths.archiveFile).events.sorted { $0.date < $1.date }
+        }
         defer { carga.unlock() }
         return try load(
             cacheURL: cacheURL, sources: sources(), fileSources: fileSources(), mirror: AppPaths.archiveFile)

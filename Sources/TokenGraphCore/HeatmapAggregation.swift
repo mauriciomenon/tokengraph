@@ -86,10 +86,15 @@ extension Aggregation {
         }
         var modelosPorDia: [Date: [String: Int]] = [:]
         var toolsPorDia: [Date: [ToolID: Int]] = [:]
+        // Dia e nome do modelo com cache: calendario e normalizacao por evento
+        // custavam caro a cada desenho nos periodos longos.
+        var dias = DayStarts(calendar: calendar)
+        var nomes: [String: String] = [:]
         for event in lazyFiltered(events, range: range, tools: tools) {
-            let dia = calendar.startOfDay(for: event.date)
+            let dia = dias.start(of: event.date)
             if !event.model.isEmpty {
-                modelosPorDia[dia, default: [:]][Aggregation.normalizedModel(event), default: 0] += event.total
+                modelosPorDia[dia, default: [:]][cachedNormalizedModel(event, cache: &nomes), default: 0] +=
+                    event.total
             }
             toolsPorDia[dia, default: [:]][event.tool, default: 0] += event.total
         }
@@ -126,9 +131,10 @@ extension Aggregation {
         var maxTokens = 0
         var modelosPorCelula: [Int: [String: Int]] = [:]
         var toolsPorCelula: [Int: [ToolID: Int]] = [:]
+        var offsets = CivilOffsets(calendar.timeZone)
+        var nomes: [String: String] = [:]
         for event in lazyFiltered(events, range: range, tools: tools) {
-            let civilSeconds =
-                event.date.timeIntervalSince1970 + Double(calendar.timeZone.secondsFromGMT(for: event.date))
+            let civilSeconds = event.date.timeIntervalSince1970 + Double(offsets.offset(for: event.date))
             let hour = (Int(Foundation.floor(civilSeconds / 3600)) % 24 + 24) % 24
             let seconds = civilSeconds - originSeconds
             // Horas civis agrupam a hora repetida do DST na mesma celula.
@@ -137,7 +143,7 @@ extension Aggregation {
             cells[index].tokens = max(0, cells[index].tokens) + event.total
             maxTokens = max(maxTokens, cells[index].tokens)
             if !event.model.isEmpty {
-                modelosPorCelula[index, default: [:]][Aggregation.normalizedModel(event), default: 0] +=
+                modelosPorCelula[index, default: [:]][cachedNormalizedModel(event, cache: &nomes), default: 0] +=
                     event.total
             }
             toolsPorCelula[index, default: [:]][event.tool, default: 0] += event.total
@@ -336,12 +342,6 @@ public enum HeatmapLayout {
         _ = availableHeight
         _ = rows
         return (width, height)
-    }
-
-    /// A grade cabe nesta largura com a celula minima? Quando nao cabe ao lado
-    /// da legenda, a legenda desce para baixo da grade (3 meses: 92 colunas).
-    public static func fits(columns: Int, width: Double) -> Bool {
-        Double(max(columns, 1)) * (minCell + gap) <= width
     }
 
     /// O cartao "Mais usados" so fica ao lado quando a celula ali tem pelo menos

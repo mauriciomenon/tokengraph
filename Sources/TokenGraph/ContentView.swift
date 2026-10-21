@@ -161,8 +161,9 @@ extension ContentView {
     /// carga e grava `<pasta>/.pronto`. Sem a variavel, nada acontece.
     func varreduraDeExportSePedida() async {
         guard let caminho = ProcessInfo.processInfo.environment["TG_VARREDURA_EXPORT"] else { return }
-        while store.isRefreshingDisk || store.events.isEmpty {
-            try? await Task.sleep(for: .seconds(1))
+        // Espera a primeira carga, no maximo 10 min; cancelada, sai (sem laco ocioso).
+        for _ in 0..<600 where store.isRefreshingDisk || store.events.isEmpty {
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
         }
         let base = URL(fileURLWithPath: caminho, isDirectory: true)
         do {

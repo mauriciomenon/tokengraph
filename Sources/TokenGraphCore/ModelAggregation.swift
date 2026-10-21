@@ -15,19 +15,10 @@ extension Aggregation {
         let recentStart = max(
             range.lowerBound, calendar.date(byAdding: .day, value: -recentWindowDays, to: anchor) ?? anchor)
         let recentSelected = selected.filter { $0.date >= recentStart }
-        var dayCache: [Int: Date] = [:]
+        var dias = DayStarts(calendar: calendar)
         var daySet = Set<Date>()
         for event in selected where event.total > 0 {
-            let dayOffset = Double(calendar.timeZone.secondsFromGMT(for: event.date))
-            let slot = Int((event.date.timeIntervalSince1970 + dayOffset) / 86400)
-            let day: Date
-            if let cached = dayCache[slot] {
-                day = cached
-            } else {
-                day = calendar.startOfDay(for: event.date)
-                dayCache[slot] = day
-            }
-            daySet.insert(day)
+            daySet.insert(dias.start(of: event.date))
         }
         let days = daySet.sorted()
         return HeatmapInsights(
@@ -154,7 +145,8 @@ extension Aggregation {
     }
 
     static func cachedNormalizedModel(_ event: TokenEvent, cache: inout [String: String]) -> String {
-        let contextual = event.model.lowercased().contains("deepseek")
+        // Busca sem montar a string minuscula: isso alocava uma String por evento.
+        let contextual = event.model.range(of: "deepseek", options: .caseInsensitive) != nil
         let key = contextual ? [event.model, event.provider ?? "", event.qualifiedModel ?? "",
                                 event.effectiveModel ?? "", event.timePrecision ?? "",
                                 String(Foundation.floor(event.date.timeIntervalSince1970 / 86_400))]
@@ -315,7 +307,7 @@ extension Aggregation {
     ) -> [ModelPoint] {
         guard !topModels.isEmpty else { return [] }
         let intervalo = interval ?? SampleInterval.automatic(for: range)
-        var floorCache: [Double: Date] = [:]
+        var floorCache = FloorCache(calendar: calendar)
         var normCache: [String: String] = [:]
         var totals: [ModelBucketKey: Int] = [:]
         for event in lazyFiltered(events, range: range, tools: tools) {
