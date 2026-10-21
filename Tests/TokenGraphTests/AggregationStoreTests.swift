@@ -220,4 +220,38 @@ extension AggregationTests {
         emptyStore.addPanel(kind: .line)
         #expect(emptyStore.panels.last?.tools == [])
     }
+
+    /// Series dos graficos com hover (lider, acumulado, empilhado com "Outros"):
+    /// mesmo resultado da conta antiga feita no body e servidas do cache na repeticao.
+    @Test @MainActor func seriesDoHoverSaoMemoizadasEIguaisAContaDireta() {
+        let store = UsageStore(settings: AppSettings())
+        let start = store.range.lowerBound.addingTimeInterval(3600)
+        store.events = (0..<6).flatMap { dia in
+            let data = start.addingTimeInterval(Double(dia) * 86_400)
+            return [
+                TokenEvent(date: data, tool: .codex, model: "gpt-5", input: 10 + dia, output: 1, total: 11 + dia),
+                TokenEvent(date: data, tool: .claude, model: "sonnet", input: 20, output: 2, total: 22),
+                TokenEvent(date: data, tool: .claude, model: "haiku", input: 3, output: 0, total: 3)
+            ]
+        }
+        let range = store.range
+        let tools: Set<ToolID> = [.codex, .claude]
+        let leaders = store.leaderModelBuckets(range: range, tools: tools, interval: .days1)
+        let todos = store.allModelBuckets(range: range, tools: tools, interval: .days1)
+        #expect(leaders == Aggregation.leaderPerBucket(todos))
+        #expect(leaders.count == 6 && leaders.allSatisfy { $0.model == "sonnet" })
+        let cumulative = store.cumulativeModelBuckets(range: range, tools: tools, limit: 1, interval: .days1)
+        #expect(cumulative == Aggregation.cumulativeByModel(
+            store.denseModelBuckets(range: range, tools: tools, limit: 1, interval: .days1)))
+        let stacked = store.stackedModelPoints(range: range, tools: tools, limit: 1, interval: .days1)
+        let outros = stacked.filter { $0.model == "Outros" }
+        // Top 1 e o sonnet (22/dia); o resto do dia (codex + haiku) vira "Outros".
+        #expect(outros.map(\.tokens) == (0..<6).map { 14 + $0 })
+        #expect(outros.map(\.date) == outros.map(\.date).sorted())
+        let chaves = store.memo.count
+        _ = store.leaderModelBuckets(range: range, tools: tools, interval: .days1)
+        _ = store.cumulativeModelBuckets(range: range, tools: tools, limit: 1, interval: .days1)
+        _ = store.stackedModelPoints(range: range, tools: tools, limit: 1, interval: .days1)
+        #expect(store.memo.count == chaves)
+    }
 }

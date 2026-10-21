@@ -19,7 +19,7 @@ struct LeaderModelChart: View {
         let tools = store.plottedTools(in: panel, range: range)
         // Todos os modelos ligados: o lider de um bloco pode ficar fora do top N do periodo.
         let all = store.allModelBuckets(range: range, tools: tools, interval: barInterval)
-        let leaders = Aggregation.leaderPerBucket(all)
+        let leaders = store.leaderModelBuckets(range: range, tools: tools, interval: barInterval)
         // Legenda na ordem de uso (soma das barras de cada lider), como nos demais graficos.
         let names = Dictionary(grouping: leaders, by: \.model)
             .mapValues { $0.reduce(0) { $0 + $1.tokens } }

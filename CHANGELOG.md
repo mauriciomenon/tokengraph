@@ -5,6 +5,12 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.236.0] - 2026-10-21
+
+### Corrigido
+
+- Passar o mouse sobre os gráficos "Modelos mais utilizados", "Acumulado por modelo" e "Empilhamento por modelo" ficou mais leve: as séries vêm prontas do cache em vez de serem refeitas a cada bloco que o cursor cruza.
+
 ## [0.235.0] - 2026-10-21
 
 ### Corrigido

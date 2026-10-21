@@ -80,6 +80,16 @@ extension Aggregation {
             return ModelPoint(date: point.date, model: point.model, tokens: total)
         }
     }
+
+    /// "Outros" de cada bloco: total do bloco (todas as ferramentas) menos o que os
+    /// modelos exibidos ja somam. Bloco sem resto nao gera ponto; saida em ordem de data.
+    public static func otherModelPoints(shown: [ModelPoint], buckets: [TimeBucket]) -> [ModelPoint] {
+        var restByDate = [Date: Int]()
+        for bucket in buckets { restByDate[bucket.date, default: 0] += bucket.tokens }
+        for point in shown { restByDate[point.date, default: 0] -= point.tokens }
+        return restByDate.filter { $0.value > 0 }.sorted { $0.key < $1.key }
+            .map { ModelPoint(date: $0.key, model: "Outros", tokens: $0.value) }
+    }
 }
 
 private struct OriginBucketKey: Hashable {

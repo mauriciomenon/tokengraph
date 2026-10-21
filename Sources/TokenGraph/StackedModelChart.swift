@@ -130,7 +130,8 @@ struct StackedModelChart: View {
                 range: range, tools: tools, detailed: originDetailed, interval: barInterval)
             return (points, Aggregation.originLegendOrder(points))
         }
-        let points = stackedPoints(tools: tools, limit: limit)
+        let points = store.stackedModelPoints(
+            range: range, tools: tools, limit: limit, pinned: panel.pinnedModels, interval: barInterval)
         let topNames = store.modelBars(
             range: range, tools: tools, limit: limit, pinned: panel.pinnedModels
         ).map(\.name)
@@ -166,31 +167,6 @@ struct StackedModelChart: View {
             width: .fixed(largura)
         )
         .foregroundStyle(degrade)
-    }
-
-    private func stackedPoints(tools: Set<ToolID>, limit: Int) -> [ModelPoint] {
-        let top = store.modelBuckets(
-            range: range, tools: tools, limit: limit, pinned: panel.pinnedModels,
-            interval: barInterval)
-        return top + otherPoints(tools: tools, topPoints: top)
-    }
-
-    private func otherPoints(tools: Set<ToolID>, topPoints: [ModelPoint]) -> [ModelPoint] {
-        var shownByDate = [Date: Int]()
-        for point in topPoints {
-            shownByDate[point.date, default: 0] += point.tokens
-        }
-        var totalByDate = [Date: Int]()
-        for bucket in store.buckets(
-            range: range, tools: tools, interval: barInterval) {
-            totalByDate[bucket.date, default: 0] += bucket.tokens
-        }
-        var others: [ModelPoint] = []
-        for (date, total) in totalByDate {
-            let rest = total - (shownByDate[date] ?? 0)
-            if rest > 0 { others.append(ModelPoint(date: date, model: "Outros", tokens: rest)) }
-        }
-        return others
     }
 
     private func maxDailyModelSum(_ points: [ModelPoint]) -> Int {

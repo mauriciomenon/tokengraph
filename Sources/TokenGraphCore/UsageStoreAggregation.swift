@@ -266,6 +266,47 @@ extension UsageStore {
         }
     }
 
+    /// Os tres abaixo alimentam graficos com hover: o body roda a cada movimento
+    /// do mouse e nao pode refazer passes sobre os pontos do periodo por frame.
+
+    /// Lider de cada bloco (modelo com mais tokens), entre todos os modelos ligados.
+    public func leaderModelBuckets(
+        range: ClosedRange<Date>, tools: Set<ToolID>, interval: SampleInterval?
+    ) -> [ModelPoint] {
+        memoized(aggKey("leaderModelBuckets", range, tools, interval?.rawValue ?? "auto")) {
+            Aggregation.leaderPerBucket(allModelBuckets(range: range, tools: tools, interval: interval))
+        }
+    }
+
+    /// Serie densa acumulada por modelo (painel "Acumulado por modelo").
+    public func cumulativeModelBuckets(
+        range: ClosedRange<Date>, tools: Set<ToolID>, limit: Int, pinned: Set<String> = [],
+        interval: SampleInterval? = nil
+    ) -> [ModelPoint] {
+        let key = aggKey(
+            "cumulativeModelBuckets", range, tools,
+            "\(limit)|" + pinned.cacheToken + "|" + (interval?.rawValue ?? "auto"))
+        return memoized(key) {
+            Aggregation.cumulativeByModel(
+                denseModelBuckets(range: range, tools: tools, limit: limit, pinned: pinned, interval: interval))
+        }
+    }
+
+    /// Pontos do empilhado por modelo: os do top N mais "Outros" com o resto de cada bloco.
+    public func stackedModelPoints(
+        range: ClosedRange<Date>, tools: Set<ToolID>, limit: Int, pinned: Set<String> = [],
+        interval: SampleInterval? = nil
+    ) -> [ModelPoint] {
+        let key = aggKey(
+            "stackedModelPoints", range, tools,
+            "\(limit)|" + pinned.cacheToken + "|" + (interval?.rawValue ?? "auto"))
+        return memoized(key) {
+            let top = modelBuckets(range: range, tools: tools, limit: limit, pinned: pinned, interval: interval)
+            return top + Aggregation.otherModelPoints(
+                shown: top, buckets: buckets(range: range, tools: tools, interval: interval))
+        }
+    }
+
     /// Cores canonicas por modelo: atribuidas UMA vez sobre a ordem canonica
     /// (todos os eventos, sem filtro), para o mesmo modelo ter a mesma cor em
     /// qualquer grafico e na sidebar, independente de periodo ou filtros.

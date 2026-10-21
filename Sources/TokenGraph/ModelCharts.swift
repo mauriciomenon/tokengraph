@@ -93,12 +93,12 @@ struct ModelLineChart: View {
     var body: some View {
         let tools = store.plottedTools(in: panel, range: range)
         let interval = intervalo
-        let buckets = store.denseModelBuckets(
-            range: range, tools: tools, limit: VisibleLimits.models(for: panel.kind, store.settings),
-            pinned: panel.pinnedModels,
-            interval: interval
-        )
-        let points = cumulative ? Aggregation.cumulativeByModel(buckets) : buckets
+        let limit = VisibleLimits.models(for: panel.kind, store.settings)
+        let points = cumulative
+            ? store.cumulativeModelBuckets(
+                range: range, tools: tools, limit: limit, pinned: panel.pinnedModels, interval: interval)
+            : store.denseModelBuckets(
+                range: range, tools: tools, limit: limit, pinned: panel.pinnedModels, interval: interval)
         if points.isEmpty {
             Text("Nenhum modelo com tokens neste período.")
                 .foregroundStyle(.secondary)

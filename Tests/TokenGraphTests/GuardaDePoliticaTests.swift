@@ -186,7 +186,7 @@ struct GuardaDePoliticaTests {
             linha.contains("var intervalo: SampleInterval "),
             "linhas por modelo devem receber o intervalo do painel, nao decidir sozinhas")
         #expect(
-            linha.contains("pinned: panel.pinnedModels, interval: interval )"),
+            linha.components(separatedBy: "pinned: panel.pinnedModels, interval: interval)").count == 3,
             "agregacao por modelo ignora o intervalo resolvido")
         #expect(
             linha.contains("modelDayCard(date: date, points: dense, interval: interval)"),
