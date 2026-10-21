@@ -50,7 +50,7 @@ extension UsageStore {
 
     nonisolated static func readSnapshot(using refresh: UsageRefreshIO) -> SnapshotRead {
         let cached: UsageSnapshot?
-        let clock = ContinuousClock()
+        let clock = SuspendingClock()
         let started = clock.now
         do { cached = try refresh.loadCache() } catch {
             return SnapshotRead(

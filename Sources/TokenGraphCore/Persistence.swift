@@ -40,7 +40,8 @@ struct UsageSnapshot: Codable, Sendable {
         ToolID.qcoder.rawValue: ClaudeLoader.clientReaderVersion,
         ToolID.codewhale.rawValue: CodeWhaleLoader.readerVersion,
         ToolID.hermes.rawValue: HermesLoader.readerVersion,
-        ToolID.copilot.rawValue: CopilotLoader.readerVersion
+        ToolID.copilot.rawValue: CopilotLoader.readerVersion,
+        ToolID.qwen.rawValue: QwenLoader.readerVersion
     ]
     var version: Int = UsageSnapshot.currentVersion
     var savedAt: Date

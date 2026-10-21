@@ -40,9 +40,22 @@ struct HeatmapView: View {
         // DOIS caminhos: sem reservar no export, a grade ocupava a largura toda e
         // o cartao nao tinha espaco (saia numa tira ou fora da moldura).
         let larguraLegenda: CGFloat = 250
-        let usableWidth = max(160, effectiveWidth - labelWidth - 6 - larguraLegenda)
-        let maxColumns = max(8, Int(usableWidth / (HeatmapLayout.maxCell + HeatmapLayout.gap)))
-        let grid = store.heatmapCells(range: range, tools: tools, maxColumns: maxColumns, intervalo: intervalo)
+        // Legenda ao lado so quando a grade cabe ao lado dela com a celula
+        // minima; senao ela desce para baixo da grade, que usa a largura toda.
+        // A grade de 3 meses (92 colunas de dia) passava da largura ao lado da
+        // legenda: o cartao era espremido ate os titulos virarem uma coluna alta
+        // de letras, que esticava a area da grade e abria um vao entre as datas
+        // e os quadrados.
+        let larguraAoLado = max(160, effectiveWidth - labelWidth - 6 - larguraLegenda)
+        let gradeAoLado = store.heatmapCells(
+            range: range, tools: tools, maxColumns: Self.colunas(larguraAoLado), intervalo: intervalo)
+        let legendaAbaixo = !HeatmapLayout.fits(columns: gradeAoLado.columns, width: Double(larguraAoLado))
+        let usableWidth = legendaAbaixo ? max(160, effectiveWidth - labelWidth - 6) : larguraAoLado
+        let maxColumns = Self.colunas(usableWidth)
+        let grid =
+            legendaAbaixo
+            ? store.heatmapCells(range: range, tools: tools, maxColumns: maxColumns, intervalo: intervalo)
+            : gradeAoLado
         // Degraus da escala com contraste garantido contra o FUNDO do tema: nos
         // temas de baixo contraste o primeiro degrau fica mais escuro que o
         // fundo e o dia com pouco uso parecia um buraco na grade.
@@ -96,7 +109,9 @@ struct HeatmapView: View {
         // export (o ImageRenderer nao laid-outiza ScrollView).
         let gridBody = VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 6) {
-                Color.clear.frame(width: labelWidth)
+                // Altura fixa: sem ela o espaco vazio crescia na vertical e
+                // afastava as datas dos quadrados quando sobrava altura.
+                Color.clear.frame(width: labelWidth, height: 14)
                 ZStack(alignment: .leading) {
                     ForEach(headings, id: \.column) { mark in
                         Text(mark.text.capitalized)
@@ -221,25 +236,41 @@ struct HeatmapView: View {
             Group {
                 // Legenda na posicao de sempre: sobre a grade, no canto
                 // superior direito (mesma composicao do export, lado a lado).
-                if isExport {
+                if legendaAbaixo {
+                    // Grade larga demais para dividir a linha: legenda embaixo,
+                    // no tamanho proprio. Em janela estreita a grade rola dentro
+                    // do painel em vez de passar da borda.
+                    VStack(alignment: .leading, spacing: 4) {
+                        if isExport {
+                            gridBody
+                        } else {
+                            ScrollView(.horizontal, showsIndicators: false) { gridBody }
+                                .frame(width: min(gridBodyWidth, effectiveWidth))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        heatmapModelsOverlay(info).fixedSize()
+                    }
+                } else if isExport {
                     // Export: grade e cartao LADO A LADO, como no app, com a
                     // largura do cartao reservada no calculo das colunas. Antes a
                     // grade ocupava tudo e o cartao ficava numa tira de poucos
                     // pontos; abaixo, ficava longe da grade.
                     HStack(alignment: .top, spacing: 24) {
                         gridBody
-                        heatmapModelsOverlay(info)
+                        heatmapModelsOverlay(info).fixedSize()
                     }
                 } else {
                     // Legenda logo ao lado da grade, nao no canto do painel: o
                     // vazio fica na sobra e nao entre a grade e a legenda. A
                     // rolagem tem a largura natural da grade, senao ela estica
-                    // sozinha e empurra o cartao para longe.
+                    // sozinha e empurra o cartao para longe. O cartao fica no
+                    // tamanho proprio: espremido, os titulos quebravam letra a letra.
                     HStack(alignment: .top, spacing: 20) {
                         Spacer(minLength: 0)
                         ScrollView(.horizontal, showsIndicators: false) { gridBody }
                             .frame(width: gridBodyWidth)
-                        heatmapModelsOverlay(info)
+                            .fixedSize(horizontal: false, vertical: true)
+                        heatmapModelsOverlay(info).fixedSize()
                         Spacer(minLength: 0)
                     }
                 }
@@ -266,6 +297,11 @@ struct HeatmapView: View {
                     }
             }
         }
+    }
+
+    /// Colunas que cabem na largura com a celula na altura de sempre.
+    private static func colunas(_ largura: CGFloat) -> Int {
+        max(8, Int(largura / (HeatmapLayout.maxCell + HeatmapLayout.gap)))
     }
 
     /// Celula sob o ponteiro: a grade e desenhada em Canvas a partir da origem,

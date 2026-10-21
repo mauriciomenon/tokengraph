@@ -60,6 +60,18 @@ extension AggregationTests {
         #expect(grade.max == 12)
     }
 
+    /// 3 meses (92 colunas de dia) nao cabem ao lado da legenda num painel de
+    /// ~1.100 pt: a legenda desce e a grade usa a largura toda, onde cabe.
+    @Test func gradeDeTresMesesSoCabeComALegendaEmbaixo() {
+        let painel = 1_100.0
+        let aoLado = painel - HeatmapLayout.labelWidth - 6 - 250
+        let larguraToda = painel - HeatmapLayout.labelWidth - 6
+        #expect(!HeatmapLayout.fits(columns: 92, width: aoLado))
+        #expect(HeatmapLayout.fits(columns: 92, width: larguraToda))
+        // Semana (42 colunas de 4 h) continua ao lado da legenda.
+        #expect(HeatmapLayout.fits(columns: 42, width: aoLado))
+    }
+
     @Test func heatmapCellsStretchHorizontallyUpToALimit() {
         let wide = HeatmapLayout.cell(availableWidth: 1800, availableHeight: 320, columns: 53, rows: 7)
         // Retangulo: mais larga que alta, com a altura de sempre.

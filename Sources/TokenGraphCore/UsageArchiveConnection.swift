@@ -39,7 +39,7 @@ extension UsageArchive {
 
     static func withDatabase<T>(
         _ url: URL, writing: Bool, timeout: Duration? = nil,
-        body: (OpaquePointer, ContinuousClock.Instant) throws -> T
+        body: (OpaquePointer, SuspendingClock.Instant) throws -> T
     ) throws -> T {
         if writing {
             try FileManager.default.createDirectory(
@@ -68,7 +68,7 @@ extension UsageArchive {
 
     static func withConnection<T>(
         _ url: URL, writing: Bool, timeout: Duration? = nil,
-        body: (OpaquePointer, ContinuousClock.Instant) throws -> T
+        body: (OpaquePointer, SuspendingClock.Instant) throws -> T
     ) throws -> T {
         let existed = FileManager.default.fileExists(atPath: url.path)
         var pointer: OpaquePointer?
@@ -82,21 +82,21 @@ extension UsageArchive {
         }
         defer { sqlite3_close(database) }
         let padrao: Duration = writing ? .seconds(60) * SQLite.timeoutScale : SQLite.readTimeout(for: url)
-        var deadline = ContinuousClock.now.advanced(by: timeout ?? padrao)
+        var deadline = SuspendingClock.now.advanced(by: timeout ?? padrao)
         return try withUnsafeMutablePointer(to: &deadline) { limit in
             sqlite3_progress_handler(
                 database, 1_000,
                 { context in
                     guard let context else { return 1 }
-                    let deadline = context.assumingMemoryBound(to: ContinuousClock.Instant.self).pointee
-                    return Task.isCancelled || ContinuousClock.now >= deadline ? 1 : 0
+                    let deadline = context.assumingMemoryBound(to: SuspendingClock.Instant.self).pointee
+                    return Task.isCancelled || SuspendingClock.now >= deadline ? 1 : 0
                 }, limit)
             sqlite3_busy_handler(
                 database,
                 { context, _ in
                     guard let context else { return 0 }
-                    let deadline = context.assumingMemoryBound(to: ContinuousClock.Instant.self).pointee
-                    guard !Task.isCancelled, ContinuousClock.now < deadline else { return 0 }
+                    let deadline = context.assumingMemoryBound(to: SuspendingClock.Instant.self).pointee
+                    guard !Task.isCancelled, SuspendingClock.now < deadline else { return 0 }
                     Thread.sleep(forTimeInterval: 0.005)
                     return 1
                 }, limit)

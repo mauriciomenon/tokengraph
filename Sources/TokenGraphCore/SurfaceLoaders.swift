@@ -21,6 +21,8 @@ enum SurfaceRecords {
 }
 
 enum QwenLoader {
+    /// 1: sessao retomada soma o resto de cada execucao do `usage_record.jsonl`.
+    static let readerVersion = 1
     // Qwen 0.23 tokenUsageService grava uma linha por resposta de API, com ID
     // proprio e modelo efetivo. Chats gravam o modelo da conversa e podem omitir
     // chamadas auxiliares. Escolher uma fonte por sessao, sem comparar timestamps.

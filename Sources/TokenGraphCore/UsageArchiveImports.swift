@@ -14,7 +14,7 @@ extension UsageArchive {
             var pending: [(url: URL, stamp: FileStamp)] = []
             while true {
                 try Task.checkCancellation()
-                guard ContinuousClock.now < deadline else {
+                guard SuspendingClock.now < deadline else {
                     throw Failure.timeout("Tempo limite ao ler pendencias de escopo legado")
                 }
                 let result = sqlite3_step(statement)

@@ -174,7 +174,7 @@ extension UsageArchive {
     }
 
     private static func displayRows(
-        _ database: OpaquePointer, sql: String, since: Int64?, deadline: ContinuousClock.Instant
+        _ database: OpaquePointer, sql: String, since: Int64?, deadline: SuspendingClock.Instant
     ) throws -> [UsageDisplayHistory.Row] {
         let statement = try prepare(database, sql)
         defer { sqlite3_finalize(statement) }
@@ -183,7 +183,7 @@ extension UsageArchive {
         var interner = StringInterner()
         while true {
             try Task.checkCancellation()
-            guard ContinuousClock.now < deadline else { throw Failure.timeout("Tempo limite ao ler historico") }
+            guard SuspendingClock.now < deadline else { throw Failure.timeout("Tempo limite ao ler historico") }
             let result = sqlite3_step(statement)
             if result == SQLITE_DONE { return rows }
             guard result == SQLITE_ROW else { throw databaseError(database) }

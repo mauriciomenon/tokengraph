@@ -5,6 +5,14 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.232.0] - 2026-10-21
+
+### Corrigido
+
+- Mapa de calor em "Últimos 3 meses": a grade de 92 dias não cabia ao lado do cartão "Mais usados". O cartão ficava espremido e esticava a área da grade, abrindo um vão grande entre as datas e os quadrados. Agora, quando a grade não cabe ao lado, o cartão desce para baixo dela e a grade usa a largura toda.
+- Status vermelho com "Falha ao gravar cache: Tempo limite": a gravação começava, o Mac dormia no meio dela e, ao acordar, o prazo já tinha passado. Os prazos não contam mais o tempo de sono, e uma gravação que estoura o prazo tenta de novo antes de virar erro. Nada se perdia: a gravação seguinte entrava normalmente.
+- Qwen: ao retomar uma sessão, o Qwen recalcula o total só com a conversa e perde os tokens extras da execução anterior (compressão, memória). O app usava só o último total e a sessão perdia esses tokens, o que gerou o alerta de queda. Agora o extra de cada execução soma.
+
 ## [0.231.0] - 2026-10-21
 
 ### Adicionado

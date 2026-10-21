@@ -77,7 +77,7 @@ enum UsageRefresh {
             if retrySave { return persist(reused, fromCache: true, diagnostics: [], storage: storage) }
             return RefreshOutcome(snapshot: reused, fromCache: true)
         }
-        let clock = ContinuousClock()
+        let clock = SuspendingClock()
         // O historico para reconciliar custa ~2 s (41 mil eventos com metadata): so e lido
         // quando uma ferramenta que reconcilia com ele vai ser recarregada de fato.
         let history = ReconciliationHistory(read: storage.reconciliationHistory)
@@ -134,7 +134,7 @@ enum UsageRefresh {
         func events() -> [TokenEvent] {
             if let loaded { return loaded }
             guard failure == nil else { return [] }
-            let start = ContinuousClock.now
+            let start = SuspendingClock.now
             do {
                 loaded = try read?() ?? []
                 AppLog.refresh.notice("fases: historico para reconciliar \(start.duration(to: .now), privacy: .public)")
@@ -148,7 +148,7 @@ enum UsageRefresh {
         }
     }
 
-    private static func seconds(since start: ContinuousClock.Instant, clock: ContinuousClock) -> String {
+    private static func seconds(since start: SuspendingClock.Instant, clock: SuspendingClock) -> String {
         let parts = start.duration(to: clock.now).components
         return String(format: "%.1f", Double(parts.seconds) + Double(parts.attoseconds) / 1e18)
     }

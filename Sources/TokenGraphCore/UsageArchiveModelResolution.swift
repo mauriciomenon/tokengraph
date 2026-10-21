@@ -18,7 +18,7 @@ extension UsageArchive {
     }
 
     static func annotateModelResolutions(
-        _ database: OpaquePointer, deadline: ContinuousClock.Instant, missingOnly: Bool = false
+        _ database: OpaquePointer, deadline: SuspendingClock.Instant, missingOnly: Bool = false
     ) throws -> Bool {
         let missing = missingOnly ? """
              AND COALESCE(json_extract(metadata_json,'$.modelResolution.ruleVersion'),0)
@@ -34,7 +34,7 @@ extension UsageArchive {
         var updates: [(String, String?)] = []
         while true {
             try Task.checkCancellation()
-            guard ContinuousClock.now < deadline else {
+            guard SuspendingClock.now < deadline else {
                 throw Failure.timeout("Tempo limite ao resolver modelos do historico")
             }
             let result = sqlite3_step(selection)
@@ -58,7 +58,7 @@ extension UsageArchive {
         defer { sqlite3_finalize(update) }
         for (key, resolution) in updates {
             try Task.checkCancellation()
-            guard ContinuousClock.now < deadline else {
+            guard SuspendingClock.now < deadline else {
                 throw Failure.timeout("Tempo limite ao anotar modelos do historico")
             }
             reset(update)

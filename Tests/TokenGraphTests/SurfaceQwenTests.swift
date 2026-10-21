@@ -224,6 +224,31 @@ extension SurfaceLoaderTests {
         }
     }
 
+    /// Sessao retomada: o Qwen grava um registro por execucao e, ao retomar,
+    /// reconstroi as metricas so com a conversa. O extra de cada execucao
+    /// (chamadas fora da conversa) soma; antes o ultimo registro trocava o
+    /// anterior e o total da sessao caia. Linha repetida nao conta de novo.
+    @Test func qwenSessaoRetomadaSomaORestoDeCadaExecucao() throws {
+        try withRoot { root in
+            try write([qwenUsage("retomada", id: "api-1", model: "glm-5.3")],
+                      to: root.appendingPathComponent("usage/token-usage-2026-09.jsonl"))
+            func registro(_ timestamp: Int, input: Int, output: Int) -> [String: Any] {
+                ["version": 1, "sessionId": "retomada", "timestamp": timestamp,
+                 "models": ["glm-5.3": ["inputTokens": input, "outputTokens": output,
+                                        "cachedTokens": 40, "thoughtsTokens": 0, "totalTokens": input + output]]]
+            }
+            try write(
+                [registro(1_788_264_300_000, input: 180, output: 25),
+                 registro(1_788_278_400_000, input: 130, output: 20),
+                 registro(1_788_278_400_000, input: 130, output: 20)],
+                to: root.appendingPathComponent("usage_record.jsonl"))
+            let events = try QwenLoader.load(root: root)
+            // Chamada registrada 125 + extra da 1a execucao (205 - 125) + extra da 2a (150 - 125).
+            #expect(events.reduce(0) { $0 + $1.total } == 230)
+            #expect(events.filter { $0.metadata?.timePrecision == "session" }.map(\.total).sorted() == [25, 80])
+        }
+    }
+
     @Test func qwenRegistroComTotalDivergenteFalhaAlto() throws {
         try withRoot { root in
             let record: [String: Any] = [

@@ -22,7 +22,7 @@ struct LegacyMigrationReference {
     private func matchAnonymousReferences(
         _ migrated: UsageSnapshot, scopeFields: [KeyPath<UsageMetadata, String?>]
     ) throws -> [Int: String] {
-        let deadline = ContinuousClock.now.advanced(by: .seconds(60))
+        let deadline = SuspendingClock.now.advanced(by: .seconds(60))
         let blockedIDs = Set(migrated.events.compactMap { event in
             event.sourceEventID.map { event.tool.rawValue + "|" + $0 }
         })
@@ -56,7 +56,7 @@ struct LegacyMigrationReference {
                     let bucket = candidates[owner] ?? []
                     for position in ((after ?? -1) + 1)..<bucket.count {
                         try Task.checkCancellation()
-                        guard ContinuousClock.now < deadline else {
+                        guard SuspendingClock.now < deadline else {
                             throw UsageArchive.Failure.timeout("Tempo limite ao conciliar identidades legadas")
                         }
                         let candidate = bucket[position]

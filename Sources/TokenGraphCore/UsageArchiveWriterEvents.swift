@@ -12,7 +12,7 @@ extension UsageArchiveWriter {
         defer { sqlite3_finalize(duplicateEvent) }
         for (order, event) in snapshot.events.enumerated() where !reused.contains(order) {
             try Task.checkCancellation()
-            guard ContinuousClock.now < deadline else {
+            guard SuspendingClock.now < deadline else {
                 throw UsageArchive.Failure.timeout("Tempo limite ao gravar historico")
             }
             try validate(event)

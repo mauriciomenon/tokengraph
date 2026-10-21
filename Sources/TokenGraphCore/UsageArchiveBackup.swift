@@ -277,7 +277,7 @@ extension UsageArchive {
         guard FileManager.default.fileExists(atPath: url.path) else {
             throw Failure.sqlite("Backup historico ausente")
         }
-        let checkBody: (OpaquePointer, ContinuousClock.Instant) throws -> Void = { database, deadline in
+        let checkBody: (OpaquePointer, SuspendingClock.Instant) throws -> Void = { database, deadline in
             try execute(database, "BEGIN")
             defer { rollback(database) }
             validateQuickCheckCount.withLock { $0 += 1 }
@@ -307,7 +307,7 @@ extension UsageArchive {
         }
     }
 
-    static func validateTotals(_ database: OpaquePointer, deadline: ContinuousClock.Instant) throws {
+    static func validateTotals(_ database: OpaquePointer, deadline: SuspendingClock.Instant) throws {
         try Task.checkCancellation()
         let totals = try prepare(database, """
             SELECT SUM(input_tokens),SUM(output_tokens),SUM(cache_tokens),SUM(total_tokens)
@@ -319,7 +319,7 @@ extension UsageArchive {
             throw databaseError(database)
         }
         try Task.checkCancellation()
-        guard ContinuousClock.now < deadline else {
+        guard SuspendingClock.now < deadline else {
             throw Failure.timeout("Tempo limite ao validar totais do historico")
         }
     }

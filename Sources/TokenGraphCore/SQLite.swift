@@ -40,11 +40,11 @@ enum SQLite {
 
     final class ReadSession {
         fileprivate var database: OpaquePointer?
-        fileprivate let deadline: ContinuousClock.Instant
+        fileprivate let deadline: SuspendingClock.Instant
         fileprivate let name: String
         fileprivate(set) var sourceURL: URL
 
-        fileprivate init(database: OpaquePointer, deadline: ContinuousClock.Instant, path: URL) {
+        fileprivate init(database: OpaquePointer, deadline: SuspendingClock.Instant, path: URL) {
             self.database = database
             self.deadline = deadline
             self.name = path.lastPathComponent
@@ -53,7 +53,7 @@ enum SQLite {
 
         fileprivate func check() throws {
             try Task.checkCancellation()
-            guard ContinuousClock.now < deadline else { throw SQLiteError.timeout(name) }
+            guard SuspendingClock.now < deadline else { throw SQLiteError.timeout(name) }
         }
 
         fileprivate func close() {
@@ -161,7 +161,7 @@ enum SQLite {
         of path: URL, timeout: Duration? = nil,
         _ body: (ReadSession) throws -> T
     ) throws -> T {
-        let deadline = ContinuousClock.now.advanced(by: timeout ?? readTimeout(for: path))
+        let deadline = SuspendingClock.now.advanced(by: timeout ?? readTimeout(for: path))
         let session: ReadSession
         var snapshot: URL?
         do {
@@ -174,7 +174,7 @@ enum SQLite {
             case .prepare, .timeout: throw first
             }
             do {
-                let copy = try onlineBackup(of: path, timeout: ContinuousClock.now.duration(to: deadline))
+                let copy = try onlineBackup(of: path, timeout: SuspendingClock.now.duration(to: deadline))
                 snapshot = copy
                 session = try openSession(copy, deadline: deadline)
                 session.sourceURL = path
@@ -193,9 +193,9 @@ enum SQLite {
         return result
     }
 
-    private static func openSession(_ path: URL, deadline: ContinuousClock.Instant) throws -> ReadSession {
+    private static func openSession(_ path: URL, deadline: SuspendingClock.Instant) throws -> ReadSession {
         try Task.checkCancellation()
-        guard ContinuousClock.now < deadline else { throw SQLiteError.timeout(path.lastPathComponent) }
+        guard SuspendingClock.now < deadline else { throw SQLiteError.timeout(path.lastPathComponent) }
         var database: OpaquePointer?
         let result = sqlite3_open_v2(path.path, &database, SQLITE_OPEN_READONLY | SQLITE_OPEN_FULLMUTEX, nil)
         guard result == SQLITE_OK, let database else {
@@ -210,14 +210,14 @@ enum SQLite {
             { pointer in
                 guard let pointer else { return 1 }
                 let session = Unmanaged<ReadSession>.fromOpaque(pointer).takeUnretainedValue()
-                return Task.isCancelled || ContinuousClock.now >= session.deadline ? 1 : 0
+                return Task.isCancelled || SuspendingClock.now >= session.deadline ? 1 : 0
             }, context)
         sqlite3_busy_handler(
             database,
             { pointer, _ in
                 guard let pointer else { return 0 }
                 let session = Unmanaged<ReadSession>.fromOpaque(pointer).takeUnretainedValue()
-                if Task.isCancelled || ContinuousClock.now >= session.deadline { return 0 }
+                if Task.isCancelled || SuspendingClock.now >= session.deadline { return 0 }
                 Thread.sleep(forTimeInterval: 0.005)
                 return 1
             }, context)

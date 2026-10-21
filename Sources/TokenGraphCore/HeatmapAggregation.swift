@@ -338,6 +338,12 @@ public enum HeatmapLayout {
         return (width, height)
     }
 
+    /// A grade cabe nesta largura com a celula minima? Quando nao cabe ao lado
+    /// da legenda, a legenda desce para baixo da grade (3 meses: 92 colunas).
+    public static func fits(columns: Int, width: Double) -> Bool {
+        Double(max(columns, 1)) * (minCell + gap) <= width
+    }
+
     public static func canvasHeight(rows: Int, cell: Double) -> Double {
         Double(max(rows, 1)) * (cell + gap)
     }

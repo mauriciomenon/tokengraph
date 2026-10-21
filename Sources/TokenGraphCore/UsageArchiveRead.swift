@@ -142,7 +142,7 @@ extension UsageArchive {
 
     static func readEvents(
         _ database: OpaquePointer, sql: String, bind: String? = nil, bindings: [String] = [],
-        deadline: ContinuousClock.Instant, retainEvents: Bool = true, metadata scope: MetadataScope = .full
+        deadline: SuspendingClock.Instant, retainEvents: Bool = true, metadata scope: MetadataScope = .full
     ) throws -> [TokenEvent] {
         let statement = try prepare(database, sql)
         defer { sqlite3_finalize(statement) }
@@ -153,7 +153,7 @@ extension UsageArchive {
         let decoder = JSONDecoder()
         while true {
             try Task.checkCancellation()
-            guard ContinuousClock.now < deadline else {
+            guard SuspendingClock.now < deadline else {
                 throw Failure.timeout("Tempo limite ao ler historico")
             }
             let result = sqlite3_step(statement)

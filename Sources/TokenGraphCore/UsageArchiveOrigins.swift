@@ -31,7 +31,7 @@ extension UsageArchive {
             '$.recordMetadata.model_provider'),'openai')<>'openai'))
         """
 
-    static func annotateUsageOrigins(_ database: OpaquePointer, deadline: ContinuousClock.Instant) throws -> Bool {
+    static func annotateUsageOrigins(_ database: OpaquePointer, deadline: SuspendingClock.Instant) throws -> Bool {
         let (rule, lastSeq) = try originState(database)
         let fullPass = rule != Int64(UsageOrigin.ruleVersion)
         let selection = try prepare(database, """
@@ -44,7 +44,7 @@ extension UsageArchive {
         var updates: [(key: String, origin: String?)] = []
         while true {
             try Task.checkCancellation()
-            guard ContinuousClock.now < deadline else {
+            guard SuspendingClock.now < deadline else {
                 throw Failure.timeout("Tempo limite ao anotar a origem do uso")
             }
             let result = sqlite3_step(selection)

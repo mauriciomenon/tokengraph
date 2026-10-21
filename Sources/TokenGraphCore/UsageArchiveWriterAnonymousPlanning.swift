@@ -43,7 +43,7 @@ extension UsageArchiveWriter {
         var matchedFingerprints = Set<String>()
         for (order, event) in snapshot.events.enumerated() where event.sourceEventID == nil && !reused.contains(order) {
             try Task.checkCancellation()
-            guard ContinuousClock.now < deadline else {
+            guard SuspendingClock.now < deadline else {
                 throw UsageArchive.Failure.timeout("Tempo limite ao planejar historico anonimo")
             }
             try validate(event)
@@ -102,7 +102,7 @@ extension UsageArchiveWriter {
             var position = after
             while true {
                 try Task.checkCancellation()
-                guard ContinuousClock.now < self.deadline else {
+                guard SuspendingClock.now < self.deadline else {
                     throw UsageArchive.Failure.timeout("Tempo limite ao conciliar historico anonimo")
                 }
                 guard let candidate = try self.anonymousCandidate(
@@ -117,7 +117,7 @@ extension UsageArchiveWriter {
             guard let current else { throw UsageArchive.Failure.invalidEvent }
             for (owner, key) in path {
                 try Task.checkCancellation()
-                guard ContinuousClock.now < deadline else {
+                guard SuspendingClock.now < deadline else {
                     throw UsageArchive.Failure.timeout("Tempo limite ao reservar historico realocado")
                 }
                 UsageArchive.reset(current)

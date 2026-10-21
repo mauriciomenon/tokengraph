@@ -113,6 +113,7 @@ extension HeatmapView {
             Text(title)
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
             ForEach(Array(models.prefix(4).enumerated()), id: \.offset) { _, stat in
                 HStack(spacing: 6) {
                     Text(stat.name)

@@ -158,7 +158,7 @@ enum UsageCache {
         _ snapshot: UsageSnapshot, archiveURL: URL = AppPaths.archiveFile,
         backupURL: URL = AppPaths.archiveBackup, sources: [URL] = AppPaths.cacheSources
     ) throws {
-        let clock = ContinuousClock()
+        let clock = SuspendingClock()
         let started = clock.now
         _ = try UsageArchive.resumeRecovery(at: archiveURL)
         if !FileManager.default.fileExists(atPath: archiveURL.path),

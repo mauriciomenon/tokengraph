@@ -5,8 +5,8 @@ extension SQLite {
     /// Copia consistente via API de backup do SQLite, sem copiar WAL/SHM soltos.
     static func onlineBackup(of path: URL, timeout: Duration = .seconds(5)) throws -> URL {
         try Task.checkCancellation()
-        let deadline = ContinuousClock.now.advanced(by: timeout)
-        guard ContinuousClock.now < deadline else { throw SQLiteError.timeout(path.lastPathComponent) }
+        let deadline = SuspendingClock.now.advanced(by: timeout)
+        guard SuspendingClock.now < deadline else { throw SQLiteError.timeout(path.lastPathComponent) }
         _ = temporaryCleanup
         let temp = FileManager.default.temporaryDirectory.appendingPathComponent(
             "tokengraph-sqlite-\(ProcessInfo.processInfo.processIdentifier)-\(UUID().uuidString)")
@@ -56,7 +56,7 @@ extension SQLite {
     }
 
     private static func copyPages(
-        source: OpaquePointer, destination: OpaquePointer, deadline: ContinuousClock.Instant, name: String
+        source: OpaquePointer, destination: OpaquePointer, deadline: SuspendingClock.Instant, name: String
     ) throws {
         guard let backup = sqlite3_backup_init(destination, "main", source, "main") else {
             throw SQLiteError.prepare(String(cString: sqlite3_errmsg(destination)))
@@ -66,7 +66,7 @@ extension SQLite {
 
         while true {
             try Task.checkCancellation()
-            guard ContinuousClock.now < deadline else { throw SQLiteError.timeout(name) }
+            guard SuspendingClock.now < deadline else { throw SQLiteError.timeout(name) }
             let step = sqlite3_backup_step(backup, 256)
             if step == SQLITE_DONE {
                 break
@@ -87,7 +87,7 @@ extension SQLite {
     }
 
     private static func beginReadableSnapshot(
-        _ source: OpaquePointer, at path: URL, deadline: ContinuousClock.Instant
+        _ source: OpaquePointer, at path: URL, deadline: SuspendingClock.Instant
     ) throws -> Int32 {
         guard sqlite3_exec(source, "BEGIN", nil, nil, nil) == SQLITE_OK else {
             throw SQLiteError.prepare(String(cString: sqlite3_errmsg(source)))
@@ -95,7 +95,7 @@ extension SQLite {
         var readable = sqlite3_exec(source, "SELECT count(*) FROM sqlite_schema", nil, nil, nil)
         while readable == SQLITE_BUSY || readable == SQLITE_LOCKED {
             try Task.checkCancellation()
-            guard ContinuousClock.now < deadline else { throw SQLiteError.timeout(path.lastPathComponent) }
+            guard SuspendingClock.now < deadline else { throw SQLiteError.timeout(path.lastPathComponent) }
             Thread.sleep(forTimeInterval: 0.005)
             readable = sqlite3_exec(source, "SELECT count(*) FROM sqlite_schema", nil, nil, nil)
         }
@@ -103,7 +103,7 @@ extension SQLite {
     }
 
     private static func backupCheckpointed(
-        _ path: URL, to copy: URL, deadline: ContinuousClock.Instant
+        _ path: URL, to copy: URL, deadline: SuspendingClock.Instant
     ) throws {
         let wal = URL(fileURLWithPath: path.path + "-wal")
         let journal = URL(fileURLWithPath: path.path + "-journal")
@@ -127,12 +127,12 @@ extension SQLite {
         }
         let check = try query(
             copy, sql: "PRAGMA quick_check",
-            timeout: ContinuousClock.now.duration(to: deadline))
+            timeout: SuspendingClock.now.duration(to: deadline))
         guard check.count == 1, check.first?["quick_check"] == "ok" else {
             throw SQLiteError.prepare("Snapshot sem WAL falhou na validacao de integridade")
         }
         try Task.checkCancellation()
-        guard ContinuousClock.now < deadline else { throw SQLiteError.timeout(path.lastPathComponent) }
+        guard SuspendingClock.now < deadline else { throw SQLiteError.timeout(path.lastPathComponent) }
         AppLog.loader.notice("Snapshot de banco sem WAL: \(path.lastPathComponent, privacy: .public)")
     }
 }

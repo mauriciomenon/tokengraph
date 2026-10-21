@@ -162,7 +162,7 @@ struct DeepSeekArchiveTests {
         #expect(throws: UsageArchive.Failure.self) {
             try UsageArchive.withDatabase(archive, writing: true) { database, _ in
                 _ = try UsageArchive.annotateModelResolutions(
-                    database, deadline: ContinuousClock.now.advanced(by: .seconds(-1)))
+                    database, deadline: SuspendingClock.now.advanced(by: .seconds(-1)))
             }
         }
         #expect(try SQLite.query(archive, sql: "SELECT * FROM usage_events") == before)

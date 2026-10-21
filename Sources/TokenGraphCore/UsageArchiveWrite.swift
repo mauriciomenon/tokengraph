@@ -43,8 +43,19 @@ extension UsageArchive {
         // 60 s mais 1 ms por evento: a regravacao completa do historico Codex
         // (~250 mil eventos) estourava o prazo fixo e nunca era gravada.
         let timeout = Duration.seconds(60) + .milliseconds(snapshot.events.count)
+        // Prazo estourado vira segunda tentativa: a transacao abaixo e desfeita
+        // inteira quando falha, entao repetir nao duplica nada. Cancelamento nao repete.
+        try UsageLoaders.withTimeoutRetry("Historico (gravacao)") {
+            try writeSnapshot(snapshot, at: url, timeout: timeout, options: options, beforeCommit: beforeCommit)
+        }
+    }
+
+    private static func writeSnapshot(
+        _ snapshot: UsageSnapshot, at url: URL, timeout: Duration, options: WriteOptions,
+        beforeCommit: (() throws -> Void)?
+    ) throws {
         try withDatabase(url, writing: true, timeout: timeout) { database, deadline in
-            let clock = ContinuousClock()
+            let clock = SuspendingClock()
             var mark = clock.now
             var phases: [String] = []
             func lap(_ name: String) {

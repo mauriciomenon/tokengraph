@@ -27,7 +27,7 @@ extension QwenLoader {
             }
             let context = SessionRecord(
                 session: session, date: Date(timeIntervalSince1970: Double(timestamp) / 1000),
-                record: object, source: record, groups: detailedGroups)
+                timestamp: timestamp, record: object, source: record, groups: detailedGroups)
             for (model, raw) in models {
                 guard let totals = JSONValue.object(raw) else { continue }
                 try reconciliation.consume(model, totals: totals, context: context)
@@ -41,6 +41,7 @@ extension QwenLoader {
     private struct SessionRecord {
         let session: String
         let date: Date
+        let timestamp: Int
         let record: [String: Any]
         let source: URL
         let groups: [SurfaceRecordID: [TokenEvent]]
@@ -50,6 +51,21 @@ extension QwenLoader {
         var events: [TokenEvent]
         var covered = Set<String>()
         var aggregatePositions: [String: Int] = [:]
+        /// Identidade de cada registro por sessao e modelo, pelo carimbo do registro.
+        var recordIdentities: [String: [Int: String]] = [:]
+
+        /// Uma linha por execucao: o Qwen grava o registro ao sair, e ao retomar a
+        /// sessao reconstroi as metricas so com a telemetria guardada na conversa.
+        /// Os extras de cada execucao (chamadas fora da conversa: compressao,
+        /// memoria) ficam so no registro daquela execucao, entao cada registro
+        /// tem resto proprio e os restos somam. A primeira linha mantem a
+        /// identidade antiga; linha repetida (mesmo carimbo) nao conta de novo.
+        mutating func aggregateIdentity(_ base: String, timestamp: Int) -> String {
+            if let existente = recordIdentities[base]?[timestamp] { return existente }
+            let identidade = (recordIdentities[base]?.isEmpty ?? true) ? base : "\(base):\(timestamp)"
+            recordIdentities[base, default: [:]][timestamp] = identidade
+            return identidade
+        }
 
         mutating func consume(_ model: String, totals: [String: Any], context: SessionRecord) throws {
             let input = try DatabaseUsage.count(totals["inputTokens"])
@@ -66,7 +82,8 @@ extension QwenLoader {
                 )
             }
             let date = context.date
-            let aggregateID = "session:\(context.session):\(model)"
+            let base = "session:\(context.session):\(model)"
+            let aggregateID = aggregateIdentity(base, timestamp: context.timestamp)
             let originalFingerprint = try UsageIdentity.fingerprint(
                 TokenEvent(
                     date: date, tool: .qwen,
@@ -86,7 +103,9 @@ extension QwenLoader {
                 throw LoaderError.message("Qwen: agregado menor que API; cobertura parcial nao reconciliavel.")
             }
             if total == usedTotal {
-                markSuperseded(indices: indices, identity: aggregateID, fingerprint: originalFingerprint)
+                // Execucao posterior sem resto nunca teve linha propria: nada a aposentar.
+                let alvo = aggregateID == base ? indices : []
+                markSuperseded(indices: alvo, identity: aggregateID, fingerprint: originalFingerprint)
                 covered.insert(context.session)
                 return
             }

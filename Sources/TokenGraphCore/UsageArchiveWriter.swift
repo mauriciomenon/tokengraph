@@ -3,7 +3,7 @@ import SQLite3
 
 final class UsageArchiveWriter {
     let database: OpaquePointer
-    let deadline: ContinuousClock.Instant
+    let deadline: SuspendingClock.Instant
     let snapshot: UsageSnapshot
     let options: UsageArchive.WriteOptions
     let latest: Bool
@@ -49,7 +49,7 @@ final class UsageArchiveWriter {
     }
 
     init(
-        database: OpaquePointer, deadline: ContinuousClock.Instant,
+        database: OpaquePointer, deadline: SuspendingClock.Instant,
         snapshot: UsageSnapshot, options: UsageArchive.WriteOptions
     ) throws {
         self.database = database

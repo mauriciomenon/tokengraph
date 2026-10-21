@@ -28,7 +28,7 @@ extension UsageArchiveWriter {
             .mapValues { Set($0.map(\.replaced)) }
         while true {
             try Task.checkCancellation()
-            guard ContinuousClock.now < deadline else {
+            guard SuspendingClock.now < deadline else {
                 throw UsageArchive.Failure.timeout("Tempo limite ao recuperar relacoes declaradas")
             }
             let result = sqlite3_step(statement)
