@@ -91,7 +91,10 @@ struct StackedModelChart: View {
         .chartYScale(domain: dominio, type: panel.logScale ? .log : .linear)
         .chartXScale(domain: dominioX)
         .modifier(PeopleYAxis())
-        .modifier(PanelChartLegend(entries: legendEntries, theme: tema))
+        .modifier(PanelChartLegend(
+            entries: legendEntries, theme: tema,
+            nota: Aggregation.hasPartialBlock(interval: barInterval, period: range)
+                ? Aggregation.partialNote(barInterval) : nil))
         .chartForegroundStyleScale(
             domain: orderedNames,
             range: orderedNames.map { Color(hex: seriesHex($0)) }
@@ -118,7 +121,7 @@ struct StackedModelChart: View {
         .modifier(
             ChartTimeAxis(
                 range: faixaDesenhada, interval: barInterval,
-                larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200))
+                larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200, periodo: range))
     }
 
     /// Pontos e ordem da legenda. Origem: faixas fixas por classe, sem limite
@@ -179,7 +182,7 @@ struct StackedModelChart: View {
 
     private func modelDayCard(date: Date, points: [ModelPoint]) -> some View {
         SeriesHoverCard(
-            label: Aggregation.hoverLabel(date, range: range, interval: barInterval),
+            label: Aggregation.barHoverLabel(date, period: range, interval: barInterval),
             rows: points.filter { $0.date == date }.map {
                 SeriesHoverRow(name: $0.model, color: Color(hex: seriesHex($0.model)), tokens: $0.tokens)
             },

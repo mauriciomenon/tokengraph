@@ -104,7 +104,10 @@ struct StackedToolChart: View {
         .chartYScale(domain: dominio, type: panel.logScale ? .log : .linear)
         .chartXScale(domain: dominioX)
         .modifier(PeopleYAxis())
-        .modifier(PanelChartLegend(entries: legendEntries, theme: tema))
+        .modifier(PanelChartLegend(
+            entries: legendEntries, theme: tema,
+            nota: Aggregation.hasPartialBlock(interval: barInterval, period: range)
+                ? Aggregation.partialNote(barInterval) : nil))
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onGeometryChange(for: CGSize.self) {
@@ -117,7 +120,7 @@ struct StackedToolChart: View {
         .modifier(
             ChartTimeAxis(
                 range: faixaDesenhada, interval: barInterval,
-                larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200)
+                larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200, periodo: range)
         )
         .modifier(
             TimeHoverOverlay(hoverDate: $hoverDate, dates: points.map(\.date)) { date in
@@ -129,7 +132,8 @@ struct StackedToolChart: View {
                     settings: store.settings,
                     range: range,
                     scheme: colorScheme,
-                    interval: intervalo
+                    interval: intervalo,
+                    barras: true
                 )
             })
     }

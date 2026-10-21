@@ -39,7 +39,7 @@ extension GuardaDePoliticaTests {
         #expect(bloco.contains("foregroundStyle(theme.text)"), "ChartZeroLegend sem a cor do tema")
         #expect(!bloco.contains(".foregroundStyle(.secondary)"), "ChartZeroLegend com estilo hierarquico")
         let legendas = Self.sourceText("Sources/TokenGraph/ChartLegends.swift")
-        #expect(legendas.contains("ChartZeroLegend(entries: entries, theme: theme)"), "PanelChartLegend sem o tema")
+        #expect(legendas.contains("ChartZeroLegend(entries: entries, theme: theme,"), "PanelChartLegend sem o tema")
         for nome in ["TimeCharts.swift", "ModelCharts.swift", "StackedToolChart.swift", "StackedModelChart.swift"] {
             let texto = Self.sourceText("Sources/TokenGraph/\(nome)")
             // `tema`: o do PNG quando exportado (ambiente), senao o dos Ajustes.

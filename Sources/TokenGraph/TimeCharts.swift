@@ -147,7 +147,10 @@ struct SeriesChart: View {
         // (bloco parcial): com o periodo puro, a barra da extremidade ficava
         // cortada ao meio.
         .modifier(PeopleYAxis())
-        .modifier(PanelChartLegend(entries: legendEntries, theme: tema))
+        .modifier(PanelChartLegend(
+            entries: legendEntries, theme: tema,
+            nota: mark == .bar && Aggregation.hasPartialBlock(interval: intervalo, period: range)
+                ? Aggregation.partialNote(intervalo) : nil))
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onGeometryChange(for: CGFloat.self) {
@@ -166,14 +169,15 @@ struct SeriesChart: View {
                     settings: store.settings,
                     range: range,
                     scheme: colorScheme,
-                    interval: intervalo
+                    interval: intervalo,
+                    barras: mark == .bar
                 )
             }
         )
         .modifier(
             ChartTimeAxis(
                 range: faixaDesenhada, interval: mark == .bar ? intervalo : nil,
-                larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200))
+                larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200, periodo: range))
     }
 
 }

@@ -15,6 +15,7 @@ enum ChartLegendMetrics {
 struct ChartZeroLegend: View {
     let entries: [(name: String, color: Color)]
     var theme: AppTheme = .dark
+    var nota: String?
 
     var body: some View {
         FittingLegendRow { font in
@@ -31,6 +32,10 @@ struct ChartZeroLegend: View {
                         .lineLimit(1)
                         .help(entry.name)
                 }
+            }
+            // Texto simples no fim da legenda (ex.: "* semana parcial"), sem bolinha.
+            if let nota {
+                Text(nota).font(font).foregroundStyle(theme.text.opacity(0.7)).lineLimit(1)
             }
         }
     }
@@ -127,10 +132,12 @@ struct WrapLayout: Layout {
 struct PanelChartLegend: ViewModifier {
     let entries: [(name: String, color: Color)]
     let theme: AppTheme
+    /// Texto simples ao lado da legenda (ex.: "* semana parcial" nos graficos de barras).
+    var nota: String?
 
     func body(content: Content) -> some View {
         content.chartLegend(position: .bottom, alignment: .center) {
-            ChartZeroLegend(entries: entries, theme: theme)
+            ChartZeroLegend(entries: entries, theme: theme, nota: nota)
                 .padding(.top, 16)
         }
     }

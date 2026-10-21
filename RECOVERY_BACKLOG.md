@@ -78,4 +78,5 @@ Modelos mais utilizados (depois das correcoes):
 
 Decidido em 21/10 e feito na 0.241: colunas do mapa sempre na hora cheia, bloco atual parcial conta como coluna (mesmo numero de colunas; trecho antes da primeira hora cheia na primeira coluna).
 Feito na 0.242: diagonal do mapa (coluna de horas com faixa de hora do dia) era erro; multi-dia passou a coluna = dia (usuario, 21/10).
-Decisoes pendentes do usuario: barras por bloco antes do inicio do periodo; pacotes/skills a remover ou desligar (tabela entregue na conversa de 21/10).
+Feito na 0.243 (usuario, 21/10): barra parcial fica como esta, com `*` no eixo, "* semana parcial" ao lado da legenda e no mouse over (`Aggregation.isPartialBlock`/`partialNote`).
+Decisoes pendentes do usuario: pacotes/skills a remover ou desligar (tabela entregue na conversa de 21/10).

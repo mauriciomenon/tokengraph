@@ -96,9 +96,63 @@ extension Aggregation {
     /// Rotulo do tick de BARRA pelo BLOCO (inicio do intervalo que contem a
     /// data): bloco de dia ou maior so com data; bloco de horas com a hora do
     /// inicio (meia-noite vira data, para ancorar o dia).
+    /// Bloco que o periodo nao cobre inteiro: o do inicio (comeca antes do periodo) ou o atual (ainda
+    /// correndo). A barra fica como esta; so ganha o `*` no eixo e a nota na legenda e no mouse over.
+    public static func isPartialBlock(
+        _ date: Date, interval: SampleInterval, period: ClosedRange<Date>, calendar: Calendar = .current
+    ) -> Bool {
+        let inicio = interval.floor(date, calendar: calendar)
+        let fim = interval.next(after: inicio, calendar: calendar)
+            ?? inicio.addingTimeInterval(Double(interval.seconds))
+        return inicio < period.lowerBound || fim > period.upperBound
+    }
+
+    /// O periodo tem bloco parcial (no inicio ou o atual): e quando a legenda mostra a nota.
+    public static func hasPartialBlock(
+        interval: SampleInterval, period: ClosedRange<Date>, calendar: Calendar = .current
+    ) -> Bool {
+        isPartialBlock(period.lowerBound, interval: interval, period: period, calendar: calendar)
+            || isPartialBlock(
+                period.upperBound.addingTimeInterval(-1), interval: interval, period: period, calendar: calendar)
+    }
+
+    /// Nota do bloco parcial, a mesma na legenda e no mouse over: "* semana parcial".
+    public static func partialNote(_ interval: SampleInterval) -> String {
+        let nome = switch interval {
+        case .hours1: "hora"
+        case .days1: "dia"
+        case .weeks1: "semana"
+        case .months1: "mês"
+        case .months3: "trimestre"
+        case .months6: "semestre"
+        case .years1: "ano"
+        case .hours4, .hours6, .hours12, .weeks2, .weeks4: "bloco"
+        }
+        return "* \(nome) parcial"
+    }
+
+    /// Rotulo do mouse over de barra: o de sempre e, no bloco parcial, a nota.
+    public static func barHoverLabel(
+        _ date: Date, period: ClosedRange<Date>, interval: SampleInterval, calendar: Calendar = .current
+    ) -> String {
+        let rotulo = hoverLabel(date, range: period, calendar: calendar, interval: interval)
+        guard isPartialBlock(date, interval: interval, period: period, calendar: calendar) else { return rotulo }
+        return rotulo + " " + partialNote(interval)
+    }
+
     public static func barAxisLabel(
         _ date: Date, interval: SampleInterval, calendar: Calendar = .current,
-        range: ClosedRange<Date>? = nil
+        range: ClosedRange<Date>? = nil, period: ClosedRange<Date>? = nil
+    ) -> String {
+        let texto = barAxisText(date, interval: interval, calendar: calendar, range: range)
+        guard let period, isPartialBlock(date, interval: interval, period: period, calendar: calendar) else {
+            return texto
+        }
+        return texto + "*"
+    }
+
+    private static func barAxisText(
+        _ date: Date, interval: SampleInterval, calendar: Calendar, range: ClosedRange<Date>?
     ) -> String {
         let bloco = interval.floor(date, calendar: calendar)
         if let rotulo = calendarBlockLabel(bloco, interval: interval, calendar: calendar) { return rotulo }

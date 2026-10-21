@@ -70,7 +70,9 @@ struct LeaderModelChart: View {
         .modifier(PeopleYAxis())
         .modifier(PanelChartLegend(
             entries: names.map { ($0, Color(hex: store.modelHex($0))) },
-            theme: tema))
+            theme: tema,
+            nota: Aggregation.hasPartialBlock(interval: barInterval, period: range)
+                ? Aggregation.partialNote(barInterval) : nil))
         .chartForegroundStyleScale(domain: names, range: names.map { Color(hex: store.modelHex($0)) })
         .chartPlotStyle { plot in
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -79,7 +81,7 @@ struct LeaderModelChart: View {
         .modifier(
             TimeHoverOverlay(hoverDate: $hoverDate, dates: leaders.map(\.date)) { date in
                 SeriesHoverCard(
-                    label: Aggregation.hoverLabel(date, range: range, interval: barInterval),
+                    label: Aggregation.barHoverLabel(date, period: range, interval: barInterval),
                     rows: all.filter { $0.date == date }.sorted { $0.tokens > $1.tokens }.prefix(5).map {
                         SeriesHoverRow(name: $0.model, color: Color(hex: store.modelHex($0.model)), tokens: $0.tokens)
                     },
@@ -89,6 +91,6 @@ struct LeaderModelChart: View {
         .modifier(
             ChartTimeAxis(
                 range: faixa, interval: barInterval,
-                larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200))
+                larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200, periodo: range))
     }
 }

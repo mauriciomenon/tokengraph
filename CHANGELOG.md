@@ -5,6 +5,12 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.243.0] - 2026-10-21
+
+### Adicionado
+
+- Gráficos de barras: o bloco que o período não cobre inteiro (o do início, que começa antes, ou o atual, ainda correndo) ganha `*` no rótulo do eixo, a nota "* semana parcial" (ou dia, mês, trimestre…) ao lado da legenda e a mesma nota no mouse over. A barra continua igual.
+
 ## [0.242.0] - 2026-10-21
 
 ### Corrigido

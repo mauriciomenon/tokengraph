@@ -150,11 +150,15 @@ struct ToolHoverCard: View {
     var scheme: ColorScheme
     /// Intervalo desenhado no painel: o rotulo do hover segue ele.
     var interval: SampleInterval?
+    /// Grafico de barras: bloco parcial ganha a nota ("* semana parcial") no rotulo.
+    var barras = false
 
     var body: some View {
         let cores = Palette.toolColors(for: tools, mode: colorMode, settings: settings, scheme: scheme)
         SeriesHoverCard(
-            label: Aggregation.hoverLabel(date, range: range, interval: interval),
+            label: barras && interval != nil
+                ? Aggregation.barHoverLabel(date, period: range, interval: interval ?? .days1)
+                : Aggregation.hoverLabel(date, range: range, interval: interval),
             rows: points.filter { $0.date == date }.map {
                 SeriesHoverRow(name: $0.tool.title, color: cores[$0.tool] ?? .accentColor, tokens: $0.tokens)
             },

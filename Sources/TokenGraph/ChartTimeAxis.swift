@@ -11,6 +11,9 @@ struct ChartTimeAxis: ViewModifier {
     var interval: SampleInterval?
     /// Largura do plot para o stride de rotulos (default para export/lote).
     var larguraRotulos: Double = 1_200
+    /// Periodo do painel (o `range` e a faixa desenhada, estendida): a barra do bloco que ele nao
+    /// cobre inteiro ganha `*` no rotulo.
+    var periodo: ClosedRange<Date>?
 
     /// Respiro reservado ABAIXO do plot para a faixa dos rotulos do eixo. O
     /// `Text` fica centrado a 9 pt da borda inferior do plot e ocupa ate ~14 pt
@@ -49,7 +52,7 @@ struct ChartTimeAxis: ViewModifier {
         interval.map { intervalo in
             Aggregation.barAxisTicks(
                 for: range, interval: intervalo, larguraRotulos: larguraRotulos
-            ).map { ($0, Aggregation.barAxisLabel($0, interval: intervalo, range: range)) }
+            ).map { ($0, Aggregation.barAxisLabel($0, interval: intervalo, range: range, period: periodo)) }
         }
             ?? Aggregation.labelsInStride(
                 Aggregation.axisTicks(for: range), larguraRotulos: larguraRotulos
