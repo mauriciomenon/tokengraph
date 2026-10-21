@@ -49,3 +49,32 @@ Nao apagar registros incertos nem atribuir versao ou horario sem evidencia. Cada
 | P09/P10/P13/P15 | Desempenho e concorrencia da importacao | Sem repro propria; medir em Release. |
 | P25/P20 | About durante a carga e redimensionamento real da janela | Sem causa isolada. |
 | P12 | Empacotamento usa o motor native do SwiftPM (depreciado) | Migrar em mudanca separada. |
+
+## Continuidade (21/10/2026): rotina de verificacao e proximos passos
+
+Rotina a repetir a cada rodada (foi o que achou os problemas de 0.231 a 0.235):
+1. Custo por evento: procurar calendario, fuso, `lowercased`, `String(...)` ou dicionario novo dentro de lacos sobre os ~265 mil eventos (`grep -rnE "(calendar|timeZone)\.[a-zA-Z]+\(.*(event|evento)\.date" Sources`). Usar `CivilOffsets`/`DayStarts`/`Aggregation.FloorCache` e `cachedNormalizedModel`. Teste de guarda: `AggregationFloorCacheTests`.
+2. Medir de verdade: `sample TokenGraph 10 -file <arq>` enquanto rola ou passa o mouse (rolagem pelo kimi-cu com recorte minimo de tela) e somar as amostras da thread principal por funcao do app; repetir depois da correcao.
+3. Invalidacao de cache: quem chama `clearAggregationCaches` ou incrementa `dataVersion`; reatribuicao com o mesmo conteudo (como `skillEvents`) refaz todos os graficos.
+4. Revisao de codigo independente do diff da rodada (agente so leitura): regressao, codigo morto, duplicacao, comentario desatualizado, `try?` que engole cancelamento, prazo que nao cresce na segunda tentativa.
+5. Varredura visual: `docs/VERIFICACAO_VISUAL.md` (`TG_VARREDURA_EXPORT`, `TG_VARREDURA_TEMAS`), agentes de 2 a 3 periodos cada; reconferencia focada so no que mudou.
+6. Antes de publicar: suite inteira em serie, lint estrito nos arquivos alterados (comparar com o lint da versao anterior), backup com carimbo ISO, `compara_backup.sh`.
+
+Abertos (conferidos em 21/10, 0.235):
+- Hover recalcula series inteiras no body: `leaderPerBucket` (LeaderModelChart.swift:22-30), `cumulativeByModel` (ModelCharts.swift:107-120), `otherPoints` (StackedModelChart.swift:172-190). Mover para metodos memoizados do UsageStore.
+- Passes repetidos: `modelBars` chama `totals(...)`; `allModelBuckets` faz ate 3 passes (UsageStoreAggregation.swift:190-232). `resolvedModelSelection` varre todos os eventos sem memo (DeepSeekModelResolution.swift:111). `modelHex`/`originHex` montam chave e fazem cast por linha.
+- Devin: `captureState` recalcula a impressao de todas as linhas a cada recarga (DevinDelta.swift:110-152); 2 a 12 s.
+- Varias janelas (Cmd+N): cada uma roda seu laco de auto-refresh (ContentView.swift:123-131); falta laco unico no store.
+- Legenda de rodape nao trunca nome longo (ChartLegends.swift:31-32, WrapLayout).
+- Barras verticais cortam o sufixo do modelo no eixo, sem hover com o nome completo (VerticalCharts.swift:15-28).
+- Grafias do Devin nao unificadas: `glm-5-3-*`, `grok-4-7-xhigh` (normalizedModel so trata DeepSeek).
+- Cores de ferramenta sem garantia de contraste no tema escuro (PaletteTools.swift:75-104; Pi e OMP).
+- Rotulos sem acento na UI (ContentView, TokenGraphApp, PanelCard, PanelControls, SettingsViews, SettingsDetectionView, ToolsWindow, AboutView).
+- `ChartExportItemView` (ChartExportBatch.swift) duplica `PanelExportView`.
+
+Modelos mais utilizados (depois das correcoes):
+- O grafico atual confunde: a altura e o total do bloco e a sequencia parece crescimento. Manter como opcao avancada (intervalos livres).
+- Criar variante com periodos rigidos de calendario: dia, semana, mes, trimestre, semestre, ano (mes/trimestre/semestre/ano exigem blocos de calendario novos em SampleInterval).
+- Melhorias graficas so por proposta aprovada uma a uma e faceis de desfazer. Candidatas: altura igual (faixa) com o nome e a parcela do bloco; rotulo do periodo em cada barra ("semana de 13/10"); legenda fixa "modelo mais usado em cada <intervalo>"; barra como parcela (%) do bloco.
+
+Decisoes pendentes do usuario: alinhar colunas do mapa por hora a hora cheia (muda a regra das 42 colunas da semana); escada do mapa da semana (4 h x 4 h); barras por bloco antes do inicio do periodo; pacotes/skills a remover ou desligar (tabela entregue na conversa de 21/10).
