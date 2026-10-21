@@ -37,6 +37,8 @@ extension SkillUsageLoader {
         /// Carimbo por arquivo das fontes em arquivo ("fonte|caminho"): so o
         /// arquivo alterado e relido. Opcional para o cache antigo decodificar.
         var fileStamps: [String: SourceFile]?
+        /// Ultima leitura completa pedida em Ajustes.
+        var leituraCompleta: SkillDeepScanReport?
     }
 
     static var cacheURL: URL { AppPaths.skillCacheFile }

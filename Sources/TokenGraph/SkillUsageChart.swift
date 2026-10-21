@@ -10,7 +10,7 @@ struct SkillUsageChart: View {
     var panel: ChartPanel
     var range: ClosedRange<Date>
     /// PNG: sem ScrollView (o ImageRenderer nao renderiza) e sem espera pela
-    /// carga assincrona; a lista sai inteira, com a altura do proprio conteudo.
+    /// carga assincrona; as linhas do Visivel saem com a altura do proprio conteudo.
     var isExport = false
     private let pageSize = 12
     /// Altura real da lista, medida no layout: a estimativa por passo fixo
@@ -55,7 +55,9 @@ struct SkillUsageChart: View {
                     .frame(maxWidth: .infinity, minHeight: 140, alignment: .leading)
             } else {
                 let hexes = Self.hexes(for: stats.map(\.name), kind: tipoDasBarras, store: store)
-                let limit = isExport ? stats.count : visibleCount
+                // PNG igual a tela: as mesmas linhas do controle Visivel. Antes o
+                // export saia com a lista inteira (centenas de skills).
+                let limit = visibleCount
                 let shown = Array(stats.prefix(limit))
                 let reference = max(stats.first?.calls ?? 0, 1)
                 // Altura pelo conteudo: com poucos itens o painel encolhe em

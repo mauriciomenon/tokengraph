@@ -156,9 +156,7 @@ struct PanelCard: View {
                     // Skills mede o proprio conteudo (poucos itens = painel
                     // curto, sem area vazia embaixo); heatmap e barras por
                     // modelo tambem dispensam altura minima.
-                    .frame(
-                        minHeight: panel.kind == .heatmap || panel.kind == .models
-                            || panel.kind.isSkills ? nil : 320)
+                    .frame(minHeight: usaAlturaPropria ? nil : 320)
                 Text(periodoCaption)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -239,15 +237,20 @@ struct PanelCard: View {
             Text(periodoCaption)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            exportChart.frame(
-                height: (panel.kind == .heatmap || panel.kind.isSkills)
-                    ? nil : 360)
+            exportChart.frame(height: usaAlturaPropria ? nil : 360)
         }
         // Sem moldura, fundo ou esquema proprios: quem decide largura, fundo
         // (tema ou transparente) e esquema e o `ChartExport`, com a largura unica
         // de `ExportCanvas`. Aqui havia 1200 com 20 de margem: o conteudo era
         // desenhado para 1352 e passava da moldura, e o modo transparente saia
         // com um bloco opaco do tema.
+    }
+
+    /// Listas (mapa de calor, barras por modelo, skills) medem o proprio
+    /// conteudo na tela e no PNG. No PNG a altura fixa de 360 deixava a lista
+    /// de Barras por modelo transbordar por cima do titulo e do periodo.
+    private var usaAlturaPropria: Bool {
+        panel.kind == .heatmap || panel.kind == .models || panel.kind.isSkills
     }
 
     @ViewBuilder

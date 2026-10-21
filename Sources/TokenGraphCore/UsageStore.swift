@@ -47,6 +47,11 @@ public final class UsageStore {
     /// Task e a anterior nao pode zero-a-la ao terminar (ver `ensureSkillEvents`).
     var skillLoadGeneration = 0
     var skillLoadForced = false
+    /// Leitura completa de skills (Ajustes): em andamento e ultimo resultado.
+    public internal(set) var skillDeepScanRunning = false
+    public internal(set) var skillDeepScanReport: SkillDeepScanReport?
+    /// Leitura completa injetada (testes): o padrao rele as fontes do usuario.
+    var skillDeepScanner: (@Sendable () throws -> SkillDeepScanReport)?
     /// Carga injetada (testes): o padrao le o banco do zcode e o cache de
     /// disco do usuario, que teste nenhum deve tocar.
     var skillEventsLoader: (@Sendable () async throws -> [SkillEvent])?

@@ -6,6 +6,23 @@ import Testing
 /// fontes num cache temporario e imprime as chamadas por ferramenta nos
 /// ultimos 30 dias, mais as skills e modelos mais usados.
 struct RealSkillProbeTests {
+    /// Leitura completa no disco real (so com TG_DEEP_PROBE=1), sobre uma copia do cache.
+    @Test func realDeepScanProbe() throws {
+        guard ProcessInfo.processInfo.environment["TG_DEEP_PROBE"] == "1" else { return }
+        let copia = FileManager.default.temporaryDirectory.appendingPathComponent("deep-probe-\(UUID()).json")
+        defer { try? FileManager.default.removeItem(at: copia) }
+        try FileManager.default.copyItem(at: SkillUsageLoader.cacheURL, to: copia)
+        let relatorio = try SkillUsageLoader.deepScan(
+            cacheURL: copia, sources: SkillUsageLoader.sources(), fileSources: SkillUsageLoader.fileSources(),
+            heavy: SkillUsageLoader.heavySources(), mirror: nil)
+        print("DEEP segundos \(relatorio.seconds) novas \(relatorio.novas) depois \(relatorio.after)")
+        let eventos = try SkillUsageLoader.loadCache(from: copia).events
+            .filter { ["zcode", "cursor"].contains($0.tool) }
+        let porSkill = Dictionary(grouping: eventos, by: { "\($0.tool)|\($0.skill)" }).mapValues(\.count)
+            .sorted { $0.value > $1.value }.prefix(8)
+        print("DEEP top \(porSkill.map { "\($0.key)=\($0.value)" })")
+    }
+
     @Test func realSkillProbe() throws {
         guard ProcessInfo.processInfo.environment["TG_SKILL_PROBE"] == "1" else { return }
         let cache = FileManager.default.temporaryDirectory.appendingPathComponent("skill-probe-\(UUID()).json")

@@ -5,6 +5,17 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.233.0] - 2026-10-21
+
+### Adicionado
+
+- Ajustes > Deteccao: "Leitura completa de skills". Relê do zero todas as fontes de skill e abre as que a leitura normal deixa de fora por serem grandes: o rollout do Zcode (só o começo de cada sessão) e as transcrições do Cursor. Só roda pelo botão e mostra a data, a duração e as chamadas novas por ferramenta. Na primeira leitura entraram 18 sessões do Zcode e 1 conversa do Cursor.
+
+### Corrigido
+
+- PNG dos painéis de skill: sai com as mesmas linhas do controle "Visível", como na tela. Antes saía a lista inteira, com centenas de skills.
+- PNG de "Barras por modelo": a lista não cobre mais o título e o período. O painel usa a altura do próprio conteúdo, como na tela.
+
 ## [0.232.0] - 2026-10-21
 
 ### Corrigido
