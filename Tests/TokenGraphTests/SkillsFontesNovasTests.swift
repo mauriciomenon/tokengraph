@@ -17,7 +17,7 @@ struct SkillsFontesNovasTests {
 
     private func fonte(_ id: String, _ parse: @escaping Leitor)
         -> SkillUsageLoader.FileSkillSource {
-        SkillUsageLoader.FileSkillSource(id: id, tool: id, roots: [], extensions: ["jsonl"], needle: nil, parse: parse)
+        SkillUsageLoader.FileSkillSource(id: id, tool: id, roots: [], extensions: ["jsonl"], parse: parse)
     }
 
     @Test func claudeContaSoAChamadaDaFerramentaSkill() throws {
@@ -112,7 +112,7 @@ struct SkillsFontesNovasTests {
         ], nome: "events.jsonl")
         let fonte = SkillUsageLoader.FileSkillSource(
             id: "copilot-teste", tool: "copilot", roots: [url.deletingLastPathComponent()],
-            extensions: ["jsonl"], needle: nil, parse: SkillUsageLoader.parseCopilot)
+            extensions: ["jsonl"], parse: SkillUsageLoader.parseCopilot)
         var cache = SkillUsageLoader.SkillCache(stamp: nil, events: [], fileStamps: [:])
         #expect(try SkillUsageLoader.importFiles(fonte, cache: &cache))
         #expect(cache.events.map(\.skill) == ["code-review"])

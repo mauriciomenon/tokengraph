@@ -50,7 +50,7 @@ struct LoaderIntegrityTests {
         data.append(Data("  {\"x\":0}\r\n{\"usage\":2}".utf8))
         try withFile(data) { file in
             var lines: [String] = []
-            try FileWalker.forEachJSONL(in: file, requiring: Data("\"usage\"".utf8)) { lines.append($0) }
+            try FileWalker.forEachJSONL(in: file, requiring: [Data("\"usage\"".utf8)]) { lines.append($0) }
             #expect(lines == ["{\"usage\":1}", "{\"usage\":2}"])
         }
     }

@@ -9,8 +9,8 @@ extension SkillUsageLoader {
         var tool: String
         var roots: [URL]
         var extensions: Set<String>
-        /// Linha sem este texto nem vira `String` (filtro barato antes do JSON).
-        var needle: String?
+        /// Linha sem nenhum destes textos nem vira `String` (filtro barato antes do JSON).
+        var needles: [String] = []
         /// Arquivo que nao e transcricao (copias de historico, sidecars).
         var accepts: @Sendable (URL) -> Bool = { _ in true }
         /// Arquivos fora do alcance da varredura (pasta oculta do Antigravity).
@@ -26,31 +26,31 @@ extension SkillUsageLoader {
         return [
             FileSkillSource(
                 id: "claude-jsonl", tool: ToolID.claude.rawValue, roots: [pasta(".claude/projects")],
-                extensions: ["jsonl"], needle: "\"name\":\"Skill\"", parse: parseClaude),
+                extensions: ["jsonl"], needles: claudeNeedles, parse: parseClaude),
             FileSkillSource(
                 id: "ccmirror-jsonl", tool: ToolID.ccMirror.rawValue,
                 roots: mirrors.map { $0.appendingPathComponent("config/projects") },
-                extensions: ["jsonl"], needle: "\"name\":\"Skill\"", parse: parseClaude),
+                extensions: ["jsonl"], needles: claudeNeedles, parse: parseClaude),
             FileSkillSource(
                 id: "qoder-jsonl", tool: ToolID.qcoder.rawValue, roots: [pasta(".qoder/projects")],
-                extensions: ["jsonl"], needle: "\"name\":\"Skill\"", parse: parseClaude),
+                extensions: ["jsonl"], needles: claudeNeedles, parse: parseClaude),
             FileSkillSource(
                 id: "copilot-jsonl", tool: ToolID.copilot.rawValue, roots: [pasta(".copilot/session-state")],
-                extensions: ["jsonl"], needle: "\"toolName\":\"skill\"", parse: parseCopilot),
+                extensions: ["jsonl"], needles: ["\"toolName\":\"skill\""], parse: parseCopilot),
             FileSkillSource(
                 id: "grok-jsonl", tool: ToolID.grok.rawValue, roots: [pasta(".grok/sessions")],
-                extensions: ["jsonl"], needle: "SKILL.md",
+                extensions: ["jsonl"], needles: ["SKILL.md"],
                 accepts: { $0.lastPathComponent == "updates.jsonl" }, parse: parseGrok),
             FileSkillSource(
                 id: "dsh-zstd", tool: ToolID.dsh.rawValue, roots: [pasta(".dsh/sessions")],
-                extensions: ["zstd"], needle: nil, parse: parseDSH),
+                extensions: ["zstd"], parse: parseDSH),
             FileSkillSource(
                 id: "minimax-jsonl", tool: ToolID.minimax.rawValue, roots: [pasta(".minimax/v2/sessions")],
-                extensions: ["jsonl"], needle: nil,
+                extensions: ["jsonl"],
                 accepts: { $0.lastPathComponent == "messages.jsonl" }, parse: parseMiniMax),
             FileSkillSource(
                 id: "agy-jsonl", tool: ToolID.agy.rawValue, roots: [],
-                extensions: ["jsonl"], needle: "SKILL.md",
+                extensions: ["jsonl"], needles: ["SKILL.md"],
                 // O transcript fica em `.system_generated`, pasta oculta que a varredura pula.
                 listFiles: { [brain = pasta(".gemini/antigravity-cli/brain")] in
                     let conversas = try? FileManager.default.contentsOfDirectory(
@@ -62,12 +62,18 @@ extension SkillUsageLoader {
                 parse: parseAntigravity),
             FileSkillSource(
                 id: "pi-jsonl", tool: ToolID.piCLI.rawValue, roots: [pasta(".pi/agent/sessions")],
-                extensions: ["jsonl"], needle: nil, parse: parsePi),
+                extensions: ["jsonl"], parse: parsePi),
             FileSkillSource(
                 id: "omp-jsonl", tool: ToolID.omp.rawValue, roots: [pasta(".omp/agent/sessions")],
-                extensions: ["jsonl"], needle: nil, parse: parsePi)
+                extensions: ["jsonl"], parse: parsePi)
         ]
     }
+
+    /// Chamada da ferramenta `Skill` e hook de inicio de sessao (Claude grava
+    /// `hookEvent`, o Qoder `hookEventName`).
+    static let claudeNeedles = [
+        "\"name\":\"Skill\"", "\"hookEvent\":\"SessionStart\"", "\"hookEventName\":\"SessionStart\""
+    ]
 
     // MARK: - Nome da skill a partir do arquivo lido
 
@@ -110,7 +116,7 @@ extension SkillUsageLoader {
 
     // MARK: - Leitores por ferramenta
 
-    private static func object(_ line: String) -> [String: Any]? {
+    static func object(_ line: String) -> [String: Any]? {
         JSONValue.object((try? JSONSerialization.jsonObject(with: Data(line.utf8))) ?? nil)
     }
 
@@ -125,21 +131,32 @@ extension SkillUsageLoader {
         if file.pathExtension == "zstd" || file.pathExtension == "zst" {
             try ZstdJSONL.forEachLine(in: file, body)
         } else {
-            try FileWalker.forEachJSONL(in: file, requiring: source.needle.map { Data($0.utf8) }, body)
+            try FileWalker.forEachJSONL(in: file, requiring: source.needles.map { Data($0.utf8) }, body)
         }
     }
 
     /// Claude Code (e formatos iguais: CC Mirror, Qoder): bloco `tool_use` com
-    /// nome `Skill` na mensagem do assistente. A lista de skills disponiveis
-    /// (`skill_listing`) e a reinjecao apos compactar (`invoked_skills`) nao contam.
+    /// nome `Skill` na mensagem do assistente e skill injetada por hook de inicio
+    /// de sessao (`hookInjection`). A lista de skills disponiveis (`skill_listing`)
+    /// e a reinjecao apos compactar (`invoked_skills`) nao contam.
     static func parseClaude(_ file: URL, _ source: FileSkillSource) throws -> [SkillEvent] {
         var events: [SkillEvent] = []
         var vistos = Set<String>()
+        var semModelo: [Int] = []
         try forEachLine(file, source) { line in
-            guard let record = object(line), JSONValue.string(record["type"]) == "assistant",
+            guard let record = object(line), let date = JSONValue.date(record["timestamp"]) else { return }
+            if let injecao = hookInjection(record) {
+                for name in injecao.skills {
+                    let chave = (injecao.id ?? "\(date.timeIntervalSince1970)") + "|" + name
+                    guard vistos.insert(chave).inserted else { continue }
+                    semModelo.append(events.count)
+                    events.append(SkillEvent(skill: name, model: "", date: date, tool: source.tool))
+                }
+                return
+            }
+            guard JSONValue.string(record["type"]) == "assistant",
                 let message = JSONValue.object(record["message"]),
-                let content = message["content"] as? [Any],
-                let date = JSONValue.date(record["timestamp"])
+                let content = message["content"] as? [Any]
             else { return }
             let model = JSONValue.string(message["model"]).map(Aggregation.normalizedModel) ?? ""
             for item in content {
@@ -153,6 +170,7 @@ extension SkillUsageLoader {
                 events.append(SkillEvent(skill: name, model: model, date: date, tool: source.tool))
             }
         }
+        try fillModels(of: &events, at: semModelo, file: file)
         return events
     }
 
@@ -202,7 +220,7 @@ extension SkillUsageLoader {
     private static func grokModel(session: URL) -> String {
         let historico = session.appendingPathComponent("chat_history.jsonl")
         var modelo = ""
-        try? FileWalker.forEachJSONL(in: historico, requiring: Data("model_id".utf8)) { line in
+        try? FileWalker.forEachJSONL(in: historico, requiring: [Data("model_id".utf8)]) { line in
             guard modelo.isEmpty, let record = object(line),
                 let nome = JSONValue.string(record["model_id"]), !nome.isEmpty
             else { return }
@@ -286,17 +304,32 @@ extension SkillUsageLoader {
     }
 
     /// pi e omp: chamada `read` do SKILL.md (ou `skill://<nome>` no omp, sem
-    /// subarquivo). Listagem de pastas e catalogo no prompt nao contam.
+    /// subarquivo) e skill injetada inteira no prompt de sistema (o ponytail no
+    /// pi), com o modelo do ultimo `model_change`. Listagem de pastas e catalogo
+    /// no prompt nao contam.
     static func parsePi(_ file: URL, _ source: FileSkillSource) throws -> [SkillEvent] {
         var events: [SkillEvent] = []
         var vistos = Set<String>()
+        var modeloAtual = ""
+        let marcas = ["SKILL.md", "skill://", "\"model_change\"", "full content of"] + injectionMarkers.keys
         try forEachLine(file, source) { line in
-            guard line.contains("SKILL.md") || line.contains("skill://"),
-                let record = object(line), JSONValue.string(record["type"]) == "message",
-                let message = JSONValue.object(record["message"]),
-                let content = message["content"] as? [Any],
+            guard marcas.contains(where: line.contains), let record = object(line),
                 let date = JSONValue.date(record["timestamp"])
             else { return }
+            if JSONValue.string(record["type"]) == "model_change", let nome = JSONValue.string(record["modelId"]) {
+                modeloAtual = Aggregation.normalizedModel(nome)
+                return
+            }
+            guard JSONValue.string(record["type"]) == "message",
+                let message = JSONValue.object(record["message"])
+            else { return }
+            if JSONValue.string(message["role"]) == "system" {
+                let chave = JSONValue.string(record["id"]) ?? "\(date.timeIntervalSince1970)"
+                events += systemInjections(message).filter { vistos.insert(chave + "|" + $0).inserted }
+                    .map { SkillEvent(skill: $0, model: modeloAtual, date: date, tool: source.tool) }
+                return
+            }
+            guard let content = message["content"] as? [Any] else { return }
             let model = JSONValue.string(message["model"]).map(Aggregation.normalizedModel) ?? ""
             for item in content {
                 guard let call = JSONValue.object(item), JSONValue.string(call["type"]) == "toolCall",

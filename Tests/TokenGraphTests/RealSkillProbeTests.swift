@@ -47,5 +47,7 @@ struct RealSkillProbeTests {
         let modelos = Dictionary(grouping: recentes, by: \.model).mapValues(\.count)
             .sorted { $0.value > $1.value }.prefix(8).map { "\($0.key.isEmpty ? "(vazio)" : $0.key)=\($0.value)" }
         print("PROBE modelos: \(modelos.joined(separator: ", "))")
+        let juntadas = SkillUsageLoader.statsBySkill(SkillUsageLoader.unifyingPluginPrefixes(recentes))
+        print("PROBE skills (nomes juntados): \(juntadas.prefix(15).map { "\($0.name)=\($0.calls)" })")
     }
 }

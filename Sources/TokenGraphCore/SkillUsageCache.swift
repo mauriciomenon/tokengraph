@@ -48,8 +48,10 @@ extension SkillUsageLoader {
     }
 
     /// Versao da regra de leitura gravada no cache.
-    static let currentRule = 8
+    static let currentRule = 9
 
+    /// 9: skill injetada inteira por hook de inicio de sessao (Claude, CC
+    /// Mirror, Qoder) e pelo prompt de sistema (pi, omp); os arquivos sao relidos.
     /// 8: leitores novos (arquivos de Claude, Copilot, Grok, DSH, MiniMax,
     /// Antigravity, pi, omp e Cursor) e regras corrigidas de Codex, Devin,
     /// Hermes, OpenCode e Mimo. A migracao invalida os carimbos e devolve as

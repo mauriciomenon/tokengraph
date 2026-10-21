@@ -5,6 +5,16 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.231.0] - 2026-10-21
+
+### Adicionado
+
+- Skills carregadas no início da sessão por hook passam a contar: superpowers, repo-hygiene e ponytail no Claude Code e no Qoder, e o ponytail no prompt de sistema do pi. Cada abertura de sessão conta uma vez; a recarga após compactar e sessões em que nenhum modelo respondeu não contam. Nos últimos 30 dias o Claude Code foi de 11 para 347 skills.
+
+### Corrigido
+
+- A mesma skill não aparece mais com dois nomes: `using-superpowers` e `superpowers:using-superpowers` somam numa só linha, com o nome do plugin. Nomes que existem em vários plugins, como `code-review`, continuam separados.
+
 ## [0.230.0] - 2026-10-20
 
 ### Adicionado

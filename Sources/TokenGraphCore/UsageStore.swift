@@ -260,7 +260,7 @@ extension UsageStore {
                     worker.cancel()
                 }
             }
-            return Task.isCancelled ? nil : loaded
+            return Task.isCancelled ? nil : SkillUsageLoader.unifyingPluginPrefixes(loaded)
         } catch is CancellationError {
             return nil
         } catch {

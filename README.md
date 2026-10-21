@@ -7,7 +7,7 @@ O aplicativo le os historicos das ferramentas instaladas e consulta os dados de 
 ## Recursos
 
 - Graficos de linhas, barras, empilhados e consumo acumulado, por ferramenta e por modelo.
-- Skills: chamadas de skill por skill, ferramenta e modelo em 17 ferramentas (Codex, Claude Code, Cursor, Cursor Agent, Devin, Mimo, Zcode, Hermes, omp, pi, Grok, MiniMax, OpenCode, Copilot, DSH, Antigravity, Qoder); nos paineis por ferramenta e por modelo, um seletor mostra as skills da ferramenta ou do modelo escolhido em ordem decrescente.
+- Skills: chamadas de skill por skill, ferramenta e modelo em 17 ferramentas (Codex, Claude Code, Cursor, Cursor Agent, Devin, Mimo, Zcode, Hermes, omp, pi, Grok, MiniMax, OpenCode, Copilot, DSH, Antigravity, Qoder); nos paineis por ferramenta e por modelo, um seletor mostra as skills da ferramenta ou do modelo escolhido em ordem decrescente. Skills carregadas inteiras no inicio da sessao (hook do Claude Code e do Qoder, prompt de sistema do pi) contam uma vez por sessao, e a mesma skill com e sem o prefixo do plugin aparece numa linha so.
 - Modelos mais utilizados: uma barra por bloco de tempo (4 h, dia, semana, 2 ou 4 semanas, conforme o periodo) com o modelo mais usado nele e o nome acima da barra.
 - Mapa de calor para identificar dias e horarios de maior uso.
 - Filtros por ferramenta, modelo e periodo, com totais IN, OUT e TOTAL.
