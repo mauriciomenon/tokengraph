@@ -118,13 +118,22 @@ extension Aggregation {
         let rowHours = heatmapRowHours(for: range, calendar: calendar)
         let rows = 24 / rowHours
         let lowerDay = calendar.startOfDay(for: range.lowerBound)
-        let origin =
-            calendar.isDate(range.lowerBound, inSameDayAs: range.upperBound)
-            ? lowerDay : range.lowerBound
-        let originSeconds = origin.timeIntervalSince1970 + Double(calendar.timeZone.secondsFromGMT(for: origin))
+        let lowerSeconds =
+            range.lowerBound.timeIntervalSince1970 + Double(calendar.timeZone.secondsFromGMT(for: range.lowerBound))
         let endSeconds =
             range.upperBound.timeIntervalSince1970 + Double(calendar.timeZone.secondsFromGMT(for: range.upperBound))
-        let columns = max(24 / columnHours, Int(ceil((endSeconds - originSeconds) / Double(columnHours * 3600))))
+        let bloco = Double(columnHours * 3600)
+        let columns = max(24 / columnHours, Int(ceil((endSeconds - lowerSeconds) / bloco)))
+        // Colunas na hora cheia (multiplo do tamanho da coluna desde a meia-noite) e a ultima e o bloco
+        // atual, ainda parcial: periodo movel comecava cada coluna no minuto do inicio (14:55 a 18:55) e,
+        // no de 30 dias, o hoje caia dentro da coluna de ontem. Mesmo numero de colunas (42 na semana);
+        // o trecho antes da primeira hora cheia entra na primeira coluna (`hourlyCells` estende o vao).
+        let origin =
+            calendar.isDate(range.lowerBound, inSameDayAs: range.upperBound)
+            ? lowerDay
+            // Bloco atual = o que contem o instante anterior ao fim (fim na meia-noite nao abre bloco vazio).
+            : civilDate((ceil(endSeconds / bloco) - Double(columns)) * bloco, calendar: calendar)
+        let originSeconds = origin.timeIntervalSince1970 + Double(calendar.timeZone.secondsFromGMT(for: origin))
         var cells = hourlyCells(
             origin: origin, dimensions: (columns, rows), columnHours: columnHours,
             range: range, calendar: calendar)
@@ -176,11 +185,23 @@ extension Aggregation {
             let outside = date > range.upperBound || end <= range.lowerBound
             return (0..<rows).map { row in
                 var celula = HeatmapCell(date: date, tokens: outside ? -1 : 0, weekIndex: column, rowIndex: row)
-                celula.spanStart = date
+                // A primeira coluna tambem cobre o trecho do periodo antes da hora cheia: o mouse over
+                // mostra o inicio real.
+                celula.spanStart = column == 0 ? min(date, range.lowerBound) : date
                 celula.spanEnd = end
                 return celula
             }
         }
+    }
+
+    /// Data local de um instante em segundos civis (segundos UTC + fuso): monta pelos componentes, para a
+    /// hora cheia nao escorregar uma hora no dia da troca de horario de verao.
+    private static func civilDate(_ civilSeconds: Double, calendar: Calendar) -> Date {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(secondsFromGMT: 0) ?? calendar.timeZone
+        let partes = utc.dateComponents(
+            [.year, .month, .day, .hour], from: Date(timeIntervalSince1970: civilSeconds))
+        return calendar.date(from: partes) ?? Date(timeIntervalSince1970: civilSeconds)
     }
 
     /// Dias de conteúdo do período (duração), não contagem inclusiva (7 ≠ 8).

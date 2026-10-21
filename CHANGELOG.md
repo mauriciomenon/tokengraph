@@ -5,6 +5,12 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.241.0] - 2026-10-21
+
+### Corrigido
+
+- Mapa de calor nos períodos móveis (últimas 24 horas, 7 dias, 30 dias): as colunas começam sempre na hora cheia (de 4 em 4 horas: 00h, 04h, 08h…; por dia: 00h a 24h) e a última coluna é o bloco atual, ainda incompleto. Antes cada coluna começava no minuto do início do período (14:55 a 18:55) e, nos 30 dias, a madrugada de hoje aparecia na coluna de ontem. A semana continua com 42 colunas; o pedaço antes da primeira hora cheia entra na primeira coluna, com o horário real no mouse over.
+
 ## [0.240.0] - 2026-10-21
 
 ### Adicionado

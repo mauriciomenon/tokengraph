@@ -76,4 +76,5 @@ Modelos mais utilizados (depois das correcoes):
 - Feito na 0.240 (decisao do usuario: opcoes no seletor Intervalo so desse painel, Automatico continua padrao): `SampleInterval.months1/months3/months6/years1` (`calendarMonths`, `options(for:)`), piso e fim de calendario, barra no bloco real, rotulo do bloco. Dia e semana ja existiam (1 dia, 1 semana).
 - Melhorias graficas so por proposta aprovada uma a uma e faceis de desfazer. Candidatas: altura igual (faixa) com o nome e a parcela do bloco; rotulo do periodo em cada barra ("semana de 13/10"); legenda fixa "modelo mais usado em cada <intervalo>"; barra como parcela (%) do bloco.
 
-Decisoes pendentes do usuario: alinhar colunas do mapa por hora a hora cheia (muda a regra das 42 colunas da semana); escada do mapa da semana (4 h x 4 h); barras por bloco antes do inicio do periodo; pacotes/skills a remover ou desligar (tabela entregue na conversa de 21/10).
+Decidido em 21/10 e feito na 0.241: colunas do mapa sempre na hora cheia, bloco atual parcial conta como coluna (mesmo numero de colunas; trecho antes da primeira hora cheia na primeira coluna).
+Decisoes pendentes do usuario: escada do mapa da semana (4 h x 4 h); barras por bloco antes do inicio do periodo; pacotes/skills a remover ou desligar (tabela entregue na conversa de 21/10).
