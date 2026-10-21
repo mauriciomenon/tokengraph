@@ -58,7 +58,7 @@ struct ToolsWindow: View {
                 toolRow(tool, installed: true)
             }
             if !groups.other.isEmpty {
-                Text("Com suporte, sem instalacao detectada")
+                Text("Com suporte, sem instalação detectada")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .padding(.top, 6)
@@ -101,7 +101,7 @@ struct ToolsWindow: View {
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
             Spacer(minLength: 0)
-            Text(installed ? "Instalada" : "Nao instalada")
+            Text(installed ? "Instalada" : "Não instalada")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -129,8 +129,8 @@ struct ToolsWindow: View {
                 }
             }
             Text(
-                "Procura historicos de consumo na pasta do usuario, no Application Support e nas raizes "
-                    + "XDG, inclusive de ferramentas desinstaladas. So nomes de arquivos: nada e aberto."
+                "Procura históricos de consumo na pasta do usuário, no Application Support e nas raízes "
+                    + "XDG, inclusive de ferramentas desinstaladas. Só nomes de arquivos: nada é aberto."
             )
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -199,7 +199,7 @@ struct ToolsWindow: View {
                 TextField("Pasta ou arquivo", text: $newPath)
                     .textFieldStyle(.roundedBorder)
                 Button("Pasta inicial") { newPath = SourceScanner.defaultPath }
-                    .help("Usa a pasta inicial do usuario")
+                    .help("Usa a pasta inicial do usuário")
                 Button("Validar") { validate() }
                     .disabled(validating)
                 Button("Adicionar e reler") { add() }
@@ -225,10 +225,10 @@ struct ToolsWindow: View {
 
     private var unsupportedSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Agentes sem integracao").font(.headline)
+            Text("Agentes sem integração").font(.headline)
             Text(verbatim: store.unsupportedAgents.joined(separator: ", "))
                 .foregroundStyle(.secondary)
-            Text("Programas de agente instalados sem leitura de historico no TokenGraph.")
+            Text("Programas de agente instalados sem leitura de histórico no TokenGraph.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -240,7 +240,7 @@ struct ToolsWindow: View {
             validation.usageFileCount == 1
             ? "1 arquivo de uso reconhecido"
             : "\(validation.usageFileCount) arquivos de uso reconhecidos"
-        return "Origem valida: \(files)."
+        return "Origem válida: \(files)."
     }
 
     private func validate() {

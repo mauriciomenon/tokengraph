@@ -29,7 +29,7 @@ struct ChartZeroLegend: View {
                         // apagado, ilegivel, em todos os temas escuros.
                         .foregroundStyle(theme.text)
                         .lineLimit(1)
-                        .fixedSize()
+                        .help(entry.name)
                 }
             }
         }
@@ -40,16 +40,17 @@ struct ChartZeroLegend: View {
 /// Ordem: espacamento 14, espacamento 8, fonte de 9 pt e de 8 pt com
 /// espacamento curto e, por fim, linhas quebradas e centradas. No macOS
 /// `.caption2` tem o mesmo corpo de `.caption` (10 pt), por isso os tamanhos
-/// explicitos.
+/// explicitos. As linhas inteiras tem tamanho fixo (nome nunca corta numa linha
+/// que coube); so no ultimo recurso um nome maior que o painel corta com reticencias.
 struct FittingLegendRow<Items: View>: View {
     @ViewBuilder var items: (Font) -> Items
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 14) { items(.caption) }
-            HStack(spacing: 8) { items(.caption) }
-            HStack(spacing: 6) { items(.system(size: 9)) }
-            HStack(spacing: 4) { items(.system(size: 8)) }
+            HStack(spacing: 14) { items(.caption) }.fixedSize()
+            HStack(spacing: 8) { items(.caption) }.fixedSize()
+            HStack(spacing: 6) { items(.system(size: 9)) }.fixedSize()
+            HStack(spacing: 4) { items(.system(size: 8)) }.fixedSize()
             WrapLayout(spacing: 6, lineSpacing: 4, centered: true) { items(.system(size: 9)) }
         }
         .frame(maxWidth: .infinity)
@@ -70,7 +71,7 @@ struct WrapLayout: Layout {
         var largura: CGFloat = 0
         var alturaLinha: CGFloat = 0
         for sub in subviews {
-            let tamanho = sub.sizeThatFits(.unspecified)
+            let tamanho = Self.limitado(sub.sizeThatFits(.unspecified), largura: larguraMaxima)
             if linha > 0, linha + spacing + tamanho.width > larguraMaxima {
                 largura = max(largura, linha)
                 altura += alturaLinha + lineSpacing
@@ -92,7 +93,7 @@ struct WrapLayout: Layout {
         var linhas: [[(LayoutSubview, CGSize)]] = [[]]
         var larguraLinha: CGFloat = 0
         for sub in subviews {
-            let tamanho = sub.sizeThatFits(.unspecified)
+            let tamanho = Self.limitado(sub.sizeThatFits(.unspecified), largura: bounds.width)
             if !linhas[linhas.count - 1].isEmpty, larguraLinha + spacing + tamanho.width > bounds.width {
                 linhas.append([])
                 larguraLinha = 0
@@ -111,6 +112,12 @@ struct WrapLayout: Layout {
             }
             positionY += altura + lineSpacing
         }
+    }
+
+    /// Item mais largo que a linha inteira fica com a largura da linha: o texto
+    /// (de uma linha so) corta com reticencias em vez de vazar do painel.
+    static func limitado(_ tamanho: CGSize, largura: CGFloat) -> CGSize {
+        CGSize(width: min(tamanho.width, max(0, largura)), height: tamanho.height)
     }
 }
 

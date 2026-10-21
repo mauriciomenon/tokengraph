@@ -76,7 +76,7 @@ struct IndicatorsView: View {
         if store.lastDiskRead == nil {
             return "disco completo"
         }
-        return "alteracoes locais e Cursor"
+        return "alterações locais e Cursor"
     }
 
     private func labeledMetric(_ title: String, _ value: Int) -> some View {

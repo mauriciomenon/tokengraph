@@ -26,6 +26,8 @@ struct BarCategoryAxis: ViewModifier {
                                 .truncationMode(.tail)
                                 .minimumScaleFactor(0.8)
                                 .frame(maxWidth: width > 0 ? slot : .infinity)
+                                // Coluna estreita corta o sufixo: nome completo no mouse over.
+                                .help(name)
                         }
                     }
                 }
@@ -109,7 +111,7 @@ struct VerticalModelBarChart: View {
                                 .font(font)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
-                                .fixedSize()
+                                .help(row.name)
                         }
                     }
                 }
@@ -240,7 +242,7 @@ struct VerticalToolBarChart: View {
                                 .font(font)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
-                                .fixedSize()
+                                .help(row.tool.title)
                         }
                     }
                 }

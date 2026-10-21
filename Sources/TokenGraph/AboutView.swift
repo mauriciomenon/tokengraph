@@ -14,7 +14,7 @@ struct AboutView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("TokenGraph")
                 .font(.title.weight(.semibold))
-            Text("Versao \(version)")
+            Text("Versão \(version)")
                 .foregroundStyle(.secondary)
             Text(
                 """

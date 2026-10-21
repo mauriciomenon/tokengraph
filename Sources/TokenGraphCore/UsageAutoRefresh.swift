@@ -26,8 +26,16 @@ extension UsageStore {
     /// (isRefreshingDisk) protege de sobreposicao com o botao e o bootstrap;
     /// o passe de stamps e a leitura diferencial rodam dentro do
     /// performRefresh em task de fundo.
-    public func runAutoRefresh() async {
+    public func runAutoRefresh(now: Date = Date()) async {
         guard !isRefreshingDisk else { return }
+        // Varias janelas (Cmd+N) tem cada uma seu laco: sem isto, N janelas = N recargas por intervalo.
+        // Folga de 10% para o laco que acordou um pouco antes do intervalo cheio. Relogio atrasado
+        // (decorrido negativo) nao segura a recarga.
+        if let last = lastAutoRefreshStart, let minutes = effectiveAutoRefreshMinutes {
+            let decorrido = now.timeIntervalSince(last)
+            if decorrido >= 0, decorrido < Double(minutes) * 60 * 0.9 { return }
+        }
+        lastAutoRefreshStart = now
         await refreshFromDisk(force: false, refreshRemote: false)
     }
 }

@@ -63,7 +63,7 @@ extension PanelCard {
         // coisa define o painel inteiro).
         if panel.kind.isTimeSeries || panel.kind == .heatmap {
             Picker("Intervalo", selection: edit(\.bucketInterval)) {
-                Text("Automatico").tag(SampleInterval?.none)
+                Text("Automático").tag(SampleInterval?.none)
                 ForEach(SampleInterval.allCases, id: \.self) { intervalo in
                     Text(intervalo.description).tag(SampleInterval?.some(intervalo))
                 }
@@ -88,7 +88,7 @@ extension PanelCard {
             let campo = VisibleLimits.modelSetting(for: panel.kind)
             let minimo = VisibleLimits.minimumModels(for: panel.kind)
             let origem = campo == \AppSettings.modelBarLimit
-                ? "o mesmo ajuste de Modelos visiveis, em Settings" : "o mesmo ajuste da lista de modelos da sidebar"
+                ? "o mesmo ajuste de Modelos visíveis, em Settings" : "o mesmo ajuste da lista de modelos da sidebar"
             VisibleCountControl(
                 count: Binding(
                     get: { VisibleLimits.models(for: panel.kind, store.settings) },
@@ -158,11 +158,11 @@ extension PanelCard {
     var rangeToggles: some View {
         HStack(spacing: 12) {
             if !panel.kind.isSkills {
-                Toggle("Periodo proprio", isOn: edit(\.usesCustomScale))
+                Toggle("Período próprio", isOn: edit(\.usesCustomScale))
             }
             if !panel.kind.isSkills {
-                Toggle("Cortar inicio vazio", isOn: edit(\.bestFit))
-                    .help("Remove o trecho inicial sem dados. Mantem o periodo quando ha menos de dois eventos.")
+                Toggle("Cortar início vazio", isOn: edit(\.bestFit))
+                    .help("Remove o trecho inicial sem dados. Mantém o período quando há menos de dois eventos.")
             }
         }
         .fixedSize(horizontal: true, vertical: false)
@@ -172,7 +172,7 @@ extension PanelCard {
         HStack(spacing: 12) {
             if panel.kind != .heatmap && !panel.kind.isSkills {
                 Toggle("Log", isOn: edit(\.logScale))
-                    .help("Escala logaritmica. Barras positivas agrupadas com base em 1.")
+                    .help("Escala logarítmica. Barras positivas agrupadas com base em 1.")
             }
             // Ferramenta zerada nao entra em painel de modelo: o controle seria inerte.
             if panel.kind.usesTools {
@@ -194,7 +194,7 @@ extension PanelCard {
     }
 
     @ViewBuilder var scaleControls: some View {
-        Picker("Periodo", selection: edit(\.scalePreset)) {
+        Picker("Período", selection: edit(\.scalePreset)) {
             ForEach(PeriodPreset.allCases) { preset in
                 Text(preset.title).tag(preset)
             }

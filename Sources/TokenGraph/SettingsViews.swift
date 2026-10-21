@@ -23,9 +23,9 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("Secao", selection: $showsDetection) {
+            Picker("Seção", selection: $showsDetection) {
                 Text("Geral").tag(false)
-                Text("Deteccao").tag(true)
+                Text("Detecção").tag(true)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -40,7 +40,7 @@ struct SettingsView: View {
                 generalSettings
             }
         }
-        .navigationTitle("Configuracoes")
+        .navigationTitle("Configurações")
         .background(store.settings.theme.background)
         .preferredColorScheme(store.settings.theme.colorScheme)
         .frame(
@@ -95,7 +95,7 @@ private extension SettingsView {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             }
-            Section("Itens exibidos (sidebar e paineis)") {
+            Section("Itens exibidos (sidebar e painéis)") {
                 Stepper(
                     "Ferramentas: \(VisibleLimits.tools(store.settings))",
                     value: Binding(
@@ -156,7 +156,7 @@ private extension SettingsView {
                         Text(mode.title).tag(mode)
                     }
                 }
-                Toggle("Cortar inicio vazio nos paineis novos", isOn: $store.settings.defaultBestFit)
+                Toggle("Cortar início vazio nos painéis novos", isOn: $store.settings.defaultBestFit)
                     .help("Corta o trecho vazio no começo do período. Cada painel pode mudar o dele.")
                 Text(
                     """
@@ -210,7 +210,7 @@ private extension SettingsView {
             }
             Section("Gráfico de modelos") {
                 Stepper(
-                    "Modelos visiveis: \(store.settings.modelBarLimit)",
+                    "Modelos visíveis: \(store.settings.modelBarLimit)",
                     value: Binding(
                         get: { store.settings.modelBarLimit },
                         set: { let value = $0; store.perform { store.settings.modelBarLimit = value } }
@@ -282,7 +282,7 @@ private extension SettingsView {
                                 .onSubmit { applyHex(for: tool) }
                         }
                         if invalidHex.contains(hexKey(tool)) {
-                            Text("Cor invalida. Use 6 caracteres HEX (0-9, A-F).")
+                            Text("Cor inválida. Use 6 caracteres HEX (0-9, A-F).")
                                 .font(.caption)
                                 .foregroundStyle(store.settings.theme.errorColor)
                         }

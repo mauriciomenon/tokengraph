@@ -277,8 +277,25 @@ extension AggregationTests {
         #expect(names.contains("glm-5.3-flash"))
         #expect(names.isSuperset(of: ["gpt-6-luna", "gpt-6-sol", "gpt-6-astra"]))
         #expect(names.contains("claude-4.5-sonnet"))
-        #expect(names.contains("swe-1-6"))
+        #expect(names.contains("swe-1.6"))
         #expect(!names.contains("glm-5.3-"))
+    }
+
+    /// Rota Devin grava a versao com hifen: junta com a grafia com ponto das outras
+    /// ferramentas, sem mexer em nome de duas palavras nem em sufixo de data.
+    @Test func versaoComHifenDoDevinJuntaComAGrafiaComPonto() {
+        let casos = [
+            ("glm-5-3-max", "glm-5.3"), ("glm-5-3-flash-high", "glm-5.3-flash"), ("grok-4-7-xhigh", "grok-4.7"),
+            ("gemini-3-8-flash-medium", "gemini-3.8-flash"), ("swe-1-6-slow", "swe-1.6"),
+            ("claude-opus-5-5", "claude-opus-5-5"), ("gpt-4-1106-preview", "gpt-4-1106-preview"),
+            ("glm-5.3", "glm-5.3"), ("swe-2", "swe-2 (kimi k3)"),
+            ("deepseek-v4-1-flash", "deepseek-v4-1-flash")
+        ]
+        for (cru, esperado) in casos {
+            #expect(Aggregation.normalizedModel(cru) == esperado, "\(cru)")
+        }
+        // A identidade gravada no banco nao muda (fingerprint de linha sem id da fonte).
+        #expect(Aggregation.identityModel("glm-5-3-max") == "glm-5-3")
     }
 
     /// Ordem canonica das cores: uso decrescente, nome no empate; sem nome e

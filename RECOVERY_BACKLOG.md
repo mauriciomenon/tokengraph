@@ -65,11 +65,8 @@ Abertos (conferidos em 21/10, 0.235):
 - Hover ainda refaz no body do empilhado `stackedOrder` + `stackedSegments` + datas (StackedModelChart/StackedToolChart): 0,67 ms por troca de bloco (dia, 369 pontos). `stackedSegments` depende do vao (altura do plot); memoizar com o vao na chave.
 - Feito na 0.237: `cachedNormalizedModel` guarda o nome por nome cru (a busca de "deepseek" sem caixa rodava por evento): passe de modelo 0,24 s -> 0,07 s no banco real. `modelBars`/`modelBuckets` recortam `allModelStats`/`allModelBuckets` (um passe por periodo e intervalo, nao por limite e fixados). `resolvedModelSelection` normaliza por nome. `resolvedModelSelection` sem memo so roda em clique (desenho usa `disabledModelSet`/`displayPinnedModels`).
 - `modelHex`/`originHex` montam chave e fazem cast por linha.
-- Devin: `captureState` recalcula a impressao de todas as linhas a cada recarga (DevinDelta.swift:110-152); 2 a 12 s.
-- Varias janelas (Cmd+N): cada uma roda seu laco de auto-refresh (ContentView.swift:123-131); falta laco unico no store.
-- Legenda de rodape nao trunca nome longo (ChartLegends.swift:31-32, WrapLayout).
-- Barras verticais cortam o sufixo do modelo no eixo, sem hover com o nome completo (VerticalCharts.swift:15-28).
-- Grafias do Devin nao unificadas: `glm-5-3-*`, `grok-4-7-xhigh` (normalizedModel so trata DeepSeek).
+- Devin: `captureState` recalcula a impressao de todas as linhas a cada recarga (DevinDelta.swift:110-152); 2 a 12 s. O custo e a impressao digital de todas as linhas, que e o que pega edicao em linha antiga sem mudanca na sessao. Reduzir (ex.: so linhas de sessoes alteradas, completa na leitura de seguranca de 24 h) enfraquece essa garantia: decisao do usuario.
+- Feito na 0.238: varias janelas recarregam uma vez por intervalo (`runAutoRefresh` com `lastAutoRefreshStart`); legenda corta nome maior que o painel (`WrapLayout.limitado`, `fixedSize` nas linhas do `FittingLegendRow`) com `.help`; eixo das barras verticais com `.help`; grafia com hifen do Devin vira ponto na exibicao (`Aggregation.dottedVersion`).
 - Cores de ferramenta sem garantia de contraste no tema escuro (PaletteTools.swift:75-104; Pi e OMP).
 - Rotulos sem acento na UI (ContentView, TokenGraphApp, PanelCard, PanelControls, SettingsViews, SettingsDetectionView, ToolsWindow, AboutView).
 - `ChartExportItemView` (ChartExportBatch.swift) duplica `PanelExportView`.

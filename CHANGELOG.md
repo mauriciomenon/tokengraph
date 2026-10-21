@@ -5,6 +5,15 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.238.0] - 2026-10-21
+
+### Corrigido
+
+- Modelos do Devin com a versão escrita com hífen (`glm-5-3`, `grok-4-7`, `gemini-3-8-flash`, `swe-1-6`) aparecem com o nome das outras ferramentas (`glm-5.3`, `grok-4.7`, `gemini-3.8-flash`, `swe-1.6`) e somam no mesmo modelo. O histórico gravado não muda.
+- Com várias janelas abertas, a atualização automática roda uma vez por intervalo, e não uma vez por janela.
+- Legenda dos gráficos: um nome maior que o painel inteiro é cortado com reticências em vez de passar da borda. O nome completo aparece ao parar o mouse sobre ele, na legenda e no eixo das barras verticais.
+- Acentos nos textos da janela, dos menus, dos Ajustes, da janela de ferramentas e do Sobre ("Período próprio", "Organizar painéis", "Detecção", "Não instalada" e outros).
+
 ## [0.237.0] - 2026-10-21
 
 ### Corrigido

@@ -16,7 +16,7 @@ struct SettingsDetectionView: View {
                             Programas: PATH, locais comuns e Applications. Dados: raizes conhecidas de \
                             historico e configuracao.
                             """
-                                + " Dados encontrados nao comprovam instalacao.")
+                                + " Dados encontrados não comprovam instalação.")
                     Spacer(minLength: 12)
                     Button("Ferramentas e origens...") {
                         openWindow(id: "tools")
@@ -36,7 +36,7 @@ struct SettingsDetectionView: View {
                                 Text("Programa").foregroundStyle(.secondary)
                                 Text(
                                     verbatim: detection.programPaths.isEmpty
-                                        ? "Nao detectado"
+                                        ? "Não detectado"
                                         : detection.programPaths.joined(separator: "\n")
                                 )
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -45,7 +45,7 @@ struct SettingsDetectionView: View {
                                 Text("Dados").foregroundStyle(.secondary)
                                 Text(
                                     verbatim: detection.dataPaths.isEmpty
-                                        ? "Nao detectados"
+                                        ? "Não detectados"
                                         : detection.dataPaths.joined(separator: "\n")
                                 )
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -57,11 +57,11 @@ struct SettingsDetectionView: View {
                 }
                 if !store.unsupportedAgents.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Encontrados sem integracao")
+                        Text("Encontrados sem integração")
                             .fontWeight(.medium)
                         Text(verbatim: store.unsupportedAgents.joined(separator: ", "))
                             .foregroundStyle(.secondary)
-                        Text("Programas de agente conhecidos, instalados, sem leitura de historico no TokenGraph.")
+                        Text("Programas de agente conhecidos, instalados, sem leitura de histórico no TokenGraph.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

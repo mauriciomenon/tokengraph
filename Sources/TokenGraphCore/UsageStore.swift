@@ -202,6 +202,8 @@ public final class UsageStore {
 
     /// Raizes extras por ferramenta, definidas pelo usuario na janela de ferramentas.
     @ObservationIgnored var customRootsByTool: [ToolID: [URL]] = [:]
+    /// Inicio da ultima atualizacao automatica: cada janela roda seu laco, so a primeira do intervalo recarrega.
+    @ObservationIgnored var lastAutoRefreshStart: Date?
 
     // MARK: - Agregações memoizadas
 

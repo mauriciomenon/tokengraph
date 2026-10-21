@@ -48,7 +48,7 @@ struct TokenGraphApp: App {
                 Button("Novo empilhamento por origem") { store.addPanelOnce(kind: .stackedOrigins) }
                 Button("Novo empilhamento por origem detalhada") { store.addPanelOnce(kind: .stackedOriginDetails) }
                 Divider()
-                Button("Organizar paineis") { store.organizePanels() }
+                Button("Organizar painéis") { store.organizePanels() }
                     .disabled(store.panels.isEmpty)
                     .help(
 
@@ -58,12 +58,12 @@ struct TokenGraphApp: App {
                         """
 
                     )
-                Button("Abrir graficos principais") { store.openMainPanels() }
+                Button("Abrir gráficos principais") { store.openMainPanels() }
                     .help("Heatmap, barras verticais por ferramenta e por modelo e barras por modelo")
                 Divider()
-                Button("Recolher todos os paineis") { store.setPanelsCollapsed(true) }
+                Button("Recolher todos os painéis") { store.setPanelsCollapsed(true) }
                     .disabled(store.panels.isEmpty)
-                Button("Expandir todos os paineis") { store.setPanelsCollapsed(false) }
+                Button("Expandir todos os painéis") { store.setPanelsCollapsed(false) }
                     .disabled(store.panels.isEmpty)
                 Menu("Reabrir painel") {
                     ForEach(store.closedPanelsInOrganizationOrder) { panel in
@@ -86,8 +86,8 @@ struct TokenGraphApp: App {
                     Task { await store.runDeepScan() }
                 }
                 .help(
-                    "Varredura agressiva por historicos de consumo na home, no Application Support "
-                        + "e nas raizes XDG, inclusive de ferramentas desinstaladas."
+                    "Varredura agressiva por históricos de consumo na home, no Application Support "
+                        + "e nas raízes XDG, inclusive de ferramentas desinstaladas."
                 )
                 Divider()
                 Button("Ferramentas e origens...") {

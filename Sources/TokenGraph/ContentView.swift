@@ -80,7 +80,7 @@ public struct ContentView: View {
                     Button("Reler todas as fontes") {
                         Task { await store.refreshFromDisk(force: true, refreshRemote: true) }
                     }
-                    .help("Ignora o cache e reconstrui os dados a partir de todas as fontes. Pode demorar.")
+                    .help("Ignora o cache e reconstrói os dados a partir de todas as fontes. Pode demorar.")
                 }
             }
             ToolbarItem(placement: .primaryAction) {
@@ -90,13 +90,13 @@ public struct ContentView: View {
                     Button("Expandir todos") { store.setPanelsCollapsed(false) }
                         .disabled(store.panels.isEmpty)
                     Divider()
-                    Button("Organizar paineis") { store.organizePanels() }
+                    Button("Organizar painéis") { store.organizePanels() }
                         .disabled(store.panels.isEmpty)
-                    Button("Abrir graficos principais") { store.openMainPanels() }
+                    Button("Abrir gráficos principais") { store.openMainPanels() }
                 } label: {
-                    Label("Paineis", systemImage: "rectangle.stack")
+                    Label("Painéis", systemImage: "rectangle.stack")
                 }
-                .help("Organiza, recolhe ou expande os paineis")
+                .help("Organiza, recolhe ou expande os painéis")
             }
             ToolbarItem(placement: .primaryAction) {
                 Menu {

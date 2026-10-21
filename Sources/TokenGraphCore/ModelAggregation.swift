@@ -59,9 +59,20 @@ extension Aggregation {
             let remainder = String(base[cut.upperBound...])
             guard modelProviderPrefixes.contains(prefix) || displayProviderPrefixes.contains(prefix),
                   !modelGenericRemainders.contains(remainder) else { continue }
-            return remainder
+            return dottedVersion(remainder)
         }
-        return base
+        return dottedVersion(base)
+    }
+
+    /// Versao com hifen no lugar do ponto, numa familia de uma palavra (rota Devin: `glm-5-3`,
+    /// `grok-4-7`, `gemini-3-8-flash`), vira a grafia das demais ferramentas (`glm-5.3`). So um
+    /// digito depois do hifen: `gpt-4-1106` fica como esta; `claude-opus-5-5` (duas palavras) tambem.
+    static func dottedVersion(_ name: String) -> String {
+        let parts = name.split(separator: "-", omittingEmptySubsequences: false).map(String.init)
+        let digits: (String) -> Bool = { !$0.isEmpty && $0.allSatisfy { $0.isASCII && $0.isNumber } }
+        guard parts.count >= 3, !parts[0].isEmpty, parts[0].allSatisfy(\.isLetter),
+              digits(parts[1]), parts[2].count == 1, digits(parts[2]) else { return name }
+        return ([parts[0], parts[1] + "." + parts[2]] + parts.dropFirst(3)).joined(separator: "-")
     }
 
     /// Fornecedores que so saem do nome exibido. Ficam fora de `modelProviderPrefixes` de proposito:

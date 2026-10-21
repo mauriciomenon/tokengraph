@@ -31,7 +31,7 @@ struct PanelCard: View {
                 // sempre presente recebia o foco inicial da janela e qualquer tecla
                 // digitada ao abrir o app reescrevia o titulo ("Mapa de", "ficando").
                 if editingTitle {
-                    TextField("Titulo", text: $titleDraft)
+                    TextField("Título", text: $titleDraft)
                         .focused($titleFocused)
                         .onSubmit { titleFocused = false }
                         .onChange(of: titleFocused) { _, focado in
@@ -103,7 +103,7 @@ struct PanelCard: View {
                 .buttonStyle(.borderless)
                 .disabled(store.panels.first?.id == panel.id)
                 .opacity(store.panels.first?.id == panel.id ? 0.3 : 1)
-                .help("Mover grafico para cima")
+                .help("Mover gráfico para cima")
                 Button {
                     store.movePanelDown(panel.id)
                 } label: {
@@ -112,14 +112,14 @@ struct PanelCard: View {
                 .buttonStyle(.borderless)
                 .disabled(store.panels.last?.id == panel.id)
                 .opacity(store.panels.last?.id == panel.id ? 0.3 : 1)
-                .help("Mover grafico para baixo")
+                .help("Mover gráfico para baixo")
                 Button {
                     store.closePanel(panel.id)
                 } label: {
                     Image(systemName: "xmark")
                 }
                 .buttonStyle(.borderless)
-                .help("Fechar painel preservando configuracao. Reabra no menu Paineis.")
+                .help("Fechar painel preservando configuração. Reabra no menu Painéis.")
             }
             if !panel.isCollapsed {
                 ViewThatFits(in: .horizontal) {
