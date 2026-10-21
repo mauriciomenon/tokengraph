@@ -5,6 +5,15 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.242.0] - 2026-10-21
+
+### Corrigido
+
+- Mapa de calor de vários dias (semana, 2 semanas, 30 dias) sem a diagonal: cada coluna é um dia inteiro (00h a 24h) e cada linha uma faixa de horas do dia. Antes a semana usava colunas de 4 h, e cada coluna só podia acender a própria faixa de horário, desenhando uma escada.
+- Uma coluna para cada dia que o período toca, inclusive o primeiro e o atual quando estão pela metade. As horas fora do período ficam vazias e nenhum uso some do mapa (na 0.241 o começo do primeiro dia era somado à coluna seguinte).
+- O mouse over de cada quadrado mostra a faixa de horas dele, não o dia inteiro.
+- No mapa de vários dias, o seletor Intervalo define a altura das faixas (1, 4, 6 ou 12 horas).
+
 ## [0.241.0] - 2026-10-21
 
 ### Corrigido

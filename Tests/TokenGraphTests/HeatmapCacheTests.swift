@@ -5,6 +5,8 @@ import Testing
 struct HeatmapCacheTests {
     private let start = Date(timeIntervalSince1970: 1_768_003_200)
 
+    /// Multi-dia: coluna = dia, entao a largura (cap de colunas) nao muda a grade e a celula vem do
+    /// cache; mudar o Intervalo (altura da faixa das linhas) refaz.
     @Test @MainActor func equivalentHourlyPlansReuseCellsUntilColumnHoursChange() {
         let store = UsageStore(settings: AppSettings(), installedTools: [])
         let range = start...start.addingTimeInterval(7 * 86400)
@@ -13,11 +15,11 @@ struct HeatmapCacheTests {
         store.events = [TokenEvent(date: start.addingTimeInterval(12 * 3600), tool: .codex,
                                    input: 20, output: 10, total: 30)]
         let first = store.heatmapCells(range: range, tools: [.codex], maxColumns: 42)
-        #expect(first.columns == 42)
+        #expect((7...8).contains(first.columns)) // 7 dias de conteudo; 8 se o inicio nao cai na meia-noite
         #expect(first.rows == 6)
         #expect(first.cells.count == first.columns * first.rows)
         #expect(first.cells.reduce(0) { $0 + max(0, $1.tokens) } == 30)
-        for cap in [43, 83] {
+        for cap in [43, 83, 84] {
             let cached = store.heatmapCells(range: range, tools: [.codex], maxColumns: cap)
             first.cells.withUnsafeBufferPointer { original in
                 cached.cells.withUnsafeBufferPointer { reused in
@@ -29,15 +31,14 @@ struct HeatmapCacheTests {
             #expect(cached.rowLabels == first.rowLabels)
             #expect(cached.max == first.max)
         }
-        let finer = store.heatmapCells(range: range, tools: [.codex], maxColumns: 84)
+        let finer = store.heatmapCells(range: range, tools: [.codex], maxColumns: 84, intervalo: .hours1)
         first.cells.withUnsafeBufferPointer { original in
             finer.cells.withUnsafeBufferPointer { rebuilt in
                 #expect(original.baseAddress != rebuilt.baseAddress)
             }
         }
-        #expect(finer.columns == 84)
-        #expect(finer.rows == first.rows)
-        #expect(finer.rowLabels == first.rowLabels)
+        #expect(finer.columns == first.columns)
+        #expect(finer.rows == 24)
         #expect(finer.cells.count == finer.columns * finer.rows)
         #expect(finer.cells.reduce(0) { $0 + max(0, $1.tokens) } == 30)
     }

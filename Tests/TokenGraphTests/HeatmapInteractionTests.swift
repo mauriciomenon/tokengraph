@@ -121,30 +121,29 @@ extension AggregationTests {
             return inicio...fim
         }
 
-        // 1 dia x 1 hora: 24 colunas cabem em 52 — o escolhido vale.
+        // 1 dia x 1 hora: 24 colunas cabem em 52 — o escolhido vale para a coluna.
         #expect(Aggregation.heatmapColumnHours(for: intervalo(1), maxColumns: 52, calendar: cal,
             escolhido: .hours1) == 1)
-        // 9 dias x 1 hora = 216 colunas: nao cabe; engrossa ate caber (6 h).
-        #expect(Aggregation.heatmapColumnHours(for: intervalo(9), maxColumns: 52, calendar: cal,
-            escolhido: .hours1) == 6)
-        // 9 dias x 6 horas = 36 colunas: cabe, fica 6.
-        #expect(Aggregation.heatmapColumnHours(for: intervalo(9), maxColumns: 52, calendar: cal,
-            escolhido: .hours6) == 6)
-        // 30 dias x 12 h = 60 > 52: engrossa para 24 (30 colunas).
-        #expect(Aggregation.heatmapColumnHours(for: intervalo(30), maxColumns: 52, calendar: cal,
-            escolhido: .hours12) == 24)
-        // 1 dia escolhido (coluna de 24 h): 30 dias = 30 colunas, cabe.
-        #expect(Aggregation.heatmapColumnHours(for: intervalo(30), maxColumns: 52, calendar: cal,
-            escolhido: .days1) == 24)
-        // Sem escolha: automatico pela largura (9 dias -> 6 h no cap 52).
-        #expect(Aggregation.heatmapColumnHours(for: intervalo(9), maxColumns: 52, calendar: cal, escolhido: nil) == 6)
+        // Multi-dia: a coluna e o dia (coluna de horas com faixa de hora do dia virava diagonal) e o
+        // escolhido define a altura da faixa das linhas.
+        for escolhido in [SampleInterval.hours1, .hours6, .hours12, .days1, nil] {
+            #expect(Aggregation.heatmapColumnHours(for: intervalo(9), maxColumns: 52, calendar: cal,
+                escolhido: escolhido) == 24)
+        }
+        #expect(Aggregation.heatmapRowHours(for: intervalo(9), calendar: cal, escolhido: .hours1) == 1)
+        #expect(Aggregation.heatmapRowHours(for: intervalo(9), calendar: cal, escolhido: .hours6) == 6)
+        #expect(Aggregation.heatmapRowHours(for: intervalo(30), calendar: cal, escolhido: .hours12) == 12)
+        // Sem escolha (ou dia): faixas de 4 h ate 21 dias, de 2 h acima.
+        #expect(Aggregation.heatmapRowHours(for: intervalo(9), calendar: cal, escolhido: nil) == 4)
+        #expect(Aggregation.heatmapRowHours(for: intervalo(30), calendar: cal, escolhido: .days1) == 2)
 
         // A grade e o caption usam a MESMA resolucao (nao podem divergir).
         let resultado = Aggregation.heatmapCells(
             events: [], range: intervalo(9), tools: [.claude],
             calendar: cal, maxColumns: 52, intervalo: .hours1)
+        #expect(resultado.rows == 24)
         let caption = Aggregation.heatmapColumnCaption(
             columns: resultado.columns, range: intervalo(9), maxColumns: 52, escolhido: .hours1)
-        #expect(caption.contains("6h") || caption.contains("6 h") || caption.contains("· 6"))
+        #expect(caption == "9 dias · coluna por dia")
     }
 }

@@ -115,24 +115,24 @@ extension Aggregation {
     ) -> HeatmapResult {
         let columnHours = heatmapColumnHours(
             for: range, maxColumns: maxColumns, calendar: calendar, escolhido: intervalo)
-        let rowHours = heatmapRowHours(for: range, calendar: calendar)
+        let rowHours = heatmapRowHours(for: range, calendar: calendar, escolhido: intervalo)
         let rows = 24 / rowHours
-        let lowerDay = calendar.startOfDay(for: range.lowerBound)
         let lowerSeconds =
             range.lowerBound.timeIntervalSince1970 + Double(calendar.timeZone.secondsFromGMT(for: range.lowerBound))
         let endSeconds =
             range.upperBound.timeIntervalSince1970 + Double(calendar.timeZone.secondsFromGMT(for: range.upperBound))
         let bloco = Double(columnHours * 3600)
-        let columns = max(24 / columnHours, Int(ceil((endSeconds - lowerSeconds) / bloco)))
-        // Colunas na hora cheia (multiplo do tamanho da coluna desde a meia-noite) e a ultima e o bloco
-        // atual, ainda parcial: periodo movel comecava cada coluna no minuto do inicio (14:55 a 18:55) e,
-        // no de 30 dias, o hoje caia dentro da coluna de ontem. Mesmo numero de colunas (42 na semana);
-        // o trecho antes da primeira hora cheia entra na primeira coluna (`hourlyCells` estende o vao).
+        // Colunas na hora cheia (multiplo do tamanho da coluna desde a meia-noite; coluna de dia = 00h a
+        // 24h): uma por bloco que o periodo toca. O primeiro e o ultimo (o atual) podem ser parciais; a
+        // parte fora do periodo fica vazia. Nenhum evento sai da grade e nenhuma celula junta dois dias.
+        // Hoje: o dia inteiro, horas por vir vazias.
+        let mesmoDia = calendar.isDate(range.lowerBound, inSameDayAs: range.upperBound)
+        let primeiro = Foundation.floor(lowerSeconds / bloco)
+        // Bloco atual = o que contem o instante anterior ao fim (fim na meia-noite nao abre bloco vazio).
+        let tocados = Int(max(1, ceil(endSeconds / bloco) - primeiro))
+        let columns = mesmoDia ? max(24 / columnHours, tocados) : tocados
         let origin =
-            calendar.isDate(range.lowerBound, inSameDayAs: range.upperBound)
-            ? lowerDay
-            // Bloco atual = o que contem o instante anterior ao fim (fim na meia-noite nao abre bloco vazio).
-            : civilDate((ceil(endSeconds / bloco) - Double(columns)) * bloco, calendar: calendar)
+            mesmoDia ? calendar.startOfDay(for: range.lowerBound) : civilDate(primeiro * bloco, calendar: calendar)
         let originSeconds = origin.timeIntervalSince1970 + Double(calendar.timeZone.secondsFromGMT(for: origin))
         var cells = hourlyCells(
             origin: origin, dimensions: (columns, rows), columnHours: columnHours,
@@ -176,19 +176,25 @@ extension Aggregation {
         let columns = dimensions.columns
         let rows = dimensions.rows
         let originComponents = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: origin)
-        return (0..<columns).flatMap { column in
+        // Data `horas` depois da origem, por componentes (hora civil, estavel no horario de verao).
+        func depois(_ horas: Int) -> Date {
             var components = originComponents
-            components.hour = (components.hour ?? 0) + column * columnHours
-            let date = calendar.date(from: components) ?? origin
-            components.hour = (components.hour ?? 0) + columnHours
-            let end = calendar.date(from: components) ?? date
-            let outside = date > range.upperBound || end <= range.lowerBound
+            components.hour = (components.hour ?? 0) + horas
+            return calendar.date(from: components) ?? origin
+        }
+        // Faixa de cada celula: a da linha dentro do dia (multi-dia, coluna = dia) ou a coluna inteira.
+        let horasDaFaixa = rows > 1 ? 24 / rows : columnHours
+        return (0..<columns).flatMap { column in
+            let date = depois(column * columnHours)
             return (0..<rows).map { row in
+                // Faixa ainda por vir no dia atual fica fora do periodo (vazia), nao zerada.
+                let inicioFaixa = depois(column * columnHours + (rows > 1 ? row * horasDaFaixa : 0))
+                let fimFaixa = depois(column * columnHours + (rows > 1 ? row * horasDaFaixa : 0) + horasDaFaixa)
+                let outside = inicioFaixa > range.upperBound || fimFaixa <= range.lowerBound
                 var celula = HeatmapCell(date: date, tokens: outside ? -1 : 0, weekIndex: column, rowIndex: row)
-                // A primeira coluna tambem cobre o trecho do periodo antes da hora cheia: o mouse over
-                // mostra o inicio real.
-                celula.spanStart = column == 0 ? min(date, range.lowerBound) : date
-                celula.spanEnd = end
+                // Periodo da propria celula (a faixa do dia, nao o dia inteiro): e o que o mouse over mostra.
+                celula.spanStart = inicioFaixa
+                celula.spanEnd = fimFaixa
                 return celula
             }
         }
@@ -217,21 +223,17 @@ extension Aggregation {
         for range: ClosedRange<Date>, maxColumns: Int = 52, calendar: Calendar = .current,
         escolhido: SampleInterval? = nil
     ) -> Int {
+        // Multi-dia (linhas = faixas da hora do dia): a coluna e o DIA. Coluna de 4 h com linha de 4 h da
+        // hora do dia so acende a faixa do proprio horario e o mapa virava uma diagonal (escada).
+        if heatmapRowHours(for: range, calendar: calendar, escolhido: escolhido) < 24 { return 24 }
         let totalHours = max(heatmapContentDays(for: range, calendar: calendar) * 24, 1)
         let cap = max(maxColumns, 8)
         // UMA coisa define a grade: o seletor Intervalo do painel. O escolhido
         // vale a partir de si mesmo e so engrossa (mesma escada) quando a
         // coluna nao caberia na largura — 1 hora sobre 30 dias nao existe.
         let escada = [1, 2, 4, 6, 8, 12, 24]
-        let inicio: Int
-        switch escolhido {
-        case .hours1: inicio = 1
-        case .hours4: inicio = 4
-        case .hours6: inicio = 6
-        case .hours12: inicio = 12
-        case .days1, .weeks1, .weeks2, .weeks4, .months1, .months3, .months6, .years1: inicio = 24
-        case nil: inicio = 1
-        }
+        // Horas do escolhido (1, 4, 6, 12); dia ou maior = 24; nil comeca em 1.
+        let inicio = escolhido.map { min(24, max(1, $0.seconds / 3600)) } ?? 1
         if escolhido == nil {
             for hours in [1, 2, 4, 6, 8, 12] where (totalHours + hours - 1) / hours <= cap {
                 return hours
@@ -245,10 +247,20 @@ extension Aggregation {
     }
 
     /// Faixas do eixo Y (hora do dia). Independente do X — multi-dia nunca vira 1 linha.
-    public static func heatmapRowHours(for range: ClosedRange<Date>, calendar: Calendar = .current) -> Int {
+    /// Multi-dia: o seletor Intervalo define a altura da faixa (1, 4, 6 ou 12 h); a coluna e o dia.
+    public static func heatmapRowHours(
+        for range: ClosedRange<Date>, calendar: Calendar = .current, escolhido: SampleInterval? = nil
+    ) -> Int {
         let days = heatmapContentDays(for: range, calendar: calendar)
         if days <= 1 {
             return 24  // 1 dia: tempo no eixo X (colunas de 1h)
+        }
+        switch escolhido {
+        case .hours1: return 1
+        case .hours4: return 4
+        case .hours6: return 6
+        case .hours12: return 12
+        default: break
         }
         if days <= 21 {
             return 4  // semana: 00h…20h (6 linhas)
