@@ -201,6 +201,7 @@ public final class UsageStore {
             // reconcilia muda): guardar o historico entre recargas retinha ~130 MB de JSON bruto (Devin,
             // Zcode) pelo processo inteiro. O historico local garante o inode estavel durante a leitura.
             refreshIO.archiveIdentity = { UsageArchive.contentIdentity(at: AppPaths.archiveFile) }
+            refreshIO.releasesSnapshotEvents = true
             refreshIO.writtenArchiveIdentity = { UsageArchive.writtenIdentity(at: AppPaths.archiveFile) }
             refreshIO.reconciliationHistory = {
                 guard FileManager.default.fileExists(atPath: AppPaths.archiveFile.path) else { return [] }

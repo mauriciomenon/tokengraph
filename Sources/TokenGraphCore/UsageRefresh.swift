@@ -17,6 +17,8 @@ struct UsageRefreshIO: Sendable {
     var archiveIdentity: (@Sendable () -> UInt64?)?
     /// Identidade do banco registrada pela ultima gravacao, logo apos o commit e sob o lock.
     var writtenArchiveIdentity: (@Sendable () -> UInt64?)?
+    /// O app solta os eventos do snapshot entre recargas (o banco e o historico das telas tem tudo).
+    var releasesSnapshotEvents = false
     var archiveWarnings: (@Sendable () throws -> [String])?
     /// Variacoes suspeitas de total apontadas pela auditoria do banco (nao sao falha de leitura).
     var auditAlerts: (@Sendable () throws -> [String])?
@@ -94,16 +96,30 @@ enum UsageRefresh {
             snapshot: previous ?? UsageSnapshot(savedAt: now, stamps: [:], events: []),
             fromCache: true, cancelled: true)
         guard !Task.isCancelled else { return cancelled }
-        let (cache, diagnostics) = prepareCache(previous)
+        let (prepared, diagnostics) = prepareCache(previous)
         let invalidIndex = !diagnostics.isEmpty
         if invalidIndex { AppLog.refresh.notice("\(diagnostics[0], privacy: .public)") }
         // failedTools da varredura atual: atalho integral so sem falha de carimbo.
-        if !force, !refreshRemote, !invalidIndex, failedTools.isEmpty, let cache, cache.fileRanges != nil,
+        if !force, !refreshRemote, !invalidIndex, failedTools.isEmpty, let cache = prepared, cache.fileRanges != nil,
             UsageCache.canReuse(cache, stamps: stamps) {
             var reused = cache
             if reused.statuses == nil { reused.statuses = UsageStore.makeStatuses(from: reused.events) }
             if retrySave { return persist(reused, fromCache: true, diagnostics: [], storage: storage) }
             return RefreshOutcome(snapshot: reused, fromCache: true)
+        }
+        // Snapshot com os eventos soltos: alguma ferramenta vai ser relida, entao o snapshot volta do banco
+        // (~8 s; o reaproveitamento por ferramenta e o do Codex precisam dos eventos). Sem conseguir, a recarga
+        // e cancelada e tenta de novo na proxima: reler as fontes inteiras levaria minutos (Codex ~12 min).
+        var cache = prepared
+        if let released = prepared, released.eventsReleased {
+            guard let reloaded = reloadReleased(storage) else {
+                return RefreshOutcome(
+                    snapshot: released, fromCache: true,
+                    cacheError: "Os dados novos não foram lidos agora: o histórico salvo não abriu. "
+                        + "A próxima atualização tenta de novo.",
+                    persisted: false)
+            }
+            cache = reloaded
         }
         let clock = SuspendingClock()
         // O historico para reconciliar custa ~2 s (41 mil eventos com metadata): so e lido
@@ -185,6 +201,18 @@ enum UsageRefresh {
         return String(format: "%.1f", Double(parts.seconds) + Double(parts.attoseconds) / 1e18)
     }
 
+    private static func reloadReleased(_ storage: UsageRefreshIO) -> UsageSnapshot? {
+        do {
+            let start = SuspendingClock.now
+            let loaded = try storage.loadCache()
+            AppLog.refresh.notice("snapshot relido do banco em \(start.duration(to: .now), privacy: .public)")
+            return prepareCache(loaded).0
+        } catch {
+            AppLog.refresh.error("snapshot nao relido; recarga adiada: \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
+    }
+
     private static func prepareCache(_ previous: UsageSnapshot?) -> (UsageSnapshot?, [String]) {
         var cache = previous
         var diagnostics: [String] = []
@@ -201,7 +229,8 @@ enum UsageRefresh {
     static func persist(
         _ snapshot: UsageSnapshot, fromCache: Bool, diagnostics: [String], storage: UsageRefreshIO
     ) -> RefreshOutcome {
-        guard !Task.isCancelled else {
+        // Snapshot com os eventos soltos nunca e gravado: o banco ficaria sem o conjunto ativo.
+        guard !Task.isCancelled, !snapshot.eventsReleased else {
             return RefreshOutcome(snapshot: snapshot, fromCache: true, cancelled: true, persisted: false)
         }
         var diagnostics = diagnostics

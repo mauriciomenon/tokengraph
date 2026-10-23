@@ -4,8 +4,12 @@ extension UsageStore {
     func applyRefreshOutcome(_ outcome: RefreshOutcome, started: Date, retrySave: Bool) async {
         if outcome.persisted {
             diskSnapshot = outcome.snapshot
+            // As telas ja tem os eventos delas (historico); o snapshot completo so volta numa recarga que
+            // precise reler alguma ferramenta. Cerca de 200 MB a menos com o app aberto.
+            if refreshIO.releasesSnapshotEvents, refreshIO.history != nil { diskSnapshot?.releaseEvents() }
             unpersistedSnapshot = nil
-        } else {
+        } else if !outcome.snapshot.eventsReleased {
+            // Snapshot sem eventos nao e gravacao pendente: o banco ja tem tudo (so o solto volta assim).
             unpersistedSnapshot = outcome.snapshot
         }
         if outcome.snapshot.hasValidFileRanges { cacheWasCorrupt = false }

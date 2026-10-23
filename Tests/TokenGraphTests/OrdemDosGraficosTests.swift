@@ -13,13 +13,12 @@ struct OrdemDosGraficosTests {
         let ordem = ChartKind.defaultOrganizationOrder
         #expect(Set(ordem) == Set(ChartKind.allCases))
         #expect(ordem.count == ChartKind.allCases.count)
-        #expect(Array(ordem.prefix(4)) == ChartKind.mainPanels)
-        #expect(ordem.suffix(2) == [.cumulative, .bar])
-        #expect(ordem.last(where: { $0 == .line || $0 == .modelLines }) != nil)
-        // Linha vem depois de empilhamento e skills.
-        let linha = ordem.firstIndex(of: .line) ?? 0
-        let skills = ordem.firstIndex(of: .skillUsage) ?? 0
-        #expect(linha > skills)
+        // A ordem que o usuario montou no app (0.251).
+        #expect(ordem == [
+            .heatmap, .modelsVertical, .leaderModel, .toolsVertical, .skillUsage, .skillByModel, .skillByTool,
+            .modelLines, .line, .cumulative, .cumulativeModels, .bar, .stackedTools, .stackedModels,
+            .stackedOrigins, .stackedOriginDetails, .models
+        ])
     }
 
     @Test @MainActor func organizarPoeOsPaineisNaOrdemPadrao() {
@@ -29,7 +28,7 @@ struct OrdemDosGraficosTests {
             painel(.models), painel(.skillUsage)
         ])
         store.organizePanels()
-        #expect(store.panels.map(\.kind) == [.heatmap, .models, .skillUsage, .stackedTools, .line, .cumulative])
+        #expect(store.panels.map(\.kind) == [.heatmap, .skillUsage, .line, .cumulative, .stackedTools, .models])
     }
 
     @Test @MainActor func abrirPrincipaisCriaOsQueFaltamEOrganiza() {
@@ -37,7 +36,8 @@ struct OrdemDosGraficosTests {
         store.replacePanels([painel(.line), painel(.models)])
         store.openMainPanels()
         let kinds = store.panels.map(\.kind)
-        #expect(kinds.prefix(4) == ChartKind.mainPanels[...])
+        #expect(Set(ChartKind.mainPanels).isSubset(of: Set(kinds)))
+        #expect(kinds == ChartKind.defaultOrganizationOrder.filter(kinds.contains))
         #expect(kinds.contains(.line))
         // Sem repetir painel de modelo ja existente.
         #expect(kinds.filter { $0 == .models }.count == 1)
@@ -69,8 +69,8 @@ struct OrdemDosGraficosTests {
         #expect(store.settings.customPanelOrder.isEmpty)
         store.movePanelKind(.models, up: true)
         #expect(store.settings.customPanelOrder.count == ChartKind.allCases.count)
-        // Barras por modelo sobe uma posicao, trocando com barras verticais por modelo.
-        #expect(store.organizationOrder.prefix(4) == [.heatmap, .toolsVertical, .models, .modelsVertical])
+        // Barras por modelo (ultimo) sobe uma posicao, trocando com empilhamento por origem detalhada.
+        #expect(store.organizationOrder.suffix(2) == [.models, .stackedOriginDetails])
     }
 
     @Test @MainActor func menuReabrirSegueAOrdemDeOrganizacao() {

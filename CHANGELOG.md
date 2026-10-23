@@ -5,6 +5,14 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.251.0] - 2026-10-23
+
+### Alterado
+
+- Ordem padrão dos painéis: mapa de calor, barras verticais por modelo, modelos mais utilizados, barras verticais por ferramenta, skills, linhas e acumulados, barras, empilhamentos e, no fim, barras por modelo. Vale para Organizar, para Restaurar a ordem e para quem abre o app pela primeira vez.
+- Cerca de 370 MB a menos de memória com o app aberto: entre uma recarga e outra, o app não guarda mais todos os eventos com detalhes (o banco tem tudo e as telas usam os delas). Uma recarga que traz dado novo relê esses eventos do banco antes (cerca de 8 s em segundo plano); se a releitura falhar, a recarga espera a próxima vez.
+- Exportar gráficos usa menos memória: a imagem vai direto para PNG, sem cópias intermediárias.
+
 ## [0.250.0] - 2026-10-23
 
 ### Adicionado

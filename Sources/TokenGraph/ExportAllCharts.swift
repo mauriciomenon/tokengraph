@@ -88,9 +88,11 @@ enum ExportAllCharts {
         let renderer = ImageRenderer(content: conteudo)
         renderer.scale = 2
         renderer.isOpaque = modo == .themed
-        guard let image = renderer.nsImage, let tiff = image.tiffRepresentation,
-            let bitmap = NSBitmapImageRep(data: tiff)
-        else { return nil }
+        // PNG direto do CGImage: sem NSImage e TIFF intermediarios (duas copias a menos do bitmap por grafico).
+        guard let image = renderer.cgImage else { return nil }
+        let bitmap = NSBitmapImageRep(cgImage: image)
+        let escala = renderer.scale
+        bitmap.size = NSSize(width: CGFloat(image.width) / escala, height: CGFloat(image.height) / escala)
         return bitmap.representation(using: .png, properties: [:])
     }
 

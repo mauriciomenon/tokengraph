@@ -78,6 +78,17 @@ struct UsageSnapshot: Codable, Sendable {
     /// da propria transacao e desiste se o banco foi trocado (o cache do Claude trouxe eventos sem o JSON
     /// bruto, contando com a evidencia daquele banco). Nao vai para o disco.
     var expectedArchive: UInt64?
+    /// Eventos soltos da memoria: o banco tem todos e as telas leem os delas pelo historico. Ficam carimbos,
+    /// indice do Codex, estados e o resto do descritor; a recarga que precisar reler alguma ferramenta
+    /// rele o snapshot do banco (`UsageRefresh.run`). Nao vai para o disco.
+    var eventsReleased = false
+
+    /// Solta os eventos (centenas de MB com metadados) quando o snapshot ja e o do banco e tem estados.
+    mutating func releaseEvents() {
+        guard matchesArchive, statuses != nil, !events.isEmpty else { return }
+        events = []
+        eventsReleased = true
+    }
 
     struct ArchivedSpan: Sendable, Equatable {
         /// Posicoes no banco (`active_order`) antes desta gravacao.
@@ -93,7 +104,8 @@ struct UsageSnapshot: Codable, Sendable {
     }
 
     var hasValidFileRanges: Bool {
-        guard let fileRanges else { return true }
+        // Eventos soltos: o indice foi validado quando eles estavam aqui; volta a valer com o snapshot relido.
+        guard let fileRanges, !eventsReleased else { return true }
         var end = 0
         var covered = 0
         for range in fileRanges.values.sorted(by: { $0.lowerBound < $1.lowerBound }) {

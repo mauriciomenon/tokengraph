@@ -108,15 +108,15 @@ public enum ChartKind: String, CaseIterable, Identifiable, Codable, Sendable {
         }
     }
 
-    /// Ordem padrao de organizacao dos paineis: os principais primeiro, linha
-    /// no fim (menor importancia) e, depois dela, os tipos que ficaram fora da
-    /// descricao do usuario. Nenhum tipo implementado pode faltar nesta lista.
+    /// Ordem padrao de organizacao dos paineis (0.251: a ordem que o usuario montou no app): mapa de calor,
+    /// barras verticais e modelos mais usados, skills, linhas e acumulados, barras, empilhamentos e, no fim,
+    /// barras por modelo. Nenhum tipo implementado pode faltar nesta lista.
     public static let defaultOrganizationOrder: [ChartKind] = [
-        .heatmap, .toolsVertical, .modelsVertical, .models,
-        .skillUsage, .skillByTool, .skillByModel,
+        .heatmap, .modelsVertical, .leaderModel, .toolsVertical,
+        .skillUsage, .skillByModel, .skillByTool,
+        .modelLines, .line, .cumulative, .cumulativeModels, .bar,
         .stackedTools, .stackedModels, .stackedOrigins, .stackedOriginDetails,
-        .line, .modelLines, .cumulativeModels, .leaderModel,
-        .cumulative, .bar
+        .models
     ]
 
     /// Organizar por forma do grafico: mapa de calor, barras, empilhados, linhas e, por fim, skills.

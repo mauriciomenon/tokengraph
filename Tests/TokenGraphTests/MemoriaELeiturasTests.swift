@@ -243,6 +243,51 @@ extension RefreshTests {
         #expect(saved?.cardDismissed == true)
     }
 
+    /// Snapshot solto: so com estados e igual ao banco; o indice do Codex nao vira "invalido" por isso.
+    @Test func snapshotSoltaEventosSoQuandoPode() {
+        var snapshot = UsageSnapshot(savedAt: Date(), stamps: [:], events: [event(.codex)])
+        snapshot.fileRanges = ["/a.jsonl": 0..<1]
+        snapshot.releaseEvents()
+        #expect(!snapshot.eventsReleased)  // sem estados e sem corresponder ao banco
+        snapshot.statuses = []
+        snapshot.matchesArchive = true
+        snapshot.releaseEvents()
+        #expect(snapshot.eventsReleased && snapshot.events.isEmpty)
+        #expect(snapshot.hasValidFileRanges)
+    }
+
+    /// Recarga que precisa reler alguma ferramenta rele o snapshot do banco antes; se a releitura falhar, a
+    /// recarga e cancelada (nada de reler todas as fontes nem gravar snapshot vazio).
+    @Test func snapshotSoltoVoltaDoBancoOuARecargaEsperar() {
+        var released = UsageSnapshot(savedAt: Date(), stamps: [:], events: [event(.claude)])
+        released.statuses = []
+        released.matchesArchive = true
+        released.releaseEvents()
+        let loads = OSAllocatedUnfairLock(initialState: 0)
+        let saves = OSAllocatedUnfairLock(initialState: 0)
+        var io = refreshIO()
+        io.save = { _ in saves.withLock { $0 += 1 } }
+        io.loadCache = {
+            loads.withLock { $0 += 1 }
+            var full = UsageSnapshot(savedAt: Date(), stamps: [:], events: [self.event(.claude)])
+            full.matchesArchive = true
+            return full
+        }
+        let outcome = UsageRefresh.run(previous: released, stamps: [:], force: true, refreshRemote: false, io: io)
+        #expect(loads.withLock { $0 } == 1)
+        #expect(!outcome.cancelled && outcome.persisted)
+        #expect(saves.withLock { $0 } == 1)
+        struct Falha: Error {}
+        io.loadCache = { throw Falha() }
+        let falhou = UsageRefresh.run(previous: released, stamps: [:], force: true, refreshRemote: false, io: io)
+        #expect(!falhou.persisted && falhou.cacheError != nil)
+        #expect(saves.withLock { $0 } == 1)
+        // Gravacao direta de snapshot solto e recusada.
+        let direta = UsageRefresh.persist(released, fromCache: true, diagnostics: [], storage: io)
+        #expect(direta.cancelled && !direta.persisted)
+        #expect(saves.withLock { $0 } == 1)
+    }
+
     @Test @MainActor func cacheDeAgregacaoTemTetoEConservaFiltros() {
         let store = UsageStore(settings: AppSettings(), installedTools: [])
         _ = store.memoized("activeEvents") { [TokenEvent]() }
