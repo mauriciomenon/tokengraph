@@ -97,7 +97,6 @@ struct DSHMetadataTests {
     func descritorAntigoReleSomenteDSHEDepoisReutiliza(readerVersion: Int?) throws {
         let now = Date(timeIntervalSince1970: 1_791_216_000)
         var old = UsageSnapshot(savedAt: now, stamps: [:], events: [])
-        old.cursorSavedAt = now
         old.fileRanges = [:]
         old.statuses = ToolID.allCases.map { ToolStatus(tool: $0, available: true, eventCount: 0) }
         var object = try #require(JSONValue.object(JSONValue.parse(JSONEncoder().encode(old))))

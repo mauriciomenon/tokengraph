@@ -117,15 +117,6 @@ enum JSONValue {
         return nil
     }
 
-    static func firstDate(_ object: [String: Any], keys: [String]) -> Date? {
-        for key in keys {
-            if let value = date(object[key]) {
-                return value
-            }
-        }
-        return nil
-    }
-
     static func parse(_ data: Data) -> Any? {
         try? JSONSerialization.jsonObject(with: data)
     }

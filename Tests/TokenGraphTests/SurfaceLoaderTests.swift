@@ -108,8 +108,8 @@ struct SurfaceLoaderTests {
             ["usage": ["input_tokens": 10, "output_tokens": 2]],
             ["timestamp": "2026-09-02T12:00:00Z", "model": "filho", "usage": ["input_tokens": 20]]
         ]]
-        #expect(ExtraJSONLLoader.eventsFromValue(["total": 42, "timestamp": stamp], tool: .kimi).isEmpty)
-        let events = ExtraJSONLLoader.eventsFromValue(value, tool: .omp)
+        #expect(ExtraJSONLLoader.eventosParaTeste(["total": 42, "timestamp": stamp], tool: .kimi).isEmpty)
+        let events = ExtraJSONLLoader.eventosParaTeste(value, tool: .omp)
         #expect(events.map(\.total) == [12, 20])
         #expect(events.map(\.model) == ["pai", "filho"])
         #expect(events.first?.date == JSONValue.date(stamp))
@@ -122,10 +122,10 @@ struct SurfaceLoaderTests {
         let value: [String: Any] = ["timestamp": stamp, "model": "pai", "message": [
             "model": "omp", "usage": ["input": 10, "output": 2, "cacheRead": 30, "cacheWrite": 4]
         ]]
-        let event = try #require(ExtraJSONLLoader.eventsFromValue(value, tool: .omp).first)
+        let event = try #require(ExtraJSONLLoader.eventosParaTeste(value, tool: .omp).first)
         #expect(event.input == 44 && event.output == 2 && event.cache == 34 && event.total == 46)
         #expect(event.model == "omp")
-        let cacheOnly = ExtraJSONLLoader.eventsFromValue(["timestamp": stamp, "cacheRead": 4], tool: .omp)
+        let cacheOnly = ExtraJSONLLoader.eventosParaTeste(["timestamp": stamp, "cacheRead": 4], tool: .omp)
         #expect(cacheOnly.first?.total == 4)
     }
 
@@ -174,10 +174,10 @@ struct SurfaceLoaderTests {
                                Date(timeIntervalSince1970: .nan), "data-invalida"] {
             var undated = 0
             var value: [String: Any] = ["timestamp": timestamp, "usage": ["input": 10]]
-            #expect(ExtraJSONLLoader.eventsFromValue(value, tool: .omp, onUndated: { undated += 1 }).isEmpty)
+            #expect(ExtraJSONLLoader.eventosParaTeste(value, tool: .omp, onUndated: { undated += 1 }).isEmpty)
             #expect(undated == 1)
             value["created_at"] = stamp
-            let event = try #require(ExtraJSONLLoader.eventsFromValue(value, tool: .omp).first)
+            let event = try #require(ExtraJSONLLoader.eventosParaTeste(value, tool: .omp).first)
             #expect(event.date == JSONValue.date(stamp))
         }
     }

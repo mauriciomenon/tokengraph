@@ -256,16 +256,6 @@ extension Aggregation {
         return 2  // mês: 12 linhas de 2h
     }
 
-    /// slotsPerDay = colunas por dia (eixo X); rowHours = faixa vertical (eixo Y). Escalas separadas.
-    public static func heatmapPlan(for range: ClosedRange<Date>, maxColumns: Int = 52) -> (
-        slotsPerDay: Int, rowHours: Int
-    ) {
-        let columnHours = heatmapColumnHours(for: range, maxColumns: maxColumns)
-        let rowHours = heatmapRowHours(for: range)
-        let slotsPerDay = max(1, 24 / columnHours)
-        return (slotsPerDay, rowHours)
-    }
-
     public static func headingMarks(
         cells: [HeatmapCell],
         columns: Int,

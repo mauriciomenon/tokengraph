@@ -226,7 +226,6 @@ struct RefreshState {
     var codexModernFiles: Set<String> = []
     var indexedCodex = false
     var failed: [String] = []
-    var cursorSavedAt: Date?
     /// Trechos copiados intactos de um cache igual ao banco (gravacao incremental).
     var archivedSpans: [UsageSnapshot.ArchivedSpan] = []
     /// Assinaturas por linha do Devin: do cache quando ele nao recarrega, do carregador quando recarrega.
@@ -244,7 +243,6 @@ struct RefreshState {
         self.diagnostics = diagnostics
         self.failedTools = failedTools
         self.oldStatuses = cache?.statuses ?? UsageStore.makeStatuses(from: cache?.events ?? [])
-        self.cursorSavedAt = cache?.cursorSavedAt
         // Ids de copia do pai ainda nao aposentados no banco continuam pendentes.
         self.replayedCodexIDs = cache?.replayedCodexIDs ?? []
         self.acceptedStamps = stamps
@@ -270,13 +268,11 @@ struct RefreshState {
         let refreshRemote = policy.refreshRemote
         let invalidIndex = policy.invalidIndex
         let oldStatus = oldStatuses.first { $0.tool == tool }
-        // Cursor na recarga de fundo: o cache da ferramenta vence em 300 s e o
-        // piso do timer e 10 min, entao o caminho leve SEMPRE caia no export
-        // remoto, contra o contrato escrito ("recarga de fundo sem Cursor
-        // remoto"). Sem pedido explicito do usuario (nem force, nem refreshRemote)
-        // e com cache em maos, os eventos do Cursor sao preservados; o primeiro
-        // carregamento (sem cache) continua buscando normalmente.
-        if tool == .cursor, !force, !refreshRemote, cache != nil {
+        // Cursor: sem pedido de dados remotos (Atualizar dados, Reler todas as
+        // fontes) os eventos do Cursor sao preservados: recarga forcada local
+        // (Procurar ferramentas, origem adicionada ou removida) e a atualizacao
+        // automatica nao vao a rede. So o primeiro carregamento (sem cache) busca sozinho.
+        if tool == .cursor, !refreshRemote, cache != nil {
             let status = oldStatus ?? ToolStatus(tool: tool, available: true, eventCount: 0)
             preserveEvents(tool, offset: events.count)
             preserveStamps(tool, customRoots: storage.customRoots[tool] ?? [])

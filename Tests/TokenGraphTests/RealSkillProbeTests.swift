@@ -13,8 +13,8 @@ struct RealSkillProbeTests {
         defer { try? FileManager.default.removeItem(at: copia) }
         try FileManager.default.copyItem(at: SkillUsageLoader.cacheURL, to: copia)
         let relatorio = try SkillUsageLoader.deepScan(
-            cacheURL: copia, sources: SkillUsageLoader.sources(), fileSources: SkillUsageLoader.fileSources(),
-            heavy: SkillUsageLoader.heavySources(), mirror: nil)
+            cacheURL: copia, sources: SkillUsageLoader.sources(), fileSources: SkillUsageLoader.fileSources(injection: SkillUsageLoader.installedInjectionIndex()),
+            heavy: SkillUsageLoader.heavySources(injection: SkillUsageLoader.installedInjectionIndex()), mirror: nil)
         print("DEEP segundos \(relatorio.seconds) novas \(relatorio.novas) depois \(relatorio.after)")
         let eventos = try SkillUsageLoader.loadCache(from: copia).events
             .filter { ["zcode", "cursor"].contains($0.tool) }
@@ -37,14 +37,14 @@ struct RealSkillProbeTests {
                 print("PROBE fonte \(fonte.id): ERRO \(error)")
             }
         }
-        for fonte in SkillUsageLoader.fileSources() {
+        for fonte in SkillUsageLoader.fileSources(injection: SkillUsageLoader.installedInjectionIndex()) {
             let tempo = Date()
             var unico = SkillUsageLoader.SkillCache(stamp: nil, events: [], fileStamps: [:])
             _ = try SkillUsageLoader.importFiles(fonte, cache: &unico)
             print("PROBE arquivo \(fonte.id): \(unico.events.count) em \(Date().timeIntervalSince(tempo)) s")
         }
         let inicio = Date()
-        let fontes = SkillUsageLoader.fileSources()
+        let fontes = SkillUsageLoader.fileSources(injection: SkillUsageLoader.installedInjectionIndex())
         let eventos = try SkillUsageLoader.load(
             cacheURL: cache, sources: SkillUsageLoader.sources(), fileSources: fontes)
         let primeira = Date().timeIntervalSince(inicio)

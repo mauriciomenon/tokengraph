@@ -43,7 +43,6 @@ struct RefreshReuseInProcessTests {
                     eventCount: events.filter { $0.tool == tool }.count,
                     warning: tool == warningOn ? "aviso antigo na UI" : nil)
             },
-            cursorSavedAt: now,
             fileRanges: nil)
         snap.devinRows = [
             "1": "abcd|0|s:m1",

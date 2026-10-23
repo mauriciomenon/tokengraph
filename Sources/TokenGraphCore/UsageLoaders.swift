@@ -11,6 +11,8 @@ struct UsageLoadResult: Sendable {
     var devinRows: [String: String]?
     /// Registros copiados do pai por sessoes filhas do Codex, descartados nesta leitura.
     var replayedIDs: [String] = []
+    /// Fonte inativa (Cursor sem login): a recarga preserva os eventos anteriores, sem erro.
+    var inactive = false
 }
 
 enum UsageLoaders {
@@ -22,8 +24,17 @@ enum UsageLoaders {
         let context = LoadContext(
             previous: previous, stamps: stamps, force: force,
             customRoots: customRoots, historicalEvents: historicalEvents)
+        return result(tool) { try withTimeoutRetry(tool.rawValue) { try attempt(tool, context: context) } }
+    }
+
+    /// Resultado de uma leitura: fonte inativa (Cursor sem login) vira `inactive`, sem aviso; outro
+    /// erro vira aviso (dados anteriores preservados pela recarga).
+    static func result(_ tool: ToolID, _ body: () throws -> UsageLoadResult) -> UsageLoadResult {
         do {
-            return try withTimeoutRetry(tool.rawValue) { try attempt(tool, context: context) }
+            return try body()
+        } catch LoaderError.inactive {
+            return UsageLoadResult(
+                events: [], status: ToolStatus(tool: tool, available: false, eventCount: 0), inactive: true)
         } catch {
             return failure(tool, error)
         }

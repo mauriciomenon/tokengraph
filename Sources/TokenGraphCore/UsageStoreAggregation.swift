@@ -19,6 +19,14 @@ extension UsageStore {
         dataVersion &+= 1
     }
 
+    /// Skills novas: so os agregados de skill (chave `skills|`) saem do cache.
+    func clearSkillAggregations() {
+        memo = memo.filter { !$0.key.hasPrefix(Self.skillKeyPrefix) }
+        dataVersion &+= 1
+    }
+
+    static let skillKeyPrefix = "skills|"
+
     /// Unica porta do cache. Ler `dataVersion` registra a view como
     /// dependente dos dados mesmo quando o valor vem pronto do cache; sem
     /// isso a view nao redesenhava ao ligar/desligar algo na barra lateral.
@@ -354,8 +362,13 @@ extension UsageStore {
     }
 
     public func insights(range: ClosedRange<Date>, tools: Set<ToolID>) -> HeatmapInsights {
-        let dayStamp = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970
-        return memoized(aggKey("insights", range, tools, "\(dayStamp)")) {
+        // A janela recente ancora em min(agora, fim): com o fim no futuro ela anda com o relogio, entao
+        // a chave leva a hora atual; com o fim no passado a ancora e fixa.
+        let agora = Date()
+        // Hora LOCAL (fusos de meia hora viram o dia no meio da hora UTC).
+        let local = agora.timeIntervalSince1970 + Double(TimeZone.current.secondsFromGMT(for: agora))
+        let ancora = range.upperBound > agora ? Int(local / 3_600) : 0
+        return memoized(aggKey("insights", range, tools, "\(ancora)")) {
             Aggregation.insights(events: modelEvents, range: range, tools: tools)
         }
     }

@@ -267,9 +267,7 @@ extension AggregationTests {
 }
 
 extension AggregationTests {
-    /// Fracao de posicao dos rotulos: 0 no inicio do dominio, 1 no fim — a
-    /// linha propria (BarLabelRow) posiciona o CENTRO do texto nessa fracao
-    /// da largura do plot, no pixel exato do centro da barra.
+    /// Ticks de barra no CENTRO de cada bloco: a fracao do dominio de cada um fica no meio do bloco.
     @Test func fracoesDeRotuloCobremODominio() {
         var calendario = Calendar(identifier: .gregorian)
         calendario.timeZone = TimeZone(secondsFromGMT: 0)!
@@ -277,7 +275,7 @@ extension AggregationTests {
         let fim = calendario.date(byAdding: .day, value: 8, to: inicio)!
         let ticks = Aggregation.barAxisTicks(
             for: inicio...fim, interval: .days1, calendar: calendario, larguraRotulos: 900)
-        let fracoes = Aggregation.labelFractions(ticks: ticks, domain: inicio...fim)
+        let fracoes = ticks.map { $0.timeIntervalSince(inicio) / fim.timeIntervalSince(inicio) }
         #expect(fracoes.count == ticks.count)
         #expect(fracoes.first == 0.5 / 8, "primeiro rotulo fora do centro do primeiro bloco")
         #expect(abs(fracoes.last! - 7.5 / 8) < 0.001, "ultimo rotulo fora do centro do ultimo bloco")

@@ -9,10 +9,6 @@ extension UsageStore {
         totals(range: range, tools: Set(ToolID.allCases))
     }
 
-    /// Falso quando as preferencias vieram injetadas: nenhuma escrita em disco
-    /// do usuario (settings ou cache) e permitida nesse modo.
-    public var persistsUserData: Bool { persistSettings }
-
     /// Persiste o layout da edicao atual antes de retornar ao chamador.
     func persistPanelLayout() {
         panelLayoutDirty = true
@@ -46,9 +42,6 @@ extension UsageStore {
 
     public func redraw() {
         redrawToken = UUID()
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(350))
-        }
     }
 
     public func flushSettings() {

@@ -9,7 +9,7 @@ struct CacheRobustnessTests {
 
     @Test @MainActor func modoInjetadoNaoEscreveNemLeCacheReal() async {
         let store = UsageStore(settings: AppSettings(), installedTools: [])
-        #expect(!store.persistsUserData)
+        #expect(!store.persistSettings)
 
         let cache = AppPaths.cacheFile
         // O cache de skills mora fora do AppPaths; o guarda agora cobre os dois.

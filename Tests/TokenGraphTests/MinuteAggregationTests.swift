@@ -7,7 +7,7 @@ struct MinuteAggregationTests {
     @MainActor func navegacaoPorMinutoMantemFerramentasEModelosCoerentes(tool: ToolID) throws {
         let start = try #require(JSONValue.date("2026-10-05T12:30:00Z"))
         let store = UsageStore(settings: AppSettings(), installedTools: [])
-        #expect(!store.persistsUserData)
+        #expect(!store.persistSettings)
         store.preset = .custom
         store.events = [
             TokenEvent(date: start.addingTimeInterval(-1), tool: tool, model: "fora",

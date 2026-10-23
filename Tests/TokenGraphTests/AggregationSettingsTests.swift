@@ -176,7 +176,7 @@ extension AggregationTests {
                 "usage": ["prompt_tokens": 10, "completion_tokens": 5]
             ]
         ]
-        let events = ExtraJSONLLoader.eventsFromValue(object, tool: .hermes, fallback: date)
+        let events = ExtraJSONLLoader.eventosParaTeste(object, tool: .hermes, fallback: date)
         #expect(events.count == 1)
         #expect(events.first?.total == 15)
     }
@@ -190,7 +190,7 @@ extension AggregationTests {
                 ["created_at": "2024-01-02T03:04:05Z", "usage": ["prompt_tokens": 10, "completion_tokens": 5]]
             ]
         ]
-        let events = ExtraJSONLLoader.eventsFromValue(object, tool: .hermes, fallback: date)
+        let events = ExtraJSONLLoader.eventosParaTeste(object, tool: .hermes, fallback: date)
         #expect(events.count == 1)
         #expect(events.first?.total == 15)
     }
@@ -203,7 +203,7 @@ extension AggregationTests {
         let stamps = ["a": FileStamp(path: "a", size: 1, mtime: 1)]
         let incomplete = UsageSnapshot(savedAt: Date(), stamps: stamps, events: merged, failedTools: ["cursor"])
         let complete = UsageSnapshot(
-            savedAt: Date(), stamps: stamps, events: merged, failedTools: [], cursorSavedAt: Date())
+            savedAt: Date(), stamps: stamps, events: merged, failedTools: [])
         #expect(!UsageCache.canReuse(incomplete, stamps: stamps))
         #expect(UsageCache.canReuse(complete, stamps: stamps))
         #expect(!UsageCache.canReuse(complete, stamps: [:]))

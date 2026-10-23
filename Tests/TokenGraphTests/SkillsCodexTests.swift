@@ -18,7 +18,7 @@ struct SkillsCodexTests {
 
     @Test func leituraDoSkillMdContaComoUso() {
         let json = item(acao: "read", caminho: "/Users/menon/.agents/skills/root-cause-tracing/SKILL.md")
-        #expect(SkillUsageLoader.codexSkillName(itemJSON: json) == "root-cause-tracing")
+        #expect(SkillUsageLoader.codexSkillNames(itemJSON: json).first == "root-cause-tracing")
     }
 
     @Test func leituraDeSkillDePluginContaComPrefixoDoPlugin() {
@@ -28,19 +28,19 @@ struct SkillsCodexTests {
                 "/Users/menon/.codex/plugins/cache/openai-curated-remote/"
                 + "coderabbit/1.1.4/skills/coderabbit-review/SKILL.md"
         )
-        #expect(SkillUsageLoader.codexSkillName(itemJSON: json) == "coderabbit:coderabbit-review")
+        #expect(SkillUsageLoader.codexSkillNames(itemJSON: json).first == "coderabbit:coderabbit-review")
     }
 
     @Test func grepEListagemNaoContamComoUso() {
         let busca = item(acao: "search", caminho: "/Users/menon/.codex/skills/commit/SKILL.md")
-        #expect(SkillUsageLoader.codexSkillName(itemJSON: busca) == nil)
+        #expect(SkillUsageLoader.codexSkillNames(itemJSON: busca).first == nil)
         let listagem = item(acao: "list_files", caminho: "/Users/menon/.codex/skills/commit/SKILL.md")
-        #expect(SkillUsageLoader.codexSkillName(itemJSON: listagem) == nil)
+        #expect(SkillUsageLoader.codexSkillNames(itemJSON: listagem).first == nil)
     }
 
     @Test func caminhoForaDaPastaDeSkillsNaoConta() {
         let json = item(acao: "read", caminho: "/Users/menon/git/projeto/SKILL.md")
-        #expect(SkillUsageLoader.codexSkillName(itemJSON: json) == nil)
+        #expect(SkillUsageLoader.codexSkillNames(itemJSON: json).first == nil)
     }
 
     /// Modelo por thread: vem do outro banco do Codex (tabela threads), pela
@@ -95,16 +95,16 @@ struct SkillsCodexTests {
             "name":"config.toml","path":"/Users/menon/.codex/config.toml"}],\
             "aggregatedOutput":"# veja /Users/menon/.agents/skills/render-deploy/SKILL.md"}
             """
-        #expect(SkillUsageLoader.codexSkillName(itemJSON: json) == nil)
+        #expect(SkillUsageLoader.codexSkillNames(itemJSON: json).first == nil)
     }
 
     /// Sem `commandActions` estruturado, vale o comando, e ele precisa ser uma
     /// leitura do caminho da skill.
     @Test func semAcoesValeOComando() {
         let leitura = #"{"type":"commandExecution","command":"cat /Users/menon/.agents/skills/deslop/SKILL.md"}"#
-        #expect(SkillUsageLoader.codexSkillName(itemJSON: leitura) == "deslop")
+        #expect(SkillUsageLoader.codexSkillNames(itemJSON: leitura).first == "deslop")
         let busca = #"{"type":"commandExecution","command":"rg -n SKILL.md /Users/menon/.agents/skills"}"#
-        #expect(SkillUsageLoader.codexSkillName(itemJSON: busca) == nil)
+        #expect(SkillUsageLoader.codexSkillNames(itemJSON: busca).first == nil)
     }
 
     /// Placeholder de documentacao e texto citado NUNCA sao nome de skill: o
@@ -135,7 +135,7 @@ struct SkillsCodexTests {
 
     @Test func nomeCuringaContinuaRecusado() {
         let json = item(acao: "read", caminho: "/Users/menon/.codex/skills/*/SKILL.md")
-        #expect(SkillUsageLoader.codexSkillName(itemJSON: json) == nil)
+        #expect(SkillUsageLoader.codexSkillNames(itemJSON: json).first == nil)
     }
 
     /// A fonte le os bancos da `home` recebida (como as outras fontes) e

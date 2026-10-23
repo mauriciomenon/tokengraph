@@ -37,14 +37,23 @@ extension UsageStore {
     private func updateRefreshDisplay(_ outcome: RefreshOutcome, retrySave: Bool) -> Bool {
         let dataReloaded =
             outcome.displayEvents != nil || !outcome.fromCache || events.isEmpty || (retrySave && outcome.persisted)
+        // Recarga sem dado novo nao toca no cache dos graficos: periodo movel ja invalida ao andar
+        // (`anchorRollingPeriod`), periodo fixo com os mesmos eventos da o mesmo resultado. A excecao e
+        // o calendario do sistema (fuso, primeiro dia da semana): dias e horas dos graficos dependem dele.
+        // O deslocamento entra na chave: a virada do horario de verao nao muda o nome do fuso.
+        NSTimeZone.resetSystemTimeZone()
+        let fuso = TimeZone.current
+        let calendario = "\(fuso.identifier)|\(fuso.secondsFromGMT())|\(Calendar.current.firstWeekday)"
+        if calendario != calendarioDoCache {
+            if calendarioDoCache != nil { clearAggregationCaches(keepingEventFilters: true) }
+            calendarioDoCache = calendario
+        }
         if dataReloaded {
             if let display = outcome.displayEvents {
                 events = display
             } else if refreshIO.history == nil || events.isEmpty {
                 events = outcome.snapshot.events
             }
-        } else {
-            clearAggregationCaches(keepingEventFilters: true)
         }
         snapshotDisplayEvents = events
         if refreshIO.history == nil || outcome.displayEvents != nil {

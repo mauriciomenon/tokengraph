@@ -25,7 +25,8 @@ extension RefreshTests {
         _ = UsageRefresh.run(
             previous: snapshot(), stamps: [:], force: true, refreshRemote: false, now: now, io: injectedIO)
         #expect(reads.withLock { $0 } == 1)
-        #expect(calls.withLock { $0 } == ToolID.allCases.count)
+        // Recarga forcada local nao relê o Cursor ja lido (vai a rede): os demais, todos.
+        #expect(calls.withLock { $0 } == ToolID.allCases.count - 1)
     }
 
     @Test @MainActor func falhaDoHistoricoDeReconciliacaoPreservaCacheEPermiteNovaTentativa() async {

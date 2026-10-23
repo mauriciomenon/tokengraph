@@ -16,7 +16,7 @@ struct RefreshGuardTests {
             savedAt: now, stamps: [:], events: events,
             statuses: ToolID.allCases.map { tool in
                 ToolStatus(tool: tool, available: true, eventCount: events.filter { $0.tool == tool }.count)
-            }, cursorSavedAt: now, fileRanges: ["a": 1..<2, "b": 2..<3, "empty": 3..<3])
+            }, fileRanges: ["a": 1..<2, "b": 2..<3, "empty": 3..<3])
     }
 
     private func refreshIO() -> UsageRefreshIO {

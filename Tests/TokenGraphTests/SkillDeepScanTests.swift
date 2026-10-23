@@ -16,8 +16,8 @@ struct SkillDeepScanTests {
 
     private let pedidoComInjecao =
         #"{"completedAt":"2026-10-04T01:04:45Z","model":{"modelId":"GLM-5.3-Flash"},"#
-        + #""request":{"body":{"messages":[{"content":"**Below is the full content of your "#
-        + #"'superpowers:using-superpowers' skill"}]}}}"#
+        + #""request":{"body":{"messages":[{"content":"<system-reminder>SessionStart hook additional "#
+        + #"context: **Below is the full content of your 'superpowers:using-superpowers' skill"}]}}}"#
 
     private func fonteZcode(_ raiz: URL) -> SkillUsageLoader.FileSkillSource {
         SkillUsageLoader.FileSkillSource(
@@ -48,12 +48,16 @@ struct SkillDeepScanTests {
         let arquivo = raiz.appendingPathComponent("conversa.jsonl")
         try escrever([
             #"{"role":"user","message":{"content":"oi"}}"#,
-            #"{"role":"user","message":{"content":"full content of your 'superpowers:using-superpowers' skill"}}"#,
-            #"{"role":"user","message":{"content":"full content of your 'superpowers:using-superpowers' skill"}}"#
+            #"{"role":"user","message":{"content":"<hooks_context>full content of your "#
+                + #"'superpowers:using-superpowers' skill</hooks_context>"}}"#,
+            #"{"role":"user","message":{"content":"<hooks_context>full content of your "#
+                + #"'superpowers:using-superpowers' skill</hooks_context>"}}"#,
+            // Pedido do usuario que cita a frase nao e injecao.
+            #"{"role":"user","message":{"content":"full content of your 'superpowers:brainstorming' skill"}}"#
         ], em: arquivo)
         let fonte = SkillUsageLoader.FileSkillSource(
             id: "cursor-transcripts", tool: "cursor", roots: [raiz], extensions: ["jsonl"],
-            needles: SkillUsageLoader.injectionNeedles, parse: SkillUsageLoader.parseCursorTranscript)
+            needles: [SkillUsageLoader.cursorHooksOpen], parse: SkillUsageLoader.parseCursorTranscript)
         let eventos = try SkillUsageLoader.parseCursorTranscript(arquivo, fonte)
         #expect(eventos.map(\.skill) == ["superpowers:using-superpowers"])
         #expect(eventos.first?.tool == "cursor")

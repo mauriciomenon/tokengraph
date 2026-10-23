@@ -57,7 +57,6 @@ struct CodexEnrichmentTests {
     @Test func leitorNovoForcaReleituraSomenteDoCodex() throws {
         let now = Date(timeIntervalSince1970: 1_791_216_000)
         var fresh = UsageSnapshot(savedAt: now, stamps: [:], events: [])
-        fresh.cursorSavedAt = now
         fresh.fileRanges = [:]
         fresh.statuses = ToolID.allCases.map { ToolStatus(tool: $0, available: true, eventCount: 0) }
         var object = try #require(JSONValue.object(JSONValue.parse(try JSONEncoder().encode(fresh))))

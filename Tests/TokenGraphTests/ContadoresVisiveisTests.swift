@@ -15,7 +15,6 @@ struct ContadoresVisiveisTests {
         settings.modelBarLimit = 12
         #expect(VisibleLimits.tools(settings) == 12)
         #expect(VisibleLimits.modelBars(settings) == 12)
-        #expect(VisibleLimits.modelSeries(settings) == 12)
         // Dentro do teto, o numero do ajuste e respeitado como esta.
         settings.toolVisibleCount = 7
         settings.modelVisibleCount = 4

@@ -6,15 +6,6 @@ enum ExtraJSONLLoader {
         var undatedEventCount = 0
     }
 
-    static func eventsFromValue(
-        _ value: Any, tool: ToolID, fallback: Date? = nil, onUndated: (() -> Void)? = nil
-    ) -> [TokenEvent] {
-        do { return try checkedEventsFromValue(value, tool: tool, fallback: fallback, onUndated: onUndated) } catch {
-            AppLog.loader.error("Metadados de consumo invalidos: \(error.localizedDescription, privacy: .public)")
-            return []
-        }
-    }
-
     static func checkedEventsFromValue(
         _ value: Any, tool: ToolID, fallback: Date? = nil, context: SessionContext? = nil,
         onUndated: (() -> Void)? = nil

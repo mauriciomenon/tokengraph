@@ -28,10 +28,6 @@ public enum VisibleLimits {
         min(settings.modelVisibleCount, maximum)
     }
 
-    public static func modelSeries(_ settings: AppSettings) -> Int {
-        min(settings.modelBarLimit, maximum)
-    }
-
     /// Limite de modelos do painel pelo tipo: linha e empilhamento desenham por
     /// "Modelos visiveis" (Settings); barras e verticais, pelo numero da
     /// sidebar. Unico lugar dessa regra: grafico, contador "N no grafico" e

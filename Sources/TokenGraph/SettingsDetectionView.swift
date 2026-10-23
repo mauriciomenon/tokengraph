@@ -75,8 +75,9 @@ struct SettingsDetectionView: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding()
         }
+        // Abrir a secao respeita o intervalo da procura; "Reverificar programas" forca uma nova.
         .task {
-            await store.refreshToolDetection()
+            await store.refreshToolDetectionIfDue()
             await store.loadLastSkillDeepScan()
         }
     }

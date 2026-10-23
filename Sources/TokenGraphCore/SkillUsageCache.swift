@@ -48,8 +48,12 @@ extension SkillUsageLoader {
     }
 
     /// Versao da regra de leitura gravada no cache.
-    static let currentRule = 9
+    static let currentRule = 10
 
+    /// 10: skill injetada reconhecida pelo levantamento das skills instaladas (`SkillInjectionIndex`), sem
+    /// lista fixa; os arquivos sao relidos uma vez com o indice. Os eventos ja gravados ficam (a releitura
+    /// so acrescenta ou troca o mesmo par data e skill); as fontes pesadas (Zcode, Cursor) so na leitura
+    /// completa.
     /// 9: skill injetada inteira por hook de inicio de sessao (Claude, CC
     /// Mirror, Qoder) e pelo prompt de sistema (pi, omp); os arquivos sao relidos.
     /// 8: leitores novos (arquivos de Claude, Copilot, Grok, DSH, MiniMax,

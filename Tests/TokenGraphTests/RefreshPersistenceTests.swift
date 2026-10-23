@@ -121,15 +121,17 @@ extension RefreshTests {
         await store.refreshFromDisk(force: true)
         #expect(store.lastError != nil)
         #expect(store.diskSnapshot?.events == old.events)
-        #expect(store.unpersistedSnapshot?.events == fresh)
+        #expect(store.unpersistedSnapshot?.events.filter { $0.tool != .cursor } == fresh)
         #expect(store.events == old.events)
         let loadsBeforeRetry = loads.withLock { $0 }
         await store.refreshFromDisk(force: false)
         #expect(saves.withLock { $0 } == 2)
         #expect(loads.withLock { $0 } == loadsBeforeRetry)
-        #expect(store.diskSnapshot?.events == fresh)
+        #expect(store.diskSnapshot?.events.filter { $0.tool != .cursor } == fresh)
         #expect(store.unpersistedSnapshot == nil)
-        #expect(store.events == fresh)
+        #expect(store.events.filter { $0.tool != .cursor } == fresh)
+        // Recarga forcada local preserva o Cursor ja lido em vez de ir a rede.
+        #expect(store.events.filter { $0.tool == .cursor } == old.events.filter { $0.tool == .cursor })
         #expect(store.loadedFromCache)
         #expect(store.lastError == nil)
     }
@@ -256,7 +258,8 @@ extension RefreshTests {
         let second = UsageRefresh.run(
             previous: first.snapshot, stamps: old.stamps, force: false,
             refreshRemote: false, now: now, io: refreshIO)
-        #expect(second.snapshot.events == old.events.filter { $0.tool == .codex })
+        #expect(second.snapshot.events.filter { $0.tool != .cursor } == old.events.filter { $0.tool == .codex })
+        #expect(second.snapshot.events.filter { $0.tool == .cursor } == old.events.filter { $0.tool == .cursor })
         #expect(second.snapshot.hasValidFileRanges)
         #expect(second.snapshot.failedTools == ["codex"])
         #expect(second.snapshot.statuses?.first { $0.tool == .codex }?.warning != nil)
@@ -264,7 +267,8 @@ extension RefreshTests {
             previous: second.snapshot, stamps: old.stamps, force: false,
             refreshRemote: false, now: now, io: refreshIO)
         #expect(attempts.withLock { $0 } == 3)
-        #expect(third.snapshot.events == replacement)
+        #expect(third.snapshot.events.filter { $0.tool != .cursor } == replacement)
+        #expect(third.snapshot.events.filter { $0.tool == .cursor } == old.events.filter { $0.tool == .cursor })
         #expect(third.snapshot.failedTools.isEmpty)
         #expect(third.snapshot.statuses?.first { $0.tool == .codex }?.warning == nil)
     }

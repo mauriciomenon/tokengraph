@@ -160,7 +160,7 @@ extension LoaderIntegrityTests {
     @Test func todosItensApos4000SaoColetados() {
         let items = (1...4_123).map { ["input_tokens": $0] }
         for value: Any in [items, ["messages": items]] {
-            let events = ExtraJSONLLoader.eventsFromValue(value, tool: .omp, fallback: fallback)
+            let events = ExtraJSONLLoader.eventosParaTeste(value, tool: .omp, fallback: fallback)
             #expect(events.count == 4_123)
             #expect(events.first?.input == 1)
             #expect(events.last?.input == 4_123)
@@ -173,13 +173,13 @@ extension LoaderIntegrityTests {
             ["history": ["turns": [["message": ["input_tokens": 22]]]]],
             ["entries": [["items": [["output_tokens": 33]]]]]
         ]
-        let events = ExtraJSONLLoader.eventsFromValue(value, tool: .omp, fallback: fallback)
+        let events = ExtraJSONLLoader.eventosParaTeste(value, tool: .omp, fallback: fallback)
         #expect(events.map(\.total) == [11, 22, 33])
     }
 
     @Test func mensagemComUsoNaoDuplicaEvento() {
         let value: [String: Any] = ["message": ["usage": ["input_tokens": 12]]]
-        let events = ExtraJSONLLoader.eventsFromValue(value, tool: .omp, fallback: fallback)
+        let events = ExtraJSONLLoader.eventosParaTeste(value, tool: .omp, fallback: fallback)
         #expect(events.count == 1)
         #expect(events.first?.input == 12)
     }

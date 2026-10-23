@@ -84,7 +84,9 @@ extension UsageStore {
                 AppLog.refresh.error("procura de ferramentas salva ilegivel: \(error.localizedDescription, privacy: .public)")
             }
         }
-        guard toolDetections.isEmpty || isToolDetectionDue(now: now) else { return }
+        // "A cada abertura" (0) e a abertura do app: com a procura desta sessao feita, nao repete.
+        let vencida = settings.toolDetectionDays > 0 && isToolDetectionDue(now: now)
+        guard toolDetections.isEmpty || vencida else { return }
         await refreshToolDetection()
     }
 

@@ -16,9 +16,11 @@ extension SkillUsageLoader {
         /// Arquivos fora do alcance da varredura (pasta oculta do Antigravity).
         var listFiles: (@Sendable () -> [URL])?
         var parse: @Sendable (URL, FileSkillSource) throws -> [SkillEvent]
+        /// Skills instaladas nesta maquina, para reconhecer skill injetada inteira (vazio em testes).
+        var injection: SkillInjectionIndex = .empty
     }
 
-    static func fileSources() -> [FileSkillSource] {
+    static func fileSources(injection: SkillInjectionIndex = .empty) -> [FileSkillSource] {
         let home = FileManager.default.homeDirectoryForCurrentUser
         func pasta(_ caminho: String) -> URL { home.appendingPathComponent(caminho) }
         let mirrors = (try? FileManager.default.contentsOfDirectory(
@@ -26,14 +28,14 @@ extension SkillUsageLoader {
         return [
             FileSkillSource(
                 id: "claude-jsonl", tool: ToolID.claude.rawValue, roots: [pasta(".claude/projects")],
-                extensions: ["jsonl"], needles: claudeNeedles, parse: parseClaude),
+                extensions: ["jsonl"], needles: claudeNeedles, parse: parseClaude, injection: injection),
             FileSkillSource(
                 id: "ccmirror-jsonl", tool: ToolID.ccMirror.rawValue,
                 roots: mirrors.map { $0.appendingPathComponent("config/projects") },
-                extensions: ["jsonl"], needles: claudeNeedles, parse: parseClaude),
+                extensions: ["jsonl"], needles: claudeNeedles, parse: parseClaude, injection: injection),
             FileSkillSource(
                 id: "qoder-jsonl", tool: ToolID.qcoder.rawValue, roots: [pasta(".qoder/projects")],
-                extensions: ["jsonl"], needles: claudeNeedles, parse: parseClaude),
+                extensions: ["jsonl"], needles: claudeNeedles, parse: parseClaude, injection: injection),
             FileSkillSource(
                 id: "copilot-jsonl", tool: ToolID.copilot.rawValue, roots: [pasta(".copilot/session-state")],
                 extensions: ["jsonl"], needles: ["\"toolName\":\"skill\""], parse: parseCopilot),
@@ -62,17 +64,18 @@ extension SkillUsageLoader {
                 parse: parseAntigravity),
             FileSkillSource(
                 id: "pi-jsonl", tool: ToolID.piCLI.rawValue, roots: [pasta(".pi/agent/sessions")],
-                extensions: ["jsonl"], parse: parsePi),
+                extensions: ["jsonl"], parse: parsePi, injection: injection),
             FileSkillSource(
                 id: "omp-jsonl", tool: ToolID.omp.rawValue, roots: [pasta(".omp/agent/sessions")],
-                extensions: ["jsonl"], parse: parsePi)
+                extensions: ["jsonl"], parse: parsePi, injection: injection)
         ]
     }
 
     /// Chamada da ferramenta `Skill` e hook de inicio de sessao (Claude grava
     /// `hookEvent`, o Qoder `hookEventName`).
     static let claudeNeedles = [
-        "\"name\":\"Skill\"", "\"hookEvent\":\"SessionStart\"", "\"hookEventName\":\"SessionStart\""
+        "\"name\":\"Skill\"", "\"hookEvent\":\"SessionStart\"", "\"hookEventName\":\"SessionStart\"",
+        "\"hookName\":\"SessionStart"
     ]
 
     // MARK: - Nome da skill a partir do arquivo lido
@@ -145,7 +148,7 @@ extension SkillUsageLoader {
         var semModelo: [Int] = []
         try forEachLine(file, source) { line in
             guard let record = object(line), let date = JSONValue.date(record["timestamp"]) else { return }
-            if let injecao = hookInjection(record) {
+            if let injecao = hookInjection(record, index: source.injection) {
                 for name in injecao.skills {
                     let chave = (injecao.id ?? "\(date.timeIntervalSince1970)") + "|" + name
                     guard vistos.insert(chave).inserted else { continue }
@@ -311,7 +314,8 @@ extension SkillUsageLoader {
         var events: [SkillEvent] = []
         var vistos = Set<String>()
         var modeloAtual = ""
-        let marcas = ["SKILL.md", "skill://", "\"model_change\"", "full content of"] + injectionMarkers.keys
+        // Filtro estrutural: mensagem de sistema passa inteira (a injecao pode nao citar nada).
+        let marcas = ["SKILL.md", "skill://", "\"model_change\"", "\"role\":\"system\"", "\"role\": \"system\""]
         try forEachLine(file, source) { line in
             guard marcas.contains(where: line.contains), let record = object(line),
                 let date = JSONValue.date(record["timestamp"])
@@ -325,7 +329,8 @@ extension SkillUsageLoader {
             else { return }
             if JSONValue.string(message["role"]) == "system" {
                 let chave = JSONValue.string(record["id"]) ?? "\(date.timeIntervalSince1970)"
-                events += systemInjections(message).filter { vistos.insert(chave + "|" + $0).inserted }
+                events += systemInjections(message, index: source.injection)
+                    .filter { vistos.insert(chave + "|" + $0).inserted }
                     .map { SkillEvent(skill: $0, model: modeloAtual, date: date, tool: source.tool) }
                 return
             }

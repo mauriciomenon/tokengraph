@@ -7,13 +7,17 @@ extension RefreshState {
         guard var status = loaded?.status ?? oldStatus else { return }
         let offset = events.count
         let roots = storage.customRoots[tool] ?? []
-        if reuse {
+        if reuse || loaded?.inactive == true {
+            // Inativa (Cursor sem login) segue o mesmo caminho: preserva sem erro e sem
+            // passar por `appendLoaded`, que marcaria a leitura do Cursor como feita agora.
+            if loaded?.inactive == true, let oldStatus { status = oldStatus }
             // Stamps ja bateram: reusa eventos e carimbos do cache. Aviso antigo de
             // leitura some; aviso derivado dos dados (soma no limite) permanece.
             preserveEvents(tool, offset: offset)
             preserveStamps(tool, customRoots: roots)
-            let preserved = Array(events[offset..<events.count])
-            status.warning = UsageStore.makeStatuses(from: preserved).first { $0.tool == tool }?.warning
+            // A fatia direto: copiar ate 200 mil eventos so para calcular um aviso pesava.
+            status.warning = UsageStore.makeStatuses(from: events[offset..<events.count])
+                .first { $0.tool == tool }?.warning
             statuses.append(status)
             return
         }
@@ -89,7 +93,6 @@ extension RefreshState {
                     "Indice produzido pelo carregador fora dos limites; reutilizacao por arquivo desativada.")
             }
         }
-        if tool == .cursor { cursorSavedAt = now }
         if tool == .devin { devinRows = loaded.devinRows }
         if tool == .codex { replayedCodexIDs = Array(Set(replayedCodexIDs).union(loaded.replayedIDs)) }
     }
@@ -97,7 +100,7 @@ extension RefreshState {
     mutating func finish(storage: UsageRefreshIO) -> RefreshOutcome {
         var snapshot = UsageSnapshot(
             savedAt: now, stamps: acceptedStamps, events: events,
-            failedTools: failed.sorted(), statuses: statuses, cursorSavedAt: cursorSavedAt,
+            failedTools: failed.sorted(), statuses: statuses,
             fileRanges: indexedCodex ? ranges : nil,
             codexModernFiles: codexModernFiles)
         snapshot.archivedSpans = archivedSpans

@@ -16,7 +16,8 @@ struct SkillsInjecaoTests {
     private func claude() -> SkillUsageLoader.FileSkillSource {
         SkillUsageLoader.FileSkillSource(
             id: "claude", tool: "claude", roots: [], extensions: ["jsonl"],
-            needles: SkillUsageLoader.claudeNeedles, parse: SkillUsageLoader.parseClaude)
+            needles: SkillUsageLoader.claudeNeedles, parse: SkillUsageLoader.parseClaude,
+            injection: SkillInjectionFixtures.index())
     }
 
     @Test func claudeContaSkillInjetadaPorHookUmaVezPorAbertura() throws {
@@ -25,9 +26,11 @@ struct SkillsInjecaoTests {
                 + #""hookName":"SessionStart:startup","hookEvent":"SessionStart","toolUseID":"h1","content":"","#
                 + #""stdout":"{\"hookSpecificOutput\":{\"additionalContext\":\"**Below is the full content of "#
                 + #"your 'superpowers:using-superpowers' skill\"}}"}}"#,
+            // Hook que injeta o corpo de uma skill instalada sem citar o nome: reconhecida pelo levantamento.
             #"{"type":"attachment","timestamp":"2026-10-20T10:00:01Z","attachment":{"type":"hook_success","#
                 + #""hookName":"SessionStart:startup","hookEvent":"SessionStart","toolUseID":"h2","#
-                + #""content":"PONYTAIL MODE ACTIVE level: full","stdout":"PONYTAIL MODE ACTIVE level: full"}}"#,
+                + #""content":"","stdout":"LAZY DEV MODE ACTIVE\n\n"# + SkillInjectionFixtures.lazyDevBodyJSON
+                + #""}}"#,
             // O mesmo texto repetido como contexto adicional nao e outra injecao.
             #"{"type":"attachment","timestamp":"2026-10-20T10:00:01Z","attachment":{"type":"hook_additional_context","#
                 + #""hookName":"SessionStart","hookEvent":"SessionStart","#
@@ -50,7 +53,7 @@ struct SkillsInjecaoTests {
                 + #""content":[{"type":"text","text":"API Error"}]}}"#
         ])
         let eventos = try SkillUsageLoader.parseClaude(url, claude())
-        #expect(eventos.map(\.skill) == ["superpowers:using-superpowers", "ponytail"])
+        #expect(eventos.map(\.skill) == ["superpowers:using-superpowers", "lazy-dev"])
         // O registro do hook nao tem modelo: vale o da primeira resposta depois dele.
         #expect(eventos.map(\.model) == ["claude-opus-5-5", "claude-opus-5-5"])
     }
@@ -72,24 +75,36 @@ struct SkillsInjecaoTests {
         let url = try arquivo([
             #"{"type":"model_change","id":"m1","timestamp":"2026-10-20T15:15:08Z","provider":"opencode-go","#
                 + #""modelId":"glm-5.3"}"#,
+            // Corpo de skill instalada no `content` do sistema: reconhecido pelo levantamento.
             #"{"type":"message","id":"s1","timestamp":"2026-10-20T15:15:09Z","message":{"role":"system","#
-                + #""content":"<skills>/u/.agents/skills/unslop/SKILL.md</skills><ponytail>\nPONYTAIL MODE "#
-                + #"ACTIVE level: full</ponytail>"}}"#,
-            // O pi tambem guarda o texto so em `sections`, fora de `content`.
+                + #""content":"<skills>/u/.agents/skills/unslop/SKILL.md</skills><lazy-dev>\n"#
+                + SkillInjectionFixtures.lazyDevBodyJSON + #"</lazy-dev>"}}"#,
+            // Secao de pacote declarado no settings.json do pi, com texto resumido que nao existe em
+            // SKILL.md nenhum: reconhecida pela chave. A secao `docs` e do proprio pi, mesmo com uma
+            // skill chamada docs instalada: nao conta.
             #"{"type":"message","id":"s2","timestamp":"2026-10-21T09:00:00Z","message":{"role":"system","#
                 + #""content":"preambulo","sections":{"skills":"/u/.agents/skills/unslop/SKILL.md","#
-                + #""ponytail":"<ponytail>\nPONYTAIL MODE ACTIVE level: full</ponytail>"}}}"#
+                + #""docs":"Docs\n"# + String(repeating: "Pi docs reference text. ", count: 12) + #"","#
+                + #""ponytail":"<ponytail>\nPONYTAIL MODE ACTIVE level: full. "#
+                + String(repeating: "Lazy means efficient, not careless. ", count: 8) + #"</ponytail>"}}}"#
         ])
         let fonte = SkillUsageLoader.FileSkillSource(
-            id: "pi", tool: "pi", roots: [], extensions: ["jsonl"], parse: SkillUsageLoader.parsePi)
+            id: "pi", tool: "pi", roots: [], extensions: ["jsonl"], parse: SkillUsageLoader.parsePi,
+            injection: SkillInjectionFixtures.index(pacotes: ["ponytail", "pi-fff"]))
         let eventos = try SkillUsageLoader.parsePi(url, fonte)
-        #expect(eventos.map(\.skill) == ["ponytail", "ponytail"])
+        #expect(eventos.map(\.skill) == ["lazy-dev", "ponytail"])
         #expect(eventos.first?.model == Aggregation.normalizedModel("glm-5.3"))
     }
 
     @Test func listaDeSkillsDisponiveisNaoEInjecao() {
-        let lista = "- superpowers:brainstorming: You MUST use this before any creative work\n- ponytail: lazy mode"
-        #expect(SkillUsageLoader.injectedSkills(in: lista).isEmpty)
+        let indice = SkillInjectionFixtures.index()
+        let lista = "- superpowers:brainstorming: You MUST use this before any creative work\n"
+            + "- lazy-dev: Forces the simplest solution that works."
+        #expect(SkillUsageLoader.injectedSkills(in: lista, index: indice).isEmpty)
+        // Uma frase do corpo citada (num pedido, num documento) nao e a skill injetada.
+        let frase = "He said: You are a careful senior developer who prefers the shortest working change."
+        #expect(SkillUsageLoader.injectedSkills(in: frase, index: indice).isEmpty)
+        #expect(SkillUsageLoader.injectedSkills(in: SkillInjectionFixtures.lazyDevBody, index: indice) == ["lazy-dev"])
     }
 
     @Test func nomeSemPrefixoJuntaAoPrefixadoQuandoSoUmPluginTemASkill() {

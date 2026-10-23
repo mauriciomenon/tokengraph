@@ -17,9 +17,11 @@ struct HelpDataView: View {
         (
             "O que o app lê",
             """
-            Só os históricos de uso das ferramentas de código instaladas neste Mac. Os arquivos originais só são \
-            lidos, nunca alterados; bancos SQLite são lidos numa cópia temporária, apagada em seguida. Sem nenhuma \
-            ferramenta instalada, os gráficos ficam vazios e nada é registrado como erro.
+            Os históricos de uso das ferramentas de código deste Mac. Para contar as skills, também lê o \
+            começo dos arquivos SKILL.md nas pastas de skills e de plugins dessas ferramentas e em ~/.agents, \
+            e a lista de pacotes do settings.json do pi e do omp. Os originais só são lidos, nunca alterados. Bancos SQLite são abertos em modo somente leitura; quando um banco está ocupado ou não \
+            abre assim, o app lê uma cópia temporária na pasta temporária do sistema e a apaga em seguida. Sem \
+            nenhuma ferramenta, os gráficos ficam vazios e nada é registrado como erro.
             """
         ),
         (
@@ -27,8 +29,10 @@ struct HelpDataView: View {
             """
             ~/Library/Application Support/TokenGraph (banco de uso, preferências, registro de erros e a \
             última procura de ferramentas) e \
-            ~/.tokengraph (cópia de segurança do banco). Fora dessas pastas, só as imagens que você exportar, \
-            no lugar que escolher. Para remover tudo: apague o app e as duas pastas.
+            ~/.tokengraph (cópia de segurança do banco e uso de skills). Fora dessas pastas, só as imagens que \
+            você exportar, no lugar que escolher, as cópias temporárias citadas acima e o registro do macOS, \
+            que recebe mensagens do app com alguns caminhos de arquivo. Para remover tudo: apague o app e as \
+            duas pastas.
             """
         ),
         (
@@ -49,17 +53,23 @@ struct HelpDataView: View {
             A atualização automática roda a cada 1 hora; nos Ajustes dá para mudar o intervalo (mínimo de \
             10 minutos) ou desligar. Ela relê só os arquivos que mudaram, não repete a procura de ferramentas e \
             não usa a internet. Gráfico › Atualizar dados relê na hora o que mudou; Reler todas as fontes ignora \
-            o cache e lê tudo de novo.
+            o cache e lê tudo de novo. As skills injetadas no início das sessões do Zcode e das conversas do \
+            Cursor só são lidas na Leitura completa de skills, nos Ajustes, porque esses arquivos são muito \
+            grandes; as chamadas de skill do Zcode entram na leitura normal.
             """
         ),
         (
             "Internet",
             """
-            A única conexão é com o Cursor. Se o Cursor estiver instalado e com login neste Mac, o app usa esse \
-            login, guardado pelo próprio Cursor no computador, para baixar o histórico de uso direto de cursor.com. \
-            Isso acontece na primeira leitura e quando você usa Atualizar dados ou Reler todas as fontes; nunca na \
-            atualização automática. Sem Cursor instalado, ou sem login nele, o app não faz conexão nenhuma. Nada é \
-            enviado para outro lugar.
+            O app só usa a internet em dois casos. Os links GitHub e GitLab da janela Sobre abrem o navegador \
+            quando você clica neles. E o Cursor: se houver login do Cursor neste Mac (o banco que o próprio \
+            Cursor guarda no computador), o app usa esse login para baixar o histórico de uso direto de \
+            cursor.com. Isso acontece na primeira leitura dos dados (sem dados guardados: app recém-instalado \
+            ou pasta do app apagada) e quando você usa \
+            Atualizar dados ou Reler todas as fontes; nunca na atualização automática, na procura de ferramentas \
+            nem ao mudar as origens. \
+            Sem login do Cursor, o app não faz conexão nenhuma por conta própria e os dados do Cursor já lidos \
+            continuam. Nada é enviado para outro lugar.
             """
         )
     ]

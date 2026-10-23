@@ -260,10 +260,13 @@ enum GeminiLoader {
 
 enum LoaderError: LocalizedError {
     case message(String)
+    /// Fonte sem dados a ler agora (Cursor sem login): nao e erro; a recarga preserva o que havia.
+    case inactive
 
     var errorDescription: String? {
         switch self {
         case .message(let text): text
+        case .inactive: nil
         }
     }
 }

@@ -76,10 +76,6 @@ extension UsageStore {
         }
     }
 
-    public func setPanelCollapsed(_ id: UUID, collapsed: Bool) {
-        editPanel(id, keyPath: \.isCollapsed, value: collapsed)
-    }
-
     public func removePanel(_ id: UUID) {
         perform {
             panels.removeAll { $0.id == id }

@@ -5,6 +5,20 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.248.0] - 2026-10-23
+
+### Alterado
+
+- Skills injetadas inteiras no início da sessão (hook do Claude, CC Mirror e Qoder; prompt de sistema do pi; e, na Leitura completa de skills, Zcode e Cursor) passam a ser reconhecidas pelas skills instaladas no próprio Mac, sem lista fixa no app. O app lê o começo dos SKILL.md das pastas de skills e de plugins das ferramentas e de ~/.agents, e a lista de pacotes do pi e do omp; o levantamento só é refeito quando essas pastas mudam.
+- Cursor: só consulta cursor.com na primeira leitura dos dados e em Atualizar dados ou Reler todas as fontes. Procurar ferramentas, mudar origens e a atualização automática não vão mais à rede.
+
+### Corrigido
+
+- Cursor sem login (ou sem o banco do Cursor) não registra mais erro a cada atualização e mantém os dados do Cursor já lidos.
+- Uso de skill contado por engano: no Zcode, a frase da descrição das ferramentas; no Cursor, um pedido do usuário que cita uma skill.
+- Recarga sem dado novo não recalcula mais todos os gráficos; skill nova só refaz os gráficos de skill; abrir a seção Detecção dos Ajustes não repete a procura de ferramentas.
+- Ajuda › Dados e privacidade alinhada ao app: o que é lido, onde grava, cópias temporárias e o registro do macOS, e o uso da internet (links do Sobre e Cursor).
+
 ## [0.247.0] - 2026-10-22
 
 ### Adicionado

@@ -81,10 +81,8 @@ enum UsageCache {
         return changed ? try UsageArchive.load(at: archiveURL) : snapshot
     }
 
-    /// Reuso do snapshot inteiro, so na recarga de fundo (que nao busca o export
-    /// do Cursor): o cache do Cursor vencido nao barra, porque o TTL de 300 s
-    /// dele sempre vence o piso de 10 min do timer. O prazo do Cursor vale por
-    /// ferramenta em `canReuseTool`.
+    /// Reuso do snapshot inteiro, so na recarga de fundo. O Cursor nao tem prazo:
+    /// so vai a rede sem cache ou com pedido de dados remotos (`UsageRefresh`).
     static func canReuse(_ snapshot: UsageSnapshot, stamps: [String: FileStamp], now: Date = Date()) -> Bool {
         snapshot.version == UsageSnapshot.currentVersion && snapshot.failedTools.isEmpty
             && snapshot.devinReaderVersion == DevinLoader.readerVersion
@@ -94,13 +92,14 @@ enum UsageCache {
             && snapshot.dshReaderVersion == DSHLoader.readerVersion
             && snapshot.codexReaderVersion == CodexLoader.readerVersion
             && snapshot.readerVersions == UsageSnapshot.currentReaderVersions
-            && snapshot.stamps == stamps
+            && withoutCursor(snapshot.stamps) == withoutCursor(stamps)
     }
 
-    static func cursorIsFresh(_ snapshot: UsageSnapshot, now: Date) -> Bool {
-        guard let saved = snapshot.cursorSavedAt else { return false }
-        let age = now.timeIntervalSince(saved)
-        return age >= 0 && age < 300
+    /// O banco do Cursor muda o tempo todo com o Cursor aberto, mas os dados dele vem da rede e so com
+    /// pedido de dados remotos: o carimbo dele nao pode impedir o reuso da recarga de fundo.
+    private static func withoutCursor(_ stamps: [String: FileStamp]) -> [String: FileStamp] {
+        let raizes = UsageSources.stampRoots(for: .cursor).map(\.path)
+        return stamps.filter { chave, _ in !raizes.contains { chave == $0 || chave.hasPrefix($0 + "/") } }
     }
 
     static func canReuseTool(
@@ -119,7 +118,6 @@ enum UsageCache {
         if tool == .codex, snapshot.codexReaderVersion != CodexLoader.readerVersion { return false }
         if let expected = UsageSnapshot.currentReaderVersions[tool.rawValue],
            snapshot.readerVersions?[tool.rawValue] != expected { return false }
-        if tool == .cursor && !cursorIsFresh(snapshot, now: now) { return false }
         let roots = UsageSources.stampRoots(for: tool, custom: customRoots).map(\.path)
         func belongs(_ path: String) -> Bool {
             roots.contains { path == $0 || path.hasPrefix($0 + "/") }

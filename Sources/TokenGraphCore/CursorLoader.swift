@@ -14,17 +14,20 @@ enum CursorLoader {
     }
 
     static func load() throws -> Export {
-        let database = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/Cursor/User/globalStorage/state.vscdb")
-        guard FileManager.default.fileExists(atPath: database.path) else { return Export(events: [], missingTokens: 0) }
+        try load(database: AppPaths.cursorStateDatabase)
+    }
+
+    /// Sem banco do Cursor ou sem login nele: nenhuma conexao e nenhum erro (antes cada Atualizar
+    /// dados gravava um erro). A fonte fica inativa e a recarga preserva os eventos ja lidos, que
+    /// nao somem quando a pessoa sai da conta.
+    static func load(database: URL, fetch: (String) throws -> Export = { try fetchCSV(token: $0) }) throws -> Export {
+        guard FileManager.default.fileExists(atPath: database.path) else { throw LoaderError.inactive }
         let rows = try SQLite.withSnapshot(of: database) { path in
             try SQLite.query(
                 path, sql: "SELECT value FROM ItemTable WHERE key = ? LIMIT 1", bind: ["cursorAuth/accessToken"])
         }
-        guard let token = rows.first?["value"], !token.isEmpty else {
-            throw LoaderError.message("Cursor autenticado nao encontrado em state.vscdb")
-        }
-        return try fetchCSV(token: token)
+        guard let token = rows.first?["value"], !token.isEmpty else { throw LoaderError.inactive }
+        return try fetch(token)
     }
 
     /// Sessao sem proxy: conexao direta, imune a travar na resolucao de

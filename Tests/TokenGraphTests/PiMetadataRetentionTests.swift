@@ -129,7 +129,6 @@ struct PiMetadataRetentionTests {
 
     func oldDescriptor(now: Date, readerVersion: Int? = nil) throws -> UsageSnapshot {
         var snapshot = UsageSnapshot(savedAt: now, stamps: [:], events: [])
-        snapshot.cursorSavedAt = now
         snapshot.fileRanges = [:]
         snapshot.statuses = ToolID.allCases.map { ToolStatus(tool: $0, available: true, eventCount: 0) }
         var object = try #require(JSONValue.object(JSONValue.parse(JSONEncoder().encode(snapshot))))

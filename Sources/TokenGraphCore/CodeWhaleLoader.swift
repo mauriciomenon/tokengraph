@@ -25,11 +25,9 @@ enum CodeWhaleLoader {
             try Task.checkCancellation()
             for file in try sessionFiles(in: root) {
                 try Task.checkCancellation()
-                guard let event = try loadSessionEvent(from: file, now: now) else { continue }
-                guard let id = event.sourceEventID else {
-                    events.append(event)
-                    continue
-                }
+                // O leitor so devolve evento com `metadata.id` (e o usa como identidade).
+                guard let event = try loadSessionEvent(from: file, now: now), let id = event.sourceEventID
+                else { continue }
                 if let previous = byID[id] {
                     let chosen = preferHigherTotal(event, previous)
                     if chosen.metadata?.sourcePath != previous.metadata?.sourcePath {

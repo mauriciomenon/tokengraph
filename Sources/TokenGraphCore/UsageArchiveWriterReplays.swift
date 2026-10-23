@@ -35,14 +35,14 @@ extension UsageArchiveWriter {
         // (mudanca de regra do leitor) volta a contar, e a identidade sai da lista de copias.
         try UsageArchive.execute(database, """
             UPDATE usage_events SET superseded_by=NULL
-            WHERE superseded_by='codex-replay' AND tool='codex'
+            WHERE superseded_by='\(Self.replayMarker)' AND tool='codex'
               AND event_key IN (SELECT event_key FROM current_keys);
             DELETE FROM usage_replayed_ids WHERE source_event_id IN (
               SELECT source_event_id FROM usage_events WHERE tool='codex'
                 AND event_key IN (SELECT event_key FROM current_keys) AND source_event_id IS NOT NULL);
             """)
         try UsageArchive.execute(database, """
-            UPDATE usage_events SET superseded_by='codex-replay'
+            UPDATE usage_events SET superseded_by='\(Self.replayMarker)'
             WHERE tool='codex' AND superseded_by IS NULL
               AND source_event_id IN (SELECT source_event_id FROM usage_replayed_ids)
               AND NOT EXISTS(SELECT 1 FROM current_keys WHERE current_keys.event_key=usage_events.event_key)

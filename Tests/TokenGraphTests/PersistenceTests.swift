@@ -244,7 +244,7 @@ extension PersistenceTests {
             let snapshot = UsageSnapshot(savedAt: date, stamps: ["session": stamp], events: events,
                 failedTools: ["cursor"],
                 statuses: [ToolStatus(tool: .cursor, available: false, eventCount: 0, warning: "falha")],
-                                         cursorSavedAt: date, fileRanges: ["session": 0..<1, "empty": 1..<1])
+                                         fileRanges: ["session": 0..<1, "empty": 1..<1])
             try UsageCache.save(snapshot, destinations: [binary])
             #expect(try Data(contentsOf: binary).starts(with: Data("bplist00".utf8)))
             try JSONEncoder().encode(snapshot).write(to: legacy)
@@ -256,7 +256,6 @@ extension PersistenceTests {
                 #expect(restored.hasValidFileRanges)
                 #expect(restored.failedTools == snapshot.failedTools)
                 #expect(restored.statuses?.first?.warning == "falha")
-                #expect(restored.cursorSavedAt == date)
                 #expect(restored.savedAt == date)
             }
             try UsageCache.save(UsageSnapshot(savedAt: date, stamps: [:], events: []), destinations: [binary])

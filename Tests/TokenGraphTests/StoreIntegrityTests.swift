@@ -225,7 +225,7 @@ struct StoreIntegrityTests {
         let id = try #require(store.panels.first?.id)
         store.setPanelsCollapsed(true)
         #expect(store.panels.allSatisfy { $0.isCollapsed })
-        store.setPanelCollapsed(id, collapsed: false)
+        store.editPanel(id, keyPath: \.isCollapsed, value: false)
         #expect(store.panels.first?.isCollapsed == false)
         store.undo()
         #expect(store.panels.allSatisfy { $0.isCollapsed })

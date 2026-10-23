@@ -124,9 +124,6 @@ extension AggregationTests {
         #expect(Aggregation.heatmapContentDays(for: start...end) == 7)
         #expect(Aggregation.heatmapColumnHours(for: start...end) == 4)
         #expect(Aggregation.heatmapRowHours(for: start...end) == 4)
-        let plan = Aggregation.heatmapPlan(for: start...end)
-        #expect(plan.slotsPerDay == 6) // X: colunas de 4h
-        #expect(plan.rowHours == 4) // Y: faixas 00h…20h
         let eventHour = calendar.date(from: DateComponents(year: 2026, month: 9, day: 1, hour: 10))!
         let events = [TokenEvent(date: eventHour, tool: .codex, input: 10, output: 0, total: 10)]
         let grid = Aggregation.heatmapCells(events: events, range: start...end, tools: [.codex], calendar: calendar)
@@ -168,9 +165,6 @@ extension AggregationTests {
         let end = calendar.date(from: DateComponents(year: 2026, month: 9, day: 1, hour: 23, minute: 59))!
         #expect(Aggregation.heatmapColumnHours(for: start...end) == 1)
         #expect(Aggregation.heatmapRowHours(for: start...end) == 24)
-        let plan = Aggregation.heatmapPlan(for: start...end)
-        #expect(plan.slotsPerDay == 24)
-        #expect(plan.rowHours == 24)
         let grid = Aggregation.heatmapCells(events: [], range: start...end, tools: [.codex], calendar: calendar)
         #expect(grid.columns == 24) // dia NÃO é 1 coluna
         #expect(grid.rows == 1)

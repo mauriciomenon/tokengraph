@@ -67,7 +67,7 @@ struct SeletorModelosTests {
 
     @Test @MainActor func aliasPersistidoDeEsforcoDesligaModeloBaseNasSuperficies() {
         let store = makeGeminiStore(disabled: ["gemini 3.8 flash (high)"])
-        #expect(!store.persistsUserData)
+        #expect(!store.persistSettings)
         #expect(!store.isModelEnabled("gemini 3.8 flash"))
         #expect(!store.isModelEnabled("Gemini 3.8 Flash (Low)"))
         #expect(store.isModelEnabled("gemini 3.8 pro"))

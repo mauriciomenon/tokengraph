@@ -91,7 +91,7 @@ struct RefreshTests {
             savedAt: now, stamps: [:], events: events,
             statuses: ToolID.allCases.map { tool in
                 ToolStatus(tool: tool, available: true, eventCount: events.filter { $0.tool == tool }.count)
-            }, cursorSavedAt: now, fileRanges: ["a": 1..<2, "b": 2..<3, "empty": 3..<3])
+            }, fileRanges: ["a": 1..<2, "b": 2..<3, "empty": 3..<3])
     }
 
     func refreshIO() -> UsageRefreshIO {
@@ -196,7 +196,6 @@ struct RefreshTests {
             previous: old, stamps: [:], force: true,
             refreshRemote: true, now: now.addingTimeInterval(10), io: refreshIO)
         #expect(result.snapshot.fileRanges == ["new": 1..<2])
-        #expect(result.snapshot.cursorSavedAt == old.cursorSavedAt)
         #expect(result.snapshot.events.last?.tool == .cursor)
         #expect(result.snapshot.statuses?.first { $0.tool == .cursor }?.warning != nil)
     }

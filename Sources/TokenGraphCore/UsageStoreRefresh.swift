@@ -202,7 +202,7 @@ extension UsageStore {
     }
 
     nonisolated static func makeStatuses(
-        from events: [TokenEvent]
+        from events: some Sequence<TokenEvent>
     ) -> [ToolStatus] {
         var byTool: [ToolID: ToolStatus] = [:]
         for event in events {

@@ -66,15 +66,9 @@ public enum SkillUsageLoader {
         return modelos
     }
 
-    /// Item de execucao do Codex: nome da skill quando o comando LE o SKILL.md.
-    /// A acao precisa estar tipada como leitura em `commandActions` e o caminho
-    /// precisa ser .../skills/<nome>/SKILL.md; grep, listagem e o eco do comando
-    /// no historico nao contam como uso.
-    static func codexSkillName(itemJSON: String) -> String? {
-        codexSkillNames(itemJSON: itemJSON).first
-    }
-
-    /// Todas as skills lidas por um item de execucao do Codex. Um mesmo comando
+    /// Skills lidas por um item de execucao do Codex: o comando precisa LER o SKILL.md (acao tipada
+    /// como leitura em `commandActions`, caminho .../skills/<nome>/SKILL.md); grep, listagem e o eco do
+    /// comando no historico nao contam como uso. Um mesmo comando
     /// le 3 ou 4 SKILL.md (`cat a/SKILL.md b/SKILL.md`), e o Codex tipa esse
     /// `cat` como `unknown`: contar so a primeira leitura perdia metade do uso.
     static func codexSkillNames(itemJSON: String) -> [String] {
@@ -124,7 +118,53 @@ public enum SkillUsageLoader {
         }
         defer { carga.unlock() }
         return try load(
-            cacheURL: cacheURL, sources: sources(), fileSources: fileSources(), mirror: AppPaths.archiveFile)
+            cacheURL: cacheURL, sources: sources(),
+            fileSources: fileSources(injection: installedInjectionIndex()), mirror: AppPaths.archiveFile)
+    }
+
+    private static let indiceTrava = NSLock()
+    nonisolated(unsafe) private static var indiceGuardado: (data: Date, marca: [String: Date], indice: SkillInjectionIndex)?
+    nonisolated(unsafe) private static var pastasGuardadas: (data: Date, pastas: [URL])?
+
+    /// Levantamento das skills instaladas (~2 s com milhares de SKILL.md). Refeito so quando as pastas de
+    /// skills mudam (marca barata de datas de modificacao) ou a cada 6 h (SKILL.md editado no lugar nao
+    /// muda a pasta), ou na hora com `fresh`. E montado no primeiro uso: recarga sem sessao nova a ler
+    /// nao paga o levantamento.
+    static func installedInjectionIndex(fresh: Bool = false, now: Date = Date()) -> SkillInjectionIndex {
+        indiceTrava.lock()
+        defer { indiceTrava.unlock() }
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        // Achar as pastas de skills passa por ~/.claude/projects e afins (~0,5 s): a lista vale 6 h;
+        // conferir as datas delas custa ~0,1 s.
+        let pastas: [URL]
+        if !fresh, let guardadas = pastasGuardadas, now >= guardadas.data,
+            now.timeIntervalSince(guardadas.data) < 6 * 3_600 {
+            pastas = guardadas.pastas
+        } else {
+            pastas = SkillInjectionIndex.containers(roots: SkillInjectionIndex.defaultRoots(home: home))
+            pastasGuardadas = (now, pastas)
+        }
+        var marca = SkillInjectionIndex.fingerprint(containers: pastas)
+        for config in [".pi/agent/settings.json", ".omp/agent/settings.json"] {
+            let url = home.appendingPathComponent(config)
+            marca[url.path] = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        }
+        if !fresh, let guardado = indiceGuardado, guardado.marca == marca,
+            now >= guardado.data, now.timeIntervalSince(guardado.data) < 6 * 3_600 {
+            return guardado.indice
+        }
+        let indice = SkillInjectionIndex.lazy {
+            let inicio = Date()
+            let montado = SkillInjectionIndex.installed(home: home)
+            AppLog.loader.notice(
+                """
+                levantamento de skills: \(montado.skillCount, privacy: .public) skills em \
+                \(Date().timeIntervalSince(inicio), privacy: .public) s
+                """)
+            return montado
+        }
+        indiceGuardado = (now, marca, indice)
+        return indice
     }
 
     static func read(_ source: DatabaseSource, databases: [URL]) throws -> [SkillEvent] {

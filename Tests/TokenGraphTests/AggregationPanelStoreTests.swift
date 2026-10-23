@@ -19,7 +19,7 @@ extension AggregationTests {
         let expected = store.panels
         let now = Date()
         let snapshot = UsageSnapshot(savedAt: now, stamps: [:], events: [], statuses: [],
-                                     cursorSavedAt: now, fileRanges: [:])
+                                     fileRanges: [:])
         store.refreshIO.loadCache = { snapshot }
         store.refreshIO.stamps = { _ in .empty }
         store.refreshIO.size = { 0 }
@@ -192,7 +192,7 @@ extension AggregationTests {
             switch operation {
             case 0: store.setToolsOnAllPanels([.claude])
             case 1: store.setPanelsCollapsed(true)
-            case 2: store.setPanelCollapsed(first.id, collapsed: true)
+            case 2: store.editPanel(first.id, keyPath: \.isCollapsed, value: true)
             default: store.replacePanels([first])
             }
             let expected = store.panels

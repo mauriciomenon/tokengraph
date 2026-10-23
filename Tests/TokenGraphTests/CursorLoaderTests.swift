@@ -104,19 +104,15 @@ struct CursorLoaderTests {
         #expect(throws: (any Error).self) { try UsageLoaders.summarize(.cursor, events: [invalid]) }
     }
 
-    @Test func remoteExpiryDoesNotInvalidateUnchangedLocalTool() {
+    @Test func idadeDoCursorNaoInvalidaOCache() {
         let now = Date(timeIntervalSince1970: 10000)
-        let snapshot = UsageSnapshot(savedAt: now, stamps: [:], events: [], cursorSavedAt: now.addingTimeInterval(-301))
-        // Recarga de fundo reaproveita o snapshot inteiro com o Cursor vencido;
-        // so a ferramenta Cursor, isolada, exige o export fresco.
+        let snapshot = UsageSnapshot(savedAt: now, stamps: [:], events: [])
+        // Cursor lido ha um dia: o cache continua valendo; a rede so com pedido de dados remotos.
         #expect(UsageCache.canReuse(snapshot, stamps: [:]))
-        #expect(!UsageCache.canReuseTool(.cursor, snapshot: snapshot, stamps: [:], now: now))
         #expect(UsageCache.canReuseTool(.codex, snapshot: snapshot, stamps: [:], now: now))
-        var fresh = snapshot
-        fresh.cursorSavedAt = now.addingTimeInterval(-10)
-        #expect(UsageCache.canReuse(fresh, stamps: [:]))
-        fresh.failedTools = [ToolID.cursor.rawValue]
-        #expect(!UsageCache.canReuse(fresh, stamps: [:]))
-        #expect(!UsageCache.canReuseTool(.cursor, snapshot: fresh, stamps: [:], now: now))
+        var falhou = snapshot
+        falhou.failedTools = [ToolID.cursor.rawValue]
+        #expect(!UsageCache.canReuse(falhou, stamps: [:]))
+        #expect(!UsageCache.canReuseTool(.cursor, snapshot: falhou, stamps: [:], now: now))
     }
 }

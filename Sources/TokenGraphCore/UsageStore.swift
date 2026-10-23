@@ -6,6 +6,14 @@ import Observation
 public final class UsageStore {
     public var events: [TokenEvent] = [] {
         didSet {
+            // Os mesmos eventos de novo (recarga sem dado novo) nao refazem ferramentas nem graficos.
+            // Comparacao barata: buffer compartilhado (COW) ou contagem diferente decidem sem varrer.
+            if events.count == oldValue.count,
+                events.withUnsafeBufferPointer({ novo in
+                    oldValue.withUnsafeBufferPointer { velho in novo.baseAddress == velho.baseAddress }
+                }) || events == oldValue {
+                return
+            }
             eventTools = Set(events.lazy.map(\.tool))
             clearAggregationCaches()
         }
@@ -33,7 +41,8 @@ public final class UsageStore {
     /// O export precisa dos dados prontos: o ImageRenderer nao espera a tarefa
     /// assincrona da view, e a lista saia vazia no PNG.
     public private(set) var skillEvents: [SkillEvent]? {
-        didSet { clearAggregationCaches(keepingEventFilters: true) }
+        // So os graficos de skill dependem disto: totais, mapa de calor e modelos ficam no cache.
+        didSet { clearSkillAggregations() }
     }
 
     /// Pedido de recarga forcada que chegou com uma recarga em andamento.
@@ -218,6 +227,8 @@ public final class UsageStore {
     /// Observado: toda leitura memoizada le este numero e toda invalidacao o
     /// incrementa, entao a view fica ligada aos dados mesmo com cache quente.
     var dataVersion = 0
+    /// Fuso e primeiro dia da semana com que o cache dos graficos foi feito.
+    @ObservationIgnored var calendarioDoCache: String?
 }
 
 extension UsageStore {

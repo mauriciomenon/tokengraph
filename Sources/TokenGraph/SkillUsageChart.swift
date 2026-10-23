@@ -39,7 +39,8 @@ struct SkillUsageChart: View {
                     .frame(maxWidth: .infinity, minHeight: 140, alignment: .center)
             }
         }
-        .task(id: store.redrawToken) {
+        // Uma vez por vida da view (o redesenho ja recria a view); a recarga traz as skills sozinha.
+        .task {
             await store.ensureSkillEvents()
         }
     }

@@ -49,7 +49,6 @@ struct UsageSnapshot: Codable, Sendable {
     var events: [TokenEvent]
     var failedTools: [String] = []
     var statuses: [ToolStatus]?
-    var cursorSavedAt: Date?
     var fileRanges: [String: Range<Int>]?
     var codexModernFiles: Set<String>?
     var devinReaderVersion: Int? = DevinLoader.readerVersion
@@ -84,7 +83,7 @@ struct UsageSnapshot: Codable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case version, savedAt, stamps, events, failedTools, statuses, cursorSavedAt, fileRanges
+        case version, savedAt, stamps, events, failedTools, statuses, fileRanges
         case codexModernFiles, devinReaderVersion, piReaderVersion, dshReaderVersion, codexReaderVersion
         case agyReaderVersion, activeEventCount, devinRows, readerVersions
     }
