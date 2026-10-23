@@ -36,6 +36,9 @@ extension UsageStore {
             if decorrido >= 0, decorrido < Double(minutes) * 60 * 0.9 { return }
         }
         lastAutoRefreshStart = now
+        // App aberto por dias: com intervalo de procura nos Ajustes, a recarga que passar do prazo
+        // procura de novo. "A cada abertura" (0) nao procura na recarga automatica.
+        if settings.toolDetectionDays > 0, isToolDetectionDue(now: now) { pendingDetectionRefresh = true }
         await refreshFromDisk(force: false, refreshRemote: false)
     }
 }

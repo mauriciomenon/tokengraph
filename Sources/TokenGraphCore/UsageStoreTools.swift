@@ -31,13 +31,61 @@ extension UsageStore {
         let (foundDetections, foundUnsupported) = await (detections, unsupported)
         guard !Task.isCancelled else { return }
         pendingDetectionRefresh = false
-        toolDetections = foundDetections
-        unsupportedAgents = foundUnsupported
-        programTools = Set(foundDetections.lazy.filter { !$0.programPaths.isEmpty }.map(\.tool))
-        diskTools = Set(foundDetections.lazy.filter { !$0.dataPaths.isEmpty }.map(\.tool))
+        let saved = SavedToolDetection(date: Date(), detections: foundDetections, unsupported: foundUnsupported)
+        applyToolDetection(saved)
+        saveToolDetection(saved)
+    }
+
+    /// Ultima procura gravada: resultado e quando rodou.
+    struct SavedToolDetection: Codable {
+        var date: Date
+        var detections: [ToolDetection]
+        var unsupported: [String]
+    }
+
+    private func applyToolDetection(_ saved: SavedToolDetection) {
+        lastToolDetection = saved.date
+        toolDetections = saved.detections
+        unsupportedAgents = saved.unsupported
+        programTools = Set(saved.detections.lazy.filter { !$0.programPaths.isEmpty }.map(\.tool))
+        diskTools = Set(saved.detections.lazy.filter { !$0.dataPaths.isEmpty }.map(\.tool))
         // Deteccao standalone (botao Reverificar, aba Deteccao) alimenta os
         // paineis na hora, sem esperar a proxima recarga de dados.
         seedPanelsIfNeeded()
+    }
+
+    private func saveToolDetection(_ saved: SavedToolDetection) {
+        guard let url = toolDetectionURL else { return }
+        do {
+            try JSONEncoder().encode(saved).write(to: url, options: .atomic)
+        } catch {
+            AppLog.refresh.error("falha ao gravar a procura de ferramentas: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Procura vencida pelo intervalo dos Ajustes. "A cada abertura" (0) sempre vence; relogio que
+    /// voltou no tempo tambem, para nao ficar preso numa procura "do futuro".
+    public func isToolDetectionDue(now: Date = Date()) -> Bool {
+        let days = settings.toolDetectionDays
+        guard days > 0, let last = lastToolDetection else { return true }
+        let decorrido = now.timeIntervalSince(last)
+        return decorrido < 0 || decorrido >= Double(days) * 86_400
+    }
+
+    /// Abertura do app: com intervalo nos Ajustes, reaproveita a ultima procura salva enquanto ela
+    /// nao venceu; sem procura salva (ou ilegivel), procura agora.
+    public func refreshToolDetectionIfDue(now: Date = Date()) async {
+        if settings.toolDetectionDays > 0, toolDetections.isEmpty, let url = toolDetectionURL {
+            do {
+                applyToolDetection(try JSONDecoder().decode(SavedToolDetection.self, from: Data(contentsOf: url)))
+            } catch CocoaError.fileReadNoSuchFile {
+                // Primeira abertura: procura abaixo.
+            } catch {
+                AppLog.refresh.error("procura de ferramentas salva ilegivel: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        guard toolDetections.isEmpty || isToolDetectionDue(now: now) else { return }
+        await refreshToolDetection()
     }
 
     public func toolGroups(range: ClosedRange<Date>) -> (installed: [ToolID], other: [ToolID]) {

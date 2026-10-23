@@ -5,6 +5,17 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.247.0] - 2026-10-22
+
+### Adicionado
+
+- Ajustes › Procura de ferramentas instaladas: a cada abertura (padrão), uma vez por dia, por semana, a cada 2 semanas, por mês ou a cada 3 meses. Entre uma procura e outra o app usa a última salva; com o app aberto por dias, a atualização automática procura de novo quando o prazo vence. Os Ajustes mostram a data da última procura.
+
+### Corrigido
+
+- O pacote não leva mais dados da máquina de build: o binário saía com os símbolos de depuração, que traziam os caminhos de compilação desta máquina, e com uma referência ao Xcode que o app não usa. O empacotamento agora reprova se aparecer caminho da pasta pessoal, Xcode ou metadado de imagem gerada por IA.
+- O ícone do app saía com uma credencial de conteúdo (C2PA) que identificava a imagem como gerada por IA. O ícone continua igual, sem esses metadados.
+
 ## [0.246.0] - 2026-10-22
 
 ### Adicionado

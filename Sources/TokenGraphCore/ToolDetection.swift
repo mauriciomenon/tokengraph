@@ -1,6 +1,6 @@
 import Foundation
 
-public struct ToolDetection: Identifiable, Sendable {
+public struct ToolDetection: Identifiable, Sendable, Codable {
     public let tool: ToolID
     public let dataPaths: [String]
     public let programPaths: [String]

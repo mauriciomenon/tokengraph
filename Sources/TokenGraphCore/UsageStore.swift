@@ -65,6 +65,10 @@ public final class UsageStore {
     public internal(set) var panelOrganization: PanelOrganization = .settings
     /// Nil em testes: o registro nao toca o disco do usuario.
     @ObservationIgnored var errorLogURL: URL?
+    /// Ultima procura de ferramentas salva (nil em testes, como o registro de erros).
+    @ObservationIgnored var toolDetectionURL: URL?
+    /// Quando rodou a ultima procura de ferramentas (salva ou desta sessao).
+    public internal(set) var lastToolDetection: Date?
     @ObservationIgnored var settingsReadError: String?
     @ObservationIgnored var settingsWriteError: String?
     @ObservationIgnored var lastPersistedSettings: AppSettings?
@@ -180,6 +184,7 @@ public final class UsageStore {
         lastPersistedSettings = self.settings
         if persistSettings {
             errorLogURL = AppPaths.errorLogFile
+            toolDetectionURL = AppPaths.toolDetectionFile
             loadErrorLog()
         }
         restorePersistedLayout()

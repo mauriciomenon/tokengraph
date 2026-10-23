@@ -162,6 +162,15 @@ install_binary() {
 
 install_binary "$APP_NAME" "$APP/Contents/MacOS/$APP_NAME"
 
+# Binario de distribuicao sem simbolos de depuracao: a tabela de depuracao trazia
+# os caminhos de compilacao desta maquina (/Users/<usuario>/...). Sai tambem o
+# rpath do toolchain do Xcode: todas as bibliotecas vem do sistema.
+APP_BINARY="$APP/Contents/MacOS/$APP_NAME"
+strip -S -x "$APP_BINARY"
+while IFS= read -r rpath; do
+  install_name_tool -delete_rpath "$rpath" "$APP_BINARY"
+done < <(otool -l "$APP_BINARY" | awk '$1 == "path" {print $2}' | grep '\.xctoolchain/' | sort -u)
+
 # Bundle app resources (if any).
 APP_RESOURCES_DIR="$ROOT/Sources/$APP_NAME/Resources"
 if [[ -d "$APP_RESOURCES_DIR" ]]; then
@@ -192,6 +201,21 @@ done
 
 if [[ -f "$ICON_TARGET" ]]; then
   cp "$ICON_TARGET" "$APP/Contents/Resources/Icon.icns"
+fi
+
+# Nada da maquina de build no pacote: caminho do home, toolchain do Xcode ou
+# credencial de conteudo (C2PA, que marca imagem gerada por IA) reprovam.
+if strings -a "$APP_BINARY" | grep -qF "$HOME"; then
+  echo "ERROR: binario contem caminho de $HOME; empacotamento reprovado." >&2
+  exit 1
+fi
+if otool -l "$APP_BINARY" | grep -q '\.xctoolchain/'; then
+  echo "ERROR: binario ainda aponta para o toolchain do Xcode; empacotamento reprovado." >&2
+  exit 1
+fi
+if grep -rlaE 'c2pa|caBX' "$APP/Contents/Resources" >/dev/null 2>&1; then
+  echo "ERROR: recurso com metadados C2PA em $APP/Contents/Resources; empacotamento reprovado." >&2
+  exit 1
 fi
 
 # Ensure contents are writable before stripping attributes and signing.

@@ -13,6 +13,17 @@ struct SettingsView: View {
         let hours = minutes / 60
         return hours == 1 ? "1 h" : "\(hours) h"
     }
+    static func toolDetectionLabel(_ days: Int) -> String {
+        switch days {
+        case 0: "A cada abertura"
+        case 1: "Uma vez por dia"
+        case 7: "Uma vez por semana"
+        case 30: "Uma vez por mês"
+        case let d where d % 30 == 0: "A cada \(d / 30) meses"
+        case let d where d % 7 == 0: "A cada \(d / 7) semanas"
+        default: "A cada \(days) dias"
+        }
+    }
     @Environment(\.colorScheme) private var colorScheme
     @State private var collectionName = "Minha coleção"
     /// Rascunhos e erros de HEX por (colecao, ferramenta): trocar de colecao
@@ -91,6 +102,27 @@ private extension SettingsView {
                 Text(
                     "Recarga leve por stamps em segundo plano (baixa prioridade, sem Cursor remoto). "
                         + "Intervalo mínimo efetivo: \(store.effectiveAutoRefreshFloor()) min."
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            Section("Procura de ferramentas instaladas") {
+                Picker(
+                    "Procurar",
+                    selection: Binding(
+                        get: { store.settings.toolDetectionDays },
+                        set: { value in store.settings.toolDetectionDays = value }
+                    )
+                ) {
+                    ForEach(AppSettings.toolDetectionDayOptions, id: \.self) { days in
+                        Text(Self.toolDetectionLabel(days)).tag(days)
+                    }
+                }
+                Text(
+                    "Confere só se programas e pastas de dados existem; não abre históricos. "
+                        + (store.lastToolDetection.map {
+                            "Última procura: \($0.formatted(date: .numeric, time: .shortened))."
+                        } ?? "")
                 )
                 .font(.caption)
                 .foregroundStyle(.secondary)

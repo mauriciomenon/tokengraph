@@ -24,7 +24,7 @@ extension UsageStore {
         refreshCancellationRequested = false
         isRefreshingDisk = true
         defer { finishRefresh() }
-        async let detection: Void = refreshToolDetection()
+        async let detection: Void = refreshToolDetectionIfDue()
         await showEarlyDisplay()
         await loadSnapshotIfNeeded()
         guard !Task.isCancelled, !refreshCancellationRequested else { return }

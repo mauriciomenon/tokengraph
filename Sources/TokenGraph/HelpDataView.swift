@@ -25,7 +25,8 @@ struct HelpDataView: View {
         (
             "Onde grava",
             """
-            ~/Library/Application Support/TokenGraph (banco de uso, preferências e registro de erros) e \
+            ~/Library/Application Support/TokenGraph (banco de uso, preferências, registro de erros e a \
+            última procura de ferramentas) e \
             ~/.tokengraph (cópia de segurança do banco). Fora dessas pastas, só as imagens que você exportar, \
             no lugar que escolher. Para remover tudo: apague o app e as duas pastas.
             """
@@ -33,11 +34,13 @@ struct HelpDataView: View {
         (
             "Procura de ferramentas",
             """
-            Ao abrir o app, ele procura as ferramentas conhecidas em Aplicativos, nos comandos do Terminal e nas \
-            pastas de dados de cada uma. A procura só confere se esses caminhos existem e não estão vazios: não abre \
-            históricos e não executa programas. Depois disso, a procura só se repete quando você usa Gráfico › Procurar ferramentas \
-            instaladas, Gráfico › Reler todas as fontes, Reverificar programas na janela Ferramentas, a seção \
-            Detecção dos Ajustes ou adiciona uma origem própria.
+            O app procura as ferramentas conhecidas em Aplicativos, nos comandos do Terminal e nas pastas de dados \
+            de cada uma. A procura só confere se esses caminhos existem e não estão vazios: não abre históricos e \
+            não executa programas. Por padrão ela roda a cada abertura; nos Ajustes dá para fazer uma vez por dia, \
+            por semana, a cada 2 semanas, por mês ou a cada 3 meses, e entre uma e outra o app usa a última procura \
+            salva. Ela também roda quando você usa Gráfico › Procurar ferramentas instaladas, Gráfico › Reler todas \
+            as fontes, Reverificar programas na janela Ferramentas, a seção Detecção dos Ajustes ou adiciona uma \
+            origem própria.
             """
         ),
         (

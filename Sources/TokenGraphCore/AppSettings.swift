@@ -70,6 +70,14 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var customPanelOrder: [String]
     /// Classes de origem desligadas (`UsageOrigin.Kind`): todas nascem ligadas.
     public var disabledOrigins: [String] = []
+    /// Procura de ferramentas instaladas: 0 = a cada abertura do app; senao, no maximo uma vez a cada
+    /// N dias (dia, semanas, meses), reaproveitando a ultima procura salva entre aberturas.
+    public var toolDetectionDays: Int = 0 {
+        didSet {
+            if !Self.toolDetectionDayOptions.contains(toolDetectionDays) { toolDetectionDays = 0 }
+        }
+    }
+    public static let toolDetectionDayOptions = [0, 1, 7, 14, 30, 90]
 
     public init(
         theme: AppTheme = .system,
@@ -190,6 +198,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         // O decode antigo preservava uma ordem explicitamente vazia.
         customToolOrder = customOrder
         disabledOrigins = try container.decodeIfPresent([String].self, forKey: .disabledOrigins) ?? []
+        toolDetectionDays = try container.decodeIfPresent(Int.self, forKey: .toolDetectionDays) ?? 0
     }
 
     public var activeCollection: ColorCollection {
