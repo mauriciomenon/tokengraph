@@ -54,7 +54,13 @@ extension HeatmapView {
         let coresPorFerramenta = hoverToolColors(scheme: scheme)
         let inicio = celula.spanStart ?? Calendar.current.startOfDay(for: celula.date)
         return VStack(alignment: .leading, spacing: 4) {
-            Text(Aggregation.hoverLabel(inicio, range: range, interval: intervaloDoRotulo(maxColumns: maxColumns)))
+            // Grade de horas: o periodo real da coluna. Arredondar para 6 h mostrava
+            // 00:00 na coluna das 04h.
+            Text(
+                Aggregation.granularity(for: range) == .hour
+                    && celula.spanStart != nil && celula.spanEnd != nil
+                    ? Aggregation.heatmapSpanLabel(start: inicio, end: celula.spanEnd ?? inicio)
+                    : Aggregation.hoverLabel(inicio, range: range, interval: intervaloDoRotulo(maxColumns: maxColumns)))
                 .font(.system(size: 11, weight: .semibold))
             if modelos.isEmpty && ferramentas.isEmpty {
                 Text("Sem uso neste bloco").font(.system(size: 11)).foregroundStyle(.secondary)

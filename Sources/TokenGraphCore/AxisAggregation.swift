@@ -212,6 +212,21 @@ extension Aggregation {
         return ticks
     }
 
+    /// Rotulo do bloco de horas de uma celula do mapa de calor: o periodo real
+    /// da coluna ("16/10 04:00 → 08:00"), sem arredondar para outro passo. Fim
+    /// na meia-noite seguinte sai como 24:00.
+    public static func heatmapSpanLabel(start: Date, end: Date, calendar: Calendar = .current) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "pt_BR")
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = "dd/MM HH:mm"
+        let inicio = formatter.string(from: start)
+        let meiaNoiteSeguinte = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: start))
+        if end == meiaNoiteSeguinte { return "\(inicio) → 24:00" }
+        formatter.dateFormat = calendar.isDate(start, inSameDayAs: end) ? "HH:mm" : "dd/MM HH:mm"
+        return "\(inicio) → \(formatter.string(from: end))"
+    }
+
     public static func hoverLabel(
         _ date: Date, range: ClosedRange<Date>, calendar: Calendar = .current,
         interval: SampleInterval? = nil

@@ -47,4 +47,17 @@ extension AggregationTests {
         #expect(colunaHoje == grade30.columns - 1)
         #expect(colunaOntem == colunaHoje - 1)
     }
+
+    /// Mouse over da grade de horas: o periodo real da coluna, sem arredondar para 6 h (a coluna das
+    /// 04h aparecia como 00:00). Fim na meia-noite seguinte sai como 24:00.
+    @Test func rotuloDoMouseOverMostraOPeriodoRealDaColuna() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Sao_Paulo"))
+        let quatro = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 16, hour: 4)))
+        let oito = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 16, hour: 8)))
+        let vinte = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 16, hour: 20)))
+        let meiaNoite = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 17)))
+        #expect(Aggregation.heatmapSpanLabel(start: quatro, end: oito, calendar: calendar) == "16/10 04:00 → 08:00")
+        #expect(Aggregation.heatmapSpanLabel(start: vinte, end: meiaNoite, calendar: calendar) == "16/10 20:00 → 24:00")
+    }
 }

@@ -252,9 +252,12 @@ struct HeatmapView: View {
                         if isExport {
                             gridBody
                         } else {
+                            // Sem corte quando a grade cabe: o cartao de mouse over e mais alto
+                            // que a grade e a rolagem o cortava na altura dela.
                             ScrollView(.horizontal, showsIndicators: false) { gridBody }
                                 .frame(width: min(gridBodyWidth, effectiveWidth))
                                 .fixedSize(horizontal: false, vertical: true)
+                                .scrollClipDisabled(gridBodyWidth <= effectiveWidth)
                         }
                         heatmapModelsOverlay(info).fixedSize()
                     }
@@ -278,12 +281,15 @@ struct HeatmapView: View {
                         ScrollView(.horizontal, showsIndicators: false) { gridBody }
                             .frame(width: gridBodyWidth)
                             .fixedSize(horizontal: false, vertical: true)
+                            .scrollClipDisabled()
                         heatmapModelsOverlay(info).fixedSize()
                         Spacer(minLength: 0)
                     }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            // O cartao de mouse over que passa da grade fica por cima da legenda.
+            .zIndex(1)
             HStack(spacing: 6) {
                 Text("Menos").font(.caption2).foregroundStyle(.secondary)
                 ForEach(Array(steps.enumerated()), id: \.offset) { _, color in

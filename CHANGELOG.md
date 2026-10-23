@@ -5,6 +5,13 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.245.0] - 2026-10-22
+
+### Corrigido
+
+- Mouse over do mapa de calor: o cartão mostra o período real da coluna (por exemplo 16/10 04:00 → 08:00). Antes a hora era arredondada para blocos de 6 h e a coluna das 04h aparecia como 00:00.
+- Mouse over do mapa de calor: o cartão não é mais cortado na altura da grade e fica por cima da legenda quando passa dela.
+
 ## [0.244.0] - 2026-10-22
 
 ### Corrigido
