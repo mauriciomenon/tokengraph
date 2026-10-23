@@ -24,6 +24,7 @@ public struct ToolDetection: Identifiable, Sendable, Codable {
         let paths =
             (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map(String.init)
             + ["/opt/homebrew/bin", "/usr/local/bin", "\(home)/.local/bin", "\(home)/.cargo/bin", "\(home)/.bun/bin"]
+            + ShellProfile.current.pathDirectories  // PATH dos arquivos do shell (aberto pelo Finder)
         return Array(Set(paths.filter { $0.hasPrefix("/") })).sorted().map { URL(fileURLWithPath: $0) }
     }
 

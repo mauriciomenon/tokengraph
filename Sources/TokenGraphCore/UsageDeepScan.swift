@@ -1,17 +1,107 @@
 import Foundation
 
-/// Varredura agressiva por fontes de uso no sistema: procura assinaturas de
-/// arquivos de historico/consumo em ~, ~/Library/Application Support e nas
-/// raizes XDG (~/.local/share, ~/.config), incluindo pastas de ferramentas
-/// que nao estao mais instaladas (copias de outra maquina, por exemplo).
-/// So consulta nomes: nao abre conteudo nem executa nada, e a descida e
-/// limitada por profundidade para nao varrer a home inteira.
+/// Procura de fontes de uso no sistema: assinaturas de nomes de arquivos de historico/consumo em ~,
+/// ~/Library/Application Support e nas raizes XDG (~/.local/share, ~/.config), inclusive de ferramentas
+/// que nao estao mais instaladas. So consulta nomes: nao abre conteudo nem executa nada.
+///
+/// Sempre limitada (`BoundedScan`): profundidade, entradas, prazo e cancelamento. Cada chamada continua de
+/// onde a anterior parou (`Progress`), entao a procura termina em varias passadas curtas, sobrevive ao
+/// encerramento do app (o progresso e gravado) e nunca roda sem fim.
 public enum UsageDeepScan {
     public struct Finding: Codable, Identifiable, Sendable, Equatable {
         public var path: String
         /// Ferramenta do catalogo reconhecida pela assinatura; nil = desconhecida.
         public var tool: ToolID?
         public var id: String { path }
+    }
+
+    /// Estado de uma procura: achados e onde continuar. `finishedAt` marca a procura completa.
+    public struct Progress: Codable, Sendable, Equatable {
+        public var startedAt: Date
+        public var finishedAt: Date?
+        public var findings: [Finding] = []
+        /// Proxima base (indice em `bases`) e nome da pasta de primeiro nivel onde continuar dentro dela.
+        public var base = 0
+        public var resumeAt: String?
+        /// Pastas cortadas pelo teto de entradas ou que nao couberam numa passada inteira (vistas so em parte).
+        public var truncated: [String] = []
+        /// Pastas que nao puderam ser listadas (permissao, disco).
+        public var unreadable: [String] = []
+        public var visited = 0
+        /// Achados da procura completa anterior, mostrados enquanto esta nao termina (a lista nao encolhe).
+        public var previousFindings: [Finding] = []
+        /// Fim da procura completa anterior: nil = primeira procura neste Mac (o aviso da abertura so
+        /// aparece nela). `cardDismissed`: o usuario ocultou o aviso.
+        public var previousFinishedAt: Date?
+        public var cardDismissed = false
+        /// Tentativas seguidas sem terminar a pasta onde retomou: cada uma dobra prazo e entradas da
+        /// passada (pasta lenta nao falha por pouco tempo); passado `maxAttempts`, ela fica cortada.
+        public var attempt = 0
+        /// Erros seguidos de passada e quando tentar de novo (espera exponencial, `retryDelay`).
+        public var failures = 0
+        public var nextAttemptAt: Date?
+
+        public var isComplete: Bool { finishedAt != nil }
+
+        public init(startedAt: Date) { self.startedAt = startedAt }
+
+        /// Passada parada em `resume`. Se a passada inteira nao terminou a pasta onde retomou, a proxima tenta
+        /// de novo com o dobro do orcamento; passado `maxAttempts`, a pasta fica cortada e a procura segue
+        /// depois dela ("\u{1}" vem logo depois do nome na ordem: so ela sai da lista), entao sempre avanca.
+        mutating func stop(at resume: String, started: String?, cancelled: Bool, base: URL) {
+            guard resume == started, !cancelled else {
+                if resume != started { attempt = 0 }
+                resumeAt = resume
+                return
+            }
+            if attempt < UsageDeepScan.maxAttempts {
+                attempt += 1
+                resumeAt = resume
+            } else {
+                truncated.append(base.appendingPathComponent(resume).path)
+                resumeAt = resume + "\u{1}"
+                attempt = 0
+            }
+        }
+
+        /// Campos ausentes (arquivo de versao anterior) ficam no padrao: o progresso salvo nao se perde.
+        public init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            startedAt = try values.decode(Date.self, forKey: .startedAt)
+            finishedAt = try values.decodeIfPresent(Date.self, forKey: .finishedAt)
+            findings = try values.decodeIfPresent([Finding].self, forKey: .findings) ?? []
+            base = try values.decodeIfPresent(Int.self, forKey: .base) ?? 0
+            resumeAt = try? values.decodeIfPresent(String.self, forKey: .resumeAt)
+            truncated = try values.decodeIfPresent([String].self, forKey: .truncated) ?? []
+            unreadable = try values.decodeIfPresent([String].self, forKey: .unreadable) ?? []
+            visited = try values.decodeIfPresent(Int.self, forKey: .visited) ?? 0
+            previousFindings = try values.decodeIfPresent([Finding].self, forKey: .previousFindings) ?? []
+            previousFinishedAt = try values.decodeIfPresent(Date.self, forKey: .previousFinishedAt)
+            cardDismissed = try values.decodeIfPresent(Bool.self, forKey: .cardDismissed) ?? false
+            attempt = try values.decodeIfPresent(Int.self, forKey: .attempt) ?? 0
+            failures = try values.decodeIfPresent(Int.self, forKey: .failures) ?? 0
+            nextAttemptAt = try values.decodeIfPresent(Date.self, forKey: .nextAttemptAt)
+        }
+    }
+
+    /// Dobras do orcamento antes de cortar uma pasta que nao termina (1, 2, 4, 8 vezes o normal).
+    static let maxAttempts = 3
+
+    /// Espera antes de tentar de novo depois de `failures` erros seguidos: 1, 2, 4, 8... minutos, ate 24 h.
+    public static func retryDelay(failures: Int) -> TimeInterval {
+        min(60 * pow(2, Double(max(0, failures - 1))), 86_400)
+    }
+
+    /// Orcamento de uma passada. A procura automatica usa o curto; o botao da janela Ferramentas, o longo.
+    public struct Limits: Sendable {
+        public var duration: Duration
+        public var maxEntries: Int
+        public var maxEntriesPerTopLevel: Int
+
+        public static let automatic = Limits(
+            duration: .seconds(30), maxEntries: 60_000, maxEntriesPerTopLevel: 15_000)
+        public static let manual = Limits(
+            duration: .seconds(120), maxEntries: 400_000, maxEntriesPerTopLevel: 60_000)
     }
 
     /// Assinaturas de nome -> ferramenta do catalogo. "dir:" marca diretorio.
@@ -36,61 +126,80 @@ public enum UsageDeepScan {
         ("telemetry", nil)
     ]
 
-    /// Diretorios carregados ou irrelevantes: a varredura nao desce neles.
-    private static let pruned = [
-        "node_modules", "Caches", "Cache", "logs", "Containers", "Group Containers",
-        "Saved Application State", "Application Scripts", "CrashReporter",
-        "workspaces", "runtimes", "extensions", "builtin_skills", "tool-output"
-    ]
+    /// Bases da procura, com profundidade e o que nao visitar. Na passagem pelo home ficam de fora so a
+    /// `Library` (Application Support e base propria) e as raizes XDG (bases proprias). Mesa, Documentos e
+    /// Downloads entram: o macOS pede permissao uma vez; negada, a pasta fica como ilegivel e a procura segue.
+    struct Base {
+        let url: URL
+        let depth: Int
+        var pruned: Set<String> = []
+    }
 
-    public static func scan(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> [Finding] {
-        let bases: [(URL, Int)] = [
-            (home, 3),
-            (home.appendingPathComponent("Library/Application Support"), 2),
-            (home.appendingPathComponent(".local/share"), 3),
-            (home.appendingPathComponent(".config"), 2)
+    static func bases(home: URL) -> [Base] {
+        let elsewhere: Set<String> = ["Library", ".local/share", ".config"]
+        return [
+            Base(url: home, depth: 3, pruned: elsewhere),
+            Base(url: home.appendingPathComponent("Library/Application Support"), depth: 2),
+            Base(url: home.appendingPathComponent(".local/share"), depth: 3),
+            Base(url: home.appendingPathComponent(".config"), depth: 2)
         ]
-        var findings: [Finding] = []
-        var seen = Set<String>()
-        for (base, maxDepth) in bases {
-            guard
-                let names = try? FileManager.default.contentsOfDirectory(
-                    at: base, includingPropertiesForKeys: [.isDirectoryKey])
-            else { continue }
-            var queue: [(URL, Int)] = names.map { ($0, 0) }
-            while let (url, depth) = queue.popLast() {
-                let values = try? url.resourceValues(forKeys: [.isDirectoryKey])
-                let isDir = values?.isDirectory ?? false
-                let name = url.lastPathComponent
-                if let match = signatureMatch(name, directory: isDir) {
-                    let path = url.path
-                    if seen.insert(path).inserted {
-                        findings.append(Finding(path: path, tool: match.tool))
-                    }
-                    continue
-                }
-                guard isDir, depth < maxDepth, !pruned.contains(name) else { continue }
-                if let children = try? FileManager.default.contentsOfDirectory(
-                    at: url, includingPropertiesForKeys: [.isDirectoryKey]) {
-                    queue.append(contentsOf: children.map { ($0, depth + 1) })
-                }
-            }
+    }
+
+    /// Uma passada: continua `progress` (ou comeca uma procura nova) ate acabar as bases ou o orcamento.
+    public static func scan(
+        home: URL = FileManager.default.homeDirectoryForCurrentUser,
+        continuing progress: Progress? = nil, limits: Limits = .automatic, now: Date = Date()
+    ) throws -> Progress {
+        var state: Progress
+        if let progress, !progress.isComplete {
+            state = progress
+        } else {
+            state = Progress(startedAt: now)
+            state.previousFinishedAt = progress?.finishedAt
+            state.previousFindings = progress?.findings ?? []
         }
-        return findings.sorted { $0.path < $1.path }
+        // Pasta que nao terminou na passada anterior: orcamento dobrado a cada tentativa.
+        let scale = 1 << min(state.attempt, maxAttempts)
+        let deadline = ContinuousClock.now.advanced(by: limits.duration * scale)
+        var seen = Set(state.findings.map(\.path))
+        var remaining = limits.maxEntries * scale
+        let all = bases(home: home)
+        while state.base < all.count {
+            let base = all[state.base]
+            let scanner = BoundedScan(
+                budget: .init(
+                    maxDepth: base.depth, maxEntries: remaining,
+                    maxEntriesPerTopLevel: limits.maxEntriesPerTopLevel, deadline: deadline),
+                prunedPaths: base.pruned)
+            let started = state.resumeAt
+            let outcome = try scanner.walk(base.url, startAt: started) { url, isDirectory in
+                guard let match = signatureMatch(url.lastPathComponent, directory: isDirectory) else { return true }
+                if seen.insert(url.path).inserted { state.findings.append(Finding(path: url.path, tool: match)) }
+                return false
+            }
+            state.visited += outcome.visited
+            remaining -= outcome.visited
+            state.truncated += outcome.truncated.map { base.url.appendingPathComponent($0).path }
+            state.unreadable += outcome.unreadable.map { base.url.appendingPathComponent($0).standardizedFileURL.path }
+            if let resume = outcome.resumeAt {
+                state.stop(at: resume, started: started, cancelled: outcome.cancelled, base: base.url)
+                break
+            }
+            state.base += 1
+            state.resumeAt = nil
+            state.attempt = 0
+        }
+        if state.base >= all.count { state.finishedAt = now }
+        state.findings.sort { $0.path < $1.path }
+        return state
     }
 
-    private struct SignatureMatch {
-        var tool: ToolID?
-    }
-
-    private static func signatureMatch(_ name: String, directory: Bool) -> SignatureMatch? {
+    private static func signatureMatch(_ name: String, directory: Bool) -> ToolID?? {
         for (signature, tool) in signatures {
             if signature.hasPrefix("dir:") {
-                if directory && name == String(signature.dropFirst("dir:".count)) {
-                    return SignatureMatch(tool: tool)
-                }
+                if directory && name == String(signature.dropFirst("dir:".count)) { return .some(tool) }
             } else if !directory && name.contains(signature) {
-                return SignatureMatch(tool: tool)
+                return .some(tool)
             }
         }
         return nil

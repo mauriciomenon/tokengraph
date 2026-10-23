@@ -31,8 +31,32 @@ public struct SourceValidation: Equatable, Sendable {
 public enum SourceScanner {
     public static var homeDirectory: URL { FileManager.default.homeDirectoryForCurrentUser }
 
-    /// Pasta sugerida no formulario: a pasta inicial do usuario.
-    public static var defaultPath: String { homeDirectory.path }
+    /// Prazo e teto da validacao: uma origem que nao cabe nisso e ampla demais para ser relida a cada
+    /// recarga (os carimbos percorrem a origem inteira).
+    static let validationTime: Duration = .seconds(5)
+    static let validationEntries = 100_000
+
+    /// Raizes amplas demais para origem: a pasta do usuario, a Library dele, a raiz e afins. A origem
+    /// deve ser a pasta (ou o arquivo) da ferramenta.
+    static func isTooBroad(_ path: String, home: URL = homeDirectory) -> Bool {
+        let home = home.resolvingSymlinksInPath().standardizedFileURL
+        let system = ["/", "/Users", "/Users/Shared", "/Volumes", "/System", "/Library", "/Applications",
+                      "/private", "/usr", "/etc", "/var", "/tmp", "/opt", "/bin", "/sbin"]
+        // Pastas do usuario amplas demais (Documentos e afins podem: o macOS pede permissao uma vez).
+        let personal = ["", "Library", "Library/Application Support"]
+        let broad = Set((system + personal.map { $0.isEmpty ? home.path : home.appendingPathComponent($0).path })
+            .flatMap { [$0, canonical($0)] })
+        return broad.contains(canonical(path))
+    }
+
+    /// Caminho comparavel: links resolvidos (/tmp e /etc apontam para /private) e o volume de dados do macOS
+    /// (/System/Volumes/Data/Users/... e a mesma home) tirado do comeco.
+    private static func canonical(_ path: String) -> String {
+        let resolved = URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path
+        let data = "/System/Volumes/Data"
+        if resolved == data { return "/" }
+        return resolved.hasPrefix(data + "/") ? String(resolved.dropFirst(data.count)) : resolved
+    }
 
     public static func expand(_ raw: String) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -56,6 +80,10 @@ public enum SourceScanner {
             result.problem = "Informe uma pasta."
             return result
         }
+        guard !isTooBroad(path) else {
+            result.problem = "Pasta ampla demais. Escolha a pasta da ferramenta, por exemplo ~/.ferramenta."
+            return result
+        }
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) else {
             result.problem = "Caminho nao encontrado."
@@ -70,8 +98,14 @@ public enum SourceScanner {
         result.isReadable = true
         let url = URL(fileURLWithPath: path)
         do {
-            result.usageFileCount = try usageFileCount(
+            guard let count = try usageFileCount(
                 in: url, tool: tool, isDirectory: result.isDirectory, limit: limit)
+            else {
+                result.problem = "Pasta grande demais para conferir em \(validationTime.components.seconds) s. "
+                    + "Escolha a subpasta onde a ferramenta guarda o histórico."
+                return result
+            }
+            result.usageFileCount = count
         } catch {
             result.problem = "Falha ao varrer a pasta: \(error.localizedDescription)"
             return result
@@ -82,17 +116,37 @@ public enum SourceScanner {
         return result
     }
 
-    private static func usageFileCount(
-        in url: URL, tool: ToolID, isDirectory: Bool, limit: Int
-    ) throws -> Int {
+    /// Arquivos que o leitor aceitaria, pelas regras dele (sem ocultos, com as pastas que ele exclui), ate
+    /// `limit`. nil = a pasta nao coube no prazo/teto da validacao.
+    static func usageFileCount(
+        in url: URL, tool: ToolID, isDirectory: Bool, limit: Int,
+        time: Duration = validationTime, entries: Int = validationEntries
+    ) throws -> Int? {
         if !isDirectory {
             let root = url.deletingLastPathComponent()
             return UsageSources.accepts(url, tool: tool, in: root) ? 1 : 0
         }
-        let files = try FileWalker.filesChecked(
-            in: url, extensions: UsageSources.extensions(for: tool),
-            excludingDirectories: UsageSources.excludedDirectories(for: tool)
-        )
-        return files.lazy.filter { UsageSources.accepts($0, tool: tool, in: url) }.prefix(limit).count
+        let extensions = UsageSources.extensions(for: tool)
+        var scanner = BoundedScan(
+            budget: .init(maxDepth: 32, maxEntries: entries, maxEntriesPerTopLevel: entries,
+                          deadline: ContinuousClock.now.advanced(by: time)),
+            prunedPaths: [])
+        // Pastas que o leitor ignora, mais node_modules (nao gasta o prazo da validacao).
+        scanner.prunedNames = UsageSources.excludedDirectories(for: tool).union(["node_modules"])
+        var count = 0
+        let outcome = try scanner.walk(url) { file, isDirectory in
+            guard !file.lastPathComponent.hasPrefix(".") else { return false }
+            if !isDirectory, count < limit, extensions.contains(file.pathExtension.lowercased()),
+               UsageSources.accepts(file, tool: tool, in: url) {
+                count += 1
+            }
+            return true
+        }
+        // Subpasta ilegivel: o leitor falharia nela a cada recarga; a origem nao e aceita pela metade.
+        if let first = outcome.unreadable.first {
+            let lugar = first == "." ? url.path : url.appendingPathComponent(first).path
+            throw LoaderError.message("sem permissao de leitura em \(lugar)")
+        }
+        return outcome.resumeAt == nil ? count : nil
     }
 }

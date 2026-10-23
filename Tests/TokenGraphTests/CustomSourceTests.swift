@@ -36,7 +36,41 @@ struct CustomSourceTests {
         #expect(SourceScanner.expand("~/Downloads") == SourceScanner.homeDirectory
             .appendingPathComponent("Downloads").path)
         #expect(SourceScanner.expand("  ") == "")
-        #expect(SourceScanner.defaultPath == SourceScanner.homeDirectory.path)
+    }
+
+    /// Pasta do usuario, Library e raiz sao amplas demais para origem (a varredura de cada recarga as
+    /// percorreria inteiras); a pasta de uma ferramenta passa.
+    @Test func origemAmplaDemaisERecusada() {
+        let home = URL(fileURLWithPath: "/Users/alguem")
+        #expect(SourceScanner.isTooBroad("/Users/alguem", home: home))
+        #expect(SourceScanner.isTooBroad("/Users/alguem/", home: home))
+        #expect(SourceScanner.isTooBroad("/Users/alguem/Library", home: home))
+        #expect(SourceScanner.isTooBroad("/", home: home))
+        #expect(!SourceScanner.isTooBroad("/Users/alguem/.ferramenta", home: home))
+        // Raizes de sistema tambem; Documentos e Downloads podem (o macOS pede permissao uma vez).
+        #expect(!SourceScanner.isTooBroad("/Users/alguem/Documents", home: home))
+        #expect(!SourceScanner.isTooBroad("/Users/alguem/Downloads", home: home))
+        #expect(SourceScanner.isTooBroad("/usr", home: home))
+        // Destinos reais de links do sistema e o volume de dados do macOS tambem.
+        #expect(SourceScanner.isTooBroad("/private/tmp", home: home))
+        #expect(SourceScanner.isTooBroad("/System/Volumes/Data/Users/alguem", home: home))
+        #expect(SourceScanner.isTooBroad("/System/Volumes/Data", home: home))
+        #expect(!SourceScanner.isTooBroad("/Users/alguem/Documents/projeto/.ferramenta", home: home))
+        let real = SourceScanner.validate("~", tool: .codex)
+        #expect(real.problem?.contains("ampla demais") == true)
+        #expect(!real.isValid)
+    }
+
+    /// Pasta que nao cabe no prazo da validacao e recusada com explicacao, sem varrer sem fim.
+    @Test func validacaoComPrazoVencidoRecusaSemTravar() throws {
+        try fixture { root in
+            try "{}".write(to: root.appendingPathComponent("events.jsonl"), atomically: true, encoding: .utf8)
+            let semPrazo = try SourceScanner.usageFileCount(
+                in: root, tool: .qcoder, isDirectory: true, limit: 500, time: .zero)
+            #expect(semPrazo == nil)
+            let comPrazo = try SourceScanner.usageFileCount(in: root, tool: .qcoder, isDirectory: true, limit: 500)
+            #expect(comPrazo == 1)
+        }
     }
 
     @Test func origensAdicionaisChegamAosLoadersEDeteccao() throws {

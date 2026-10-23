@@ -28,9 +28,28 @@ public final class UsageStore {
     public internal(set) var toolDetections: [ToolDetection] = []
     /// Agentes sem integracao encontrados como programas instalados.
     public internal(set) var unsupportedAgents: [String] = []
-    /// Fontes candidatas da ultima varredura profunda do sistema.
-    public internal(set) var deepScanFindings: [UsageDeepScan.Finding] = []
-    public var isDeepScanning = false
+    /// Procura de fontes no sistema (achados e onde continuar), gravada em `procura.json`.
+    public internal(set) var discovery: UsageDeepScan.Progress?
+    /// Fontes candidatas encontradas pela procura; durante uma procura nova, somadas as da anterior.
+    public var deepScanFindings: [UsageDeepScan.Finding] {
+        guard let progress = discovery else { return [] }
+        guard !progress.isComplete, !progress.previousFindings.isEmpty else { return progress.findings }
+        let current = Set(progress.findings.map(\.path))
+        return (progress.findings + progress.previousFindings.filter { !current.contains($0.path) })
+            .sorted { $0.path < $1.path }
+    }
+    public internal(set) var isDeepScanning = false
+    @ObservationIgnored var discoveryTask: Task<Void, Never>?
+    public internal(set) var discoveryCardHidden = false
+    @ObservationIgnored var discoveryURL: URL?
+    /// Escala da espera entre tentativas (testes encurtam; o app usa 1).
+    @ObservationIgnored var discoveryRetryScale: Double = 1
+    /// Esperando o intervalo para tentar de novo (nao conta como procurando).
+    @ObservationIgnored var discoveryWaiting = false
+    @ObservationIgnored var discoveryGeneration = 0
+    /// Varredura injetavel (testes); nil = `UsageDeepScan.scan` no home real.
+    @ObservationIgnored var discoveryScan: (@Sendable (UsageDeepScan.Progress?, UsageDeepScan.Limits) throws
+        -> UsageDeepScan.Progress)?
     var detectionScan: (@Sendable () -> [ToolDetection])?
     var unsupportedScan: (@Sendable () -> [String])?
     public var isRefreshingDisk = false
@@ -182,9 +201,7 @@ public final class UsageStore {
             // reconcilia muda): guardar o historico entre recargas retinha ~130 MB de JSON bruto (Devin,
             // Zcode) pelo processo inteiro. O historico local garante o inode estavel durante a leitura.
             refreshIO.archiveIdentity = { UsageArchive.contentIdentity(at: AppPaths.archiveFile) }
-            refreshIO.writtenArchiveIdentity = {
-                UsageArchive.writtenIdentities.withLock { $0[AppPaths.archiveFile.path] }
-            }
+            refreshIO.writtenArchiveIdentity = { UsageArchive.writtenIdentity(at: AppPaths.archiveFile) }
             refreshIO.reconciliationHistory = {
                 guard FileManager.default.fileExists(atPath: AppPaths.archiveFile.path) else { return [] }
                 return try UsageDisplayHistory { try UsageArchive.reconciliationChanges(at: $0, since: $1) }
@@ -201,6 +218,7 @@ public final class UsageStore {
         if persistSettings {
             errorLogURL = AppPaths.errorLogFile
             toolDetectionURL = AppPaths.toolDetectionFile
+            discoveryURL = AppPaths.discoveryFile
             loadErrorLog()
         }
         restorePersistedLayout()

@@ -65,17 +65,49 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         }
     }
 
+    /// Pasta definida por variavel de ambiente (`CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `XDG_DATA_HOME`,
+    /// `XDG_CONFIG_HOME`): so caminho absoluto e nao vazio. Vale quando o app herda o ambiente (aberto pelo
+    /// terminal); aberto pelo Finder, ficam os caminhos padrao e as origens adicionais.
+    static func environmentDirectory(
+        _ name: String, environment: [String: String] = processEnvironment
+    ) -> URL? {
+        guard let value = environment[name]?.trimmingCharacters(in: .whitespaces), value.hasPrefix("/") else {
+            return nil
+        }
+        return URL(fileURLWithPath: value, isDirectory: true)
+    }
+
+    /// Ambiente do processo lido uma vez: `ProcessInfo.environment` monta um dicionario novo a cada
+    /// chamada, e as raizes sao consultadas em lacos quentes (carimbos, leitores).
+    /// As pastas permitidas lidas dos arquivos do shell (`ShellProfile`) valem quando o processo nao as
+    /// tem (app aberto pelo Finder); o ambiente do processo prevalece.
+    static let processEnvironment = ShellProfile.current.variables
+        .merging(ProcessInfo.processInfo.environment) { _, process in process }
+
+    /// Pasta de configuracao do Codex: `CODEX_HOME` ou `~/.codex`.
+    static var codexHome: URL {
+        environmentDirectory("CODEX_HOME")
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex")
+    }
+
     public var sessionRoots: [URL] {
         let home = FileManager.default.homeDirectoryForCurrentUser
         switch self {
         case .claude:
-            return [
+            // `CLAUDE_CONFIG_DIR` muda a pasta do Claude Code; as padrao continuam (historico anterior).
+            let custom = Self.environmentDirectory("CLAUDE_CONFIG_DIR").map { [$0.appendingPathComponent("projects")] }
+            let roots = (custom ?? []) + [
                 home.appendingPathComponent(".claude/projects"), home.appendingPathComponent(".config/claude/projects")
             ]
+            // CLAUDE_CONFIG_DIR=~/.claude repetiria a pasta (cada arquivo lido duas vezes).
+            var seen = Set<String>()
+            return roots.filter { seen.insert($0.standardizedFileURL.path).inserted }
         case .codex:
-            return [
-                home.appendingPathComponent(".codex/sessions"), home.appendingPathComponent(".codex/archived_sessions")
-            ]
+            let homes = [Self.codexHome, home.appendingPathComponent(".codex")]
+            var seen = Set<String>()
+            return homes.filter { seen.insert($0.standardizedFileURL.path).inserted }.flatMap {
+                [$0.appendingPathComponent("sessions"), $0.appendingPathComponent("archived_sessions")]
+            }
         case .cursor:
             return []
         case .opencode:

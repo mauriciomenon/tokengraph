@@ -20,6 +20,7 @@ public struct ContentView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 12) {
+                        DiscoveryCard(store: store)
                         ForEach($store.panels) { $panel in
                             PanelCard(store: store, panel: $panel)
                                 .id(panel.id)
@@ -148,6 +149,7 @@ public struct ContentView: View {
             // estiver pendente do debounce antes do processo terminar.
             store.flushPanelLayout()
             store.flushSettings()
+            UsageStore.waitForDiscoveryWrites()
         }
         .sheet(isPresented: $store.showingAbout) {
             AboutView()

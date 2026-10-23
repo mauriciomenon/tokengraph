@@ -202,12 +202,12 @@ enum UsageRefresh {
         _ snapshot: UsageSnapshot, fromCache: Bool, diagnostics: [String], storage: UsageRefreshIO
     ) -> RefreshOutcome {
         guard !Task.isCancelled else {
-            return RefreshOutcome(snapshot: snapshot, fromCache: true, cancelled: true)
+            return RefreshOutcome(snapshot: snapshot, fromCache: true, cancelled: true, persisted: false)
         }
         var diagnostics = diagnostics
         var persisted = true
         do { try storage.save(snapshot) } catch is CancellationError {
-            return RefreshOutcome(snapshot: snapshot, fromCache: true, cancelled: true)
+            return RefreshOutcome(snapshot: snapshot, fromCache: true, cancelled: true, persisted: false)
         } catch let error as UsageCache.BackupFailure {
             AppLog.cache.error("\(error.localizedDescription, privacy: .public)")
             diagnostics.append(error.localizedDescription)

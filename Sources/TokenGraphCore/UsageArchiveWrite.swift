@@ -55,6 +55,8 @@ extension UsageArchive {
     /// muda a cada gravacao, pelo `savedAt`). O cache do Claude confirma contra ela.
     static let writtenIdentities = OSAllocatedUnfairLock<[String: UInt64]>(initialState: [:])
 
+    static func writtenIdentity(at url: URL) -> UInt64? { writtenIdentities.withLock { $0[url.path] } }
+
     private static func writeSnapshot(
         _ snapshot: UsageSnapshot, at url: URL, timeout: Duration, options: WriteOptions,
         beforeCommit: (() throws -> Void)?

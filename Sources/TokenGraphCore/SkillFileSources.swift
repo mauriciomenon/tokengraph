@@ -27,7 +27,7 @@ extension SkillUsageLoader {
             at: pasta(".cc-mirror"), includingPropertiesForKeys: nil)) ?? []
         return [
             FileSkillSource(
-                id: "claude-jsonl", tool: ToolID.claude.rawValue, roots: [pasta(".claude/projects")],
+                id: "claude-jsonl", tool: ToolID.claude.rawValue, roots: ToolID.claude.sessionRoots,
                 extensions: ["jsonl"], needles: claudeNeedles, parse: parseClaude, injection: injection),
             FileSkillSource(
                 id: "ccmirror-jsonl", tool: ToolID.ccMirror.rawValue,

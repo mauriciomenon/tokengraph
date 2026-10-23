@@ -47,6 +47,8 @@ extension ToolID {
     /// stamps continuam usando sessionRoots.
     public var discoveryRoots: [URL] {
         let home = FileManager.default.homeDirectoryForCurrentUser
+        // XDG_DATA_HOME/XDG_CONFIG_HOME ainda nao entram: os leitores usam os caminhos padrao, e detectar
+        // uma pasta que nao seria lida engana (pendencia no RECOVERY_BACKLOG).
         var roots = sessionRoots
         for alias in directoryAliases {
             roots.append(home.appendingPathComponent(".local/share/\(alias)"))

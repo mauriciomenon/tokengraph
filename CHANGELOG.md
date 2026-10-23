@@ -5,6 +5,18 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.250.0] - 2026-10-23
+
+### Adicionado
+
+- Procura de fontes no sistema automática: na primeira abertura e depois uma vez por semana, em segundo plano, o app procura históricos de ferramentas fora dos caminhos conhecidos (pasta do usuário, Application Support, ~/.local/share e ~/.config), só pelos nomes dos arquivos. Na primeira vez, um aviso no topo da janela explica que o app já pode ser usado, com Ocultar e Parar. A procura continua com a janela fechada e retoma de onde parou se o app for encerrado; o que ela encontra aparece na janela Ferramentas como sugestão.
+- `CODEX_HOME` e `CLAUDE_CONFIG_DIR` são respeitados (uso, detecção e skills), também com o app aberto pelo Finder: o app lê o texto de ~/.zshrc, ~/.bashrc e afins, sem executar nada, e aproveita só essas duas pastas e os diretórios acrescentados ao PATH (para achar programas instalados). Nenhuma outra variável é usada ou guardada; nomes com KEY, TOKEN, SECRET, PASS, AUTH ou CRED são descartados.
+
+### Alterado
+
+- A procura de fontes nunca roda sem fim: cada passada tem prazo e teto de entradas. Quando uma pasta não termina a tempo, a passada seguinte tenta de novo com o dobro do prazo (até 8 vezes); só então ela fica marcada como vista em parte. Erro numa passada leva a nova tentativa depois de 1, 2, 4, 8 minutos e assim por diante. Parar guarda o que a passada já viu. Não segue links simbólicos e não entra na Library (exceto Application Support), no iCloud nem em pastas de sistema. Mesa, Documentos e Downloads entram: o macOS pede permissão; se negada, a pasta aparece como sem permissão e a procura segue. Neste Mac de teste, a procura completa levou cerca de 3 s.
+- Origens adicionais: o campo começa vazio, o botão Escolher abre o seletor do macOS (com pastas ocultas) no lugar de Pasta inicial, e a pasta do usuário inteira, a Library e as pastas de sistema são recusadas. Subpasta sem permissão de leitura também recusa a origem. A validação tem prazo de 5 s; uma pasta grande demais é recusada com explicação, em vez de ser varrida inteira a cada recarga.
+
 ## [0.249.0] - 2026-10-23
 
 ### Alterado

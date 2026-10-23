@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import TokenGraphCore
 
@@ -8,7 +9,7 @@ struct ToolsWindow: View {
     @Bindable var store: UsageStore
     @Environment(\.colorScheme) private var colorScheme
     @State private var newTool: ToolID = .devin
-    @State private var newPath: String = SourceScanner.defaultPath
+    @State private var newPath = ""
     @State private var validation: SourceValidation?
     @State private var validating = false
 
@@ -115,49 +116,6 @@ struct ToolsWindow: View {
                 : "Sem programa detectado neste Mac")
     }
 
-    /// Varredura profunda: fontes candidatas encontradas no sistema, com a
-    /// ferramenta reconhecida (ou desconhecida) e o caminho completo.
-    private var deepScanSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Varredura do sistema").font(.headline)
-                Spacer(minLength: 12)
-                if store.isDeepScanning {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Button("Varredura do sistema") {
-                        Task { await store.runDeepScan() }
-                    }
-                    .controlSize(.small)
-                }
-            }
-            Text(
-                "Procura históricos de consumo na pasta do usuário, no Application Support e nas raízes "
-                    + "XDG, inclusive de ferramentas desinstaladas. Só nomes de arquivos: nada é aberto."
-            )
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-            if store.deepScanFindings.isEmpty {
-                Text("Nenhuma varredura executada ainda, ou nada encontrado.")
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach(store.deepScanFindings) { finding in
-                    HStack(spacing: 12) {
-                        Text(finding.tool?.title ?? "Desconhecida")
-                            .frame(width: 150, alignment: .leading)
-                        Text(finding.path)
-                            .font(.system(.caption, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .textSelection(.enabled)
-                    }
-                }
-            }
-        }
-    }
-
     private var sourcesSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Origens adicionais").font(.headline)
@@ -199,10 +157,10 @@ struct ToolsWindow: View {
                     }
                 }
                 .frame(width: 230)
-                TextField("Pasta ou arquivo", text: $newPath)
+                TextField("Pasta ou arquivo", text: $newPath, prompt: Text("~/.ferramenta/sessions"))
                     .textFieldStyle(.roundedBorder)
-                Button("Pasta inicial") { newPath = SourceScanner.defaultPath }
-                    .help("Usa a pasta inicial do usuário")
+                Button("Escolher") { choosePath() }
+                    .help("Escolhe a pasta ou o arquivo de histórico da ferramenta")
                 Button("Validar") { validate() }
                     .disabled(validating)
                 Button("Adicionar e reler") { add() }
@@ -263,12 +221,91 @@ struct ToolsWindow: View {
         guard let validation, validation.isValid else { return }
         store.settings.customSources.append(CustomSource(tool: validation.tool, path: validation.path))
         self.validation = nil
-        newPath = SourceScanner.defaultPath
+        newPath = ""
         Task { await store.refreshFromDisk(force: true, refreshRemote: false) }
     }
 
     private func remove(_ source: CustomSource) {
         store.settings.customSources.removeAll { $0.id == source.id }
         Task { await store.refreshFromDisk(force: true, refreshRemote: false) }
+    }
+}
+
+extension ToolsWindow {
+    /// Varredura profunda: fontes candidatas encontradas no sistema, com a
+    /// ferramenta reconhecida (ou desconhecida) e o caminho completo.
+    private var deepScanSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Varredura do sistema").font(.headline)
+                Spacer(minLength: 12)
+                if store.isDeepScanning {
+                    ProgressView().controlSize(.small)
+                    Button("Parar") { store.stopDiscovery() }
+                        .controlSize(.small)
+                } else {
+                    Button(store.discovery?.isComplete == false ? "Continuar" : "Varredura do sistema") {
+                        store.runDiscovery()
+                    }
+                    .controlSize(.small)
+                }
+            }
+            Text(
+                "Procura históricos de consumo na pasta do usuário, no Application Support e nas raízes "
+                    + "XDG, inclusive de ferramentas desinstaladas. Só nomes de arquivos: nada é aberto. "
+                    + "Fica de fora: Library (exceto Application Support), iCloud e links. O macOS pode pedir "
+                    + "acesso a Mesa, Documentos e Downloads; negado, a procura segue sem elas. Tem prazo, "
+                    + "tenta de novo com mais tempo quando uma pasta demora e roda sozinha na primeira abertura "
+                    + "e a cada semana."
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            if let progress = store.discovery {
+                Text(discoveryStatus(progress))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+            if store.deepScanFindings.isEmpty {
+                Text("Nenhuma varredura executada ainda, ou nada encontrado.")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(store.deepScanFindings) { finding in
+                    HStack(spacing: 12) {
+                        Text(finding.tool?.title ?? "Desconhecida")
+                            .frame(width: 150, alignment: .leading)
+                        Text(finding.path)
+                            .font(.system(.caption, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .textSelection(.enabled)
+                    }
+                }
+            }
+        }
+    }
+
+    private func discoveryStatus(_ progress: UsageDeepScan.Progress) -> String {
+        let vistas = "\(progress.visited.formatted()) pastas e arquivos vistos"
+        let cortadas = progress.truncated.isEmpty
+            ? "" : "; \(progress.truncated.count) pasta(s) grande(s) vista(s) só em parte"
+        guard let finished = progress.finishedAt else { return "Procura em andamento: \(vistas)\(cortadas)." }
+        let data = finished.formatted(date: .numeric, time: .shortened)
+        return "Última procura completa em \(data): \(vistas)\(cortadas)."
+    }
+
+    /// Seletor do macOS: mostra pastas ocultas, onde as ferramentas costumam guardar o historico.
+    private func choosePath() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = true
+        panel.allowsMultipleSelection = false
+        panel.showsHiddenFiles = true
+        panel.prompt = "Escolher"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        newPath = url.path
+        validation = nil
     }
 }

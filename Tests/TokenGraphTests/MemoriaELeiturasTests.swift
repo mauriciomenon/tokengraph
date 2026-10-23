@@ -119,6 +119,130 @@ extension RefreshTests {
         #expect(state.committed.isEmpty)
     }
 
+    /// Procura de fontes: roda sozinha na primeira abertura, grava o progresso, retoma a incompleta,
+    /// respeita o intervalo depois de completa e mostra o aviso so na primeira procura.
+    @Test @MainActor func procuraDeFontesRetomaGravaERespeitaIntervalo() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tg-procura-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("procura.json")
+        let passes = OSAllocatedUnfairLock(initialState: 0)
+        // Duas passadas para completar: a primeira para no meio, a segunda termina.
+        typealias Scan = @Sendable (UsageDeepScan.Progress?, UsageDeepScan.Limits) throws -> UsageDeepScan.Progress
+        let scan: Scan = { previous, _ in
+            let pass = passes.withLock { $0 += 1; return $0 }
+            var next = previous.flatMap { $0.isComplete ? nil : $0 } ?? UsageDeepScan.Progress(startedAt: Date())
+            if previous?.isComplete == true { next.previousFinishedAt = previous?.finishedAt }
+            next.findings.append(.init(path: "/fonte/\(pass)", tool: .codex))
+            if pass % 2 == 0 { next.finishedAt = Date() }
+            return next
+        }
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.discoveryURL = url
+        store.discoveryScan = scan
+        await store.startDiscoveryIfDue()
+        #expect(store.isDeepScanning)
+        #expect(store.showsDiscoveryCard)
+        await store.discoveryTask?.value
+        #expect(passes.withLock { $0 } == 2)
+        #expect(store.discovery?.isComplete == true)
+        #expect(store.deepScanFindings.count == 2)
+        #expect(!store.showsDiscoveryCard)
+        // Gravada: outra abertura le o progresso e, completa e recente, nao procura de novo.
+        UsageStore.waitForDiscoveryWrites()
+        let reopened = UsageStore(settings: AppSettings(), installedTools: [])
+        reopened.discoveryURL = url
+        reopened.discoveryScan = scan
+        await reopened.startDiscoveryIfDue()
+        #expect(reopened.discoveryTask == nil)
+        #expect(reopened.deepScanFindings.count == 2)
+        // Vencido o intervalo, procura de novo sem o aviso da primeira vez.
+        await reopened.startDiscoveryIfDue(now: Date().addingTimeInterval(UsageStore.discoveryInterval + 60))
+        #expect(!reopened.showsDiscoveryCard)
+        await reopened.discoveryTask?.value
+        #expect(passes.withLock { $0 } == 4)
+    }
+
+    /// Erro numa passada nao encerra a procura: conta a falha, espera e tenta de novo; o sucesso zera.
+    @Test @MainActor func erroNaPassadaTentaDeNovoComEspera() async {
+        let calls = OSAllocatedUnfairLock(initialState: 0)
+        struct Falha: Error {}
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.discoveryRetryScale = 0.0001
+        store.discoveryScan = { previous, _ in
+            let call = calls.withLock { $0 += 1; return $0 }
+            if call == 1 { throw Falha() }
+            var next = previous ?? UsageDeepScan.Progress(startedAt: Date())
+            next.finishedAt = Date()
+            return next
+        }
+        store.runDiscovery(limits: .automatic)
+        await store.discoveryTask?.value
+        #expect(calls.withLock { $0 } == 2)
+        #expect(store.discovery?.isComplete == true)
+        #expect(store.discovery?.failures == 0)
+        #expect(store.discovery?.nextAttemptAt == nil)
+    }
+
+    /// Pedido do usuario durante a espera de 1 minuto: a espera acaba e a procura roda na hora; a tarefa
+    /// substituida nao mexe no estado da nova.
+    @Test @MainActor func pedidoDuranteAEsperaProcuraNaHora() async throws {
+        let calls = OSAllocatedUnfairLock(initialState: 0)
+        struct Falha: Error {}
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.discoveryScan = { previous, _ in
+            let call = calls.withLock { $0 += 1; return $0 }
+            if call == 1 { throw Falha() }
+            var next = previous ?? UsageDeepScan.Progress(startedAt: Date())
+            next.finishedAt = Date()
+            return next
+        }
+        store.runDiscovery(limits: .automatic)
+        for _ in 0..<100 where !store.discoveryWaiting { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(store.discoveryWaiting)
+        #expect(!store.isDeepScanning)
+        let clock = ContinuousClock.now
+        store.runDiscovery()
+        await store.discoveryTask?.value
+        #expect(ContinuousClock.now - clock < .seconds(5))
+        #expect(store.discovery?.isComplete == true)
+        #expect(!store.discoveryWaiting && !store.isDeepScanning && store.discoveryTask == nil)
+    }
+
+    /// Parar interrompe a procura sem perder o que ja foi gravado; ocultar o aviso persiste.
+    @Test @MainActor func pararEOcultarAProcura() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tg-procura-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("procura.json")
+        let gate = DispatchSemaphore(value: 0)
+        let store = UsageStore(settings: AppSettings(), installedTools: [])
+        store.discoveryURL = url
+        store.discoveryScan = { previous, _ in
+            // Primeira passada grava progresso; a segunda espera ate ser cancelada.
+            if previous != nil {
+                _ = gate.wait(timeout: .now() + 5)
+                try Task.checkCancellation()
+            }
+            var next = previous ?? UsageDeepScan.Progress(startedAt: Date())
+            next.findings.append(.init(path: "/fonte/\(next.findings.count)", tool: nil))
+            return next
+        }
+        store.runDiscovery(limits: .automatic)
+        store.dismissDiscoveryCard()
+        #expect(!store.showsDiscoveryCard)
+        try await Task.sleep(for: .milliseconds(200))
+        store.stopDiscovery()
+        gate.signal()
+        await store.discoveryTask?.value
+        #expect(!store.isDeepScanning)
+        UsageStore.waitForDiscoveryWrites()
+        let saved = UsageStore.readDiscovery(url)
+        #expect(saved?.findings.count == 1)
+        #expect(saved?.isComplete == false)
+        #expect(saved?.cardDismissed == true)
+    }
+
     @Test @MainActor func cacheDeAgregacaoTemTetoEConservaFiltros() {
         let store = UsageStore(settings: AppSettings(), installedTools: [])
         _ = store.memoized("activeEvents") { [TokenEvent]() }

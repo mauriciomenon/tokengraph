@@ -83,7 +83,7 @@ struct TokenGraphApp: App {
                     Task { await store.scanForTools() }
                 }
                 Button("Procurar fontes de uso no sistema") {
-                    Task { await store.runDeepScan() }
+                    store.runDiscovery()
                 }
                 .help(
                     "Varredura agressiva por históricos de consumo na home, no Application Support "

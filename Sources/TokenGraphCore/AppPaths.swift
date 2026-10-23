@@ -48,6 +48,8 @@ enum AppPaths {
     static var archiveFile: URL { support.appendingPathComponent("usage.sqlite3") }
     static var errorLogFile: URL { support.appendingPathComponent("erros.json") }
     static var toolDetectionFile: URL { support.appendingPathComponent("deteccao.json") }
+    /// Procura de fontes no sistema: achados e onde continuar (retomada depois de encerrar o app).
+    static var discoveryFile: URL { support.appendingPathComponent("procura.json") }
     static var archiveBackup: URL { portable.appendingPathComponent("usage-backup.sqlite3") }
     /// Banco de estado do Cursor (GUI): fonte unica para deteccao, carimbo e
     /// leitura. O caminho estava repetido em tres arquivos.

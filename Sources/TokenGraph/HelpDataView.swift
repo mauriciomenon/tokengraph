@@ -27,8 +27,8 @@ struct HelpDataView: View {
         (
             "Onde grava",
             """
-            ~/Library/Application Support/TokenGraph (banco de uso, preferências, registro de erros e a \
-            última procura de ferramentas) e \
+            ~/Library/Application Support/TokenGraph (banco de uso, preferências, registro de erros, a \
+            última procura de ferramentas e o progresso da procura de fontes, com os caminhos encontrados) e \
             ~/.tokengraph (cópia de segurança do banco e uso de skills). Fora dessas pastas, só as imagens que \
             você exportar, no lugar que escolher, as cópias temporárias citadas acima e o registro do macOS, \
             que recebe mensagens do app com alguns caminhos de arquivo. Para remover tudo: apague o app e as \
@@ -45,6 +45,29 @@ struct HelpDataView: View {
             salva. Ela também roda quando você usa Gráfico › Procurar ferramentas instaladas, Gráfico › Reler todas \
             as fontes, Reverificar programas na janela Ferramentas, a seção Detecção dos Ajustes ou adiciona uma \
             origem própria.
+            """
+        ),
+        (
+            "Procura de fontes no sistema",
+            """
+            Na primeira abertura e depois uma vez por semana, o app procura em segundo plano históricos de \
+            ferramentas fora dos caminhos conhecidos: na pasta do usuário, em Application Support, em \
+            ~/.local/share e em ~/.config, só pelos nomes dos arquivos, sem abrir nenhum. Ficam de fora a \
+            Library (exceto Application Support), o iCloud, pastas de sistema e links simbólicos. O macOS pode \
+            pedir acesso a Mesa, Documentos e Downloads; se negado, a procura segue sem elas. Cada passada tem \
+            prazo e teto de pastas, e uma pasta que demora ganha mais tempo na passada seguinte; a procura continua \
+            com a janela fechada, para em Parar e retoma de onde parou se o app for encerrado. O que ela encontra \
+            aparece na janela Ferramentas como sugestão; nada vira origem sem você adicionar.
+            """
+        ),
+        (
+            "Arquivos do shell",
+            """
+            Aberto pelo Finder, o app não recebe as variáveis do Terminal. Por isso ele lê o texto de ~/.zshrc, \
+            ~/.zprofile, ~/.zshenv, ~/.bashrc, ~/.bash_profile e ~/.profile, sem executar nada, e aproveita só \
+            CODEX_HOME, CLAUDE_CONFIG_DIR e as pastas acrescentadas ao PATH (para achar programas instalados). \
+            Nenhuma outra variável é usada, guardada, registrada ou mostrada; nomes com KEY, TOKEN, SECRET, \
+            PASS, AUTH ou CRED são descartados, e chaves de API nunca são aproveitadas.
             """
         ),
         (

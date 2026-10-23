@@ -100,7 +100,9 @@ extension SkillUsageLoader {
     /// sai das acoes do item (`codexSkillNames`). Reler a mesma skill no mesmo
     /// turno nao e outro uso (identidade thread + turno).
     static func codexSource(home: URL) -> DatabaseSource {
-        let pasta = home.appendingPathComponent(".codex")
+        // Mesma pasta das sessoes: `CODEX_HOME` quando definido.
+        let pasta = home == FileManager.default.homeDirectoryForCurrentUser
+            ? ToolID.codexHome : home.appendingPathComponent(".codex")
         let estado = maiorNumerado(em: pasta, prefixo: "state_")
         return DatabaseSource(
             id: "codex", tool: "codex",
