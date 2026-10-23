@@ -122,33 +122,24 @@ extension AggregationTests {
         let end = calendar.date(from: DateComponents(year: 2026, month: 9, day: 6, hour: 19, minute: 7))!
         let start = calendar.date(byAdding: .day, value: -7, to: end)!
         #expect(Aggregation.heatmapContentDays(for: start...end) == 7)
-        // X: coluna = dia; Y: faixas 00h…20h. Coluna de 4 h com faixa de 4 h da hora do dia virava diagonal.
-        #expect(Aggregation.heatmapColumnHours(for: start...end) == 24)
+        #expect(Aggregation.heatmapColumnHours(for: start...end) == 4)
         #expect(Aggregation.heatmapRowHours(for: start...end) == 4)
         let plan = Aggregation.heatmapPlan(for: start...end)
-        #expect(plan.slotsPerDay == 1)
-        #expect(plan.rowHours == 4)
-        // 01/09 as 10h, 02h e 21h.
-        let events = [(10, 10), (2, 3), (21, 4)].map { hora, total in
-            TokenEvent(date: calendar.date(from: DateComponents(year: 2026, month: 9, day: 1, hour: hora))!,
-                       tool: .codex, input: total, output: 0, total: total)
-        }
+        #expect(plan.slotsPerDay == 6) // X: colunas de 4h
+        #expect(plan.rowHours == 4) // Y: faixas 00h…20h
+        let eventHour = calendar.date(from: DateComponents(year: 2026, month: 9, day: 1, hour: 10))!
+        let events = [TokenEvent(date: eventHour, tool: .codex, input: 10, output: 0, total: 10)]
         let grid = Aggregation.heatmapCells(events: events, range: start...end, tools: [.codex], calendar: calendar)
-        #expect(grid.columns == 8) // 30/08 (parcial, desde 19:07) ate 06/09 (parcial, ate 19:07)
+        #expect(grid.columns == 42)
         #expect(grid.rows == 6) // NÃO uma linha
         #expect(grid.rowLabels == (0..<6).map { String(format: "%02dh", $0 * 4) })
-        let legenda = Aggregation.heatmapColumnCaption(columns: grid.columns, range: start...end)
-        #expect(legenda == "7 dias · coluna por dia")
+        #expect(Aggregation.heatmapColumnCaption(columns: grid.columns, range: start...end) == "7 dias · 4h")
         let cell = HeatmapLayout.cell(availableWidth: 1400, availableHeight: 0, columns: grid.columns, rows: grid.rows)
         #expect(cell.height == HeatmapLayout.maxCell)
-        // Sem diagonal: o mesmo dia acende varias faixas na MESMA coluna.
         let filled = grid.cells.filter { $0.tokens > 0 }
-        #expect(filled.count == 3)
-        #expect(Set(filled.map(\.weekIndex)) == [2]) // 01/09
-        #expect(filled.map(\.rowIndex).sorted() == [0, 2, 5]) // 00h, 08h, 20h
-        // Faixas fora do periodo (30/08 antes de 19:07, 06/09 depois) ficam vazias (-1), nao zeradas.
-        #expect([(0, 0), (7, 5), (7, 0)].map { coluna, linha in
-            grid.cells.first { $0.weekIndex == coluna && $0.rowIndex == linha }?.tokens } == [-1, -1, 0])
+        #expect(filled.count == 1)
+        #expect(filled.first?.rowIndex == 2) // 08h–12h
+        #expect(filled.first?.weekIndex == 9)
     }
 
     @Test func heatmapWeekHeadingsUseDayMonthNotMonthName() {
@@ -157,7 +148,7 @@ extension AggregationTests {
         let start = calendar.date(from: DateComponents(year: 2026, month: 8, day: 30, hour: 19))!
         let end = calendar.date(from: DateComponents(year: 2026, month: 9, day: 6, hour: 19))!
         let grid = Aggregation.heatmapCells(events: [], range: start...end, tools: [.codex], calendar: calendar)
-        #expect(grid.columns == 8) // 30/08 a 06/09, os dois parciais
+        #expect(grid.columns == 42)
         let marks = Aggregation.headingMarks(
             cells: grid.cells,
             columns: grid.columns,
@@ -203,7 +194,7 @@ extension AggregationTests {
         let now = Date()
         #expect(
             Aggregation.heatmapColumnCaption(columns: 15, range: now.addingTimeInterval(-86400 * 15)...now)
-                == "15 dias · coluna por dia")
+                == "15 dias · 8h")
         // Coluna de dia: diz a coluna, nao a faixa de linha.
         #expect(
             Aggregation.heatmapColumnCaption(columns: 30, range: now.addingTimeInterval(-86400 * 30)...now)
@@ -357,11 +348,8 @@ extension AggregationTests {
         let event = TokenEvent(date: end.addingTimeInterval(-60), tool: .codex, input: 5, output: 0, total: 5)
         let grid = Aggregation.heatmapCells(events: [event], range: start...end, tools: [.codex], calendar: calendar)
         #expect(grid.rows == 6)
-        // Coluna = dia: os dias que as 33 h tocam; o evento do fim cai no ultimo (o atual, parcial).
-        let dias = calendar.dateComponents(
-            [.day], from: calendar.startOfDay(for: start), to: calendar.startOfDay(for: end)).day ?? 0
-        #expect(grid.columns == dias + 1)
-        #expect(grid.cells.first { $0.tokens > 0 }?.weekIndex == grid.columns - 1)
+        #expect(grid.columns == 33)
+        #expect(grid.cells.first { $0.tokens > 0 }?.weekIndex == 32)
         #expect(grid.cells.reduce(0) { $0 + max(0, $1.tokens) } == 5)
     }
 

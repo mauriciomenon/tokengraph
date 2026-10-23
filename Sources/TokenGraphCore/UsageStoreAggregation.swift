@@ -347,9 +347,7 @@ extension UsageStore {
             Aggregation.granularity(for: range) == .hour
             ? Aggregation.heatmapColumnHours(
                 for: range, maxColumns: maxColumns, escolhido: intervalo) : 0
-        // A faixa das linhas tambem sai do Intervalo (multi-dia): entra na chave junto com a coluna.
-        let rowHours = Aggregation.heatmapRowHours(for: range, escolhido: intervalo)
-        return memoized(aggKey("heatmap", range, tools, "\(columnHours)|\(rowHours)")) {
+        return memoized(aggKey("heatmap", range, tools, "\(columnHours)")) {
             Aggregation.heatmapCells(
                 events: activeEvents, range: range, tools: tools, maxColumns: maxColumns, intervalo: intervalo)
         }
