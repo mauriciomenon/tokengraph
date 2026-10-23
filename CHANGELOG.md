@@ -5,6 +5,12 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.246.0] - 2026-10-22
+
+### Adicionado
+
+- Ajuda › Dados e privacidade: como liberar a primeira abertura no macOS, o que o app lê, onde grava, quando procura ferramentas, como funciona a atualização automática e a única conexão com a internet (Cursor, só com login e nunca na atualização automática).
+
 ## [0.245.0] - 2026-10-22
 
 ### Corrigido

@@ -98,6 +98,9 @@ struct TokenGraphApp: App {
                 Button("Indicadores") {
                     openWindow(id: "indicators")
                 }
+                Button("Dados e privacidade") {
+                    openWindow(id: "help-data")
+                }
             }
         }
 
@@ -118,6 +121,11 @@ struct TokenGraphApp: App {
 
         Window("Indicadores", id: "indicators") {
             IndicatorsView(store: store)
+        }
+        .windowResizability(.contentMinSize)
+
+        Window("Dados e privacidade", id: "help-data") {
+            HelpDataView()
         }
         .windowResizability(.contentMinSize)
 
