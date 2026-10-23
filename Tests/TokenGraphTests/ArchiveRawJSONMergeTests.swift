@@ -95,4 +95,71 @@ struct ArchiveRawJSONMergeTests {
             #expect(restored == [original])
         }
     }
+
+    /// Identidade do banco para o cache do Claude: estavel sem gravacao nova; muda com outra gravacao e
+    /// com backup copiado por cima (mesmo inode, outra gravacao).
+    @Test func identidadeDoBancoMudaComOutraGravacaoOuCopiaPorCima() throws {
+        try withArchive { url, original in
+            try UsageArchive.save(
+                UsageSnapshot(savedAt: Date(timeIntervalSince1970: 10), stamps: [:], events: [original]), at: url)
+            let antiga = try #require(UsageArchive.contentIdentity(at: url))
+            #expect(UsageArchive.contentIdentity(at: url) == antiga)
+            let copia = url.deletingLastPathComponent().appendingPathComponent("copia.sqlite3")
+            try UsageArchive.backup(from: url, to: copia)
+            try UsageArchive.save(
+                UsageSnapshot(savedAt: Date(timeIntervalSince1970: 20), stamps: [:], events: [original]), at: url)
+            let nova = try #require(UsageArchive.contentIdentity(at: url))
+            #expect(nova != antiga)
+            // Copia por cima do mesmo arquivo: o inode fica, a gravacao volta a ser a antiga.
+            let handle = try FileHandle(forWritingTo: url)
+            try handle.truncate(atOffset: 0)
+            try handle.write(contentsOf: try Data(contentsOf: copia))
+            try handle.close()
+            for sufixo in ["-wal", "-shm"] {
+                try? FileManager.default.removeItem(atPath: url.path + sufixo)
+            }
+            #expect(UsageArchive.contentIdentity(at: url) != nova)
+        }
+    }
+
+    /// Gravacao com identidade esperada diferente da do banco (trocado durante a leitura): desiste sem
+    /// gravar nada; com a identidade certa, grava.
+    @Test func gravacaoDesisteSeOBancoMudouDesdeALeitura() throws {
+        try withArchive { url, original in
+            try UsageArchive.save(
+                UsageSnapshot(savedAt: Date(timeIntervalSince1970: 10), stamps: [:], events: [original]), at: url)
+            let atual = try #require(UsageArchive.contentIdentity(at: url))
+            var outro = original
+            outro.sourceEventID = "response-b"
+            var errado = UsageSnapshot(savedAt: Date(timeIntervalSince1970: 20), stamps: [:], events: [original, outro])
+            errado.expectedArchive = atual &+ 1
+            #expect(throws: CancellationError.self) { try UsageArchive.save(errado, at: url) }
+            #expect(try UsageArchive.events(at: url).count == 1)
+            var certo = errado
+            certo.expectedArchive = atual
+            try UsageArchive.save(certo, at: url)
+            #expect(try UsageArchive.events(at: url).count == 2)
+            // A identidade registrada na gravacao e a que a recarga seguinte le: o cache do Claude acerta.
+            let registrada = UsageArchive.writtenIdentities.withLock { $0[url.path] }
+            #expect(registrada != nil)
+            #expect(registrada == UsageArchive.contentIdentity(at: url))
+            #expect(registrada != atual)
+        }
+    }
+
+    /// Evento ja gravado que volta sem o JSON bruto (cache do Claude, ferramentas reaproveitadas do
+    /// snapshot): a gravacao nova conserva a evidencia que o banco ja tinha.
+    @Test func regravacaoSemJSONBrutoConservaEvidencia() throws {
+        try withArchive { url, original in
+            try UsageArchive.save(
+                UsageSnapshot(savedAt: Date(timeIntervalSince1970: 10), stamps: [:], events: [original]), at: url)
+            var slim = original
+            slim.dropRawEvidence()
+            try UsageArchive.save(
+                UsageSnapshot(savedAt: Date(timeIntervalSince1970: 20), stamps: [:], events: [slim]), at: url)
+            let restored = try UsageArchive.events(at: url).first
+            try expectRaw(restored, equals: oldRaw)
+            #expect(restored?.metadata?.sourceUsageJSON == oldRaw)
+        }
+    }
 }

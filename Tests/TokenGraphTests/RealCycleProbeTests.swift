@@ -13,8 +13,8 @@ func realCycleProbe() throws {
         fflush(stdout)
         return value
     }
-    let scan = try measure("carimbos (varredura das fontes)") {
-        try UsageCache.scanStamps(roots: { UsageSources.stampRoots(for: $0, custom: []) })
+    let scan = measure("carimbos (varredura das fontes)") {
+        UsageCache.scanStamps(roots: { UsageSources.stampRoots(for: $0, custom: []) })
     }
     print("CYCLE|arquivos de fonte|\(scan.stamps.count)")
     let snapshot = try measure("snapshot do banco (load)") { try UsageArchive.load(at: AppPaths.archiveFile) }

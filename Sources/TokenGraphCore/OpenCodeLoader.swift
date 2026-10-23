@@ -2,9 +2,9 @@ import Foundation
 
 // Funcoes comuns aos leitores de bancos: contadores validados, schema e datas.
 enum DatabaseUsage {
-    static func columns(_ database: URL, table: String) throws -> Set<String> {
+    static func columns(_ session: SQLite.ReadSession, table: String) throws -> Set<String> {
         precondition(["sessions", "session_model_usage", "message", "session"].contains(table))
-        return Set(try SQLite.query(database, sql: "PRAGMA table_info(\(table))").compactMap { $0["name"] })
+        return Set(try SQLite.query(session, sql: "PRAGMA table_info(\(table))").compactMap { $0["name"] })
     }
 
     static func count(_ value: Any?) throws -> Int {
@@ -46,15 +46,10 @@ enum OpenCodeLoader {
         var collected = CollectedUsage()
         for database in databases {
             do {
-                let snapshot = try SQLite.onlineBackup(of: database)
-                defer {
-                    do {
-                        try FileManager.default.removeItem(at: snapshot.deletingLastPathComponent())
-                    } catch {
-                        AppLog.loader.notice("OpenCode: falha ao remover snapshot temporario.")
-                    }
+                // No proprio banco, numa transacao de leitura; copia integral so como reserva.
+                try SQLite.withSnapshot(of: database, onlyWAL: true) { session in
+                    try collected.readDatabase(session, source: database)
                 }
-                try collected.readDatabase(snapshot, source: database)
             } catch {
                 // O contrato publico nao informa sucesso parcial; a falha deve ser explicita.
                 throw LoaderError.message(
@@ -73,7 +68,7 @@ enum OpenCodeLoader {
         var covered = Set<String>()
         var aggregates: [String: [String: String]] = [:]
 
-        mutating func readDatabase(_ snapshot: URL, source: URL) throws {
+        mutating func readDatabase(_ snapshot: SQLite.ReadSession, source: URL) throws {
             let columns = try DatabaseUsage.columns(snapshot, table: "message")
             if !columns.isEmpty {
                 guard columns.isSuperset(of: ["id", "session_id", "data"]) else {
@@ -100,7 +95,7 @@ enum OpenCodeLoader {
             }
         }
 
-        mutating func readMessages(_ snapshot: URL, source: URL) throws {
+        mutating func readMessages(_ snapshot: SQLite.ReadSession, source: URL) throws {
             try SQLite.forEachRow(snapshot, sql: "SELECT id,session_id,data FROM message") { row in
                 guard let raw = row["data"], let data = raw.data(using: .utf8),
                     let object = JSONValue.object(JSONValue.parse(data))

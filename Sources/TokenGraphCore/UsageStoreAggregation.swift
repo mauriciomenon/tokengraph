@@ -26,6 +26,7 @@ extension UsageStore {
     }
 
     static let skillKeyPrefix = "skills|"
+    static let memoLimit = 512
 
     /// Unica porta do cache. Ler `dataVersion` registra a view como
     /// dependente dos dados mesmo quando o valor vem pronto do cache; sem
@@ -33,7 +34,11 @@ extension UsageStore {
     func memoized<Value>(_ key: String, _ compute: () -> Value) -> Value {
         _ = dataVersion
         if let cached = memo[key] as? Value { return cached }
+        // Exportacao (data nova a cada vez) e escala propria criam chaves que nunca voltam: com o teto,
+        // as agregacoes saem e sao refeitas sob demanda (mesmo resultado); os filtros de eventos ficam.
+        // Conferido depois do calculo: agregacoes aninhadas inserem as delas durante ele.
         let value = compute()
+        if memo.count >= Self.memoLimit { memo = memo.filter { Self.eventFilterKeys.contains($0.key) } }
         memo[key] = value
         return value
     }

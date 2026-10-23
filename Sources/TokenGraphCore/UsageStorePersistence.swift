@@ -48,6 +48,16 @@ extension UsageStore {
         saveSettings()
     }
 
+    /// Varias mudancas de preferencias numa acao viram uma gravacao so, no fim (sem esperar pausa).
+    func batchSettings(_ body: () -> Void) {
+        settingsBatchDepth += 1
+        defer {
+            settingsBatchDepth -= 1
+            if settingsBatchDepth == 0 { saveSettings() }
+        }
+        body()
+    }
+
     public func saveSettings() {
         guard persistSettings else { return }
         guard settingsReadError == nil else {
@@ -70,8 +80,10 @@ extension UsageStore {
         var collection = settings.activeCollection
         collection.id = UUID()
         collection.name = name
-        settings.collections.append(collection)
-        settings.activeCollectionID = collection.id
+        batchSettings {
+            settings.collections.append(collection)
+            settings.activeCollectionID = collection.id
+        }
     }
 
     func seedPanelsIfNeeded(includeExisting: Bool = false) {

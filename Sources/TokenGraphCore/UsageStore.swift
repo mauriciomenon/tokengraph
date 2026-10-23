@@ -105,8 +105,9 @@ public final class UsageStore {
                 updateCustomRoots()
                 pendingDetectionRefresh = true
             }
-            // Cada mudanca e persistida para nao depender de uma pausa antes de encerrar.
-            saveSettings()
+            // Cada mudanca e persistida para nao depender de uma pausa antes de encerrar; dentro de
+            // `batchSettings` a gravacao unica acontece no fim da acao.
+            if settingsBatchDepth == 0 { saveSettings() }
         }
     }
     public var redrawToken = UUID()
@@ -126,6 +127,8 @@ public final class UsageStore {
     @ObservationIgnored var snapshotReadError: String?
     @ObservationIgnored var refreshTask: Task<RefreshOutcome, Never>?
     @ObservationIgnored var bootstrapTask: Task<Void, Never>?
+    @ObservationIgnored var didBootstrap = false
+    @ObservationIgnored var settingsBatchDepth = 0
     @ObservationIgnored var refreshCancellationRequested = false
     @ObservationIgnored var cancelSnapshotLoad: (@Sendable () -> Void)?
     @ObservationIgnored var didLoadSnapshot = false
@@ -175,13 +178,17 @@ public final class UsageStore {
             }
             refreshIO.archiveWarnings = { try UsageArchive.legacyWarnings(at: AppPaths.archiveFile) }
             refreshIO.auditAlerts = { try UsageArchive.auditAlerts(at: AppPaths.archiveFile) }
-            // Mesmo mecanismo incremental das telas, com metadados completos das ferramentas que reconciliam.
-            let reconciliationHistory = UsageDisplayHistory { url, since in
-                try UsageArchive.reconciliationChanges(at: url, since: since)
+            // Leitura completa a cada passada que precisa reconciliar (~2,4 s, so quando uma ferramenta que
+            // reconcilia muda): guardar o historico entre recargas retinha ~130 MB de JSON bruto (Devin,
+            // Zcode) pelo processo inteiro. O historico local garante o inode estavel durante a leitura.
+            refreshIO.archiveIdentity = { UsageArchive.contentIdentity(at: AppPaths.archiveFile) }
+            refreshIO.writtenArchiveIdentity = {
+                UsageArchive.writtenIdentities.withLock { $0[AppPaths.archiveFile.path] }
             }
             refreshIO.reconciliationHistory = {
                 guard FileManager.default.fileExists(atPath: AppPaths.archiveFile.path) else { return [] }
-                return try reconciliationHistory.read(at: AppPaths.archiveFile)
+                return try UsageDisplayHistory { try UsageArchive.reconciliationChanges(at: $0, since: $1) }
+                    .read(at: AppPaths.archiveFile)
             }
             refreshIO.loadHistorical = { tool, previous, stamps, force, roots, historical in
                 UsageLoaders.load(

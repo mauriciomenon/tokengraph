@@ -7,10 +7,12 @@ extension UsageStore {
             return
         }
         var normalized = false
-        if !self.settings.migratedVerticalLog {
+        // Marca da migracao e layout numa gravacao so (ver `normalized` abaixo).
+        var migratedLog = self.settings.migratedVerticalLog
+        if !migratedLog {
             // Migracao unica da 0.42: paineis verticais existentes abrem
             // com Log ligado; toggles posteriores do usuario persistem.
-            self.settings.migratedVerticalLog = true
+            migratedLog = true
             for index in restored.panels.indices where restored.panels[index].kind == .modelsVertical {
                 restored.panels[index].logScale = true
             }
@@ -22,7 +24,12 @@ extension UsageStore {
         // dimensao ferramenta descrita (0.61: Linha/Barras/empilhado).
         if normalizePanelTitles(&restored.panels) { normalized = true }
         if normalizePanelTitles(&restored.closedPanels) { normalized = true }
-        if normalized { self.settings.panelLayout = restored }
+        if normalized {
+            var updated = self.settings
+            updated.migratedVerticalLog = migratedLog
+            updated.panelLayout = restored
+            self.settings = updated
+        }
         panels = restored.panels
         closedPanels = restored.closedPanels
         knownAvailableTools =
@@ -37,15 +44,16 @@ extension UsageStore {
     /// valor guardado faz a paleta das preferencias mostrar a cor real.
     func migrateNoPinkColors() {
         guard !self.settings.migratedNoPinkColors else { return }
-        self.settings.migratedNoPinkColors = true
-        for index in self.settings.collections.indices {
-            let hexByTool = self.settings.collections[index].hexByTool
-            for (tool, text) in hexByTool {
+        // Marca e cores numa gravacao so: interromper no meio nao deixa a marca sem as cores.
+        var migrated = self.settings
+        migrated.migratedNoPinkColors = true
+        for index in migrated.collections.indices {
+            for (tool, text) in migrated.collections[index].hexByTool {
                 guard let value = UInt32(text, radix: 16), Palette.isPinkHex(value) else { continue }
-                self.settings.collections[index].hexByTool[tool] = String(
-                    format: "%06X", Palette.dePinked(value))
+                migrated.collections[index].hexByTool[tool] = String(format: "%06X", Palette.dePinked(value))
             }
         }
+        self.settings = migrated
     }
 
     /// Normaliza os titulos de uma lista de paineis: migracao de titulos

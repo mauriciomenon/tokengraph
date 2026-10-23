@@ -14,7 +14,10 @@ enum UsageSources {
         // vezes e dobrava o total da ferramenta.
         var vistos = Set<String>()
         var saida: [URL] = []
-        for url in tool.sessionRoots + custom {
+        // Devin: o consumo vem so do banco do CLI. Os state.vscdb das GUIs ficam na deteccao
+        // (`sessionRoots`), fora dos carimbos: mexer numa GUI relia todas as mensagens a toa.
+        let canonicas = tool.sessionRoots.filter { tool != .devin || $0.lastPathComponent == "sessions.db" }
+        for url in canonicas + custom {
             let chave = url.resolvingSymlinksInPath().path
             // Repetida ou DENTRO de uma raiz ja vista: essa segunda leitura
             // somaria os mesmos arquivos. Origem que CONTEM uma raiz ja vista

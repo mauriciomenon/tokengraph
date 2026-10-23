@@ -156,21 +156,38 @@ enum SQLite {
         return false
     }
 
-    /// `timeout` nil usa `readTimeout(for:)`.
+    /// `timeout` nil usa `readTimeout(for:)`. `onlyWAL`: le no proprio banco so se ele estiver em WAL;
+    /// nos outros modos a transacao de leitura aberta durante o parse travaria as gravacoes da propria
+    /// ferramenta, entao vai para a copia.
     static func withSnapshot<T>(
-        of path: URL, timeout: Duration? = nil,
+        of path: URL, timeout: Duration? = nil, onlyWAL: Bool = false,
         _ body: (ReadSession) throws -> T
     ) throws -> T {
         let deadline = SuspendingClock.now.advanced(by: timeout ?? readTimeout(for: path))
         let session: ReadSession
         var snapshot: URL?
         do {
-            session = try openSession(path, deadline: deadline)
+            let direct = try openSession(path, deadline: deadline)
+            if onlyWAL {
+                // Modo ilegivel conta como fora do WAL (vai para a copia); cancelamento e prazo esgotado nao.
+                var mode: String?
+                do {
+                    mode = try query(direct, sql: "PRAGMA journal_mode").first?["journal_mode"]
+                } catch where error is CancellationError || isTimeout(error) {
+                    direct.close()
+                    throw error
+                } catch {}
+                if mode != "wal" {
+                    direct.close()
+                    throw SQLiteError.notWAL(path.lastPathComponent)
+                }
+            }
+            session = direct
         } catch {
             let first = error
             guard let accessError = first as? SQLiteError else { throw first }
             switch accessError {
-            case .open, .busy: break
+            case .open, .busy, .notWAL: break
             case .prepare, .timeout: throw first
             }
             do {
@@ -259,6 +276,8 @@ enum SQLiteError: LocalizedError {
     case prepare(String)
     case busy(String)
     case timeout(String)
+    /// Banco fora do modo WAL: a leitura vai para a copia (motivo proprio, nao e ocupacao).
+    case notWAL(String)
 
     var errorDescription: String? {
         switch self {
@@ -268,6 +287,8 @@ enum SQLiteError: LocalizedError {
             return message.isEmpty ? "Consulta SQLite falhou" : "Consulta SQLite falhou: \(message)"
         case .busy(let name):
             return "\(name) esta em uso por outro processo; tente atualizar de novo"
+        case .notWAL(let name):
+            return "\(name) nao esta em modo WAL; a leitura precisa de uma copia do banco"
         case .timeout(let name):
             return "Tempo limite excedido ao ler \(name)"
         }

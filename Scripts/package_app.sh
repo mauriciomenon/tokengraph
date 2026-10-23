@@ -217,6 +217,16 @@ if grep -rlaE 'c2pa|caBX' "$APP/Contents/Resources" >/dev/null 2>&1; then
   echo "ERROR: recurso com metadados C2PA em $APP/Contents/Resources; empacotamento reprovado." >&2
   exit 1
 fi
+# Sem dados de uso: o app cria o banco vazio na primeira abertura. Banco, copia, historico de
+# sessao ou preferencias dentro do pacote reprovam.
+DADOS=$(find "$APP" \( -iname '*.sqlite*' -o -iname '*.db' -o -iname '*-wal' -o -iname '*-shm' \
+  -o -iname '*.vscdb' -o -iname '*.jsonl' -o -iname '*.lzfse' -o -iname 'settings.json*' \
+  -o -iname 'erros.json' -o -iname 'deteccao.json' -o -iname '*usage-cache*' \) -print)
+if [[ -n "$DADOS" ]]; then
+  echo "ERROR: dados de uso dentro do pacote; empacotamento reprovado:" >&2
+  echo "$DADOS" >&2
+  exit 1
+fi
 
 # Ensure contents are writable before stripping attributes and signing.
 chmod -R u+w "$APP"
@@ -284,6 +294,11 @@ if [[ "${MAKE_ARCHIVES:-1}" == "1" ]]; then
   trap 'rm -rf "$STAGE"' EXIT
   cp -R "$APP" "$STAGE/"
   ln -s /Applications "$STAGE/Applications"
+  # O DMG leva so o app e o atalho: nenhum banco ou outro arquivo ao lado.
+  if [[ $(ls -A "$STAGE" | sort | tr '\n' '|') != $(printf '%s\n' Applications "${APP_NAME}.app" | sort | tr '\n' '|') ]]; then
+    echo "ERROR: conteudo inesperado no DMG: $(ls -A "$STAGE" | tr '\n' ' ')" >&2
+    exit 1
+  fi
   hdiutil create -volname "${APP_NAME} ${MARKETING_VERSION}" -srcfolder "$STAGE" \
     -ov -format UDZO "$DMG_PATH" >/dev/null
   rm -rf "$STAGE"

@@ -4,11 +4,37 @@ import os
 // Claude Code grava um envelope por content_block_stop e replica o uso final
 // da resposta nos blocos. Esses horarios pertencem aos blocos, nao ao message_delta.
 enum ClaudeResponseCopies {
-    /// Fusao da ultima recarga por resposta (ferramenta + id), so em memoria: o resumo dos blocos
-    /// (hash SipHash de 64 bits por processo) e o evento pronto. Guardar os blocos inteiros custava
+    typealias Entry = (signature: Signature, event: TokenEvent)
+
+    /// Fusao por resposta (ferramenta + id), so em memoria: o resumo dos blocos (hash SipHash de 64 bits
+    /// por processo) e o evento pronto, sem o JSON bruto (`slim`). Guardar os blocos inteiros custava
     /// centenas de MB; o resumo basta para saber que a resposta nao mudou.
-    private static let mergedCache = OSAllocatedUnfairLock(
-        initialState: [String: (signature: Signature, event: TokenEvent)]())
+    /// Duas fases: a leitura deixa as entradas em `pending` (por ferramenta); so `commit`, depois de uma
+    /// gravacao aplicada no banco com a leitura daquela ferramenta aceita, as passa para `committed`, a
+    /// unica fonte de acertos. Assim um evento sem o bruto so volta se o banco ja tem a evidencia.
+    /// Os acertos valem so para o mesmo arquivo de banco (inode): banco trocado ou sumido com o app aberto
+    /// (outra instancia, backup restaurado a mao, recuperacao) pode nao ter a evidencia deles.
+    struct State {
+        var committed: [String: Entry] = [:]
+        var pending: [String: [String: Entry]] = [:]
+        var archive: UInt64?
+
+        /// Inicio de uma passada: sobras pendentes (passada abortada, leitura fora da recarga) saem, e os
+        /// acertos so continuam se o banco e o mesmo da ultima gravacao aplicada.
+        mutating func begin(archive current: UInt64?) {
+            pending.removeAll()
+            if current == nil || current != archive { committed.removeAll() }
+        }
+
+        mutating func commit(excluding failed: Set<String>, archive current: UInt64?) {
+            for (tool, entries) in pending where !failed.contains(tool) {
+                committed = committed.filter { !$0.key.hasPrefix(tool + "|") }.merging(entries) { _, new in new }
+            }
+            pending.removeAll()
+            archive = current
+        }
+    }
+    private static let cache = OSAllocatedUnfairLock(initialState: State())
 
     /// Resumo dos blocos de uma resposta: hash SipHash de 64 bits por processo, mais a quantidade de
     /// blocos e a soma dos tokens. Uma colisao do hash so passa se as outras duas tambem baterem.
@@ -69,7 +95,7 @@ enum ClaudeResponseCopies {
         }
     }
 
-    static func events(_ records: [Record]) throws -> [TokenEvent] {
+    static func events(_ records: [Record], tool: ToolID) throws -> [TokenEvent] {
         var identities: [String: Int] = [:]
         var groups: [[Record]] = []
         for record in records {
@@ -83,8 +109,8 @@ enum ClaudeResponseCopies {
         // Uma resposta com blocos divergentes nao derruba a leitura inteira do
         // Claude (todo o historico sumia por um registro). Ela entra UMA vez, com
         // o bloco de maior uso (o final do streaming), e fica no log.
-        let previous = mergedCache.withLock { $0 }
-        var current: [String: (signature: Signature, event: TokenEvent)] = [:]
+        let previous = cache.withLock { $0.committed }
+        var current: [String: Entry] = [:]
         let events = groups.map { grupo in
             do {
                 // Resposta com os mesmos blocos da recarga anterior: o resultado e o mesmo, sem refazer a
@@ -96,7 +122,7 @@ enum ClaudeResponseCopies {
                     return hit.event
                 }
                 let merged = try response(grupo)
-                if let key { current[key] = (signature, merged) }
+                if let key { current[key] = (signature, slim(merged)) }
                 return merged
             } catch {
                 let motivo = error.localizedDescription
@@ -104,16 +130,43 @@ enum ClaudeResponseCopies {
                 return grupo.max { $0.event.total < $1.event.total }!.event
             }
         }
-        // So as respostas desta leitura ficam; as das outras ferramentas que usam a mesma fusao
-        // (CC Mirror, Qoder) continuam.
-        if let tool = records.first?.event.tool.rawValue {
-            // Filtra e junta dentro do mesmo lock: outra leitura em paralelo nao perde as entradas dela.
-            let fresh = current
-            mergedCache.withLock { cache in
-                cache = cache.filter { !$0.key.hasPrefix(tool + "|") }.merging(fresh) { _, new in new }
-            }
-        }
+        // So as respostas desta leitura ficam, pendentes ate a gravacao (leitura vazia tambem: fontes
+        // apagadas soltam as entradas antigas); as das outras ferramentas (CC Mirror, Qoder) continuam.
+        let fresh = current
+        cache.withLock { $0.pending[tool.rawValue] = fresh }
         return events
+    }
+
+    static func begin(archive: UInt64?) {
+        cache.withLock { $0.begin(archive: archive) }
+    }
+
+    /// Gravacao aplicada no banco: as leituras pendentes das ferramentas aceitas viram a base dos acertos
+    /// (substituindo as entradas antigas delas). Ferramenta com falha de leitura fica de fora: os eventos
+    /// novos dela foram descartados e nao estao no banco.
+    static func commit(excluding failed: Set<String>, archive: UInt64?) {
+        cache.withLock { $0.commit(excluding: failed, archive: archive) }
+    }
+
+    /// Sem gravacao aplicada (falha, cancelamento, outra instancia): as leituras pendentes saem. As ja
+    /// confirmadas continuam validas, o banco tem a evidencia delas.
+    static func discardPending() {
+        cache.withLock { $0.pending.removeAll() }
+    }
+
+    /// Banco substituido (recuperacao de backup): pode faltar ali a evidencia das respostas confirmadas.
+    static func forgetAll() {
+        cache.withLock { $0 = State() }
+    }
+
+    /// Evento guardado no cache sem o JSON bruto (~100 MB no Claude): o acerto so acontece para resposta
+    /// ja gravada no banco (`commit`), que conserva a evidencia que ja tem quando o evento volta sem ela.
+    /// A origem, que depende do bruto, sai calculada antes.
+    static func slim(_ event: TokenEvent) -> TokenEvent {
+        var result = event
+        if let origin = UsageOrigin.classify(event).stored { result.metadata?.usageOrigin = origin }
+        result.dropRawEvidence()
+        return result
     }
 
     private static func response(_ records: [Record]) throws -> TokenEvent {

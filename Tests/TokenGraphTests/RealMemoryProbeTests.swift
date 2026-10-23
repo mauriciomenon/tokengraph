@@ -23,5 +23,10 @@ func realMemoryProbe() throws {
     let snapshot = try #require(try UsageArchive.load(at: AppPaths.archiveFile))
     let afterSnapshot = footprintMB()
     print("MEM|base \(Int(base)) MB|telas (\(display.count) eventos) +\(Int(afterDisplay - base)) MB|snapshot (\(snapshot.events.count) eventos) +\(Int(afterSnapshot - afterDisplay)) MB")
-    withExtendedLifetime((display, snapshot)) {}
+    // O que a 0.248 guardava entre recargas: historico de reconciliacao (com o JSON bruto).
+    let reconciliacao = try UsageDisplayHistory { try UsageArchive.reconciliationChanges(at: $0, since: $1) }
+        .read(at: AppPaths.archiveFile)
+    let afterReconciliation = footprintMB()
+    print("MEM|historico de reconciliacao (\(reconciliacao.count) eventos) +\(Int(afterReconciliation - afterSnapshot)) MB")
+    withExtendedLifetime((display, snapshot, reconciliacao)) {}
 }

@@ -5,6 +5,22 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.249.0] - 2026-10-23
+
+### Alterado
+
+- Menos memória durante o uso: o app não guarda mais, entre uma recarga e outra, o histórico completo do Devin e do Zcode (cerca de 130 MB de JSON) nem o JSON bruto das respostas do Claude, CC Mirror e Qoder (cerca de 100 MB). O banco continua com toda a evidência.
+- OpenCode e Hermes são lidos direto no banco de cada ferramenta, sem copiar o arquivo inteiro a cada leitura (antes, cerca de 360 MB copiados; a leitura do OpenCode caiu de 0,8 s para 0,3 s). O Zcode também tenta a leitura direta e usa a cópia quando o banco dele não abre em modo somente leitura. A cópia continua como reserva quando um banco está ocupado ou não abre.
+- Abrir uma janela nova (Cmd+N) não repete a abertura do app; só recarrega se a última recarga já passou do intervalo da atualização automática.
+- Uma ação na interface grava as preferências uma vez só, e não uma vez por campo alterado.
+- O empacotamento reprova se o app ou o DMG levarem banco, cópia, histórico de sessão ou preferências: o DMG sai só com o app e o atalho para Aplicativos, e o banco é criado vazio na primeira abertura.
+
+### Corrigido
+
+- Mexer no Devin.app ou no Devin - Next.app não faz mais o app reler todo o consumo do Devin: só o banco do terminal, de onde vem o consumo, conta para a recarga.
+- Exportar gráficos e usar escala própria nos painéis não acumulam mais resultados na memória durante a sessão.
+- Migrações das preferências feitas na abertura gravam a marca e os dados juntos; um encerramento no meio não deixa mais a migração pela metade.
+
 ## [0.248.0] - 2026-10-23
 
 ### Alterado

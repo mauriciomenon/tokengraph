@@ -5,6 +5,30 @@ import os
 import SQLite3
 
 extension UsageArchive {
+    /// Identidade do arquivo do banco: inode mais data de criacao. Recuperacao e restauracao trocam o
+    /// arquivo; o APFS pode reaproveitar o inode, a data de criacao muda.
+    static func fileIdentity(at url: URL) -> UInt64? {
+        var info = stat()
+        guard stat(url.path, &info) == 0 else { return nil }
+        let birth = UInt64(bitPattern: Int64(info.st_birthtimespec.tv_sec)) &* 1_000_000_000
+            &+ UInt64(bitPattern: Int64(info.st_birthtimespec.tv_nsec))
+        var hasher = Hasher()
+        hasher.combine(info.st_ino)
+        hasher.combine(birth)
+        return UInt64(bitPattern: Int64(hasher.finalize()))
+    }
+
+    /// Arquivo (inode e criacao) mais a ultima gravacao do descritor: backup copiado por cima do banco
+    /// mantem o inode, mas traz outra gravacao. Banco ilegivel ou sem descritor: nil (sem acerto de cache).
+    static func contentIdentity(at url: URL) -> UInt64? {
+        guard let file = fileIdentity(at: url),
+              let saved = try? loadDescriptorOnly(at: url)?.savedAt else { return nil }
+        var hasher = Hasher()
+        hasher.combine(file)
+        hasher.combine(saved)
+        return UInt64(bitPattern: Int64(hasher.finalize()))
+    }
+
     static func backup(
         from url: URL, to destination: URL,
         afterRemovingAuxiliary: (() throws -> Void)? = nil
@@ -114,7 +138,8 @@ extension UsageArchive {
 
     /// Gancho de teste: forca falha na leitura do destino no guarda de perda
     /// (cenario em que `probeReadable` ainda passa).
-    static let testDestinationReadError = OSAllocatedUnfairLock<Error?>(initialState: nil)
+    /// Local da tarefa: so o teste que o define o enxerga (global, vazava para backups de outras suites).
+    @TaskLocal static var testDestinationReadError: Error?
 
     /// O historico so cresce (linhas saem da geracao ativa, nunca do banco).
     /// Backup novo com menos linhas de alguma ferramenta que o atual perdeu
@@ -127,7 +152,7 @@ extension UsageArchive {
         let current: [String: Int]
         let currentActive: [String: AuditTotal]
         do {
-            if let forced = testDestinationReadError.withLock({ $0 }) { throw forced }
+            if let forced = testDestinationReadError { throw forced }
             current = try rowsByTool(at: destination)
             currentActive = try activeTotalsByTool(at: destination)
         } catch where isCorruption(error) {
@@ -235,6 +260,8 @@ extension UsageArchive {
         from backup: URL, to destination: URL,
         afterRemovingAuxiliary: (() throws -> Void)? = nil
     ) throws {
+        // Qualquer troca do banco invalida o cache de respostas do Claude (eventos sem o JSON bruto).
+        ClaudeResponseCopies.forgetAll()
         if try resumeRecovery(at: destination) { return }
         guard backup.standardizedFileURL != destination.standardizedFileURL else {
             throw Failure.sqlite("Origem de recuperacao igual ao destino")
@@ -254,8 +281,9 @@ extension UsageArchive {
             "Historico recuperado de backup validado; arquivos existentes preservados para auditoria")
     }
 
-    /// Quantas vezes `validate` rodou `PRAGMA quick_check`; so para testes.
-    static let validateQuickCheckCount = OSAllocatedUnfairLock<Int>(initialState: 0)
+    /// Contador de `PRAGMA quick_check` do `validate`, so para testes: local da tarefa, cada teste conta
+    /// apenas os proprios backups.
+    @TaskLocal static var validateQuickCheckCount: OSAllocatedUnfairLock<Int>?
 
     /// Abre o banco e le descritor/contagem. Sem `PRAGMA quick_check` (caro em bancos grandes).
     /// Usado no publish do backup diario: a copia nova ja foi validada; o destino antigo so precisa
@@ -280,7 +308,7 @@ extension UsageArchive {
         let checkBody: (OpaquePointer, SuspendingClock.Instant) throws -> Void = { database, deadline in
             try execute(database, "BEGIN")
             defer { rollback(database) }
-            validateQuickCheckCount.withLock { $0 += 1 }
+            validateQuickCheckCount?.withLock { $0 += 1 }
             let check = try prepare(database, "PRAGMA quick_check")
             defer { sqlite3_finalize(check) }
             guard sqlite3_step(check) == SQLITE_ROW else { throw databaseError(database) }

@@ -299,21 +299,20 @@ struct SkillInjectionIndex: Sendable {
         let pendentes: [(URL, String)] = skillFiles(roots: roots).compactMap { arquivo in
             SkillUsageLoader.skillName(fromSkillFile: arquivo.path).map { (arquivo, $0) }
         }
-        // Leitura em paralelo: milhares de arquivos pequenos, o custo e abrir e ler.
-        let saida = UnsafeMutableBufferPointer<Skill?>.allocate(capacity: pendentes.count)
-        saida.initialize(repeating: nil)
-        defer {
-            saida.deinitialize()
-            saida.deallocate()
-        }
+        // Leitura em paralelo: milhares de arquivos pequenos, o custo e abrir e ler. Cada indice guarda o
+        // seu resultado (nil quando o arquivo nao abre), na ordem da lista.
+        let saida = ParallelSlices<Skill?>(count: pendentes.count)
         DispatchQueue.concurrentPerform(iterations: pendentes.count) { indice in
-            let (arquivo, nome) = pendentes[indice]
-            guard let leitor = try? FileHandle(forReadingFrom: arquivo) else { return }
-            defer { try? leitor.close() }
-            guard let dados = (try? leitor.read(upToCount: bytesLidos)) ?? nil else { return }
-            saida[indice] = parse(String(decoding: dados, as: UTF8.self), nome: nome)
+            saida.store(.success(readSkill(pendentes[indice].0, nome: pendentes[indice].1)), at: indice)
         }
-        return saida.compactMap { $0 }
+        return ((try? saida.values()) ?? []).compactMap { $0 }
+    }
+
+    private static func readSkill(_ arquivo: URL, nome: String) -> Skill? {
+        guard let leitor = try? FileHandle(forReadingFrom: arquivo) else { return nil }
+        defer { try? leitor.close() }
+        guard let dados = (try? leitor.read(upToCount: bytesLidos)) ?? nil else { return nil }
+        return parse(String(decoding: dados, as: UTF8.self), nome: nome)
     }
 
     /// Pastas que guardam skills: nome comecando com `skills` ou `plugins`/`installed-plugins`,

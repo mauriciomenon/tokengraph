@@ -40,24 +40,22 @@ enum ZcodeLoader {
     private static func readDatabase(_ database: URL, messageIDs: inout Set<String>) throws -> [Record] {
         var records: [Record] = []
         if FileManager.default.fileExists(atPath: database.path) {
-            let snapshot = try SQLite.onlineBackup(of: database)
-            defer {
-                do { try FileManager.default.removeItem(at: snapshot.deletingLastPathComponent()) } catch {
-                    AppLog.loader.notice("Zcode: falha ao remover snapshot temporario.")
+            // Leitura no proprio banco, numa transacao de leitura unica (consistente entre as consultas);
+            // a copia integral (~350 MB) fica so como reserva quando o banco nao abre ou esta ocupado.
+            try SQLite.withSnapshot(of: database, onlyWAL: true) { session in
+                let tables = Set(
+                    try SQLite.query(session, sql: "SELECT name FROM sqlite_master WHERE type='table'").compactMap {
+                        $0["name"]
+                    })
+                guard tables.contains("message") || tables.contains("model_usage") else {
+                    throw LoaderError.message("Zcode: banco sem message ou model_usage.")
                 }
-            }
-            let tables = Set(
-                try SQLite.query(snapshot, sql: "SELECT name FROM sqlite_master WHERE type='table'").compactMap {
-                    $0["name"]
-                })
-            guard tables.contains("message") || tables.contains("model_usage") else {
-                throw LoaderError.message("Zcode: banco sem message ou model_usage.")
-            }
-            if tables.contains("model_usage") {
-                try readLedger(snapshot, records: &records, messageIDs: &messageIDs)
-            }
-            if tables.contains("message") {
-                try readMessages(snapshot, records: &records, messageIDs: &messageIDs)
+                if tables.contains("model_usage") {
+                    try readLedger(session, source: database, records: &records, messageIDs: &messageIDs)
+                }
+                if tables.contains("message") {
+                    try readMessages(session, source: database, records: &records, messageIDs: &messageIDs)
+                }
             }
         }
 
@@ -69,11 +67,11 @@ enum ZcodeLoader {
     }
 
     private static func readLedger(
-        _ snapshot: URL, records: inout [Record], messageIDs: inout Set<String>
+        _ session: SQLite.ReadSession, source: URL, records: inout [Record], messageIDs: inout Set<String>
     ) throws {
         var requests = Set<String>()
         try SQLite.forEachRow(
-            snapshot,
+            session,
             sql: """
                 SELECT * FROM model_usage ORDER BY id
                 """
@@ -104,7 +102,7 @@ enum ZcodeLoader {
                         input: input, output: output, cache: cache, total: total,
                         provider: row["provider_id"],
                         sourceEventID: "request:\(id)",
-                        metadata: try ledgerMetadata(row, requestID: id, source: snapshot))))
+                        metadata: try ledgerMetadata(row, requestID: id, source: source))))
             if let message = JSONValue.string(row["assistant_message_id"]) { messageIDs.insert(message) }
         }
     }
@@ -139,9 +137,9 @@ enum ZcodeLoader {
     }
 
     private static func readMessages(
-        _ snapshot: URL, records: inout [Record], messageIDs: inout Set<String>
+        _ session: SQLite.ReadSession, source: URL, records: inout [Record], messageIDs: inout Set<String>
     ) throws {
-        try SQLite.forEachRow(snapshot, sql: "SELECT id, session_id, data FROM message ORDER BY id") { row in
+        try SQLite.forEachRow(session, sql: "SELECT id, session_id, data FROM message ORDER BY id") { row in
             guard let id = JSONValue.string(row["id"]), let session = JSONValue.string(row["session_id"]) else {
                 throw LoaderError.message("Zcode: mensagem sem identidade.")
             }
@@ -177,7 +175,7 @@ enum ZcodeLoader {
                         sourceEventID: id,
                         metadata: try UsageMetadataCapture.capture(
                             usage: usage, record: object.merging(["session_id": session]) { lhs, _ in lhs },
-                            model: JSONValue.string(object["modelID"]) ?? "", source: snapshot,
+                            model: JSONValue.string(object["modelID"]) ?? "", source: source,
                             dateField: JSONValue.date(time["completed"]) == nil ? "time.created" : "time.completed"))))
             messageIDs.insert(id)
         }

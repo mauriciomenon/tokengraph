@@ -22,6 +22,13 @@ struct DevinStampsTests {
         ))
         #expect(UsageCache.canReuseTool(.devin, snapshot: snapshot, stamps: [:], now: Date()))
     }
+
+    @Test func carimbosDoDevinIgnoramOsBancosDasGUIs() {
+        // As GUIs so guardam estado de extensoes: mudar uma delas nao pode reler o consumo.
+        let roots = UsageSources.stampRoots(for: .devin).map(\.lastPathComponent)
+        #expect(roots == ["sessions.db"])
+        #expect(ToolID.devin.sessionRoots.contains { $0.lastPathComponent == "state.vscdb" })
+    }
 }
 
 extension DevinStampsTests {

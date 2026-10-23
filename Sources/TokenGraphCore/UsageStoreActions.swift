@@ -12,6 +12,10 @@ extension UsageStore {
     /// persiste nada. `recordUndo: false` para edicoes que nao entram no
     /// desfazer (rascunho de titulo).
     public func perform(recordUndo: Bool = true, _ change: () -> Void) {
+        batchSettings { performBatched(recordUndo: recordUndo, change) }
+    }
+
+    private func performBatched(recordUndo: Bool, _ change: () -> Void) {
         let before = currentSnapshot
         // Durante a acao o layout e do usuario: a semeadura padrao (chamada por
         // dentro de algumas acoes) nunca sobrescreve o que esta sendo editado.
@@ -68,6 +72,10 @@ extension UsageStore {
     }
 
     private func applySnapshot(_ snapshot: UISnapshot) {
+        batchSettings { applySnapshotBatched(snapshot) }
+    }
+
+    private func applySnapshotBatched(_ snapshot: UISnapshot) {
         panels = snapshot.panels
         // Periodo proprio movel volta ancorado em agora.
         slideCustomScalePanels()

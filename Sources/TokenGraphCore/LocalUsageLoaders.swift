@@ -36,7 +36,7 @@ enum ClaudeLoader {
             start = end
         }
         try Task.checkCancellation()
-        return try ClaudeResponseCopies.events(try slices.values().flatMap { $0 })
+        return try ClaudeResponseCopies.events(try slices.values().flatMap { $0 }, tool: tool)
     }
 
     private static func records(in file: URL, tool: ToolID) throws -> [ClaudeResponseCopies.Record] {

@@ -104,6 +104,7 @@ extension RefreshState {
             fileRanges: indexedCodex ? ranges : nil,
             codexModernFiles: codexModernFiles)
         snapshot.archivedSpans = archivedSpans
+        snapshot.expectedArchive = expectedArchive
         // Fallback: Devin fora do preserve/append nesta passagem mantem o indice do cache
         // (mesmo contrato do descritor no disco para reusableCache).
         snapshot.devinRows = devinRows ?? cache?.devinRows

@@ -74,6 +74,10 @@ struct UsageSnapshot: Codable, Sendable {
     /// banco: o gravador nao reprocessa esses eventos, so confere e reposiciona
     /// as linhas. Nao vai para o disco.
     var archivedSpans: [ArchivedSpan] = []
+    /// Identidade do banco no inicio da leitura (`UsageArchive.contentIdentity`): a gravacao confere dentro
+    /// da propria transacao e desiste se o banco foi trocado (o cache do Claude trouxe eventos sem o JSON
+    /// bruto, contando com a evidencia daquele banco). Nao vai para o disco.
+    var expectedArchive: UInt64?
 
     struct ArchivedSpan: Sendable, Equatable {
         /// Posicoes no banco (`active_order`) antes desta gravacao.

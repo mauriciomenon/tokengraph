@@ -18,12 +18,14 @@ enum HermesLoader {
         historicalEvents: [TokenEvent] = []
     ) throws -> (events: [TokenEvent], detail: String) {
         guard FileManager.default.fileExists(atPath: database.path) else { return ([], "Banco Hermes ausente.") }
-        let snapshot = try SQLite.onlineBackup(of: database)
-        defer {
-            do { try FileManager.default.removeItem(at: snapshot.deletingLastPathComponent()) } catch {
-                AppLog.loader.notice("Hermes: falha ao remover snapshot temporario.")
-            }
+        // No proprio banco, numa transacao de leitura; copia integral so como reserva.
+        let (sessions, modelRows) = try SQLite.withSnapshot(of: database, onlyWAL: true) { snapshot in
+            (try readSessions(snapshot), try readModelRows(snapshot))
         }
+        return try reconcile(sessions, modelRows: modelRows, source: database, historicalEvents: historicalEvents)
+    }
+
+    private static func readSessions(_ snapshot: SQLite.ReadSession) throws -> [[String: String]] {
         let columns = try DatabaseUsage.columns(snapshot, table: "sessions")
         guard columns.isSuperset(of: ["id", "started_at", "input_tokens", "output_tokens"]) else {
             throw LoaderError.message("Hermes: schema de sessions nao suportado.")
@@ -35,12 +37,10 @@ enum HermesLoader {
             "billing_provider", "billing_base_url", "billing_mode", "source"
         ] + sessionContextColumns
         let selection = names.map { columns.contains($0) ? $0 : "NULL AS \($0)" }.joined(separator: ",")
-        let sessions = try SQLite.query(snapshot, sql: "SELECT \(selection) FROM sessions")
-        let modelRows = try readModelRows(snapshot)
-        return try reconcile(sessions, modelRows: modelRows, source: database, historicalEvents: historicalEvents)
+        return try SQLite.query(snapshot, sql: "SELECT \(selection) FROM sessions")
     }
 
-    private static func readModelRows(_ snapshot: URL) throws -> [String: [[String: String]]] {
+    private static func readModelRows(_ snapshot: SQLite.ReadSession) throws -> [String: [[String: String]]] {
         let modelColumns = try DatabaseUsage.columns(snapshot, table: "session_model_usage")
         var modelRows: [String: [[String: String]]] = [:]
         if !modelColumns.isEmpty {

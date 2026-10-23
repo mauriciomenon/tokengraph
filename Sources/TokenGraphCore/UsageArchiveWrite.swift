@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import os
 import SQLite3
 
 extension UsageArchive {
@@ -50,6 +51,10 @@ extension UsageArchive {
         }
     }
 
+    /// Identidade do banco logo apos a ultima gravacao deste processo, por caminho (`contentIdentity`
+    /// muda a cada gravacao, pelo `savedAt`). O cache do Claude confirma contra ela.
+    static let writtenIdentities = OSAllocatedUnfairLock<[String: UInt64]>(initialState: [:])
+
     private static func writeSnapshot(
         _ snapshot: UsageSnapshot, at url: URL, timeout: Duration, options: WriteOptions,
         beforeCommit: (() throws -> Void)?
@@ -66,6 +71,12 @@ extension UsageArchive {
             try execute(database, "BEGIN IMMEDIATE")
             var committed = false
             defer { if !committed { rollback(database) } }
+            // Sob o lock compartilhado (troca e recuperacao pedem exclusivo) e com a gravacao reservada:
+            // ninguem troca o arquivo nem grava entre esta conferencia e o commit.
+            if let expected = snapshot.expectedArchive, contentIdentity(at: url) != expected {
+                AppLog.cache.notice("Banco trocado durante a recarga; gravacao descartada")
+                throw CancellationError()
+            }
             let writer = try UsageArchiveWriter(
                 database: database, deadline: deadline, snapshot: snapshot, options: options)
             try writer.prepareStatements()
@@ -113,6 +124,9 @@ extension UsageArchive {
             try Task.checkCancellation()
             try execute(database, "COMMIT")
             committed = true
+            // Ainda sob o lock compartilhado: ninguem trocou o arquivo entre o commit e esta leitura.
+            let written = contentIdentity(at: url)
+            writtenIdentities.withLock { $0[url.path] = written }
             lap("commit")
             for message in anomalies { AppLog.cache.error("Auditoria: \(message, privacy: .public)") }
             AppLog.cache.notice("Gravacao fases (s): \(phases.joined(separator: ", "), privacy: .public)")

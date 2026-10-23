@@ -60,7 +60,6 @@ enum CodexLoader {
         var archivedSpans: [UsageSnapshot.ArchivedSpan] = []
         var replayedIDs: [String] = []
         let previousModernFiles = previous?.codexModernFiles ?? []
-        let currentFiles = Set(files.map(\.path))
         let plan = try modernReusePlan(files, previous: previous, stamps: stamps, parse: parse)
         let canReuseModern = plan.canReuse
         let preparsed = plan.preparsed

@@ -1,6 +1,7 @@
 # Pendencias de recuperacao
 
-- Leituras completas que restam por recarga: OpenCode (2,5 a 3 s), Claude (cerca de 2 s), Zcode (3,7 s) e Cursor (3,7 s, vem da API).
+- Leituras completas que restam por recarga: Claude (cerca de 2 s), Zcode (cerca de 9 s com os transcripts), Cursor (3,7 s, vem da API) e, quando Devin ou Zcode mudam, o historico para reconciliar (cerca de 2,4 s). OpenCode e Hermes leem o banco no lugar, sem copia (0,3 s cada). O banco do Zcode (`~/.zcode/cli/db/db.sqlite`, modo de diario `delete`) nao abre em somente leitura (CANTOPEN, tambem no `sqlite3 -readonly`) e cai na copia de ~350 MB; investigar o motivo antes de pensar em `immutable`, que nao e seguro com o Zcode gravando.
+- Claude, pi e Gemini releem todos os arquivos quando um muda. Reaproveitar por arquivo, como o Codex, nao e seguro no Claude: a fusao das respostas e entre arquivos (sessao retomada copia o historico para outro JSONL) e guardar os registros por arquivo custaria centenas de MB. O cache de respostas ja evita refazer a fusao; pi e Gemini sao pequenos e precisam de medicao antes.
 - Codex: a copia do historico do pai segue a janela de 1 s. Uma copia futura maior que 1 s passaria sem sinal; `Scripts/codex_replay_window.py` repete a medicao nas sessoes reais.
 - Devin: leitura completa de seguranca a cada 24 h; a edicao de linha antiga e detectada a cada recarga pela impressao digital do conteudo.
 - Eixo e rotulos de barra: nenhuma pendencia aberta.

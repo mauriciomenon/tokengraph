@@ -2,9 +2,27 @@ import Foundation
 
 extension UsageStore {
     public func startBackgroundRefresh() {
+        // Cada janela nova chama isto. Abertura concluida nao se repete: a janela nova so recarrega se a
+        // ultima recarga ja passou do intervalo automatico (reabrir depois de horas sem janela).
+        // Com a atualizacao automatica desligada, janela nova nao recarrega (o usuario usa Atualizar dados).
+        // Gravacao pendente (falhou antes) e retentada mesmo assim, como a abertura fazia.
+        if didBootstrap {
+            if unpersistedSnapshot != nil {
+                Task { await refreshFromDisk(force: false) }
+            } else if effectiveAutoRefreshMinutes != nil {
+                Task { await runAutoRefresh() }
+            }
+            return
+        }
         guard bootstrapTask == nil, !isRefreshingDisk else { return }
         bootstrapTask = Task {
             await bootstrap()
+            // Falha ou cancelamento na carga do historico: a proxima janela tenta a abertura de novo.
+            // O intervalo conta do fim da abertura, que pode levar minutos.
+            if !Task.isCancelled, !refreshCancellationRequested, didLoadSnapshot {
+                didBootstrap = true
+                if lastAutoRefreshStart == nil { lastAutoRefreshStart = Date() }
+            }
             bootstrapTask = nil
         }
     }

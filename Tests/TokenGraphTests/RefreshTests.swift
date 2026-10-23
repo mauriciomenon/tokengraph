@@ -3,6 +3,10 @@ import os
 import Testing
 @testable import TokenGraphCore
 
+/// Serializada: varios testes travam o `loadCache` com semaforo numa thread do pool cooperativo; em
+/// paralelo eles esgotavam o pool e o proprio teste nao conseguia liberar o semaforo a tempo (falha
+/// intermitente em `taskDaJanelaEControleDeCancelamentoDoStore`, `bootstrapGuardCoversCacheRead` e outros).
+@Suite(.serialized)
 struct RefreshTests {
     @Test @MainActor func preferenciasSobrevivemInicializacaoPeloCache() async {
         let settings = AppSettings(defaultColorMode: .ice, defaultBestFit: true, hideZeroTools: false)

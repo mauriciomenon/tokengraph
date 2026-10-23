@@ -70,14 +70,7 @@ extension UsageCache {
     }
 
     static func currentStamps(
-        roots: (ToolID) -> [URL] = { tool in
-            tool == .cursor
-                ? [
-                    FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
-                        "Library/Application Support/Cursor/User/globalStorage/state.vscdb")
-                ]
-                : tool.sessionRoots
-        },
+        roots: (ToolID) -> [URL] = { UsageSources.stampRoots(for: $0) },
         readStamp: (URL) throws -> FileStamp = { try checkedStamp(for: $0) }
     ) throws -> [String: FileStamp] {
         var stamps: [String: FileStamp] = [:]

@@ -5,6 +5,8 @@ import Testing
 
 /// Banco recriado sem uma ferramenta (carregador falhando) nao pode levar
 /// junto o unico backup que ainda tinha as linhas dela.
+/// `testDestinationReadError` e `validateQuickCheckCount` sao locais da tarefa: cada teste so afeta e
+/// conta os proprios backups, mesmo com as suites rodando em paralelo.
 struct BackupLossGuardTests {
     private func claude(_ id: String) -> TokenEvent {
         TokenEvent(
@@ -71,13 +73,14 @@ struct BackupLossGuardTests {
         try fixture.fixture { _, archive, backup in
             try UsageArchive.save(fixture.snapshot([fixture.event("a")], saved: 10), at: archive)
             try UsageArchive.backup(from: archive, to: backup)
-            let before = UsageArchive.validateQuickCheckCount.withLock { $0 }
             try UsageArchive.save(
                 fixture.snapshot([fixture.event("a"), fixture.event("b")], saved: 20), at: archive)
-            try UsageArchive.backup(from: archive, to: backup)
+            let checks = OSAllocatedUnfairLock(initialState: 0)
+            try UsageArchive.$validateQuickCheckCount.withValue(checks) {
+                try UsageArchive.backup(from: archive, to: backup)
+            }
             // So a copia temporaria nova; o destino antigo nao passa por quick_check.
-            let after = UsageArchive.validateQuickCheckCount.withLock { $0 }
-            #expect(after == before + 1)
+            #expect(checks.withLock { $0 } == 1)
             #expect(try UsageArchive.rowsByTool(at: backup) == ["codex": 2])
         }
     }
@@ -106,13 +109,13 @@ struct BackupLossGuardTests {
             try UsageArchive.backup(from: archive, to: backup)
             // Destino real ainda abre na sonda barata.
             try UsageArchive.probeReadable(at: backup)
-            UsageArchive.testDestinationReadError.withLock {
-                $0 = UsageArchive.Failure.corrupt("pagina interna ilegivel (teste)")
-            }
-            defer { UsageArchive.testDestinationReadError.withLock { $0 = nil } }
             try UsageArchive.save(
                 fixture.snapshot([fixture.event("a"), fixture.event("b")], saved: 20), at: archive)
-            try UsageArchive.backup(from: archive, to: backup)
+            try UsageArchive.$testDestinationReadError.withValue(
+                UsageArchive.Failure.corrupt("pagina interna ilegivel (teste)")
+            ) {
+                try UsageArchive.backup(from: archive, to: backup)
+            }
             let preserved = try FileManager.default.contentsOfDirectory(
                 at: root, includingPropertiesForKeys: nil
             )

@@ -13,6 +13,10 @@ struct UsageRefreshIO: Sendable {
     var size: @Sendable () -> Int64 = { UsageCache.sizeOnDisk() }
     var history: (@Sendable (UsageSnapshot) throws -> [TokenEvent])?
     var reconciliationHistory: (@Sendable () throws -> [TokenEvent])?
+    /// Inode do banco: o cache de respostas do Claude so vale para o mesmo arquivo. Sem ele, nao ha acerto.
+    var archiveIdentity: (@Sendable () -> UInt64?)?
+    /// Identidade do banco registrada pela ultima gravacao, logo apos o commit e sob o lock.
+    var writtenArchiveIdentity: (@Sendable () -> UInt64?)?
     var archiveWarnings: (@Sendable () throws -> [String])?
     /// Variacoes suspeitas de total apontadas pela auditoria do banco (nao sao falha de leitura).
     var auditAlerts: (@Sendable () throws -> [String])?
@@ -61,6 +65,30 @@ enum UsageRefresh {
         force: Bool,
         refreshRemote: Bool, retrySave: Bool = false,
         now: Date = Date(), io storage: UsageRefreshIO
+    ) -> RefreshOutcome {
+        let archive = storage.archiveIdentity?()
+        ClaudeResponseCopies.begin(archive: archive)
+        let outcome = pass(
+            previous: previous, stamps: stamps, failedTools: failedTools, force: force,
+            refreshRemote: refreshRemote, retrySave: retrySave, now: now, io: storage, archive: archive)
+        // Os leitores deixam pendente o cache do Claude (eventos sem o JSON bruto): so vale depois de
+        // uma gravacao aplicada no banco; sem ela (falha, cancelamento, outra instancia) sai. Banco trocado
+        // durante a passada tambem invalida o que ja estava confirmado. A gravacao conferiu a identidade
+        // dentro da transacao e registrou a resultante sob o mesmo lock (`writtenArchiveIdentity`).
+        if outcome.persisted, !outcome.cancelled, outcome.snapshot.matchesArchive,
+           let written = storage.writtenArchiveIdentity?() {
+            ClaudeResponseCopies.commit(excluding: Set(outcome.snapshot.failedTools), archive: written)
+        } else if storage.archiveIdentity?() != archive {
+            ClaudeResponseCopies.forgetAll()
+        } else {
+            ClaudeResponseCopies.discardPending()
+        }
+        return outcome
+    }
+
+    private static func pass(
+        previous: UsageSnapshot?, stamps: [String: FileStamp], failedTools: Set<ToolID>, force: Bool,
+        refreshRemote: Bool, retrySave: Bool, now: Date, io storage: UsageRefreshIO, archive: UInt64?
     ) -> RefreshOutcome {
         let cancelled = RefreshOutcome(
             snapshot: previous ?? UsageSnapshot(savedAt: now, stamps: [:], events: []),
@@ -111,6 +139,10 @@ enum UsageRefresh {
         case nil: break
         }
         history.release()  // ~41 mil eventos com metadata: nao ficam na memoria durante a gravacao
+        // Banco trocado durante a leitura (outra instancia, backup restaurado): os acertos do cache do Claude
+        // vieram sem o JSON bruto e o banco novo pode nao ter a evidencia. A gravacao confere a identidade
+        // dentro da transacao e desiste (cancelada); `run` esquece o cache e a proxima recarga le tudo.
+        refresh.expectedArchive = archive
         let finishStart = clock.now
         let outcome = refresh.finish(storage: storage)
         AppLog.refresh.notice(
@@ -192,6 +224,7 @@ enum UsageRefresh {
         let applied = persisted && (storage.saveApplied?(snapshot) ?? true)
         var kept = snapshot
         kept.archivedSpans = []
+        kept.expectedArchive = nil  // a nova tentativa de gravar vale para o banco que estiver no lugar
         if persisted { kept.replayedCodexIDs = [] }  // pendentes ficam no proprio banco (`usage_replayed_ids`)
         kept.matchesArchive = applied
         if applied {
@@ -228,6 +261,7 @@ struct RefreshState {
     var failed: [String] = []
     /// Trechos copiados intactos de um cache igual ao banco (gravacao incremental).
     var archivedSpans: [UsageSnapshot.ArchivedSpan] = []
+    var expectedArchive: UInt64?
     /// Assinaturas por linha do Devin: do cache quando ele nao recarrega, do carregador quando recarrega.
     var devinRows: [String: String]?
     var replayedCodexIDs: [String] = []
