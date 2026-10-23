@@ -9,7 +9,7 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ### Corrigido
 
-- Mapa de calor da semana (e de 2 semanas e 30 dias) volta ao formato anterior: colunas de 4 h na hora cheia ocupando a largura do painel, com o bloco atual parcial no fim. A 0.242 tinha trocado para uma coluna por dia e a grade ficava pequena no meio do painel.
+- Mapa de calor da semana e de 2 semanas volta ao formato anterior: colunas de horas na hora cheia ocupando a largura do painel, com o bloco atual parcial no fim. A 0.242 tinha trocado para uma coluna por dia e a grade ficava pequena no meio do painel.
 
 ## [0.243.0] - 2026-10-21
 
