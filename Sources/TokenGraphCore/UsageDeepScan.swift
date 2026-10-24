@@ -136,12 +136,19 @@ public enum UsageDeepScan {
     }
 
     static func bases(home: URL) -> [Base] {
-        let elsewhere: Set<String> = ["Library", ".local/share", ".config"]
+        let data = ToolID.dataHome(home: home)
+        let config = ToolID.configHome(home: home)
+        // A varredura do home pula o que tem base propria (pelo caminho relativo, quando fica dentro dele).
+        let prefixo = home.path + "/"
+        let elsewhere = Set(["Library"] + [data, config].compactMap {
+            $0.path.hasPrefix(prefixo) ? String($0.path.dropFirst(prefixo.count)) : nil
+        })
         return [
             Base(url: home, depth: 3, pruned: elsewhere),
             Base(url: home.appendingPathComponent("Library/Application Support"), depth: 2),
-            Base(url: home.appendingPathComponent(".local/share"), depth: 3),
-            Base(url: home.appendingPathComponent(".config"), depth: 2)
+            // As mesmas raizes XDG dos leitores (`XDG_DATA_HOME`/`XDG_CONFIG_HOME` ou os caminhos padrao).
+            Base(url: data, depth: 3),
+            Base(url: config, depth: 2)
         ]
     }
 

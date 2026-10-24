@@ -5,6 +5,18 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.253.0] - 2026-10-23
+
+### Segurança
+
+- Credenciais que aparecem nos históricos não são mais gravadas no banco: usuário e senha em URL (como a do repositório Git), tokens na query, `Bearer` e chaves com formato conhecido (OpenAI, Anthropic, GitHub, Slack, AWS, JWT) viram `[removido]`, e campos com nome de credencial (como `X-API-Key`) saem inteiros. O resto do metadado continua gravado. O banco deste Mac foi conferido e não tinha nenhuma.
+- A consulta ao Cursor segue o proxy do sistema; antes, a primeira tentativa saía direta, sem passar pelo proxy configurado.
+
+### Alterado
+
+- O pacote não leva mais a hora do build, o commit nem dados da máquina de build (SDK, Xcode, sistema). O ZIP sai sem dono, grupo e atributos estendidos; ZIP e DMG saem com datas fixas e o DMG sem atributos estendidos.
+- A procura de fontes no sistema também respeita `XDG_DATA_HOME` e `XDG_CONFIG_HOME`.
+
 ## [0.252.0] - 2026-10-23
 
 ### Adicionado

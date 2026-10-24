@@ -143,7 +143,7 @@ struct ToolDetectionTests {
     @Test func devinRootsApontamParaOsDadosReaisDeUso() {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let paths = ToolID.devin.sessionRoots.map(\.path)
-        #expect(paths.contains("\(home)/.local/share/devin/cli/sessions.db"))
+        #expect(paths.contains("\(ToolID.dataHome().path)/devin/cli/sessions.db"))
         #expect(paths.contains("\(home)/Library/Application Support/Devin/User/globalStorage/state.vscdb"))
         #expect(paths.contains("\(home)/Library/Application Support/Devin - Next/User/globalStorage/state.vscdb"))
         #expect(!paths.contains("\(home)/.devin"))
@@ -186,11 +186,11 @@ struct ToolDetectionTests {
     @Test func discoveryRootsIncluemVariantesXDGSemDuplicar() {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let devin = ToolID.devin.discoveryRoots.map(\.path)
-        #expect(devin.contains("\(home)/.local/share/devin"))
-        #expect(devin.contains("\(home)/.config/devin"))
+        #expect(devin.contains("\(ToolID.dataHome().path)/devin"))
+        #expect(devin.contains("\(ToolID.configHome().path)/devin"))
         #expect(devin.contains("\(home)/.devin"))
         let ccswitch = ToolID.ccswitch.discoveryRoots.map(\.path)
-        #expect(ccswitch.contains("\(home)/.local/share/cc-switch"))
+        #expect(ccswitch.contains("\(ToolID.dataHome().path)/cc-switch"))
         #expect(devin.count == Set(devin).count)
         #expect(ccswitch.count == Set(ccswitch).count)
     }

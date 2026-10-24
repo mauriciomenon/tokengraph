@@ -84,8 +84,6 @@ if [[ "$MENU_BAR_APP" == "1" ]]; then
   LSUI_VALUE="true"
 fi
 
-BUILD_TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-GIT_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo "unknown")
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -102,8 +100,6 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>LSMinimumSystemVersion</key><string>${MACOS_MIN_VERSION}</string>
     <key>LSUIElement</key><${LSUI_VALUE}/>
     <key>CFBundleIconFile</key><string>Icon</string>
-    <key>BuildTimestamp</key><string>${BUILD_TIMESTAMP}</string>
-    <key>GitCommit</key><string>${GIT_COMMIT}</string>
 </dict>
 </plist>
 PLIST
@@ -185,6 +181,14 @@ shopt -u nullglob
 if [[ ${#SWIFTPM_BUNDLES[@]} -gt 0 ]]; then
   for bundle in "${SWIFTPM_BUNDLES[@]}"; do
     cp -R "$bundle" "$APP/Contents/Resources/"
+    # Sem dados da maquina de build (SDK, Xcode, sistema) e com o identificador do app.
+    plist="$APP/Contents/Resources/$(basename "$bundle")/Contents/Info.plist"
+    if [[ -f "$plist" ]]; then
+      for key in $(plutil -p "$plist" | grep -oE '"(DT[A-Za-z]+|BuildMachineOSBuild)"' | tr -d '"'); do
+        /usr/libexec/PlistBuddy -c "Delete :$key" "$plist"
+      done
+      plutil -replace CFBundleIdentifier -string "${BUNDLE_ID}.resources" "$plist"
+    fi
   done
 fi
 
@@ -288,7 +292,11 @@ if [[ "${MAKE_ARCHIVES:-1}" == "1" ]]; then
   DMG_ZIP_PATH="$ROOT/${ARCHIVE_BASE}.dmg.zip"
   rm -f "$ZIP_PATH" "$DMG_PATH" "$DMG_ZIP_PATH"
 
-  ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP_PATH"
+  # Arquivos sem dono, grupo, atributos estendidos nem hora do build: datas fixas e zip -X.
+  normalizar() { find "$1" -exec touch -h -t 202601010000 {} +; }
+  zip_anonimo() { (cd "$(dirname "$1")" && zip -q -X -r -y "$2" "$(basename "$1")"); }
+  normalizar "$APP"
+  zip_anonimo "$APP" "$ZIP_PATH"
 
   STAGE=$(mktemp -d)
   trap 'rm -rf "$STAGE"' EXIT
@@ -299,12 +307,15 @@ if [[ "${MAKE_ARCHIVES:-1}" == "1" ]]; then
     echo "ERROR: conteudo inesperado no DMG: $(ls -A "$STAGE" | tr '\n' ' ')" >&2
     exit 1
   fi
+  normalizar "$STAGE"
   hdiutil create -volname "${APP_NAME} ${MARKETING_VERSION}" -srcfolder "$STAGE" \
     -ov -format UDZO "$DMG_PATH" >/dev/null
+  xattr -c "$DMG_PATH"
+  touch -t 202601010000 "$DMG_PATH"
   rm -rf "$STAGE"
   trap - EXIT
 
-  ditto -c -k --sequesterRsrc "$DMG_PATH" "$DMG_ZIP_PATH"
+  zip_anonimo "$DMG_PATH" "$DMG_ZIP_PATH"
 
   echo "Created $ZIP_PATH"
   echo "Created $DMG_PATH"

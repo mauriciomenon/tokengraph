@@ -21,7 +21,8 @@ enum UsageMetadataCapture {
                 .flatMap(JSONValue.object),
                let newerRaw = current.rawUsageJSON.flatMap({ JSONValue.parse(Data($0.utf8)) })
                 .flatMap(JSONValue.object) {
-                let raw = mergingRaw(olderRaw, newerRaw)
+                // A mescla passa pela mesma limpeza da captura: credencial de um bruto antigo nao sobrevive.
+                let raw = sanitized(mergingRaw(olderRaw, newerRaw))
                 merged["rawUsageJSON"] = String(
                     data: try JSONSerialization.data(withJSONObject: raw, options: [.sortedKeys]), encoding: .utf8)
                 // O registro original nao e o JSON mesclado: sem a chave explicita, `UsageMetadata` leria o bruto.
@@ -216,7 +217,7 @@ enum UsageMetadataCapture {
     private static func isSensitiveKey(_ key: String) -> Bool {
         if let known = sensitiveKeyVerdicts.withLock({ $0[key] }) { return known }
         let normalized = key.lowercased().filter { $0.isLetter || $0.isNumber }
-        let verdict = sensitiveKeys.contains(normalized)
+        let verdict = sensitiveKeys.contains(normalized) || UsageMetadataRedaction.isCredentialName(normalized)
         sensitiveKeyVerdicts.withLock { verdicts in
             // Chaves vem de arquivos de terceiros: o cache nao pode crescer sem limite.
             if verdicts.count < 4096 { verdicts[key] = verdict }
@@ -233,6 +234,8 @@ enum UsageMetadataCapture {
             return object.filter { !isSensitiveKey($0.key) }.mapValues(sanitized)
         }
         if let values = value as? [Any] { return values.map(sanitized) }
+        // Texto livre (URL do repositorio, erro do provedor) pode carregar credencial: so ela sai.
+        if let text = value as? String { return UsageMetadataRedaction.redact(text) }
         return value
     }
 

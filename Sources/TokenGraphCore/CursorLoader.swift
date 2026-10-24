@@ -30,13 +30,9 @@ enum CursorLoader {
         return try fetch(token)
     }
 
-    /// Sessao sem proxy: conexao direta, imune a travar na resolucao de
-    /// PAC/WPAD do sistema quando o host wpad nao resolve.
-    private static let directSession: URLSession = {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.connectionProxyDictionary = [:]
-        return URLSession(configuration: configuration)
-    }()
+    /// Sessao efemera (sem cookies nem cache em disco) com o proxy do sistema: a consulta autenticada
+    /// segue a rota que o Mac ou a organizacao configurou, nunca sai direta por conta propria.
+    private static let systemSession = URLSession(configuration: .ephemeral)
 
     static func fetchCSV(token: String, sessions suppliedSessions: [URLSession]? = nil) throws -> Export {
         try Task.checkCancellation()
@@ -47,11 +43,7 @@ enum CursorLoader {
         }
         attempts.append(["Authorization": "Bearer \(token)"])
         attempts.append(["Cookie": "WorkosCursorSessionToken=\(token)"])
-        // Direta primeiro (caminho comum); a sessao do sistema entra como
-        // fallback para redes que exigem proxy para alcancar o dominio.
-        // Prazo por tentativa de 10s deixa a passada direta consumir no
-        // maximo 30s dos 45s totais, preservando janela para o fallback.
-        let sessions = suppliedSessions ?? [directSession, URLSession.shared]
+        let sessions = suppliedSessions ?? [systemSession]
         let deadline = DispatchTime.now() + .seconds(45)
         var last = "sem resposta"
         outer: for session in sessions {
