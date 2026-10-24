@@ -22,6 +22,9 @@ public enum UsageDeepScan {
         public var findings: [Finding] = []
         /// Proxima base (indice em `bases`) e nome da pasta de primeiro nivel onde continuar dentro dela.
         public var base = 0
+        /// Caminho da base de `base`: a lista pode mudar entre versoes (ou com o XDG), e o indice sozinho
+        /// retomaria na pasta errada.
+        public var basePath: String?
         public var resumeAt: String?
         /// Pastas cortadas pelo teto de entradas ou que nao couberam numa passada inteira (vistas so em parte).
         public var truncated: [String] = []
@@ -71,6 +74,7 @@ public enum UsageDeepScan {
             finishedAt = try values.decodeIfPresent(Date.self, forKey: .finishedAt)
             findings = try values.decodeIfPresent([Finding].self, forKey: .findings) ?? []
             base = try values.decodeIfPresent(Int.self, forKey: .base) ?? 0
+            basePath = try values.decodeIfPresent(String.self, forKey: .basePath)
             resumeAt = try? values.decodeIfPresent(String.self, forKey: .resumeAt)
             truncated = try values.decodeIfPresent([String].self, forKey: .truncated) ?? []
             unreadable = try values.decodeIfPresent([String].self, forKey: .unreadable) ?? []
@@ -165,14 +169,25 @@ public enum UsageDeepScan {
             state.previousFinishedAt = progress?.finishedAt
             state.previousFindings = progress?.findings ?? []
         }
+        let all = bases(home: home)
+        // Lista de bases mudou desde a passada salva: volta para a mesma pasta; sumiu, recomeca daquela posicao.
+        // Antes do orcamento: base nova comeca com o orcamento normal.
+        if let path = state.basePath, state.base >= all.count || all[state.base].url.path != path {
+            if let index = all.firstIndex(where: { $0.url.path == path }) {
+                state.base = index
+            } else {
+                state.resumeAt = nil
+                state.attempt = 0
+            }
+        }
         // Pasta que nao terminou na passada anterior: orcamento dobrado a cada tentativa.
         let scale = 1 << min(state.attempt, maxAttempts)
         let deadline = ContinuousClock.now.advanced(by: limits.duration * scale)
         var seen = Set(state.findings.map(\.path))
         var remaining = limits.maxEntries * scale
-        let all = bases(home: home)
         while state.base < all.count {
             let base = all[state.base]
+            state.basePath = base.url.path
             let scanner = BoundedScan(
                 budget: .init(
                     maxDepth: base.depth, maxEntries: remaining,
@@ -196,6 +211,11 @@ public enum UsageDeepScan {
             state.resumeAt = nil
             state.attempt = 0
         }
+        // Base revarrida depois de um realinhamento repetiria as mesmas pastas.
+        var vistas = Set<String>()
+        state.truncated = state.truncated.filter { vistas.insert($0).inserted }
+        vistas.removeAll()
+        state.unreadable = state.unreadable.filter { vistas.insert($0).inserted }
         if state.base >= all.count { state.finishedAt = now }
         state.findings.sort { $0.path < $1.path }
         return state

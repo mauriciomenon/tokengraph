@@ -54,6 +54,37 @@ struct UsageDeepScanTests {
         #expect(findings.filter { $0.path.hasSuffix("mimocode.db") }.count == 1)
     }
 
+    /// Progresso salvo com a lista de bases noutra ordem: retoma na mesma pasta pelo caminho, nao pelo indice.
+    @Test func retomadaSegueOCaminhoDaBaseENaoOIndice() throws {
+        let home = try Home()
+        defer { home.remove() }
+        try home.file(".local/share/mimocode/mimocode.db")
+        try home.file(".qwen/usage_record.jsonl")
+        var salvo = UsageDeepScan.Progress(startedAt: Date())
+        salvo.base = 0  // indice da base home, mas o caminho salvo e o da XDG
+        salvo.basePath = home.url.appendingPathComponent(".local/share").path
+        let progress = try UsageDeepScan.scan(home: home.url, continuing: salvo)
+        let paths = progress.findings.map(\.path)
+        #expect(progress.isComplete)
+        #expect(paths.contains { $0.hasSuffix("mimocode.db") })
+        // A base home (indice 0) ficou para tras: a retomada nao voltou a ela.
+        #expect(!paths.contains { $0.hasSuffix("usage_record.jsonl") })
+    }
+
+    /// Base salva que nao existe mais: recomeca daquela posicao, sem o ponto de retomada da pasta antiga.
+    @Test func retomadaComBaseQueSumiuRecomecaNaPosicao() throws {
+        let home = try Home()
+        defer { home.remove() }
+        try home.file(".local/share/mimocode/mimocode.db")
+        var salvo = UsageDeepScan.Progress(startedAt: Date())
+        salvo.base = 2  // posicao da base de dados XDG
+        salvo.basePath = home.url.appendingPathComponent("pasta-que-sumiu").path
+        salvo.resumeAt = "zzz"  // retomada da pasta antiga pularia tudo antes de "zzz"
+        let progress = try UsageDeepScan.scan(home: home.url, continuing: salvo)
+        #expect(progress.isComplete)
+        #expect(progress.findings.contains { $0.path.hasSuffix("mimocode.db") })
+    }
+
     @Test func varreduraEmHomeVaziaNaoAchaNada() throws {
         let home = try Home()
         defer { home.remove() }

@@ -5,6 +5,12 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.254.0] - 2026-10-23
+
+### Alterado
+
+- A procura de fontes no sistema retoma na mesma pasta onde parou, mesmo que a lista de pastas procuradas mude entre versões ou com o XDG; pasta que deixou de existir recomeça do início, e as listas de pastas vistas em parte ou sem permissão não repetem itens.
+
 ## [0.253.0] - 2026-10-23
 
 ### Segurança
