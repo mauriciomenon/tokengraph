@@ -20,6 +20,7 @@ struct SeriesChart: View {
     var intervalo: SampleInterval
     @Environment(\.colorScheme) private var colorScheme
     @State private var hoverDate: Date?
+    @State private var datasHover = UltimoPreparo<[TimeBucket], [Date]>()
     /// Largura real da area de plotagem: converte o recuo visual do eixo em
     /// unidade de tempo, sem depender do tamanho do painel.
     @State private var plotWidth: CGFloat = 0
@@ -160,7 +161,9 @@ struct SeriesChart: View {
                 }
         }
         .modifier(
-            TimeHoverOverlay(hoverDate: $hoverDate, dates: Array(Set(points.map(\.date))).sorted()) { date in
+            TimeHoverOverlay(
+                hoverDate: $hoverDate, dates: datasHover.valor(points) { Array(Set(points.map(\.date))).sorted() }
+            ) { date in
                 ToolHoverCard(
                     date: date,
                     points: points,

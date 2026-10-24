@@ -18,6 +18,8 @@ struct StackedToolChart: View {
     /// Altura real da area de plotagem: converte o fio de separacao de pontos
     /// para unidade do eixo, sem depender do tamanho do painel.
     @State private var plotHeight: CGFloat = 0
+    @State private var ultimoPreparo =
+        UltimoPreparo<PreparoEmpilhado<TimeBucket>.Entrada, PreparoEmpilhado<TimeBucket>>()
     /// Largura real da area de plotagem: define a largura da barra em pontos.
     @State private var plotWidth: CGFloat = 0
 
@@ -32,12 +34,19 @@ struct StackedToolChart: View {
         // Ordenar por uso DE CADA DIA fazia a cor pular de altura a cada barra e
         // o grafico parecia dado sobreposto com so uma parte visivel.
         let intervalo = barInterval
-        let points = Aggregation.stackedOrder(
-            store.buckets(range: range, tools: Set(tools), interval: intervalo),
-            name: { $0.tool.title },
-            order: usageTools.map(\.title),
-            date: \.date
-        )
+        let brutos = store.buckets(range: range, tools: Set(tools), interval: intervalo)
+        let ordem = usageTools.map(\.title)
+        let alturaBase = plotHeight > 0 ? plotHeight : 320
+        let preparo = ultimoPreparo.valor(
+            PreparoEmpilhado.Entrada(
+                pontos: brutos, ordem: ordem, log: panel.logScale, altura: alturaBase,
+                intervalo: intervalo, periodo: range)
+        ) {
+            PreparoEmpilhado(brutos, ordem: ordem, log: panel.logScale, altura: alturaBase,
+                             intervalo: intervalo, periodo: range, nome: { $0.tool.title }, data: \.date,
+                             tokens: \.tokens)
+        }
+        let points = preparo.pontos
         // Cor pela regra unica (Palette.toolColors); dominio da escala por uso
         // para ordenar a legenda.
         let colorByTitle = Dictionary(uniqueKeysWithValues: Palette.toolColors(
@@ -47,23 +56,10 @@ struct StackedToolChart: View {
             ($0.title, colorByTitle[$0.title] ?? .accentColor)
         }
         // O eixo rotula pela faixa desenhada; a folga das pontas so vale para a escala (ver TimeCharts).
-        let faixaDesenhada = Aggregation.drawnRange(
-            buckets: Array(Set(points.map(\.date))), interval: intervalo, range: range)
+        let faixaDesenhada = preparo.faixa
         let dominioX = Aggregation.xDomainWithPadding(faixaDesenhada, points: 8, plotWidth: plotWidth)
-        // Mesma separacao do empilhamento por modelo: o BarMark nao tem
-        // contorno, entao o fio de 0,75 pt vem do vao entre os segmentos.
-        // O dominio conserva o teto pelo total do bloco nas duas escalas.
-        // Linear acumula segmentos; log desenha os valores individuais lado a
-        // lado, sem somar as series nem aplicar o vao do empilhamento.
-        let dominio = chartYDomain(
-            maxDailySum(points),
-            log: panel.logScale
-        )
-        let alturaBase = plotHeight > 0 ? plotHeight : 320
-        let vao = 1.0 * (dominio.upperBound - dominio.lowerBound) / Double(alturaBase)
-        let segmentos = panel.logScale ? [] : Aggregation.stackedSegments(
-            points, date: \.date, name: { $0.tool.title }, tokens: \.tokens,
-            gap: vao)
+        let dominio = preparo.dominio
+        let segmentos = preparo.segmentos
         Chart {
             if panel.logScale {
                 ForEach(points) { point in
@@ -123,7 +119,7 @@ struct StackedToolChart: View {
                 larguraRotulos: plotWidth > 0 ? Double(plotWidth) : 1_200, periodo: range)
         )
         .modifier(
-            TimeHoverOverlay(hoverDate: $hoverDate, dates: points.map(\.date)) { date in
+            TimeHoverOverlay(hoverDate: $hoverDate, dates: preparo.datas) { date in
                 ToolHoverCard(
                     date: date,
                     points: points,

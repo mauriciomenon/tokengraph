@@ -97,7 +97,8 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
             // `CLAUDE_CONFIG_DIR` muda a pasta do Claude Code; as padrao continuam (historico anterior).
             let custom = Self.environmentDirectory("CLAUDE_CONFIG_DIR").map { [$0.appendingPathComponent("projects")] }
             let roots = (custom ?? []) + [
-                home.appendingPathComponent(".claude/projects"), home.appendingPathComponent(".config/claude/projects")
+                home.appendingPathComponent(".claude/projects"),
+                ToolID.configHome(home: home).appendingPathComponent("claude/projects")
             ]
             // CLAUDE_CONFIG_DIR=~/.claude repetiria a pasta (cada arquivo lido duas vezes).
             var seen = Set<String>()
@@ -111,7 +112,7 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .cursor:
             return []
         case .opencode:
-            return [home.appendingPathComponent(".local/share/opencode")]
+            return [ToolID.dataHome(home: home).appendingPathComponent("opencode")]
         case .piCLI:
             return [home.appendingPathComponent(".pi/agent/sessions")]
         case .gemini:
@@ -134,7 +135,7 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
             return [home.appendingPathComponent(".grok/sessions")]
         case .mimo:
             return [
-                home.appendingPathComponent(".local/share/mimocode"),
+                ToolID.dataHome(home: home).appendingPathComponent("mimocode"),
                 home.appendingPathComponent(".mimo"),
                 home.appendingPathComponent(".mimocode")
             ]
@@ -158,12 +159,12 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
                 home.appendingPathComponent("Library/Application Support/Code/User/globalStorage/github.copilot-chat")
             ]
         case .cursorAgent:
-            return [home.appendingPathComponent(".local/share/cursor-agent")]
+            return [ToolID.dataHome(home: home).appendingPathComponent("cursor-agent")]
         case .qcoder:
             return [home.appendingPathComponent(".qcoder"), home.appendingPathComponent(".qoder/projects")]
         case .devin:
             return [
-                home.appendingPathComponent(".local/share/devin/cli/sessions.db"),
+                ToolID.dataHome(home: home).appendingPathComponent("devin/cli/sessions.db"),
                 home.appendingPathComponent("Library/Application Support/Devin/User/globalStorage/state.vscdb"),
                 home.appendingPathComponent("Library/Application Support/Devin - Next/User/globalStorage/state.vscdb")
             ]
@@ -175,10 +176,13 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
             return [
                 home.appendingPathComponent(".ccswitch"),
                 home.appendingPathComponent(".cc-switch"),
-                home.appendingPathComponent(".config/ccswitch")
+                ToolID.configHome(home: home).appendingPathComponent("ccswitch")
             ]
         case .openclaude:
-            return [home.appendingPathComponent(".openclaude"), home.appendingPathComponent(".config/openclaude")]
+            return [
+                home.appendingPathComponent(".openclaude"),
+                ToolID.configHome(home: home).appendingPathComponent("openclaude")
+            ]
         case .cline:
             return [home.appendingPathComponent(".cline")]
         case .continueAgent:
@@ -219,7 +223,7 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .amp:
             return [
                 home.appendingPathComponent(".amp"),
-                home.appendingPathComponent(".config/amp")
+                ToolID.configHome(home: home).appendingPathComponent("amp")
             ]
         case .zcode:
             return [
@@ -317,5 +321,33 @@ extension ToolID {
         case .opencodex: 0xA78BFA
         case .bito: 0x0891B2
         }
+    }
+}
+
+extension ToolID {
+    /// Pasta de dados XDG: `XDG_DATA_HOME` ou `~/.local/share` (OpenCode, MiMo, Devin e afins gravam ali).
+    /// Leitores, carimbos, deteccao e skills usam esta mesma raiz, entao nunca divergem.
+    static func dataHome(
+        home: URL = FileManager.default.homeDirectoryForCurrentUser, environment: [String: String] = processEnvironment
+    ) -> URL {
+        xdgDirectory("XDG_DATA_HOME", fallback: ".local/share", home: home, environment: environment)
+    }
+
+    /// Pasta de configuracao XDG: `XDG_CONFIG_HOME` ou `~/.config`.
+    static func configHome(
+        home: URL = FileManager.default.homeDirectoryForCurrentUser, environment: [String: String] = processEnvironment
+    ) -> URL {
+        xdgDirectory("XDG_CONFIG_HOME", fallback: ".config", home: home, environment: environment)
+    }
+
+    /// A variavel so vale para a pasta pessoal de verdade: com outra (testes), fica o caminho padrao dela.
+    private static func xdgDirectory(
+        _ name: String, fallback: String, home: URL, environment: [String: String]
+    ) -> URL {
+        let real = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL
+        if home.standardizedFileURL == real, let custom = environmentDirectory(name, environment: environment) {
+            return custom
+        }
+        return home.appendingPathComponent(fallback)
     }
 }

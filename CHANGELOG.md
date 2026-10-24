@@ -5,6 +5,20 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.252.0] - 2026-10-23
+
+### Adicionado
+
+- `XDG_DATA_HOME` e `XDG_CONFIG_HOME` são respeitados: OpenCode, MiMo, Devin, Cursor Agent, CC Switch, Amp e os demais que gravam em ~/.local/share ou ~/.config são lidos na pasta definida, também com o app aberto pelo Finder (lidas do texto dos arquivos do shell, como `CODEX_HOME`). Leitura, detecção e skills usam a mesma pasta.
+
+### Alterado
+
+- Pico de memória menor ao abrir e atualizar: a memória temporária das leituras (históricos do Claude, skills instaladas, backup do banco) é devolvida durante a leitura, não só no fim. Neste Mac, ao terminar a abertura o app ficou em cerca de 600 MB em vez de 1,1 GB; a cópia comprimida do banco (semanal) passou de cerca de 1 GB de memória para 24 MB; a leitura das skills instaladas usa metade da memória.
+- Abrir o app usa cerca de 100 MB a menos no início (o histórico das telas é montado direto, sem cópia intermediária) e o histórico das telas guarda as chaves de forma compacta (cerca de 25 MB a menos com o app aberto).
+- Atualizar sem dado novo não redesenha mais todos os painéis.
+- Passar o mouse sobre os gráficos empilhados, de linhas e de modelos não refaz mais a preparação do gráfico a cada movimento.
+- "Exportar em todos os temas" não desenha duas vezes o tema atual.
+
 ## [0.251.0] - 2026-10-23
 
 ### Alterado

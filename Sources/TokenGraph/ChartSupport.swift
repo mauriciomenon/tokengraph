@@ -6,6 +6,60 @@ func compact(_ value: Int) -> String {
     TokenFormat.people(value)
 }
 
+/// Ultimo preparo de um grafico (ordenar, somar, segmentar). O hover muda so a regua, mas o corpo
+/// inteiro e reavaliado (a regua e um `RuleMark` dentro do Chart): sem isto, cada movimento do mouse
+/// refazia o preparo. As entradas vem das agregacoes memoizadas, entao a comparacao costuma parar na
+/// identidade do vetor. Guardado em `@State`: escrever aqui durante o desenho nao dispara nada.
+final class UltimoPreparo<Entrada: Equatable, Saida> {
+    private var ultimo: (entrada: Entrada, saida: Saida)?
+
+    func valor(_ entrada: Entrada, _ calcular: () -> Saida) -> Saida {
+        if let ultimo, ultimo.entrada == entrada { return ultimo.saida }
+        let saida = calcular()
+        ultimo = (entrada, saida)
+        return saida
+    }
+}
+
+/// Empilhamento pronto para desenhar (por modelo e por ferramenta). Uma UNICA ordem de series no
+/// grafico inteiro: a mesma serie ocupa sempre a mesma faixa de altura e as cores formam bandas
+/// (ordenar por uso de cada dia fazia a cor pular de altura a cada barra). O BarMark nao tem
+/// contorno: a separacao de 0,75 pt entre as series vem do vao reservado em cada fronteira interna.
+/// Na escala log nao ha segmentos (os valores ficam lado a lado, sem somar).
+struct PreparoEmpilhado<P: Equatable> {
+    struct Entrada: Equatable {
+        var pontos: [P]
+        var ordem: [String]
+        var log: Bool
+        var altura: CGFloat
+        var intervalo: SampleInterval
+        var periodo: ClosedRange<Date>
+    }
+
+    let pontos: [P]
+    /// Datas dos blocos em ordem: alvo da regua do hover.
+    let datas: [Date]
+    /// Faixa das barras desenhadas (a primeira e a ultima inteiras): o eixo rotula por ela.
+    let faixa: ClosedRange<Date>
+    /// Teto pelo total do bloco, nas duas escalas.
+    let dominio: ClosedRange<Double>
+    let segmentos: [Aggregation.StackedSegment]
+
+    init(
+        _ brutos: [P], ordem: [String], log: Bool, altura: CGFloat, intervalo: SampleInterval,
+        periodo: ClosedRange<Date>, nome: (P) -> String, data: (P) -> Date, tokens: (P) -> Int
+    ) {
+        pontos = Aggregation.stackedOrder(brutos, name: nome, order: ordem, date: data)
+        datas = Array(Set(pontos.map(data))).sorted()
+        faixa = Aggregation.drawnRange(buckets: datas, interval: intervalo, range: periodo)
+        var porData: [Date: Int] = [:]
+        for ponto in pontos { porData[data(ponto), default: 0] += tokens(ponto) }
+        dominio = chartYDomain(porData.values.max() ?? 0, log: log)
+        let vao = (dominio.upperBound - dominio.lowerBound) / Double(altura)
+        segmentos = log ? [] : Aggregation.stackedSegments(pontos, date: data, name: nome, tokens: tokens, gap: vao)
+    }
+}
+
 func nearestDate(to date: Date, in dates: [Date]) -> Date? {
     dates.min { abs($0.timeIntervalSince(date)) < abs($1.timeIntervalSince(date)) }
 }
@@ -214,17 +268,6 @@ func verticalValueDomain(_ maxValue: Int, log isLog: Bool) -> ClosedRange<Double
 }
 func chartYValue(_ tokens: Int, log: Bool) -> Double {
     log ? Double(max(tokens, 1)) : Double(tokens)
-}
-
-/// Linha de rotulos do eixo X de barras, desenhada POR NOS: o texto fica
-/// centrado no pixel exato do centro da barra — o AxisValueLabel do Charts
-
-func maxDailySum(_ points: [TimeBucket]) -> Int {
-    var byDate: [Date: Int] = [:]
-    for point in points {
-        byDate[point.date, default: 0] += point.tokens
-    }
-    return byDate.values.max() ?? 0
 }
 
 /// Controle "Visivel: N" com o mesmo formato do rodape dos seletores da sidebar:

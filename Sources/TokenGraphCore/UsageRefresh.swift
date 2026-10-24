@@ -131,11 +131,15 @@ enum UsageRefresh {
         for tool in ToolID.allCases {
             guard !Task.isCancelled else { return cancelled }
             let toolStart = clock.now
-            refresh.load(
-                tool,
-                policy: RefreshPolicy(
-                    force: force, refreshRemote: refreshRemote, invalidIndex: invalidIndex),
-                storage: storage, historical: { history.events() })
+            // Pool por ferramenta: a recarga roda num so trecho sincrono, e o lixo do Foundation (JSON dos
+            // leitores) so sairia no fim dela, somando o de todas as ferramentas no pico.
+            autoreleasepool {
+                refresh.load(
+                    tool,
+                    policy: RefreshPolicy(
+                        force: force, refreshRemote: refreshRemote, invalidIndex: invalidIndex),
+                    storage: storage, historical: { history.events() })
+            }
             if toolStart.duration(to: clock.now) >= .milliseconds(100) {
                 AppLog.refresh.notice(
                     "fases: \(tool.rawValue, privacy: .public) \(seconds(since: toolStart, clock: clock), privacy: .public)s")
@@ -160,7 +164,7 @@ enum UsageRefresh {
         // dentro da transacao e desiste (cancelada); `run` esquece o cache e a proxima recarga le tudo.
         refresh.expectedArchive = archive
         let finishStart = clock.now
-        let outcome = refresh.finish(storage: storage)
+        let outcome = autoreleasepool { refresh.finish(storage: storage) }
         AppLog.refresh.notice(
             "fases: finalizar (reconciliar, gravar, ler telas) \(seconds(since: finishStart, clock: clock), privacy: .public)s")
         return outcome
@@ -226,8 +230,10 @@ enum UsageRefresh {
         return (cache, diagnostics)
     }
 
+    /// `consuming`: quem chama entrega o snapshot e o vetor de eventos fica com dono unico, entao tirar o
+    /// JSON bruto abaixo nao copia as centenas de milhares de eventos.
     static func persist(
-        _ snapshot: UsageSnapshot, fromCache: Bool, diagnostics: [String], storage: UsageRefreshIO
+        _ snapshot: consuming UsageSnapshot, fromCache: Bool, diagnostics: [String], storage: UsageRefreshIO
     ) -> RefreshOutcome {
         // Snapshot com os eventos soltos nunca e gravado: o banco ficaria sem o conjunto ativo.
         guard !Task.isCancelled, !snapshot.eventsReleased else {
@@ -251,13 +257,16 @@ enum UsageRefresh {
         // aposentou as copias do Codex nem virou o conjunto ativo: o snapshot guarda os ids e a
         // evidencia ate uma gravacao valer de fato.
         let applied = persisted && (storage.saveApplied?(snapshot) ?? true)
-        var kept = snapshot
+        var kept = consume snapshot
         kept.archivedSpans = []
         kept.expectedArchive = nil  // a nova tentativa de gravar vale para o banco que estiver no lugar
         if persisted { kept.replayedCodexIDs = [] }  // pendentes ficam no proprio banco (`usage_replayed_ids`)
         kept.matchesArchive = applied
         if applied {
-            for index in kept.events.indices { kept.events[index].dropRawEvidence() }
+            // So os eventos com bruto sao tocados para escrita (os reaproveitados ja vem sem ele).
+            for index in kept.events.indices where kept.events[index].hasRawEvidence {
+                kept.events[index].dropRawEvidence()
+            }
         }
         return RefreshOutcome(
             snapshot: kept, fromCache: fromCache,

@@ -23,37 +23,30 @@ struct StackedModelChart: View {
     @State private var plotHeight: CGFloat = 0
     /// Largura real da area de plotagem: define a largura da barra em pontos.
     @State private var plotWidth: CGFloat = 0
+    @State private var ultimoPreparo =
+        UltimoPreparo<PreparoEmpilhado<ModelPoint>.Entrada, PreparoEmpilhado<ModelPoint>>()
 
     var body: some View {
         let tools = store.plottedTools(in: panel, range: range)
         let limit = VisibleLimits.models(for: panel.kind, store.settings)
         let (rawPoints, orderedNames) = series(tools: tools, limit: limit)
-        // Uma UNICA ordem de empilhamento para o grafico inteiro: assim a mesma
-        // serie ocupa sempre a mesma faixa de altura e as cores formam bandas.
-        // Ordenar por uso DE CADA DIA fazia a cor pular de altura a cada barra e
-        // o grafico parecia dado sobreposto com so uma parte visivel. O card de
-        // hover continua listando os modelos por uso do dia.
-        let points = Aggregation.stackedOrder(
-            rawPoints, name: \.model, order: orderedNames, date: \.date)
+        let alturaBase = plotHeight > 0 ? plotHeight : 320
+        let preparo = ultimoPreparo.valor(
+            PreparoEmpilhado.Entrada(
+                pontos: rawPoints, ordem: orderedNames, log: panel.logScale, altura: alturaBase,
+                intervalo: barInterval, periodo: range)
+        ) {
+            PreparoEmpilhado(rawPoints, ordem: orderedNames, log: panel.logScale, altura: alturaBase,
+                             intervalo: barInterval, periodo: range, nome: \.model, data: \.date, tokens: \.tokens)
+        }
+        let points = preparo.pontos
         let legendEntries: [(name: String, color: Color)] = orderedNames.map {
             ($0, Color(hex: seriesHex($0)))
         }
-        // O eixo acompanha a barra do primeiro e do ultimo bloco: os dois sao
-        // desenhados inteiros, mesmo caindo em parte fora do periodo.
-        // O eixo rotula pela faixa desenhada; a folga das pontas so vale para a escala (ver TimeCharts).
-        let faixaDesenhada = Aggregation.drawnRange(
-            buckets: Array(Set(points.map(\.date))), interval: barInterval, range: range)
+        let faixaDesenhada = preparo.faixa
         let dominioX = Aggregation.xDomainWithPadding(faixaDesenhada, points: 8, plotWidth: plotWidth)
-        // Empilhamento desenhado por nos: o BarMark nao tem contorno, entao a
-        // separacao de 0,75 pt entre as series vem do vao reservado em cada
-        // fronteira interna (aparece o fundo do cartao).
-        let dominio = chartYDomain(
-            maxDailyModelSum(points), log: panel.logScale)
-        let alturaBase = plotHeight > 0 ? plotHeight : 320
-        let vao = 1.0 * (dominio.upperBound - dominio.lowerBound) / Double(alturaBase)
-        let segmentos = panel.logScale ? [] : Aggregation.stackedSegments(
-            points, date: \.date, name: \.model, tokens: \.tokens,
-            gap: vao)
+        let dominio = preparo.dominio
+        let segmentos = preparo.segmentos
         Chart {
             if panel.logScale {
                 ForEach(points) { point in
@@ -109,7 +102,7 @@ struct StackedModelChart: View {
                 }
         }
         .modifier(
-            TimeHoverOverlay(hoverDate: $hoverDate, dates: Array(Set(points.map(\.date))).sorted()) { date in
+            TimeHoverOverlay(hoverDate: $hoverDate, dates: preparo.datas) { date in
                 modelDayCard(date: date, points: points)
             }
         )
@@ -170,14 +163,6 @@ struct StackedModelChart: View {
             width: .fixed(largura)
         )
         .foregroundStyle(degrade)
-    }
-
-    private func maxDailyModelSum(_ points: [ModelPoint]) -> Int {
-        var byDate = [Date: Int]()
-        for point in points {
-            byDate[point.date, default: 0] += point.tokens
-        }
-        return byDate.values.max() ?? 0
     }
 
     private func modelDayCard(date: Date, points: [ModelPoint]) -> some View {

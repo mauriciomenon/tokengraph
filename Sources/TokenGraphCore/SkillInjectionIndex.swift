@@ -302,8 +302,11 @@ struct SkillInjectionIndex: Sendable {
         // Leitura em paralelo: milhares de arquivos pequenos, o custo e abrir e ler. Cada indice guarda o
         // seu resultado (nil quando o arquivo nao abre), na ordem da lista.
         let saida = ParallelSlices<Skill?>(count: pendentes.count)
+        // Pool por arquivo: sem ele o lixo da leitura (URLs, dados, textos) somava ~250 MB ate o fim.
         DispatchQueue.concurrentPerform(iterations: pendentes.count) { indice in
-            saida.store(.success(readSkill(pendentes[indice].0, nome: pendentes[indice].1)), at: indice)
+            autoreleasepool {
+                saida.store(.success(readSkill(pendentes[indice].0, nome: pendentes[indice].1)), at: indice)
+            }
         }
         return ((try? saida.values()) ?? []).compactMap { $0 }
     }
@@ -333,18 +336,21 @@ struct SkillInjectionIndex: Sendable {
             guard percorridas.insert(destino.path).inserted,
                 let enumerador = fm.enumerator(at: destino, includingPropertiesForKeys: [], options: [])
             else { continue }
-            for case let url as URL in enumerador {
-                let nome = url.lastPathComponent
-                if nome == "node_modules" || nome == ".git" {
-                    enumerador.skipDescendants()
-                    continue
+            // Pool por entrada: o enumerador devolve URLs do Foundation que so sairiam no fim do levantamento.
+            while let url = autoreleasepool(invoking: { enumerador.nextObject() as? URL }) {
+                autoreleasepool {
+                    let nome = url.lastPathComponent
+                    if nome == "node_modules" || nome == ".git" {
+                        enumerador.skipDescendants()
+                        return
+                    }
+                    guard nome == "SKILL.md" || nome == "skill.md",
+                        vistos.insert(url.resolvingSymlinksInPath().path).inserted
+                    else { return }
+                    // Caminho sob o link, pelos ultimos `level` componentes (imune a /private/var x /var).
+                    arquivos.append(
+                        url.pathComponents.suffix(enumerador.level).reduce(container) { $0.appendingPathComponent($1) })
                 }
-                guard nome == "SKILL.md" || nome == "skill.md",
-                    vistos.insert(url.resolvingSymlinksInPath().path).inserted
-                else { continue }
-                // Caminho sob o link, pelos ultimos `level` componentes (imune a /private/var x /var).
-                arquivos.append(
-                    url.pathComponents.suffix(enumerador.level).reduce(container) { $0.appendingPathComponent($1) })
             }
         }
         return arquivos
@@ -356,7 +362,7 @@ struct SkillInjectionIndex: Sendable {
         let fm = FileManager.default
         var marca: [String: Date] = [:]
         var fila = containers.map { ($0.resolvingSymlinksInPath(), 0) }
-        while !fila.isEmpty {
+        while !fila.isEmpty { autoreleasepool {
             let (pasta, nivel) = fila.removeLast()
             // Pasta oculta conta (`.system` guarda skills e a leitura entra nela).
             guard let valores = try? pasta.resourceValues(forKeys: [.contentModificationDateKey]),
@@ -364,14 +370,14 @@ struct SkillInjectionIndex: Sendable {
                 nivel < 3,
                 let filhos = try? fm.contentsOfDirectory(
                     at: pasta, includingPropertiesForKeys: [.isDirectoryKey], options: [])
-            else { continue }
+            else { return }
             // `.git` muda a cada comando git e `node_modules` nao tem skill: a leitura tambem os pula.
             // Pasta de skill que e link simbolico nao entra na marca (so pelo teto de 6 h), como na leitura.
             for filho in filhos where filho.lastPathComponent != ".git" && filho.lastPathComponent != "node_modules"
                 && (try? filho.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
                 fila.append((filho, nivel + 1))
             }
-        }
+        } }
         return marca
     }
 
@@ -386,19 +392,19 @@ struct SkillInjectionIndex: Sendable {
         var visitadas = Set<String>()
         var containers: [URL] = []
         var fila: [(URL, Int)] = roots.map { ($0, 0) }
-        while !fila.isEmpty {
+        while !fila.isEmpty { autoreleasepool {
             let (pasta, nivel) = fila.removeFirst()
-            guard visitadas.insert(pasta.resolvingSymlinksInPath().path).inserted else { continue }
+            guard visitadas.insert(pasta.resolvingSymlinksInPath().path).inserted else { return }
             if ehContainer(pasta.lastPathComponent) {
                 // Fica o caminho como a ferramenta o ve (o link `skills`), nao o destino: o nome da
                 // skill depende de `/skills/` no caminho.
                 containers.append(pasta)
-                continue
+                return
             }
             guard nivel < 3,
                 let filhos = try? fm.contentsOfDirectory(
                     at: pasta, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])
-            else { continue }
+            else { return }
             for filho in filhos {
                 var pastaReal: ObjCBool = false
                 guard fm.fileExists(atPath: filho.resolvingSymlinksInPath().path, isDirectory: &pastaReal),
@@ -406,7 +412,7 @@ struct SkillInjectionIndex: Sendable {
                 else { continue }
                 fila.append((filho, nivel + 1))
             }
-        }
+        } }
         return containers
     }
 

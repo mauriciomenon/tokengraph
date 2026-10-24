@@ -70,10 +70,14 @@ extension UsageArchive {
             let filter = try OutputFilter(.compress, using: .lzfse) { chunk in
                 if let chunk { try output.write(contentsOf: chunk) }
             }
-            while let block = try input.read(upToCount: 8 * 1024 * 1024), !block.isEmpty {
+            // Pool por bloco: os blocos lidos sao objetos do Foundation e, sem drenar, o banco inteiro
+            // (~1 GB) ficava na memoria ate o fim do backup.
+            while try autoreleasepool(invoking: {
+                guard let block = try input.read(upToCount: 8 * 1024 * 1024), !block.isEmpty else { return false }
                 try Task.checkCancellation()
                 try filter.write(block)
-            }
+                return true
+            }) {}
             try filter.finalize()
             try output.synchronize()
         } catch {
@@ -93,9 +97,11 @@ extension UsageArchive {
             let filter = try InputFilter(.decompress, using: .lzfse) { length in
                 try input.read(upToCount: length)
             }
-            while let block = try filter.readData(ofLength: 8 * 1024 * 1024), !block.isEmpty {
+            while try autoreleasepool(invoking: {
+                guard let block = try filter.readData(ofLength: 8 * 1024 * 1024), !block.isEmpty else { return false }
                 try output.write(contentsOf: block)
-            }
+                return true
+            }) {}
             try output.synchronize()
         } catch {
             try? FileManager.default.removeItem(at: destination)

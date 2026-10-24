@@ -40,7 +40,7 @@ extension SkillUsageLoader {
         try Task.checkCancellation()
         if changed {
             try saveCache(cache, to: cacheURL, mirror: mirror)
-        } else if let mirror, (try? UsageArchive.skillMirror(at: mirror)) == nil {
+        } else if let mirror, (try? UsageArchive.hasSkillMirror(at: mirror)) != true {
             // Primeira abertura com espelho: copia o cache existente uma vez.
             saveMirror(try JSONEncoder().encode(cache), mirror)
         }

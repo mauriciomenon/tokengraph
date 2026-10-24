@@ -98,8 +98,11 @@ extension RefreshState {
     }
 
     mutating func finish(storage: UsageRefreshIO) -> RefreshOutcome {
+        // Os eventos passam para o snapshot (dono unico): a gravacao tira o JSON bruto sem copiar o vetor.
+        let collected = events
+        events = []
         var snapshot = UsageSnapshot(
-            savedAt: now, stamps: acceptedStamps, events: events,
+            savedAt: now, stamps: acceptedStamps, events: consume collected,
             failedTools: failed.sorted(), statuses: statuses,
             fileRanges: indexedCodex ? ranges : nil,
             codexModernFiles: codexModernFiles)

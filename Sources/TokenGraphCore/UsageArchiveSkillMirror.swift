@@ -29,6 +29,23 @@ extension UsageArchive {
         }
     }
 
+    /// O espelho existe, sem copiar o conteudo (a recarga so precisa saber disso).
+    static func hasSkillMirror(at url: URL) throws -> Bool {
+        guard FileManager.default.fileExists(atPath: url.path) else { return false }
+        return try withDatabase(url, writing: false) { database, _ in
+            let exists = try prepare(
+                database, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='skill_cache_mirror'")
+            defer { sqlite3_finalize(exists) }
+            guard sqlite3_step(exists) == SQLITE_ROW else { return false }
+            let statement = try prepare(database, "SELECT 1 FROM skill_cache_mirror WHERE id=1")
+            defer { sqlite3_finalize(statement) }
+            let result = sqlite3_step(statement)
+            if result == SQLITE_DONE { return false }
+            guard result == SQLITE_ROW else { throw databaseError(database) }
+            return true
+        }
+    }
+
     static func skillMirror(at url: URL) throws -> Data? {
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
         return try withDatabase(url, writing: false) { database, _ in

@@ -165,7 +165,7 @@ enum UsageSources {
                 && ((ext == "db" && file.lastPathComponent == "sessions.db")
                     || (ext == "vscdb" && file.lastPathComponent == "state.vscdb"))
         case .mimo:
-            // Raiz ~/.local/share/mimocode com o banco do MiMoCode (CLI mimo
+            // Raiz <XDG_DATA_HOME ou ~/.local/share>/mimocode com o banco do MiMoCode (CLI mimo
             // e Xiaomi MiMo AI compartilham o mesmo motor).
             return relative.count == 1 && file.lastPathComponent == "mimocode.db"
         case .cursor:

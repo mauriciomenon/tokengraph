@@ -47,8 +47,19 @@ enum ExportAllCharts {
             alvos += AppTheme.allCases.map { Alvo(subpasta: "temas/\($0.rawValue)", tema: $0, modo: .themed) }
         }
         let agora = Date()
+        // Tema e modo ja renderizados (o tema atual aparece em com-tema e de novo entre todos os temas):
+        // os PNGs sao copiados em vez de desenhados outra vez.
+        var feitos: [String: URL] = [:]
         for alvo in alvos {
             let destino = pasta.appendingPathComponent(alvo.subpasta, isDirectory: true)
+            let chave = "\(alvo.tema.rawValue)|\(alvo.modo)"
+            if let origem = feitos[chave] {
+                try FileManager.default.createDirectory(
+                    at: destino.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try FileManager.default.copyItem(at: origem, to: destino)
+                continue
+            }
+            feitos[chave] = destino
             try FileManager.default.createDirectory(at: destino, withIntermediateDirectories: true)
             for (indice, painel) in store.panels.enumerated() {
                 let view = PanelExportView(store: store, panel: painel, presetGlobal: presetGlobal, now: agora)

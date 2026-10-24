@@ -28,8 +28,10 @@ struct SkillMirrorTests {
             let json = root.appendingPathComponent("skills.json")
             try gravarCache(json)
 
+            #expect(try !UsageArchive.hasSkillMirror(at: banco))
             #expect(try SkillUsageLoader.load(cacheURL: json, sources: [], mirror: banco) == [evento])
             #expect(try UsageArchive.skillMirror(at: banco) != nil)
+            #expect(try UsageArchive.hasSkillMirror(at: banco))
 
             try FileManager.default.removeItem(at: json)
             #expect(try SkillUsageLoader.load(cacheURL: json, sources: [], mirror: banco) == [evento])

@@ -20,36 +20,39 @@ enum ZstdJSONL {
         var estado = 1
         var leu = false
         var saida = [UInt8](repeating: 0, count: Int(ZSTD_DStreamOutSize()))
-        while let dados = try arquivoAberto.read(upToCount: Int(ZSTD_DStreamInSize())), !dados.isEmpty {
-            leu = true
-            try autoreleasepool {
-                try dados.withUnsafeBytes { entrada in
-                    var buffer = ZSTD_inBuffer(src: entrada.baseAddress, size: entrada.count, pos: 0)
-                    var escoar = false
-                    repeat {
-                        try Task.checkCancellation()
-                        guard SuspendingClock.now < prazo else {
-                            throw SQLiteError.timeout(arquivo.lastPathComponent)
-                        }
-                        let tamanho = try saida.withUnsafeMutableBytes { destino in
-                            var output = ZSTD_outBuffer(dst: destino.baseAddress, size: destino.count, pos: 0)
-                            let resultado = ZSTD_decompressStream(decoder, &output, &buffer)
-                            guard ZSTD_isError(resultado) == 0 else {
-                                let erro = String(cString: ZSTD_getErrorName(resultado))
-                                throw LoaderError.message(
-                                    "Zstandard invalido em \(arquivo.lastPathComponent): \(erro).")
-                            }
-                            estado = resultado
-                            return output.pos
-                        }
-                        try saida.withUnsafeBytes {
-                            try linhas.feed(UnsafeRawBufferPointer(rebasing: $0[..<tamanho]), corpo)
-                        }
-                        escoar = tamanho == saida.count
-                    } while buffer.pos < buffer.size || escoar
-                }
+        // A leitura do bloco entra no pool: fora dele, cada bloco lido ficava ate o fim do arquivo.
+        while try autoreleasepool(invoking: {
+            guard let dados = try arquivoAberto.read(upToCount: Int(ZSTD_DStreamInSize())), !dados.isEmpty else {
+                return false
             }
-        }
+            leu = true
+            try dados.withUnsafeBytes { entrada in
+                var buffer = ZSTD_inBuffer(src: entrada.baseAddress, size: entrada.count, pos: 0)
+                var escoar = false
+                repeat {
+                    try Task.checkCancellation()
+                    guard SuspendingClock.now < prazo else {
+                        throw SQLiteError.timeout(arquivo.lastPathComponent)
+                    }
+                    let tamanho = try saida.withUnsafeMutableBytes { destino in
+                        var output = ZSTD_outBuffer(dst: destino.baseAddress, size: destino.count, pos: 0)
+                        let resultado = ZSTD_decompressStream(decoder, &output, &buffer)
+                        guard ZSTD_isError(resultado) == 0 else {
+                            let erro = String(cString: ZSTD_getErrorName(resultado))
+                            throw LoaderError.message(
+                                "Zstandard invalido em \(arquivo.lastPathComponent): \(erro).")
+                        }
+                        estado = resultado
+                        return output.pos
+                    }
+                    try saida.withUnsafeBytes {
+                        try linhas.feed(UnsafeRawBufferPointer(rebasing: $0[..<tamanho]), corpo)
+                    }
+                    escoar = tamanho == saida.count
+                } while buffer.pos < buffer.size || escoar
+            }
+            return true
+        }) {}
         guard leu, estado == 0 else {
             throw LoaderError.message("Zstandard vazio ou truncado: \(arquivo.lastPathComponent).")
         }

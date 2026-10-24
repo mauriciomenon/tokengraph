@@ -22,11 +22,13 @@ extension UsageArchive {
     static func recoveryDigest(handle: FileHandle) throws -> String {
         try handle.seek(toOffset: 0)
         var hash = SHA256()
-        while true {
+        // Pool por bloco: sem drenar, o arquivo inteiro lido ficava na memoria ate o fim do hash.
+        while try autoreleasepool(invoking: {
             try Task.checkCancellation()
-            guard let chunk = try handle.read(upToCount: 512 * 1_024), !chunk.isEmpty else { break }
+            guard let chunk = try handle.read(upToCount: 512 * 1_024), !chunk.isEmpty else { return false }
             hash.update(data: chunk)
-        }
+            return true
+        }) {}
         return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }
 

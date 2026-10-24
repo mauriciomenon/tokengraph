@@ -25,6 +25,26 @@ struct ShellProfileTests {
         }
     }
 
+    /// XDG do shell vale para leitores, carimbos, deteccao e skills (mesma raiz); sem ele, ou com pasta
+    /// pessoal falsa (testes), fica o caminho padrao.
+    @Test func xdgDoShellMudaAsRaizesDeDadosEConfiguracao() {
+        let rc = """
+            export XDG_DATA_HOME="$HOME/dados"
+            export XDG_CONFIG_HOME=/opt/config
+            """
+        let real = FileManager.default.homeDirectoryForCurrentUser
+        let env = ShellProfile.parse(rc, home: real.path).variables
+        #expect(env == ["XDG_DATA_HOME": real.path + "/dados", "XDG_CONFIG_HOME": "/opt/config"])
+        #expect(ToolID.dataHome(home: real, environment: env).path == real.path + "/dados")
+        #expect(ToolID.configHome(home: real, environment: env).path == "/opt/config")
+        #expect(ToolID.dataHome(home: real, environment: [:]).path == real.path + "/.local/share")
+        #expect(ToolID.dataHome(home: real, environment: ["XDG_DATA_HOME": "relativo/x"]).path
+            == real.path + "/.local/share")
+        let falsa = URL(fileURLWithPath: "/tmp/casa-falsa")
+        #expect(ToolID.dataHome(home: falsa, environment: env).path == "/tmp/casa-falsa/.local/share")
+        #expect(ToolID.configHome(home: falsa, environment: env).path == "/tmp/casa-falsa/.config")
+    }
+
     /// Caminho com espaco so entre aspas; aspas sem fechar e variavel desconhecida sao recusadas.
     @Test func valoresAmbiguosSaoRecusados() {
         let rc = """

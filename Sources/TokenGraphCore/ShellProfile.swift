@@ -2,8 +2,8 @@ import Foundation
 
 /// Pastas de ferramentas declaradas nos arquivos de inicializacao do shell (~/.zshrc e afins). Aberto pelo
 /// Finder, o app nao herda esse ambiente; aqui ele le o texto desses arquivos, sem executar nada, e aproveita
-/// so uma LISTA PERMITIDA: as pastas das ferramentas (`CODEX_HOME`, `CLAUDE_CONFIG_DIR`) e os diretorios
-/// acrescentados ao `PATH` (para achar programas instalados).
+/// so uma LISTA PERMITIDA: as pastas das ferramentas (`CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `XDG_DATA_HOME`,
+/// `XDG_CONFIG_HOME`) e os diretorios acrescentados ao `PATH` (para achar programas instalados).
 ///
 /// Privacidade: o valor de qualquer outra variavel nunca e lido para nada, guardado, registrado no log nem
 /// mostrado; nomes com KEY, TOKEN, SECRET, PASS, AUTH ou CRED sao descartados mesmo que entrem na lista.
@@ -15,7 +15,7 @@ enum ShellProfile {
         var pathDirectories: [String] = []
     }
 
-    static let allowedNames: Set<String> = ["CODEX_HOME", "CLAUDE_CONFIG_DIR"]
+    static let allowedNames: Set<String> = ["CODEX_HOME", "CLAUDE_CONFIG_DIR", "XDG_DATA_HOME", "XDG_CONFIG_HOME"]
     static let secretMarkers = ["KEY", "TOKEN", "SECRET", "PASS", "AUTH", "CRED"]
     static let files = [".zshenv", ".zprofile", ".zshrc", ".bash_profile", ".bashrc", ".profile"]
     /// Arquivo maior que isso nao e um rc comum: fica de fora.

@@ -178,6 +178,12 @@ public struct TokenEvent: Sendable, Hashable, Codable {
         }
     }
 
+    /// Tem JSON bruto da fonte (o que `dropRawEvidence` tira), sem montar a metadata completa.
+    var hasRawEvidence: Bool {
+        guard case .value(let value)? = metadataStorage else { return false }
+        return value.rawUsageJSON != nil || value.sourceUsageJSON != nil
+    }
+
     /// Evento das telas: so os campos de metadata que a exibicao consulta.
     mutating func setDisplayMetadata(effectiveModel: String?, timePrecision: String?, usageOrigin: String? = nil) {
         metadataStorage = (effectiveModel == nil && timePrecision == nil && usageOrigin == nil)

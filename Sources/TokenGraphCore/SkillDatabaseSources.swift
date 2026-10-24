@@ -55,8 +55,8 @@ extension SkillUsageLoader {
         DatabaseSource(
             id: "devin", tool: "devin",
             databases: [
-                home.appendingPathComponent(".local/share/devin/cli/sessions.db"),
-                home.appendingPathComponent(".local/share/devin/cli-next/sessions.db")
+                ToolID.dataHome(home: home).appendingPathComponent("devin/cli/sessions.db"),
+                ToolID.dataHome(home: home).appendingPathComponent("devin/cli-next/sessions.db")
             ],
             // Uma passada pelos nos das sessoes com skill (subconsulta por chamada
             // levava 16 s no banco real; assim, 3,5 s). Os nos da chamada e do
@@ -151,7 +151,7 @@ extension SkillUsageLoader {
     static func mimocodeSource(home: URL) -> DatabaseSource {
         DatabaseSource(
             id: "mimocode", tool: "mimocode",
-            databases: [home.appendingPathComponent(".local/share/mimocode/mimocode.db")],
+            databases: [ToolID.dataHome(home: home).appendingPathComponent("mimocode/mimocode.db")],
             query: """
                 SELECT
                 p.time_created AS created_at,
@@ -188,7 +188,7 @@ extension SkillUsageLoader {
     static func opencodeSource(home: URL) -> DatabaseSource {
         DatabaseSource(
             id: "opencode", tool: "opencode",
-            databases: [home.appendingPathComponent(".local/share/opencode/opencode.db")],
+            databases: [ToolID.dataHome(home: home).appendingPathComponent("opencode/opencode.db")],
             query: """
                 SELECT
                 sm.time_created AS created_at,

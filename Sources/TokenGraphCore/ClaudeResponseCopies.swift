@@ -111,7 +111,9 @@ enum ClaudeResponseCopies {
         // o bloco de maior uso (o final do streaming), e fica no log.
         let previous = cache.withLock { $0.committed }
         var current: [String: Entry] = [:]
-        let events = groups.map { grupo in
+        // Um pool por resposta: a fusao interpreta e gera JSON pelo Foundation, e sem drenar aqui esse lixo
+        // so saia no fim da recarga inteira (~335 MB no Claude deste Mac).
+        let events = groups.map { grupo in autoreleasepool {
             do {
                 // Resposta com os mesmos blocos da recarga anterior: o resultado e o mesmo, sem refazer a
                 // fusao dos metadados (codificar e decodificar JSON por bloco era o custo do leitor).
@@ -129,7 +131,7 @@ enum ClaudeResponseCopies {
                 AppLog.loader.notice("Claude: resposta divergente contada uma vez: \(motivo, privacy: .public)")
                 return grupo.max { $0.event.total < $1.event.total }!.event
             }
-        }
+        } }
         // So as respostas desta leitura ficam, pendentes ate a gravacao (leitura vazia tambem: fontes
         // apagadas soltam as entradas antigas); as das outras ferramentas (CC Mirror, Qoder) continuam.
         let fresh = current

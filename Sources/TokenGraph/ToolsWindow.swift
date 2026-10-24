@@ -267,11 +267,13 @@ extension ToolsWindow {
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
-            if store.deepScanFindings.isEmpty {
+            // Calculado uma vez por desenho (junta e ordena os achados da procura atual e da anterior).
+            let findings = store.deepScanFindings
+            if findings.isEmpty {
                 Text("Nenhuma varredura executada ainda, ou nada encontrado.")
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(store.deepScanFindings) { finding in
+                ForEach(findings) { finding in
                     HStack(spacing: 12) {
                         Text(finding.tool?.title ?? "Desconhecida")
                             .frame(width: 150, alignment: .leading)

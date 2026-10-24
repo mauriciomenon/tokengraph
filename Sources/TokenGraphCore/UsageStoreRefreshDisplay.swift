@@ -38,9 +38,11 @@ extension UsageStore {
         await ensureSkillEvents(force: true)
     }
 
+    /// Devolve se os eventos das telas mudaram: so entao a arvore de paineis e redesenhada.
     private func updateRefreshDisplay(_ outcome: RefreshOutcome, retrySave: Bool) -> Bool {
         let dataReloaded =
             outcome.displayEvents != nil || !outcome.fromCache || events.isEmpty || (retrySave && outcome.persisted)
+        let before = events
         // Recarga sem dado novo nao toca no cache dos graficos: periodo movel ja invalida ao andar
         // (`anchorRollingPeriod`), periodo fixo com os mesmos eventos da o mesmo resultado. A excecao e
         // o calendario do sistema (fuso, primeiro dia da semana): dias e horas dos graficos dependem dele.
@@ -48,8 +50,9 @@ extension UsageStore {
         NSTimeZone.resetSystemTimeZone()
         let fuso = TimeZone.current
         let calendario = "\(fuso.identifier)|\(fuso.secondsFromGMT())|\(Calendar.current.firstWeekday)"
+        let calendarioMudou = calendarioDoCache != nil && calendario != calendarioDoCache
         if calendario != calendarioDoCache {
-            if calendarioDoCache != nil { clearAggregationCaches(keepingEventFilters: true) }
+            if calendarioMudou { clearAggregationCaches(keepingEventFilters: true) }
             calendarioDoCache = calendario
         }
         if dataReloaded {
@@ -76,6 +79,8 @@ extension UsageStore {
             statuses = (outcome.snapshot.statuses ?? []).uniqueByTool()
         }
         snapshotDisplayStatuses = statuses
-        return dataReloaded
+        // Releitura com os mesmos eventos (gravacao refeita, historico relido sem mudanca): nada a redesenhar.
+        // Fuso ou primeiro dia da semana mudou: dias e horas dos graficos mudam com os mesmos eventos.
+        return calendarioMudou || (dataReloaded && !Self.sameEvents(before, events))
     }
 }

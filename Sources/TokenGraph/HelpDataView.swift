@@ -65,7 +65,8 @@ struct HelpDataView: View {
             """
             Aberto pelo Finder, o app não recebe as variáveis do Terminal. Por isso ele lê o texto de ~/.zshrc, \
             ~/.zprofile, ~/.zshenv, ~/.bashrc, ~/.bash_profile e ~/.profile, sem executar nada, e aproveita só \
-            CODEX_HOME, CLAUDE_CONFIG_DIR e as pastas acrescentadas ao PATH (para achar programas instalados). \
+            CODEX_HOME, CLAUDE_CONFIG_DIR, XDG_DATA_HOME, XDG_CONFIG_HOME e as pastas acrescentadas ao PATH \
+            (para achar programas instalados). \
             Nenhuma outra variável é usada, guardada, registrada ou mostrada; nomes com KEY, TOKEN, SECRET, \
             PASS, AUTH ou CRED são descartados, e chaves de API nunca são aproveitadas.
             """

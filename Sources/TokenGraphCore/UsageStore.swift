@@ -7,13 +7,7 @@ public final class UsageStore {
     public var events: [TokenEvent] = [] {
         didSet {
             // Os mesmos eventos de novo (recarga sem dado novo) nao refazem ferramentas nem graficos.
-            // Comparacao barata: buffer compartilhado (COW) ou contagem diferente decidem sem varrer.
-            if events.count == oldValue.count,
-                events.withUnsafeBufferPointer({ novo in
-                    oldValue.withUnsafeBufferPointer { velho in novo.baseAddress == velho.baseAddress }
-                }) || events == oldValue {
-                return
-            }
+            if Self.sameEvents(events, oldValue) { return }
             eventTools = Set(events.lazy.map(\.tool))
             clearAggregationCaches()
         }
@@ -258,6 +252,15 @@ public final class UsageStore {
 }
 
 extension UsageStore {
+    /// Mesmo conteudo: buffer compartilhado (COW) ou contagem diferente decidem sem varrer os eventos.
+    nonisolated static func sameEvents(_ lhs: [TokenEvent], _ rhs: [TokenEvent]) -> Bool {
+        guard lhs.count == rhs.count else { return false }
+        let sameBuffer = lhs.withUnsafeBufferPointer { novo in
+            rhs.withUnsafeBufferPointer { velho in novo.baseAddress == velho.baseAddress }
+        }
+        return sameBuffer || lhs == rhs
+    }
+
     /// Layout personalizado da sessao anterior: restaura paineis (inclusive
     /// fechados), normaliza titulos e impede a resemeadura no bootstrap.
     /// Carrega os eventos de skill uma unica vez (cache de disco do loader) e
@@ -304,7 +307,7 @@ extension UsageStore {
             if let loader {
                 loaded = try await loader()
             } else {
-                let worker = Task.detached(priority: .utility) { try SkillUsageLoader.load() }
+                let worker = Task.detached(priority: .utility) { try autoreleasepool { try SkillUsageLoader.load() } }
                 loaded = try await withTaskCancellationHandler {
                     try await worker.value
                 } onCancel: {

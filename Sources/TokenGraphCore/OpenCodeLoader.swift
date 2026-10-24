@@ -31,8 +31,8 @@ enum DatabaseUsage {
 
 enum OpenCodeLoader {
     static func load(
-        root: URL = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".local/share/opencode"),
+        root: URL = ToolID.dataHome()
+            .appendingPathComponent("opencode"),
         historicalEvents: [TokenEvent] = []
     ) throws -> [TokenEvent] {
         guard FileManager.default.fileExists(atPath: root.path) else { return [] }

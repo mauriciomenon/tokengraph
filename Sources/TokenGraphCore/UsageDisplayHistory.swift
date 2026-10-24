@@ -25,9 +25,42 @@ final class UsageDisplayHistory: @unchecked Sendable {
         let active: Bool
     }
 
+    /// Chaves das linhas guardadas, na ordem dos eventos, so para intercalar o delta. A ferramenta vem do
+    /// proprio evento; o `event_key` fica num bloco contiguo de bytes: uma String por linha custava ~30 MB.
+    struct StoredKeys {
+        var dates: [Double] = []
+        var bytes: [UInt8] = []
+        /// Fim (exclusivo) de cada chave em `bytes`.
+        var ends: [Int] = []
+
+        init() {}
+
+        init(_ keys: some Collection<Key>) {
+            dates.reserveCapacity(keys.count)
+            ends.reserveCapacity(keys.count)
+            for key in keys { append(key) }
+        }
+
+        mutating func append(_ key: Key) {
+            dates.append(key.date)
+            bytes.append(contentsOf: key.eventKey.utf8)
+            ends.append(bytes.count)
+        }
+
+        mutating func append(from other: StoredKeys, at index: Int) {
+            dates.append(other.dates[index])
+            bytes.append(contentsOf: other.eventKey(at: index))
+            ends.append(bytes.count)
+        }
+
+        func eventKey(at index: Int) -> ArraySlice<UInt8> {
+            bytes[(index == 0 ? 0 : ends[index - 1])..<ends[index]]
+        }
+    }
+
     private let lock = NSLock()
     private var events: [TokenEvent] = []
-    private var keys: [Key] = []
+    private var keys = StoredKeys()
     private var seq: Int64?
     /// Inode do banco na ultima leitura: o `seq` so e cursor valido para o mesmo arquivo.
     private var fileIdentity: UInt64?
@@ -59,8 +92,11 @@ final class UsageDisplayHistory: @unchecked Sendable {
             after = UsageCache.stamp(for: url)?.fileIdentity
         }
         fileIdentity = after
-        if delta.full {
-            keys = delta.rows.map(\.key)
+        if delta.full, let built = delta.built {
+            keys = built.keys
+            events = built.events
+        } else if delta.full {
+            keys = StoredKeys(delta.rows.lazy.map(\.key))
             events = delta.rows.map(\.event)
         } else if !delta.rows.isEmpty || !delta.removed.isEmpty {
             merge(delta.rows, removed: delta.removed)
@@ -72,20 +108,34 @@ final class UsageDisplayHistory: @unchecked Sendable {
     /// Tira as chaves alteradas ou removidas e intercala as linhas ativas novas,
     /// as duas listas ja ordenadas: custo linear, sem reordenar tudo.
     private func merge(_ rows: [Row], removed: Set<String>) {
-        let touched = removed.union(rows.map(\.key.eventKey))
+        // Chaves alteradas ou removidas por hash dos bytes: conferir cada linha guardada nao aloca nada.
+        var touched: [Int: [[UInt8]]] = [:]
+        // Direto dos bytes (sem passar por Set<String>, que juntaria chaves Unicode equivalentes).
+        for key in Array(removed) + rows.map(\.key.eventKey) {
+            let bytes = Array(key.utf8)
+            let hash = Self.hash(bytes[...])
+            if touched[hash]?.contains(bytes) != true { touched[hash, default: []].append(bytes) }
+        }
+        func isTouched(_ index: Int) -> Bool {
+            guard !touched.isEmpty else { return false }
+            let slice = keys.eventKey(at: index)
+            return touched[Self.hash(slice)]?.contains { $0.elementsEqual(slice) } ?? false
+        }
         let incoming = rows.filter(\.active).sorted { Key.precedes($0.key, $1.key) }
-        var mergedKeys: [Key] = []
+        var mergedKeys = StoredKeys()
         var mergedEvents: [TokenEvent] = []
-        mergedKeys.reserveCapacity(keys.count + incoming.count)
-        mergedEvents.reserveCapacity(keys.count + incoming.count)
+        mergedKeys.dates.reserveCapacity(events.count + incoming.count)
+        mergedKeys.ends.reserveCapacity(events.count + incoming.count)
+        mergedKeys.bytes.reserveCapacity(keys.bytes.count)
+        mergedEvents.reserveCapacity(events.count + incoming.count)
         var next = incoming.startIndex
-        for index in keys.indices where !touched.contains(keys[index].eventKey) {
-            while next < incoming.endIndex, Key.precedes(incoming[next].key, keys[index]) {
+        for index in events.indices where !isTouched(index) {
+            while next < incoming.endIndex, precedes(incoming[next].key, stored: index) {
                 mergedKeys.append(incoming[next].key)
                 mergedEvents.append(incoming[next].event)
                 next += 1
             }
-            mergedKeys.append(keys[index])
+            mergedKeys.append(from: keys, at: index)
             mergedEvents.append(events[index])
         }
         for row in incoming[next...] {
@@ -95,6 +145,22 @@ final class UsageDisplayHistory: @unchecked Sendable {
         keys = mergedKeys
         events = mergedEvents
     }
+
+    private static func hash(_ bytes: ArraySlice<UInt8>) -> Int {
+        bytes.withUnsafeBytes { buffer in
+            var hasher = Hasher()
+            hasher.combine(bytes: buffer)
+            return hasher.finalize()
+        }
+    }
+
+    /// `Key.precedes` contra uma linha guardada: mesma ordem do SQLite (texto por bytes, data numerica).
+    private func precedes(_ key: Key, stored index: Int) -> Bool {
+        let tool = events[index].tool.rawValue
+        if key.tool != tool { return key.tool.utf8.lexicographicallyPrecedes(tool.utf8) }
+        if key.date != keys.dates[index] { return key.date < keys.dates[index] }
+        return key.eventKey.utf8.lexicographicallyPrecedes(keys.eventKey(at: index))
+    }
 }
 
 extension UsageArchive {
@@ -103,6 +169,9 @@ extension UsageArchive {
         var rows: [UsageDisplayHistory.Row]
         var removed: Set<String>
         var seq: Int64?
+        /// Leitura completa das telas ja montada nos vetores guardados (sem `rows`): as linhas e os vetores
+        /// finais nao existem ao mesmo tempo (~100 MB a menos no pico da abertura).
+        var built: (events: [TokenEvent], keys: UsageDisplayHistory.StoredKeys)?
     }
 
     /// Linhas para as telas sem decodificar o JSON de metadata: so os campos
@@ -133,14 +202,21 @@ extension UsageArchive {
                 let removed = try removedKeys(database, since: since)
                 return DisplayDelta(full: false, rows: rows, removed: removed, seq: seq)
             }
-            let rows = try displayRows(
+            // Leitura completa: so linhas ativas, montadas direto nos vetores guardados.
+            var events: [TokenEvent] = []
+            var keys = UsageDisplayHistory.StoredKeys()
+            try forEachDisplayRow(
                 database,
                 sql: """
                     SELECT \(columns) FROM usage_events WHERE superseded_by IS NULL
                     ORDER BY tool,event_date,event_key
                     """,
-                since: nil, deadline: deadline)
-            return DisplayDelta(full: true, rows: rows, removed: [], seq: seq)
+                since: nil, deadline: deadline
+            ) { key, event, _ in
+                keys.append(key)
+                events.append(event)
+            }
+            return DisplayDelta(full: true, rows: [], removed: [], seq: seq, built: (events, keys))
         }
     }
 
@@ -176,16 +252,26 @@ extension UsageArchive {
     private static func displayRows(
         _ database: OpaquePointer, sql: String, since: Int64?, deadline: SuspendingClock.Instant
     ) throws -> [UsageDisplayHistory.Row] {
+        var rows: [UsageDisplayHistory.Row] = []
+        try forEachDisplayRow(database, sql: sql, since: since, deadline: deadline) { key, event, active in
+            rows.append(.init(key: key, event: event, active: active))
+        }
+        return rows
+    }
+
+    private static func forEachDisplayRow(
+        _ database: OpaquePointer, sql: String, since: Int64?, deadline: SuspendingClock.Instant,
+        _ body: (UsageDisplayHistory.Key, TokenEvent, Bool) -> Void
+    ) throws {
         let statement = try prepare(database, sql)
         defer { sqlite3_finalize(statement) }
         if let since { sqlite3_bind_int64(statement, 1, since) }
-        var rows: [UsageDisplayHistory.Row] = []
         var interner = StringInterner()
         while true {
             try Task.checkCancellation()
             guard SuspendingClock.now < deadline else { throw Failure.timeout("Tempo limite ao ler historico") }
             let result = sqlite3_step(statement)
-            if result == SQLITE_DONE { return rows }
+            if result == SQLITE_DONE { return }
             guard result == SQLITE_ROW else { throw databaseError(database) }
             guard let key = text(statement, 0), let toolText = text(statement, 1),
                   let model = text(statement, 2)
@@ -204,9 +290,9 @@ extension UsageArchive {
                 qualifiedModel: text(statement, 8), modelFallback: fallback, sourceEventID: text(statement, 10))
             event.setDisplayMetadata(effectiveModel: effective, timePrecision: precision, usageOrigin: text(statement, 16))
             event.intern(with: &interner)
-            rows.append(.init(
-                key: .init(tool: toolText, date: sqlite3_column_double(statement, 12), eventKey: key),
-                event: event, active: sqlite3_column_int(statement, 15) != 0))
+            body(
+                .init(tool: toolText, date: sqlite3_column_double(statement, 12), eventKey: key),
+                event, sqlite3_column_int(statement, 15) != 0)
         }
     }
 }

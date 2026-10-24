@@ -6,8 +6,8 @@ import Foundation
 // por-registro), porque as respostas nao carregam o proprio modelo.
 enum MimoLoader {
     static func load(
-        database: URL = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".local/share/mimocode/mimocode.db")
+        database: URL = ToolID.dataHome()
+            .appendingPathComponent("mimocode/mimocode.db")
     ) throws -> (events: [TokenEvent], detail: String) {
         guard FileManager.default.fileExists(atPath: database.path) else { return ([], "Banco MiMoCode ausente.") }
         // Banco vivo em WAL: leitura direta primeiro e, em falha, copia

@@ -54,8 +54,8 @@ enum DevinLoader {
     }
 
     static func load(
-        database: URL = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".local/share/devin/cli/sessions.db"),
+        database: URL = ToolID.dataHome()
+            .appendingPathComponent("devin/cli/sessions.db"),
         historicalEvents: [TokenEvent] = []
     ) throws -> (events: [TokenEvent], detail: String) {
         let loaded = try loadIncremental(database: database, historicalEvents: historicalEvents, previous: nil)
@@ -67,8 +67,8 @@ enum DevinLoader {
     /// reconciliacao. Qualquer divergencia (copia que sumiu ou apareceu, identidade
     /// repetida entre linha nova e antiga) volta ao caminho completo.
     static func loadIncremental(
-        database: URL = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".local/share/devin/cli/sessions.db"),
+        database: URL = ToolID.dataHome()
+            .appendingPathComponent("devin/cli/sessions.db"),
         historicalEvents: [TokenEvent] = [], previous: UsageSnapshot?, now: Date = Date()
     ) throws -> Loaded {
         guard FileManager.default.fileExists(atPath: database.path) else {

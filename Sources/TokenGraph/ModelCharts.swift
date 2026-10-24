@@ -89,6 +89,8 @@ struct ModelLineChart: View {
     /// Acumulado por modelo: cada linha soma o modelo do inicio do periodo ate o ponto.
     var cumulative = false
     @State private var hoverDate: Date?
+    /// Agrupamento por modelo e datas do hover: o hover reavalia o corpo, o preparo fica.
+    @State private var ultimoPreparo = UltimoPreparo<[ModelPoint], (porModelo: [String: [ModelPoint]], datas: [Date])>()
 
     var body: some View {
         let tools = store.plottedTools(in: panel, range: range)
@@ -105,7 +107,10 @@ struct ModelLineChart: View {
                 .frame(maxWidth: .infinity, minHeight: 160, alignment: .leading)
         } else {
             let dense = points
-            let denseByModel = Dictionary(grouping: dense, by: \.model)
+            let preparo = ultimoPreparo.valor(dense) {
+                (porModelo: Dictionary(grouping: dense, by: \.model), datas: Array(Set(dense.map(\.date))).sorted())
+            }
+            let denseByModel = preparo.porModelo
             // Legenda em ordem de uso, com a paleta deterministica por modelo
             // (mesma familia dos paineis de barras por modelo).
             let usageNames = store.modelBars(
@@ -161,7 +166,7 @@ struct ModelLineChart: View {
                 plot.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .modifier(
-                TimeHoverOverlay(hoverDate: $hoverDate, dates: Array(Set(dense.map(\.date))).sorted()) { date in
+                TimeHoverOverlay(hoverDate: $hoverDate, dates: preparo.datas) { date in
                     modelDayCard(date: date, points: dense, interval: interval)
                 })
         }
