@@ -29,10 +29,16 @@ extension UsageArchive {
         return UInt64(bitPattern: Int64(hasher.finalize()))
     }
 
+    /// Um backup por vez no processo: o agendado (segundo plano) e o da migracao (na gravacao) publicam no
+    /// mesmo destino e nas mesmas copias semanais/antes-de-perda.
+    private static let backupLock = NSLock()
+
     static func backup(
         from url: URL, to destination: URL,
         afterRemovingAuxiliary: (() throws -> Void)? = nil
     ) throws {
+        backupLock.lock()
+        defer { backupLock.unlock() }
         guard url.standardizedFileURL != destination.standardizedFileURL else {
             throw Failure.sqlite("Destino de backup igual a origem")
         }

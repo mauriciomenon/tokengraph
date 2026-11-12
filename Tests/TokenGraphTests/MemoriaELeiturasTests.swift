@@ -238,6 +238,8 @@ extension RefreshTests {
         #expect(!store.isDeepScanning)
         UsageStore.waitForDiscoveryWrites()
         let saved = UsageStore.readDiscovery(url)
+        // O aviso de edicao manual vai no topo e nao atrapalha a leitura.
+        #expect(try String(decoding: Data(contentsOf: url), as: UTF8.self).hasPrefix("{\"_aviso\":"))
         #expect(saved?.findings.count == 1)
         #expect(saved?.isComplete == false)
         #expect(saved?.cardDismissed == true)

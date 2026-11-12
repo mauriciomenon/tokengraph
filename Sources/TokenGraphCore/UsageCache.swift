@@ -167,28 +167,40 @@ enum UsageCache {
         let imported = clock.now
         try UsageArchive.save(snapshot, at: archiveURL)
         let wrote = clock.now
-        defer {
-            AppLog.cache.notice(
-                """
-                Gravacao total: preparo+legado \(started.duration(to: imported), privacy: .public), \
-                banco \(imported.duration(to: wrote), privacy: .public), \
-                backup \(wrote.duration(to: clock.now), privacy: .public)
-                """)
-        }
+        AppLog.cache.notice(
+            """
+            Gravacao total: preparo+legado \(started.duration(to: imported), privacy: .public), \
+            banco \(imported.duration(to: wrote), privacy: .public)
+            """)
+        // So a migracao de caches antigos leva backup na hora. O diario fica fora da gravacao
+        // (`backupIfDue`, agendado pelo `UsageStore`): com banco grande, a copia e a conferencia levavam
+        // minutos e seguravam o fim da atualizacao.
+        guard migrated else { return }
         do {
-            let attributes: [FileAttributeKey: Any]
-            do {
-                attributes = try FileManager.default.attributesOfItem(atPath: backupURL.path)
-            } catch CocoaError.fileReadNoSuchFile { attributes = [:] }
-            let saved = attributes[.modificationDate] as? Date
-            let failed = try UsageArchive.hasLegacyFailure(path: backupURL.path, at: archiveURL)
-            if migrated || failed || saved == nil || Date().timeIntervalSince(saved!) >= 86_400 {
-                try UsageArchive.backup(from: archiveURL, to: backupURL)
-                try UsageArchive.clearLegacyFailure(path: backupURL.path, at: archiveURL)
-            }
+            try UsageArchive.backup(from: archiveURL, to: backupURL)
+            try UsageArchive.clearLegacyFailure(path: backupURL.path, at: archiveURL)
         } catch {
             throw BackupFailure(detail: error.localizedDescription)
         }
+    }
+
+    /// Backup diario do historico, separado da gravacao: vence sem backup, com 24 h desde o ultimo ou com
+    /// falha anterior registrada. Devolve se fez o backup.
+    @discardableResult
+    static func backupIfDue(
+        archiveURL: URL = AppPaths.archiveFile, backupURL: URL = AppPaths.archiveBackup, now: Date = Date()
+    ) throws -> Bool {
+        guard FileManager.default.fileExists(atPath: archiveURL.path) else { return false }
+        let attributes: [FileAttributeKey: Any]
+        do {
+            attributes = try FileManager.default.attributesOfItem(atPath: backupURL.path)
+        } catch CocoaError.fileReadNoSuchFile { attributes = [:] }
+        let saved = attributes[.modificationDate] as? Date
+        let failed = try UsageArchive.hasLegacyFailure(path: backupURL.path, at: archiveURL)
+        guard failed || saved.map({ now.timeIntervalSince($0) >= 86_400 }) ?? true else { return false }
+        try UsageArchive.backup(from: archiveURL, to: backupURL)
+        try UsageArchive.clearLegacyFailure(path: backupURL.path, at: archiveURL)
+        return true
     }
 
     static func sizeOnDisk(paths: [URL]? = nil) -> Int64 {

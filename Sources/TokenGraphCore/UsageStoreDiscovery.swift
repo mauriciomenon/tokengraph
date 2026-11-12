@@ -167,7 +167,7 @@ extension UsageStore {
 
     nonisolated static func writeDiscovery(_ progress: UsageDeepScan.Progress, to url: URL) {
         do {
-            try JSONEncoder().encode(progress).write(to: url, options: .atomic)
+            try ManualEditNotice.prepend(to: JSONEncoder().encode(progress)).write(to: url, options: .atomic)
         } catch {
             AppLog.refresh.error("falha ao gravar a procura de fontes: \(error.localizedDescription, privacy: .public)")
         }

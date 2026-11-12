@@ -5,6 +5,13 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.257.0] - 2026-11-12
+
+### Alterado
+
+- O backup diário do histórico saiu da atualização dos dados: começa depois de o app ficar 10 min aberto e roda em segundo plano. Antes, no dia do backup, a atualização demorava minutos a mais com banco grande. Falha no backup aparece no registro de erros.
+- `settings.json` e `procura.json` trazem no topo um aviso (`_aviso`) de que editar à mão pode impedir o app de abrir, e como voltar ao padrão.
+
 ## [0.256.0] - 2026-11-12
 
 ### Corrigido

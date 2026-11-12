@@ -79,7 +79,7 @@ public enum SettingsStore {
                     url.lastPathComponent + ".previous")
                 try original.write(to: backup, options: .atomic)
             }
-            let data = try JSONEncoder().encode(settings)
+            let data = ManualEditNotice.prepend(to: try JSONEncoder().encode(settings))
             try data.write(to: url, options: .atomic)
         }
     }

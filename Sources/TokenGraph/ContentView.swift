@@ -119,6 +119,7 @@ public struct ContentView: View {
         }
         .task {
             store.startBackgroundRefresh()
+            store.startBackupSchedule()
             await varreduraDeExportSePedida()
         }
         .task(id: store.settings.autoRefreshMinutes) {

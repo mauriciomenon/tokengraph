@@ -93,6 +93,9 @@ public final class UsageStore {
     public internal(set) var lastToolDetection: Date?
     @ObservationIgnored var settingsReadError: String?
     @ObservationIgnored var settingsWriteError: String?
+    /// Backup diario agendado (`startBackupSchedule`) e sua ultima falha, mostrada no registro de erros.
+    @ObservationIgnored var backupTask: Task<Void, Never>?
+    @ObservationIgnored var backupError: String?
     @ObservationIgnored var lastPersistedSettings: AppSettings?
     public var lastScanDuration: TimeInterval?
     public var lastScanUsedCache = false

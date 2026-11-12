@@ -69,8 +69,12 @@ struct PersistenceTests {
             var settings = AppSettings()
             settings.modelBarLimit = 8
             try SettingsStore.save(settings, to: destination)
-            let restored = try JSONDecoder().decode(AppSettings.self, from: Data(contentsOf: destination))
+            let written = try Data(contentsOf: destination)
+            let restored = try JSONDecoder().decode(AppSettings.self, from: written)
             #expect(restored.modelBarLimit == 8)
+            // Aviso de edicao manual como primeiro campo, ignorado na leitura.
+            #expect(String(decoding: written, as: UTF8.self).hasPrefix("{\"_aviso\":\"Arquivo gravado pelo TokenGraph."))
+            #expect(SettingsStore.load(from: destination) == restored)
             #expect(throws: (any Error).self) {
                 try SettingsStore.save(settings, to: url.appendingPathComponent("invalid.json"))
             }

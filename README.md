@@ -52,9 +52,11 @@ Na primeira abertura o app procura historicos na pasta pessoal, inclusive Mesa, 
 | `~/Library/Application Support/TokenGraph/settings.json` | Preferencias de interface, ferramentas e paineis. |
 | `~/Library/Application Support/TokenGraph/usage.sqlite3` | Historico de consumo e metadados, indice das fontes e registro das migracoes. |
 | `~/Library/Application Support/TokenGraph/erros.json` | Registro circular dos ultimos 300 erros. |
-| `~/.tokengraph/usage-backup.sqlite3` | Backup consistente do historico, atualizado quando ausente ou com pelo menos 24 h. |
+| `~/.tokengraph/usage-backup.sqlite3` | Backup consistente do historico, atualizado quando ausente ou com pelo menos 24 h. Roda em segundo plano depois de o app ficar 10 min aberto, separado da atualizacao dos dados. |
 | `~/.tokengraph/usage-backup-semana-*.sqlite3.lzfse` e `...-antes-perda-*.sqlite3.lzfse` | Copias comprimidas: as 8 ultimas semanais e as 4 ultimas feitas antes de uma perda detectada. Restaurar: `compression_tool -decode -a lzfse -i <copia>.lzfse -o usage.sqlite3`. |
 | `usage-cache.plist` e `usage-cache.json` nos diretorios atuais e antigos | Fontes legadas preservadas; seus registros sao incorporados ao SQLite. |
+
+`settings.json` e `procura.json` comecam com um campo `_aviso`: editar a mao pode impedir o app de abrir; para voltar ao padrao, feche o app e apague o arquivo.
 
 `~` representa a pasta pessoal do usuario. Os historicos originais permanecem nos diretorios de cada ferramenta.
 

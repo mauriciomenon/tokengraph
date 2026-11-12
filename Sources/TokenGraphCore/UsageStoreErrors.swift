@@ -4,7 +4,8 @@ extension UsageStore {
     /// Erros da recarga: ferramentas com falha e falhas do proprio app. Novos
     /// erros entram no registro circular; os atuais acendem o indicador.
     func updateErrors(_ outcome: RefreshOutcome, now: Date = Date()) {
-        let other = [settingsReadError, settingsWriteError, outcome.cacheError ?? snapshotReadError].compactMap { $0 }
+        let other = [settingsReadError, settingsWriteError, outcome.cacheError ?? snapshotReadError, backupError]
+            .compactMap { $0 }
         // Falhas e motivos da MESMA recarga: os status de exibicao sao refeitos
         // do historico e perdiam o motivo quando a leitura do historico falhava
         // ("Falha sem detalhe").
@@ -38,6 +39,20 @@ extension UsageStore {
         } catch {
             AppLog.refresh.error("registro de erros ilegivel: \(error.localizedDescription, privacy: .public)")
         }
+    }
+
+    /// Resultado do backup agendado: falha nova entra no registro na hora; sucesso apaga o indicador.
+    /// A mesma falha repetida nao duplica.
+    func recordBackupResult(_ failure: String?, now: Date = Date()) {
+        let detail = failure.map { "Backup do historico pendente: \($0)" }
+        guard detail != backupError else { return }
+        let previous = backupError
+        backupError = detail
+        activeErrors.removeAll { $0.source == "TokenGraph" && $0.detail == previous }
+        let current = ErrorLog.entries(failedTools: [], statuses: [], other: detail.map { [$0] } ?? [], date: now)
+        errorLog.record(current, previouslyActive: activeErrors)
+        activeErrors += current
+        saveErrorLog()
     }
 
     private func saveErrorLog() {
