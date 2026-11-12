@@ -74,6 +74,10 @@ enum HermesLoader {
         guard orphaned == 0 else {
             throw LoaderError.message("Hermes: agregados sem sessao correspondente; importacao incompleta.")
         }
+        // O historico traz todas as ferramentas: filtra-lo inteiro a cada sessao era sessoes x eventos.
+        // Particao uma vez por sessao; o filtro fino continua em `sessionEvents`.
+        let historyBySession = Dictionary(
+            grouping: historicalEvents.filter { $0.tool == .hermes }, by: { $0.metadata?.sessionID ?? "" })
         for session in sessions {
             let ended = DatabaseUsage.date(session["ended_at"])
             let started = DatabaseUsage.date(session["started_at"])
@@ -81,7 +85,7 @@ enum HermesLoader {
             guard let date = ended ?? started else { undated += 1; continue }
             let loaded = try sessionEvents(
                 session, date: date, modelRows: modelRows, source: source,
-                historicalEvents: historicalEvents)
+                historicalEvents: historyBySession[session["id"] ?? ""] ?? [])
             events.append(contentsOf: loaded.events)
             excess += loaded.excess
         }

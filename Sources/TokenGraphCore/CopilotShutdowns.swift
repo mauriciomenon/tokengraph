@@ -6,7 +6,9 @@ extension CopilotLoader {
         var session = file.deletingLastPathComponent().lastPathComponent
         var start: Date?
         try FileWalker.forEachJSONL(in: file) { line in
-            guard let data = line.data(using: .utf8), let record = JSONValue.object(JSONValue.parse(data)) else {
+            // `try`: o erro de JSON chega ao leitor, que tolera a ultima linha incompleta.
+            guard let data = line.data(using: .utf8),
+                let record = JSONValue.object(try JSONSerialization.jsonObject(with: data)) else {
                 throw LoaderError.message("Copilot: JSON invalido em \(file.lastPathComponent).")
             }
             guard let type = JSONValue.string(record["type"]),

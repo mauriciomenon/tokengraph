@@ -179,7 +179,7 @@ struct PiMetadataRetentionTests {
         old.events = [TokenEvent(date: now, tool: .piCLI, model: "anterior", input: 10, output: 2, total: 12)]
         let calls = OSAllocatedUnfairLock(initialState: [ToolID]())
         try fixture.fixture { root in
-            try Data("{".utf8).write(to: root.appendingPathComponent("pi.jsonl"))
+            try Data("{\n".utf8).write(to: root.appendingPathComponent("pi.jsonl"))
             let storage = UsageRefreshIO(loadCache: { nil }, save: { _ in }, size: { 0 }, load: { tool, _, _, _, _ in
                 calls.withLock { $0.append(tool) }
                 do {

@@ -43,6 +43,62 @@ struct LoaderIntegrityTests {
         }
     }
 
+    /// Ferramenta encerrada no meio da gravacao (ou leitura durante a gravacao) deixa a ultima linha
+    /// incompleta: ela fica de fora e o resto do arquivo entra. Linha incompleta no meio continua falhando.
+    @Test func ultimaLinhaIncompletaNaoDerrubaALeitura() throws {
+        let parse: (String) throws -> Void = { _ = try JSONSerialization.jsonObject(with: Data($0.utf8)) }
+        try withFile(Data("{\"usage\":1}\n{\"usage\":2}\n{\"usage\":{\"input_tok".utf8)) { file in
+            var lines = 0
+            try FileWalker.forEachJSONL(in: file) { try parse($0); lines += 1 }
+            #expect(lines == 2)
+        }
+        try withFile(Data("{\"usage\":{\"input_tok\n{\"usage\":2}\n".utf8)) { file in
+            #expect(throws: (any Error).self) { try FileWalker.forEachJSONL(in: file, parse) }
+        }
+        // Erro que nao e de JSON na ultima linha continua subindo.
+        try withFile(Data("{\"usage\":1}".utf8)) { file in
+            #expect(throws: LoaderError.self) {
+                try FileWalker.forEachJSONL(in: file) { _ in throw LoaderError.message("valor invalido") }
+            }
+        }
+    }
+
+    /// Leitores que tinham parse proprio (Copilot, Zcode, OpenCodex) tambem toleram so a ultima linha.
+    @Test func leitoresComParseProprioToleramUltimaLinhaIncompleta() throws {
+        try withFile(Data("{\"type\":\"sess".utf8)) { file in
+            var warnings: [String] = []
+            let copilot = try CopilotLoader.readShutdowns(file, warnings: &warnings)
+            let zcode = try ZcodeLoader.entries(in: file)
+            let opencodex = try OpenCodexLoader.load(file: file)
+            #expect(copilot.isEmpty)
+            #expect(zcode.isEmpty)
+            #expect(opencodex.isEmpty)
+        }
+        try withFile(Data("{\"type\":\"sess\n{}\n".utf8)) { file in
+            var warnings: [String] = []
+            #expect(throws: (any Error).self) { try CopilotLoader.readShutdowns(file, warnings: &warnings) }
+            #expect(throws: (any Error).self) { try ZcodeLoader.entries(in: file) }
+            #expect(throws: (any Error).self) { try OpenCodexLoader.load(file: file) }
+        }
+    }
+
+    /// Ponta a ponta no leitor do Claude: a sessao com linha final truncada nao zera as outras.
+    @Test func claudeComSessaoTruncadaImportaAsDemais() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let projeto = root.appendingPathComponent("p")
+        try FileManager.default.createDirectory(at: projeto, withIntermediateDirectories: true)
+        let linha = """
+            {"type":"assistant","timestamp":"2026-11-01T10:00:00.000Z","sessionId":"s1","message":{"id":"msg_ok",\
+            "model":"claude-opus-5-5","usage":{"input_tokens":10,"output_tokens":5}}}
+            """
+        try Data((linha + "\n").utf8).write(to: projeto.appendingPathComponent("a.jsonl"))
+        try Data("{\"type\":\"assistant\",\"message\":{\"id\":\"msg_x\",\"usage\":{\"input_tok".utf8)
+            .write(to: projeto.appendingPathComponent("b.jsonl"))
+        let events = try ClaudeLoader.load(roots: [root])
+        #expect(events.map(\.total) == [15])
+    }
+
     @Test func filtroPorBytesDescartaLinhaSemOTrechoAntesDeMontarATexto() throws {
         // A linha do meio tem UTF-8 invalido e nao traz o trecho: e descartada sem erro; as demais passam.
         var data = Data("{\"usage\":1}\n".utf8)
@@ -203,7 +259,7 @@ extension LoaderIntegrityTests {
 
     @Test func jsonInvalidoPropaga() throws {
         for suffix in ["json", "jsonl"] {
-            try withFile(Data("{invalido}".utf8), extension: suffix) { file in
+            try withFile(Data("{invalido}\n".utf8), extension: suffix) { file in
                 var events: [TokenEvent] = []
                 do {
                     try ExtraJSONLLoader.collect(file: file, tool: .omp, into: &events)

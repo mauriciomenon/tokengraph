@@ -155,7 +155,7 @@ struct SurfaceLoaderTests {
         try withRoot { root in
             let file = root.appendingPathComponent("usage/token-usage-2026-09.jsonl")
             try write([], to: file)
-            try Data("{conteudo-privado".utf8).write(to: file)
+            try Data("{conteudo-privado\n".utf8).write(to: file)
             do {
                 _ = try QwenLoader.load(root: root)
                 Issue.record("JSON invalido foi aceito")
@@ -164,7 +164,7 @@ struct SurfaceLoaderTests {
             }
             let grok = root.appendingPathComponent("s/updates.jsonl")
             try write([], to: grok)
-            try Data("{invalido".utf8).write(to: grok)
+            try Data("{invalido\n".utf8).write(to: grok)
             #expect(throws: (any Error).self) { try GrokLoader.load(root: root) }
         }
     }

@@ -113,7 +113,7 @@ struct CodexLoaderTests {
 
     @Test func jsonTruncadoENumerosInvalidosNaoSomemSilenciosamente() throws {
         try withFiles { files in
-            try (record(total: 10) + "{\"payload\":").write(to: files[0], atomically: true, encoding: .utf8)
+            try (record(total: 10) + "{\"payload\":\n").write(to: files[0], atomically: true, encoding: .utf8)
             #expect(throws: (any Error).self) { try CodexLoader.events(in: files[0]) }
             try record(total: -1).write(to: files[0], atomically: true, encoding: .utf8)
             #expect(throws: (any Error).self) { try CodexLoader.events(in: files[0]) }

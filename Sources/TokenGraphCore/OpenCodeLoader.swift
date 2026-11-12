@@ -145,7 +145,11 @@ enum OpenCodeLoader {
                 current: events,
                 historical: historicalEvents.filter { $0.tool == .opencode && $0.metadata?.timePrecision == "event" })
             let groups = Dictionary(grouping: details, by: { $0.metadata?.sessionID ?? "" })
-            for (id, row) in aggregates where try reconcileAggregate(id, row: row, groups: groups) {
+            // Posicoes por sessao montadas uma vez (antes: todos os eventos varridos a cada sessao). Os
+            // eventos acrescentados no laco sao da propria sessao, ja tratada, e nao deslocam as posicoes.
+            let positions = Dictionary(grouping: events.indices, by: { events[$0].metadata?.sessionID })
+            for (id, row) in aggregates
+            where try reconcileAggregate(id, row: row, groups: groups, positions: positions[Optional(id)] ?? []) {
                 count += 1
             }
             let aggregateDescription =
@@ -158,7 +162,7 @@ enum OpenCodeLoader {
             return events
         }
         private mutating func reconcileAggregate(
-            _ id: String, row: [String: String], groups: [String: [TokenEvent]]
+            _ id: String, row: [String: String], groups: [String: [TokenEvent]], positions: [Int]
         ) throws -> Bool {
 
             let cache = try DatabaseUsage.sum([
@@ -180,7 +184,7 @@ enum OpenCodeLoader {
                     input: input, output: output, cache: cache, total: total),
                 normalizedModel: Aggregation.identityModel(rawModel))
             let measured = (groups[id] ?? []).filter { $0.date <= date }
-            let indices = events.indices.filter { events[$0].metadata?.sessionID == id && events[$0].date <= date }
+            let indices = positions.filter { events[$0].date <= date }
             let usedInput = try DatabaseUsage.sum(measured.map(\.input))
             let usedOutput = try DatabaseUsage.sum(measured.map(\.output))
             let usedCache = try DatabaseUsage.sum(measured.map(\.cache))

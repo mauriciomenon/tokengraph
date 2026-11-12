@@ -247,8 +247,18 @@ enum FileWalker {
             try append(bytes, from: start, to: bytes.count, skipRecord: skipRecord)
         }
 
+        /// Ultima linha sem quebra: gravacao em andamento ou interrompida (ferramenta encerrada no meio).
+        /// JSON incompleto ali fica de fora em vez de derrubar a leitura da ferramenta inteira; se a linha
+        /// terminar de ser gravada, o arquivo muda e a proxima leitura a pega completa. Linha invalida no
+        /// meio do arquivo continua sendo erro.
         mutating func finish(_ body: (String) throws -> Void) throws {
-            if !leftover.isEmpty { try emitLine(body) }
+            guard !leftover.isEmpty else { return }
+            do {
+                try emitLine(body)
+            } catch let error as CocoaError where error.code == .propertyListReadCorrupt {
+                let name = file.lastPathComponent
+                AppLog.loader.notice("linha final incompleta ignorada em \(name, privacy: .public)")
+            }
         }
 
         mutating func append(

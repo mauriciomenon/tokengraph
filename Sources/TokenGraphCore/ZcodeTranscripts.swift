@@ -34,7 +34,8 @@ extension ZcodeLoader {
         var result: [TranscriptEntry] = []
         var currentModel = ""
         try FileWalker.forEachJSONL(in: file) { line in
-            guard let object = JSONValue.object(JSONValue.parse(Data(line.utf8))) else {
+            // `try`: o erro de JSON chega ao leitor, que tolera a ultima linha incompleta.
+            guard let object = JSONValue.object(try JSONSerialization.jsonObject(with: Data(line.utf8))) else {
                 throw LoaderError.message("Zcode: transcript com JSON invalido.")
             }
             guard var event = try process(line: object, currentModel: &currentModel) else { return }

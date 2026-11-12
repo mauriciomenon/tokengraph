@@ -14,8 +14,9 @@ enum OpenCodexLoader {
         var unreported = 0
         var divergentDetails = 0
         try FileWalker.forEachJSONL(in: file) { line in
+            // `try`: o erro de JSON chega ao leitor, que tolera a ultima linha incompleta.
             guard let data = line.data(using: .utf8),
-                let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
                 let id = JSONValue.string(object["requestId"])
             else {
                 throw LoaderError.message("OpenCodex: registro sem requestId valido.")

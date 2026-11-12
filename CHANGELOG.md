@@ -5,6 +5,16 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.256.0] - 2026-11-12
+
+### Corrigido
+
+- Histórico com a última linha incompleta (ferramenta encerrada no meio da gravação, ou lida enquanto grava) não zera mais a ferramenta inteira: essa linha fica de fora e o resto entra. Linha inválida no meio do arquivo continua aparecendo como erro.
+
+### Desempenho
+
+- Hermes e OpenCode deixam de varrer todo o histórico uma vez por sessão ao conciliar os totais.
+
 ## [0.255.0] - 2026-11-12
 
 ### Corrigido
