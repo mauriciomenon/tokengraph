@@ -156,7 +156,9 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
             return [home.appendingPathComponent(".freeamp")]
         case .vscode:
             return [
-                home.appendingPathComponent("Library/Application Support/Code/User/globalStorage/github.copilot-chat")
+                home.appendingPathComponent("Library/Application Support/Code/User/globalStorage/github.copilot-chat"),
+                home.appendingPathComponent(
+                    "Library/Application Support/Code - Insiders/User/globalStorage/github.copilot-chat")
             ]
         case .cursorAgent:
             return [ToolID.dataHome(home: home).appendingPathComponent("cursor-agent")]
@@ -240,7 +242,7 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
     public var commandNames: [String] {
         switch self {
         case .cursorAgent: ["cursor-agent"]
-        case .vscode: ["code"]
+        case .vscode: ["code", "code-insiders"]
         case .ccswitch: ["ccswitch", "cc-switch"]
         case .ccMirror: ["cc-mirror"]
         case .qcoder: ["qcoder", "qoder"]
@@ -260,7 +262,7 @@ public enum ToolID: String, CaseIterable, Identifiable, Codable, Sendable, Hasha
         case .devin: ["Devin.app", "Devin - Next.app"]
         case .minimax: ["MiniMax Code.app"]
         case .cursor: ["Cursor.app"]
-        case .vscode: ["Visual Studio Code.app"]
+        case .vscode: ["Visual Studio Code.app", "Visual Studio Code - Insiders.app"]
         case .windsurf: ["Windsurf.app"]
         case .kiro: ["Kiro.app"]
         case .ccswitch: ["CC Switch.app", "CCSwitch.app"]

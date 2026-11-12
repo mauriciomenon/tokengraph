@@ -10,6 +10,8 @@ struct UsageMetadataRedactionTests {
             "https://usuario:\(segredo)@example.invalid/projeto.git",
             "https://\(segredo)@example.invalid/projeto.git",
             "falha de autorizacao: Bearer \(segredo)",
+            "authorization: bearer \(segredo)",
+            "AUTHORIZATION: BEARER \(segredo)",
             "Authorization: Basic dXN1YXJpbzpzZW5oYTEyMw==",
             "https://api.example.invalid/v1?model=x&access_token=\(segredo)&n=1",
             "chave sk-ant-\(segredo)abc no erro",
@@ -19,6 +21,11 @@ struct UsageMetadataRedactionTests {
             #expect(!limpo.contains(segredo), "\(limpo)")
             #expect(limpo.contains(UsageMetadataRedaction.marker))
         }
+        // No cabecalho explicito sai qualquer credencial, mesmo curta ou so com letras.
+        #expect(UsageMetadataRedaction.redact("Authorization: basic dXNlcjpwYXNz")
+            == "Authorization: basic [removido]")
+        #expect(UsageMetadataRedaction.redact("\"authorization\": \"bearer abcdefghijklmnop\"")
+            == "\"authorization\": \"bearer [removido]\"")
         let github = "ghp_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"
         #expect(UsageMetadataRedaction.redact("token \(github)") == "token [removido]")
         #expect(UsageMetadataRedaction.redact("https://usuario:x@example.invalid/projeto.git")
@@ -28,7 +35,8 @@ struct UsageMetadataRedactionTests {
     @Test func textoComumENomesDeUsoFicam() {
         for texto in ["https://github.com/autor/projeto.git", "deepseek-v4.1-flash", "claude-opus-5-5", "/Users/x/proj",
                       "Basic authentication falhou", "Bearer authentication required", "branch sk-refatora-tela-de-uso",
-                      "mailto:pessoa@example.invalid"] {
+                      "mailto:pessoa@example.invalid", "bearer implementation/test failed",
+                      "basic authentication/authorization failed", "authorization required"] {
             #expect(UsageMetadataRedaction.redact(texto) == texto)
         }
         for nome in ["inputtokens", "cachereadinputtokens", "outputtokens", "totaltokens", "model"] {

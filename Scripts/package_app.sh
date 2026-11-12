@@ -57,8 +57,8 @@ fi
 
 read -r -a ARCH_LIST <<< "${ARCHES:-}"
 if [[ ${#ARCH_LIST[@]} -eq 0 ]]; then
-  HOST_ARCH=$(uname -m)
-  ARCH_LIST=("$HOST_ARCH")
+  # Pacote de distribuicao roda em Apple Silicon e Intel; ARCHES="$(uname -m)" gera so o nativo.
+  ARCH_LIST=(arm64 x86_64)
 fi
 
 for ARCH in "${ARCH_LIST[@]}"; do
@@ -209,11 +209,13 @@ fi
 
 # Nada da maquina de build no pacote: caminho do home, toolchain do Xcode ou
 # credencial de conteudo (C2PA, que marca imagem gerada por IA) reprovam.
-if strings -a "$APP_BINARY" | grep -qF "$HOME"; then
+# grep sem -q le a saida inteira: com -q ele sai no primeiro achado, o produtor leva SIGPIPE e, com
+# pipefail, o pipeline falha e a reprovacao nao acontece.
+if strings -a "$APP_BINARY" | grep -F "$HOME" >/dev/null; then
   echo "ERROR: binario contem caminho de $HOME; empacotamento reprovado." >&2
   exit 1
 fi
-if otool -l "$APP_BINARY" | grep -q '\.xctoolchain/'; then
+if otool -l "$APP_BINARY" | grep '\.xctoolchain/' >/dev/null; then
   echo "ERROR: binario ainda aponta para o toolchain do Xcode; empacotamento reprovado." >&2
   exit 1
 fi

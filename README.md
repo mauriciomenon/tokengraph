@@ -24,11 +24,26 @@ Requer macOS 14 ou superior e Xcode com Swift 6.2 ou superior. A compilacao foi 
 Na raiz do repositorio:
 
 ```bash
-ARCHES=arm64 SIGNING_MODE=adhoc Scripts/package_app.sh release
+SIGNING_MODE=adhoc Scripts/package_app.sh release
+```
+
+Por padrao o pacote e universal (Apple Silicon e Intel). Para gerar so a arquitetura desta maquina, use `ARCHES="$(uname -m)"`.
+
+```bash
 open TokenGraph.app
 ```
 
 O script gera `TokenGraph.app` na raiz do repositorio. Se houver mais de uma instalacao do Xcode, defina `DEVELOPER_DIR` com o caminho da versao desejada.
+
+### Abrir um pacote recebido
+
+O pacote e assinado sem Developer ID e nao e notarizado. Na primeira abertura o macOS bloqueia o app: abra Ajustes do Sistema > Privacidade e Seguranca e clique em "Abrir Mesmo Assim". Pelo Terminal, o mesmo efeito:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/TokenGraph.app
+```
+
+Na primeira abertura o app procura historicos na pasta pessoal, inclusive Mesa, Documentos e Downloads; o macOS pede permissao uma vez para cada uma. Negar nao impede o uso: as pastas padrao das ferramentas continuam lidas.
 
 ## Locais dos arquivos
 

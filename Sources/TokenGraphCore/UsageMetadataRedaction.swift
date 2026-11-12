@@ -23,6 +23,9 @@ enum UsageMetadataRedaction {
         // parametro de query com nome de credencial
         (#"(?i)([?&](?:access_?token|refresh_?token|id_?token|token|api_?key|key|secret|password|passwd|sig|signature|auth)=)[^&#\s"']+"#,
          "$1\(marker)"),
+        // Cabecalho Authorization explicito, em qualquer caixa: a credencial sai inteira, curta ou longa.
+        (#"(?i)\b(authorization["']?\s*[:=]\s*["']?(?:bearer|basic))\s+[^\s"',;]+"#, "$1 \(marker)"),
+        // Fora do cabecalho, so a grafia usual e com cara de credencial ("bearer implementation/test" fica).
         (#"\b(Bearer)\s+(?=[A-Za-z0-9._~+/\-]*[0-9+/])[A-Za-z0-9._~+/\-]{12,}=*"#, "$1 \(marker)"),
         (#"\b(Basic)\s+(?=[A-Za-z0-9+/]*[0-9+/=])[A-Za-z0-9+/]{12,}={0,2}(?![A-Za-z0-9+/])"#, "$1 \(marker)"),
         // formatos conhecidos: OpenAI/Anthropic, GitHub, Slack, AWS, JWT
@@ -36,6 +39,7 @@ enum UsageMetadataRedaction {
     /// Texto sem as credenciais. Sem nenhum dos sinais baratos, volta igual (o caminho comum).
     static func redact(_ text: String) -> String {
         guard text.contains("@") || text.contains("=") || text.contains("Bearer") || text.contains("Basic")
+            || text.range(of: "authorization", options: .caseInsensitive) != nil
             || text.contains("sk-") || text.contains("_") || text.contains("xox") || text.contains("AKIA")
             || text.contains("eyJ")
         else { return text }

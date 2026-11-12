@@ -5,6 +5,19 @@ Versionamento `0.x`: cada rodada sobe o minor. Não vai a 1.0.
 
 ## [Unreleased]
 
+## [0.255.0] - 2026-11-12
+
+### Corrigido
+
+- CLIs instalados por `npm i -g` sob nvm (inclusive em `XDG_CONFIG_HOME`), fnm, volta, pnpm, mise, asdf, npm global, deno ou yarn são encontrados mesmo com o app aberto pelo Finder; antes a ferramenta podia sumir do menu lateral apesar de ter histórico.
+- VS Code Insiders é reconhecido (programa, aplicativo e histórico do Copilot Chat).
+- A credencial de um cabeçalho `Authorization: Bearer|Basic` sai dos metadados gravados em qualquer caixa e tamanho; antes, `bearer` em minúsculas ou uma credencial curta passavam.
+
+### Alterado
+
+- O pacote passa a ser universal por padrão (Apple Silicon e Intel); o 0.254.0 abria só em Apple Silicon.
+- A conferência do pacote que reprova caminho da pasta pessoal no binário não pode mais passar em silêncio.
+
 ## [0.254.0] - 2026-10-23
 
 ### Alterado

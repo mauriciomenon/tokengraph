@@ -25,7 +25,35 @@ public struct ToolDetection: Identifiable, Sendable, Codable {
             (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map(String.init)
             + ["/opt/homebrew/bin", "/usr/local/bin", "\(home)/.local/bin", "\(home)/.cargo/bin", "\(home)/.bun/bin"]
             + ShellProfile.current.pathDirectories  // PATH dos arquivos do shell (aberto pelo Finder)
+            + managerDirectories(home: FileManager.default.homeDirectoryForCurrentUser)
         return Array(Set(paths.filter { $0.hasPrefix("/") })).sorted().map { URL(fileURLWithPath: $0) }
+    }
+
+    /// Pastas de programas dos gestores de Node e afins (nvm, fnm, volta, pnpm, mise, asdf, npm global,
+    /// deno, yarn). CLIs instalados por `npm i -g` moram ali, e o PATH que esses gestores montam no shell
+    /// (via `source`/`eval`) nao chega ao app aberto pelo Finder. Pasta inexistente e inofensiva: a
+    /// varredura so confere o executavel.
+    static func managerDirectories(home: URL, environment: [String: String] = ToolID.processEnvironment)
+        -> [String] {
+        let data = ToolID.dataHome(home: home, environment: environment)
+        let config = ToolID.configHome(home: home, environment: environment)
+        // pnpm: `PNPM_HOME` (~/Library/pnpm ou, com XDG, $XDG_DATA_HOME/pnpm) e o `bin` das versoes novas.
+        let fixed = [".volta/bin", "Library/pnpm", "Library/pnpm/bin", ".npm-global/bin", ".asdf/shims", ".deno/bin",
+                     ".yarn/bin"].map { home.appendingPathComponent($0).path }
+            + ["mise/shims", "pnpm", "pnpm/bin"].map { data.appendingPathComponent($0).path }
+        // Uma pasta `bin` por versao instalada. nvm vai para $XDG_CONFIG_HOME/nvm quando a variavel existe;
+        // fnm ainda reconhece o legado ~/.fnm.
+        let versioned = [
+            (home.appendingPathComponent(".nvm/versions/node"), "bin"),
+            (config.appendingPathComponent("nvm/versions/node"), "bin"),
+            (home.appendingPathComponent(".fnm/node-versions"), "installation/bin"),
+            (data.appendingPathComponent("fnm/node-versions"), "installation/bin"),
+            (home.appendingPathComponent("Library/Application Support/fnm/node-versions"), "installation/bin")
+        ].flatMap { folder, suffix in
+            ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted()
+                .map { folder.appendingPathComponent($0).appendingPathComponent(suffix).path }
+        }
+        return fixed + versioned
     }
 
     /// Agentes conhecidos sem integracao de leitura no TokenGraph. Aparecem em

@@ -255,4 +255,35 @@ struct ToolDetectionTests {
         try Data([1]).write(to: banco)
         #expect(ToolID.hasToolContent(atPath: banco.path))
     }
+
+    /// CLI instalado por `npm i -g` sob nvm/fnm fica fora do PATH do app aberto pelo Finder.
+    @Test func gestoresDeNodeEntramNosDiretoriosDeProgramas() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let nvm = home.appendingPathComponent(".nvm/versions/node/v22.11.0/bin")
+        let fnm = home.appendingPathComponent(".local/share/fnm/node-versions/v20.18.0/installation/bin")
+        let fnmLegado = home.appendingPathComponent(".fnm/node-versions/v18.20.0/installation/bin")
+        let nvmXDG = home.appendingPathComponent(".config/nvm/versions/node/v24.0.0/bin")
+        for folder in [nvm, fnm, fnmLegado, nvmXDG] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        let gemini = nvm.appendingPathComponent("gemini")
+        try Data().write(to: gemini)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: gemini.path)
+
+        let directories = ToolDetection.managerDirectories(home: home, environment: [:])
+        #expect(directories.contains(nvm.path))
+        #expect(directories.contains(fnm.path))
+        #expect(directories.contains(fnmLegado.path))
+        #expect(directories.contains(nvmXDG.path))
+        for fixo in [".volta/bin", "Library/pnpm", "Library/pnpm/bin", ".local/share/pnpm", ".local/share/mise/shims"] {
+            #expect(directories.contains(home.appendingPathComponent(fixo).path), "\(fixo)")
+        }
+
+        let found = ToolDetection.scan(
+            roots: [:], executableDirectories: directories.map { URL(fileURLWithPath: $0) },
+            applicationDirectories: [], exists: { _ in false }
+        )
+        #expect(found.first { $0.tool == .gemini }?.programPaths == [gemini.path])
+    }
 }
